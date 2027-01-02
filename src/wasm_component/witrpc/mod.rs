@@ -9,33 +9,45 @@ pub mod channel;
 pub mod dispatcher;
 pub mod framing;
 
-pub use callee::WasmtimeHandler;
-pub use channel::Local;
-pub use channel::LocalRpcServer;
-pub use channel::Remote;
-pub use channel::RemoteConnectionMeta;
-pub use channel::RpcClient;
-pub use channel::Transport;
-pub use channel::serve_framed_stream;
-pub use dispatcher::CalleeFuture;
-pub use dispatcher::CalleeHandler;
-pub use dispatcher::CalleeInvocation;
-pub use dispatcher::CalleeOutput;
-pub use dispatcher::Config;
-pub use dispatcher::RecordedRpcTranscript;
-pub use dispatcher::Router;
-pub use dispatcher::RpcCallInput;
-pub use dispatcher::RpcCallOutcome;
-pub use framing::PooledAlpnKey;
-pub use framing::WireRequestFrame;
-pub use framing::WireResponseFrame;
-pub use framing::decode_request_frame;
-pub use framing::decode_response_frame;
-pub use framing::encode_request_frame;
-pub use framing::encode_response_frame;
-pub use framing::measure_dual_identity;
-pub use framing::read_framed_bytes;
-pub use framing::write_framed_bytes;
+mod channel_facade {
+    pub use super::callee::WasmtimeHandler;
+    pub use super::channel::Local;
+    pub use super::channel::LocalRpcServer;
+    pub use super::channel::Remote;
+    pub use super::channel::RemoteConnectionMeta;
+    pub use super::channel::RpcClient;
+    pub use super::channel::Transport;
+    pub use super::channel::serve_framed_stream;
+}
+
+mod dispatcher_facade {
+    pub use super::dispatcher::CalleeFuture;
+    pub use super::dispatcher::CalleeHandler;
+    pub use super::dispatcher::CalleeInvocation;
+    pub use super::dispatcher::CalleeOutput;
+    pub use super::dispatcher::Config;
+    pub use super::dispatcher::RecordedRpcTranscript;
+    pub use super::dispatcher::Router;
+    pub use super::dispatcher::RpcCallInput;
+    pub use super::dispatcher::RpcCallOutcome;
+}
+
+mod framing_facade {
+    pub use super::framing::PooledAlpnKey;
+    pub use super::framing::WireRequestFrame;
+    pub use super::framing::WireResponseFrame;
+    pub use super::framing::decode_request_frame;
+    pub use super::framing::decode_response_frame;
+    pub use super::framing::encode_request_frame;
+    pub use super::framing::encode_response_frame;
+    pub use super::framing::measure_dual_identity;
+    pub use super::framing::read_framed_bytes;
+    pub use super::framing::write_framed_bytes;
+}
+
+pub use self::channel_facade::*;
+pub use self::dispatcher_facade::*;
+pub use self::framing_facade::*;
 
 #[cfg(test)]
 mod tests;

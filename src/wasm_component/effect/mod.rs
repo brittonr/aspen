@@ -6,22 +6,31 @@ pub mod host;
 mod intake;
 mod reply;
 
-pub use declaration::host_world;
-pub use intake::decode_host_request;
-pub use intake::encode_host_request;
-pub use molten_wasm_policy_core::component::profile::HOST_PROFILE_ID;
-pub use molten_wasm_policy_core::component::profile::HOST_REQUEST_IMPORT;
-pub use molten_wasm_policy_core::component::profile::HOST_WIT_PACKAGE;
-pub use molten_wasm_policy_core::component::profile::HOST_WIT_SOURCE_REF;
-pub use molten_wasm_policy_core::component::profile::HOST_WIT_WORLD;
-pub use reply::decode_host_response;
-pub use reply::encode_host_response;
-pub const HOST_REQUEST_SCHEMA: &str = "molten.component-effect-request.v1";
-pub const HOST_RESPONSE_SCHEMA: &str = "molten.component-effect-response.v1";
-pub const HOST_PAYLOAD_BYTES: u64 = 65_536;
-pub const HOST_MAX_DEPTH: u64 = 32;
-pub const HOST_MAX_NODES: u64 = 4_096;
-pub const HOST_BLOB_CAPABILITY: &str = "hostcall:blob-get";
+mod ops_facade {
+    pub use super::declaration::host_world;
+    pub use super::intake::decode_host_request;
+    pub use super::intake::encode_host_request;
+    pub use super::reply::decode_host_response;
+    pub use super::reply::encode_host_response;
+}
+
+mod consts_facade {
+    pub use molten_wasm_policy_core::component::profile::HOST_PROFILE_ID;
+    pub use molten_wasm_policy_core::component::profile::HOST_REQUEST_IMPORT;
+    pub use molten_wasm_policy_core::component::profile::HOST_WIT_PACKAGE;
+    pub use molten_wasm_policy_core::component::profile::HOST_WIT_SOURCE_REF;
+    pub use molten_wasm_policy_core::component::profile::HOST_WIT_WORLD;
+
+    pub const HOST_REQUEST_SCHEMA: &str = "molten.component-effect-request.v1";
+    pub const HOST_RESPONSE_SCHEMA: &str = "molten.component-effect-response.v1";
+    pub const HOST_PAYLOAD_BYTES: u64 = 65_536;
+    pub const HOST_MAX_DEPTH: u64 = 32;
+    pub const HOST_MAX_NODES: u64 = 4_096;
+    pub const HOST_BLOB_CAPABILITY: &str = "hostcall:blob-get";
+}
+
+pub use self::consts_facade::*;
+pub use self::ops_facade::*;
 
 /// Guest assertions, not an admission or a grant of current authority.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -40,8 +40,8 @@ fn range_fixture(root: std::path::PathBuf, out: Option<std::path::PathBuf>) -> O
             object_ref: manifest.manifest_ref.clone(),
             member: None,
             requested_range: Some(molten::edgeway::Range {
-                offset: GATEWAY_RANGE_OFFSET,
-                length: GATEWAY_RANGE_LENGTH,
+                offset_bytes: GATEWAY_RANGE_OFFSET,
+                length_bytes: GATEWAY_RANGE_LENGTH,
             }),
             requester_ref: fixture_ref("gateway-operator"),
             manifest: Some(&manifest),
@@ -106,7 +106,7 @@ fn index_fixture(out: Option<std::path::PathBuf>) -> Outcome<()> {
             molten::edgeway::Member {
                 name: "release-evidence.preserves".to_string(),
                 object_ref: fixture_ref("gateway-visible"),
-                size: GATEWAY_MEMBER_SIZE,
+                size_bytes: GATEWAY_MEMBER_SIZE,
                 mime_hint: Some("application/preserves".to_string()),
                 sensitive: false,
                 visible: true,
@@ -114,7 +114,7 @@ fn index_fixture(out: Option<std::path::PathBuf>) -> Outcome<()> {
             molten::edgeway::Member {
                 name: "secret.txt".to_string(),
                 object_ref: hidden_ref,
-                size: GATEWAY_MEMBER_SIZE,
+                size_bytes: GATEWAY_MEMBER_SIZE,
                 mime_hint: Some("text/plain".to_string()),
                 sensitive: true,
                 visible: true,

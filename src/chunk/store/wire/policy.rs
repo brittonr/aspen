@@ -133,10 +133,10 @@ pub(in crate::blocks) fn unsupported_transform_message(manifest: &crate::blocks:
 
 pub(super) fn validate_fixed_chunk_lengths(
     total_len: u64,
-    chunk_size: u64,
+    chunk_size_bytes: u64,
     chunks: &[crate::blocks::ChunkRef],
 ) -> crate::failures::Result<()> {
-    let reconstructed = chunks.iter().map(|chunk| chunk.length).sum::<u64>();
+    let reconstructed = chunks.iter().map(|chunk| chunk.length_bytes).sum::<u64>();
     if reconstructed != total_len {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk manifest total length mismatch: refs sum to {reconstructed}, expected {total_len}"
@@ -150,16 +150,16 @@ pub(super) fn validate_fixed_chunk_lengths(
     }
     for (index, chunk) in chunks.iter().enumerate() {
         let is_last = index.saturating_add(1) == chunks.len();
-        if !is_last && chunk.length != chunk_size {
+        if !is_last && chunk.length_bytes != chunk_size_bytes {
             return Err(crate::failures::Failure::invalid_harness(format!(
-                "non-final fixed_v1 chunk {index} has length {}, expected {chunk_size}",
-                chunk.length
+                "non-final fixed_v1 chunk {index} has length {}, expected {chunk_size_bytes}",
+                chunk.length_bytes
             )));
         }
-        if is_last && (chunk.length == 0 || chunk.length > chunk_size) {
+        if is_last && (chunk.length_bytes == 0 || chunk.length_bytes > chunk_size_bytes) {
             return Err(crate::failures::Failure::invalid_harness(format!(
-                "final fixed_v1 chunk {index} has invalid length {} for chunk size {chunk_size}",
-                chunk.length
+                "final fixed_v1 chunk {index} has invalid length {} for chunk size {chunk_size_bytes}",
+                chunk.length_bytes
             )));
         }
     }

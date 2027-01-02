@@ -41,8 +41,8 @@ async fn pending_frame_uses_current_allowance() {
     let mut pump = ReplicaIngressPump::spawn_source(source, ReplicaIngressConfig {
         session_ref: super::super::super::tests::test_ref("scripted-session"),
         accept_timeout: std::time::Duration::from_secs(POSITIVE_TIMEOUT_SECONDS),
-        event_capacity: INGRESS_TEST_CAPACITY,
-        delivery_limit: 1,
+        event_cap: INGRESS_TEST_CAPACITY,
+        delivery_cap: 1,
         delivery_window: INGRESS_TEST_WINDOW,
     })
     .expect("delayed pump");

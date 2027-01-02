@@ -11,17 +11,17 @@ const MAX_COMPONENT_EVIDENCE_REFS: usize = 128;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaterializedObjectIdentity {
     pub content_ref: String,
-    pub byte_length: u64,
+    pub size_bytes: u64,
 }
 
 impl MaterializedObjectIdentity {
     pub fn measure(bytes: &[u8]) -> super::super::model::Result<Self> {
-        let byte_length = u64::try_from(bytes.len()).map_err(|error| {
+        let size_bytes = u64::try_from(bytes.len()).map_err(|error| {
             super::super::model::Denial::new(format!("materialized object length is unsupported: {error}"))
         })?;
         Ok(Self {
             content_ref: super::super::model::content_ref(bytes),
-            byte_length,
+            size_bytes,
         })
     }
 }
@@ -95,9 +95,9 @@ pub fn mantle_bundle_ref(bundle: &MantleBundle) -> String {
     let mut lines = vec![
         format!("schema:{}", bundle.schema_id),
         format!("component-ref:{}", bundle.component.content_ref),
-        format!("component-bytes:{}", bundle.component.byte_length),
+        format!("component-bytes:{}", bundle.component.size_bytes),
         format!("wit-ref:{}", bundle.wit.content_ref),
-        format!("wit-bytes:{}", bundle.wit.byte_length),
+        format!("wit-bytes:{}", bundle.wit.size_bytes),
         format!("artifact-kind:{}", bundle.artifact_kind.as_str()),
         format!("consumer:{}", bundle.consumer.as_str()),
         format!("profile-id:{}", bundle.expected_profile_id),
@@ -180,10 +180,10 @@ fn validate_byte_bounds(
     wit: &MaterializedObjectIdentity,
 ) -> super::super::model::Result<()> {
     let mut blockers = Vec::new();
-    if component.byte_length > profile.resources.max_component_bytes {
+    if component.size_bytes > profile.resources.max_component_bytes {
         blockers.push("component bytes exceed the admitted profile bound".to_string());
     }
-    if wit.byte_length > profile.resources.max_wit_bytes {
+    if wit.size_bytes > profile.resources.max_wit_bytes {
         blockers.push("WIT bytes exceed the admitted profile bound".to_string());
     }
     if blockers.is_empty() {

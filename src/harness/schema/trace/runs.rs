@@ -10,12 +10,12 @@ pub struct SteelExecutionReceiptInput<'a> {
 }
 
 pub struct SteelResourceReceiptInput {
-    pub fuel_limit: u64,
+    pub fuel_budget: u64,
     pub fuel_remaining: u64,
     pub source_bytes: u64,
     pub input_bytes: u64,
     pub output_bytes: u64,
-    pub hostcall_limit: u64,
+    pub hostcall_budget: u64,
     pub hostcall_count: u64,
 }
 
@@ -33,14 +33,14 @@ pub fn steel_execution_receipt_value(input: SteelExecutionReceiptInput<'_>) -> p
         )]),
         crate::codec::record("resources", vec![
             crate::codec::record("fuel", vec![
-                crate::codec::u64_value(input.resource_limits.fuel_limit),
+                crate::codec::u64_value(input.resource_limits.fuel_budget),
                 crate::codec::u64_value(input.resource_limits.fuel_remaining),
             ]),
             crate::codec::record("source-bytes", vec![crate::codec::u64_value(input.resource_limits.source_bytes)]),
             crate::codec::record("input-bytes", vec![crate::codec::u64_value(input.resource_limits.input_bytes)]),
             crate::codec::record("output-bytes", vec![crate::codec::u64_value(input.resource_limits.output_bytes)]),
             crate::codec::record("hostcalls", vec![
-                crate::codec::u64_value(input.resource_limits.hostcall_limit),
+                crate::codec::u64_value(input.resource_limits.hostcall_budget),
                 crate::codec::u64_value(input.resource_limits.hostcall_count),
             ]),
         ]),
@@ -68,7 +68,7 @@ pub struct WasmExecutionReceiptInput<'a> {
     pub export: &'a str,
     pub operation: &'a str,
     pub hostcalls: &'a [String],
-    pub fuel_limit: u64,
+    pub fuel_budget: u64,
     pub fuel_remaining: u64,
     pub memory_limit_bytes: u64,
     pub abi: Option<WasmAbiReceiptInput>,
@@ -101,7 +101,7 @@ pub fn wasm_execution_receipt_value(input: WasmExecutionReceiptInput<'_>) -> pre
             input.hostcalls.iter().map(|hostcall| crate::codec::string(hostcall.as_str())).collect::<Vec<_>>(),
         )]),
         crate::codec::record("fuel", vec![
-            crate::codec::u64_value(input.fuel_limit),
+            crate::codec::u64_value(input.fuel_budget),
             crate::codec::u64_value(input.fuel_remaining),
         ]),
         crate::codec::record("memory-limit", vec![crate::codec::u64_value(input.memory_limit_bytes)]),

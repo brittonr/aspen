@@ -47,7 +47,7 @@ struct IncomingInput<'a> {
     refs: &'a [String],
     parts: &'a std::collections::BTreeMap<String, crate::blocks::tree::exchange::token::IrohChunkBlob>,
     missing_before: &'a [String],
-    part_size: usize,
+    part_size_bytes: usize,
 }
 
 fn record_corrupt_chunk_denial(
@@ -89,13 +89,18 @@ fn copy_incoming(input: IncomingInput<'_>) -> crate::failures::Result<Vec<String
         if let Err(error) = crate::blocks::tree::integrity::verify_raw_chunk_bytes(
             &bytes,
             &part.chunk_ref,
-            part.length,
-            input.part_size,
+            part.length_bytes,
+            input.part_size_bytes,
         ) {
             record_corrupt_chunk_denial(&input, &error)?;
             return Err(error);
         }
-        crate::blocks::tree::exchange::mirror::store_fetched_chunk(input.dest_root, part, &bytes, input.part_size)?;
+        crate::blocks::tree::exchange::mirror::store_fetched_chunk(
+            input.dest_root,
+            part,
+            &bytes,
+            input.part_size_bytes,
+        )?;
         crate::bounded::push(
             &mut fetched_chunks,
             part.chunk_ref.clone(),
@@ -208,13 +213,14 @@ pub fn fetch_iroh_blobs_with_roots(
     crate::blocks::tree::registry::deny_unsupported_transform(dest_root, "iroh-fetch", &manifest, &chunk_refs)?;
 
     let ticket_chunks = crate::blocks::tree::exchange::intake::ticket_parts(&parsed_ticket);
-    let chunk_size = crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
+    let chunk_size_bytes =
+        crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size_bytes, "manifest chunk size")?;
     let scan = crate::blocks::tree::exchange::intake::plan_incoming(
         dest_root,
         &manifest,
         &chunk_refs,
         &ticket_chunks,
-        chunk_size,
+        chunk_size_bytes,
     )?;
     crate::blocks::tree::registry::update::index_set_partial_fetch(
         dest_root,
@@ -238,7 +244,7 @@ pub fn fetch_iroh_blobs_with_roots(
         refs: &chunk_refs,
         parts: &ticket_chunks,
         missing_before: &scan.missing_before,
-        part_size: chunk_size,
+        part_size_bytes: chunk_size_bytes,
     })?;
 
     finish_incoming(FinishIncoming {

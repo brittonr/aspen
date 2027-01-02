@@ -29,7 +29,7 @@ pub fn manifest_descriptor(manifest: &crate::blocks::ChunkManifest) -> ContentMa
         manifest_ref: manifest.manifest_ref.clone(),
         total_length_bytes: manifest.total_len,
         chunker: manifest.chunker.clone(),
-        chunk_size_bytes: manifest.chunk_size,
+        chunk_size_bytes: manifest.chunk_size_bytes,
         metadata_ref: manifest.metadata_ref.clone(),
         policy_refs: sorted_refs(manifest.policy_refs.clone()),
         evidence_refs: sorted_refs(manifest.evidence_refs.clone()),
@@ -39,7 +39,7 @@ pub fn manifest_descriptor(manifest: &crate::blocks::ChunkManifest) -> ContentMa
             .enumerate()
             .map(|(position, chunk)| ContentChunkDescriptor {
                 chunk_ref: chunk.chunk_ref.clone(),
-                length_bytes: chunk.length,
+                length_bytes: chunk.length_bytes,
                 position,
                 transform: chunk.transforms.ordering.clone(),
             })
@@ -125,10 +125,10 @@ pub fn execute_stream_get(
     let mut verified_chunks = Vec::with_capacity(source_manifest.chunks.len().saturating_sub(resume_position));
     let mut events = Vec::with_capacity(verified_chunks.capacity());
     for (position, chunk) in source_manifest.chunks.iter().enumerate().skip(resume_position) {
-        let manifest_chunk_size = usize::try_from(source_manifest.chunk_size)
+        let manifest_chunk_size_bytes = usize::try_from(source_manifest.chunk_size_bytes)
             .map_err(|_| crate::failures::Failure::invalid_harness("content manifest chunk size does not fit usize"))?;
-        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size)?;
-        let observed_content_ref = crate::blocks::hash_chunk(&bytes, manifest_chunk_size);
+        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size_bytes)?;
+        let observed_content_ref = crate::blocks::hash_chunk(&bytes, manifest_chunk_size_bytes);
         let sequence = state
             .last_sequence
             .map_or(Some(0), |value| value.checked_add(1))
@@ -236,11 +236,11 @@ fn verify_source_bytes(manifest: &ContentManifestDescriptor, bytes: &[u8]) -> cr
     if u64::try_from(bytes.len()).ok() != Some(manifest.total_length_bytes) {
         return Err(crate::failures::Failure::invalid_harness("put source length does not match expected manifest"));
     }
-    let chunk_size = usize::try_from(manifest.chunk_size_bytes)
+    let chunk_size_bytes = usize::try_from(manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("put chunk size does not fit usize"))?;
-    for (descriptor, chunk_bytes) in manifest.chunks.iter().zip(bytes.chunks(chunk_size)) {
+    for (descriptor, chunk_bytes) in manifest.chunks.iter().zip(bytes.chunks(chunk_size_bytes)) {
         if u64::try_from(chunk_bytes.len()).ok() != Some(descriptor.length_bytes)
-            || crate::blocks::hash_chunk(chunk_bytes, chunk_size) != descriptor.chunk_ref
+            || crate::blocks::hash_chunk(chunk_bytes, chunk_size_bytes) != descriptor.chunk_ref
         {
             return Err(crate::failures::Failure::invalid_harness("put source chunk does not match expected manifest"));
         }

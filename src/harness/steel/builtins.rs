@@ -223,12 +223,12 @@ pub(super) fn finish_value(input: FinishInput<'_>) -> Result<PreservesValue> {
         output_ref: &output_ref,
         hostcalls: &hostcalls,
         resource_limits: ResourceReceipt {
-            fuel_limit: STEEL_FUEL_LIMIT,
+            fuel_budget: STEEL_FUEL_LIMIT,
             fuel_remaining: input.execution.fuel_remaining,
             source_bytes: input.source_bytes,
             input_bytes: input.input_text.len() as u64,
             output_bytes: input.execution.output_text.len() as u64,
-            hostcall_limit: STEEL_MAX_HOSTCALLS,
+            hostcall_budget: STEEL_MAX_HOSTCALLS,
             hostcall_count: input.execution.hostcall_count,
         },
     }))

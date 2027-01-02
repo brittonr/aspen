@@ -1,47 +1,48 @@
-impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super::Host<A, R> {
-    pub fn status(&mut self, logical_tick: u64) -> crate::failures::Result<preserves::IOValue> {
-        let input_ref = self.state_ref()?;
-        self.admit("status", "node-service-host", &input_ref, logical_tick)?;
-        let members = self
-            .state
-            .members
-            .values()
-            .map(|member| self.member_status(member))
-            .collect::<crate::failures::Result<Vec<_>>>()?;
-        let work = self.state.work.values().map(work_status).collect();
-        let groups = self.state.groups.values().map(group_status).collect();
-        Ok(crate::codec::record("node-service-host-status-v1", vec![
-            crate::codec::string(&self.state_ref()?),
-            crate::codec::sequence(groups),
-            crate::codec::sequence(members),
-            crate::codec::sequence(work),
-        ]))
-    }
+pub(super) fn status<A: super::super::AuthorityPort, R: super::super::RuntimePort>(
+    host: &mut super::super::Host<A, R>,
+    logical_tick: u64,
+) -> crate::failures::Result<preserves::IOValue> {
+    let input_ref = host.state_ref()?;
+    host.admit("status", "node-service-host", &input_ref, logical_tick)?;
+    let members = host
+        .state
+        .members
+        .values()
+        .map(|member| member_status(host, member))
+        .collect::<crate::failures::Result<Vec<_>>>()?;
+    let work = host.state.work.values().map(work_status).collect();
+    let groups = host.state.groups.values().map(group_status).collect();
+    Ok(crate::codec::record("node-service-host-status-v1", vec![
+        crate::codec::string(&host.state_ref()?),
+        crate::codec::sequence(groups),
+        crate::codec::sequence(members),
+        crate::codec::sequence(work),
+    ]))
+}
 
-    fn member_status(
-        &self,
-        persisted: &crate::system_extension::GuestInstanceRecord,
-    ) -> crate::failures::Result<preserves::IOValue> {
-        let observed = self.runtime.instance(&persisted.service_id)?;
-        let group_id = self.member_group(&persisted.service_id)?;
-        let group = self.state.groups.get(&group_id).ok_or_else(|| super::super::invalid("unknown status group"))?;
-        let is_accepting = persisted.is_accepting_ingress
-            && observed.is_accepting_ingress
-            && !group.is_terminal
-            && group.pending.is_empty();
-        Ok(crate::codec::record("host-member-status-v1", vec![
-            crate::codec::string(&observed.service_id),
-            crate::codec::u64_value(observed.lifecycle.generation.get()),
-            crate::codec::u64_value(observed.lifecycle.incarnation.get()),
-            crate::codec::string(observed.lifecycle.phase.as_str()),
-            crate::codec::bool_value(crate::codec::BooleanAtom::from(is_accepting)),
-            super::super::codec::optional(observed.state_ref.as_deref()),
-            super::super::codec::optional(observed.checkpoint_ref.as_deref()),
-            crate::codec::u64_value(observed.callback_sequence),
-            crate::codec::string(&observed.manifest_ref),
-            native_inventory(&observed),
-        ]))
-    }
+fn member_status<A: super::super::AuthorityPort, R: super::super::RuntimePort>(
+    host: &super::super::Host<A, R>,
+    persisted: &crate::system_extension::GuestInstanceRecord,
+) -> crate::failures::Result<preserves::IOValue> {
+    let observed = host.runtime.instance(&persisted.service_id)?;
+    let group_id = host.member_group(&persisted.service_id)?;
+    let group = host.state.groups.get(&group_id).ok_or_else(|| super::super::invalid("unknown status group"))?;
+    let is_accepting = persisted.is_accepting_ingress
+        && observed.is_accepting_ingress
+        && !group.is_terminal
+        && group.pending.is_empty();
+    Ok(crate::codec::record("host-member-status-v1", vec![
+        crate::codec::string(&observed.service_id),
+        crate::codec::u64_value(observed.lifecycle.generation.get()),
+        crate::codec::u64_value(observed.lifecycle.incarnation.get()),
+        crate::codec::string(observed.lifecycle.phase.as_str()),
+        crate::codec::bool_value(crate::codec::BooleanAtom::from(is_accepting)),
+        super::super::codec::optional(observed.state_ref.as_deref()),
+        super::super::codec::optional(observed.checkpoint_ref.as_deref()),
+        crate::codec::u64_value(observed.callback_sequence),
+        crate::codec::string(&observed.manifest_ref),
+        native_inventory(&observed),
+    ]))
 }
 
 fn work_status(work: &super::super::Work) -> preserves::IOValue {

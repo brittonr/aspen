@@ -43,20 +43,28 @@ mod service;
 mod supervision;
 mod telemetry;
 
-pub use activation::*;
-pub use base::*;
-pub use framing::codec::MAX_FAST_PATH_VIEW_OPERATIONS;
-pub use framing::codec::record_bytes;
-pub use framing::codec::record_of;
-pub use framing::codec::request_ref;
-pub use framing::wire::*;
-pub use node::*;
-pub use ports::*;
-pub use reporting::evidence::*;
-pub use reporting::status::*;
-pub use reporting::verify::*;
-pub use service::*;
-pub use supervision::policy::*;
-pub use supervision::supervisor::*;
-pub use telemetry::clock::*;
-pub use telemetry::*;
+mod runtime_facade {
+    pub use super::activation::*;
+    pub use super::base::*;
+    pub use super::framing::codec::MAX_FAST_PATH_VIEW_OPERATIONS;
+    pub use super::framing::codec::record_bytes;
+    pub use super::framing::codec::record_of;
+    pub use super::framing::codec::request_ref;
+    pub use super::framing::wire::*;
+    pub use super::node::*;
+    pub use super::ports::*;
+}
+
+mod control_facade {
+    pub use super::reporting::evidence::*;
+    pub use super::reporting::status::*;
+    pub use super::reporting::verify::*;
+    pub use super::service::*;
+    pub use super::supervision::policy::*;
+    pub use super::supervision::supervisor::*;
+    pub use super::telemetry::clock::*;
+    pub use super::telemetry::*;
+}
+
+pub use self::control_facade::*;
+pub use self::runtime_facade::*;

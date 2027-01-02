@@ -1,12 +1,16 @@
 //! Retained run artifact schemas for `live-raft-dynamic-v1` dynamic evidence bundles.
 
-pub const SUMMARY_FILE: &str = "summary.json";
-pub const SELECTION_FILE: &str = "selection.json";
-pub const PLACEMENT_FILE: &str = "placement-readback.json";
-pub const DISK_LOSS_FILE: &str = "disk-loss-rebuild.json";
-pub const RECONFIG_FILE: &str = "reconfiguration-3-4-3.json";
-pub const CONTROLLER_ACTION_FILE: &str = "controller-action.json";
-pub const BOUNDED_LIVE_VALID: &str = "bounded-live-valid";
+mod files {
+    pub const SUMMARY_FILE: &str = "summary.json";
+    pub const SELECTION_FILE: &str = "selection.json";
+    pub const PLACEMENT_FILE: &str = "placement-readback.json";
+    pub const DISK_LOSS_FILE: &str = "disk-loss-rebuild.json";
+    pub const RECONFIG_FILE: &str = "reconfiguration-3-4-3.json";
+    pub const CONTROLLER_ACTION_FILE: &str = "controller-action.json";
+    pub const BOUNDED_LIVE_VALID: &str = "bounded-live-valid";
+}
+
+pub use self::files::*;
 
 const fn absent_u64() -> Option<u64> {
     None

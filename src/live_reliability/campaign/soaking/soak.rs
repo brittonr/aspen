@@ -69,7 +69,8 @@ pub struct HostReport {
     pub max_redb_bytes: u64,
     pub memory_max: u64,
     pub tasks_max: u64,
-    pub limit_nofile: u64,
+    #[serde(rename = "limit_nofile")]
+    pub nofile_cap: u64,
 }
 
 /// Declares `Issue` and its stable kebab-case `as_str` names from one list.
@@ -294,6 +295,6 @@ fn summarize(series: &[&Sample], limits: &Limits) -> HostReport {
         max_redb_bytes: max(|sample| sample.redb_bytes),
         memory_max: limits.memory,
         tasks_max: limits.tasks,
-        limit_nofile: limits.nofile,
+        nofile_cap: limits.nofile,
     }
 }

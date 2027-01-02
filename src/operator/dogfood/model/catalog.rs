@@ -1,38 +1,43 @@
 use super::super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleaseExportVerifyReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub manifest_ref: String,
-    pub promotion_summary_ref: String,
-    pub diagnostics: Vec<String>,
-    pub checks: Vec<(String, String)>,
-    pub value: IoValue,
-}
+mod records {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalNodeDogfoodInput<'a> {
-    pub state_root: &'a Path,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReleaseExportVerifyReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub manifest_ref: String,
+        pub promotion_summary_ref: String,
+        pub diagnostics: Vec<String>,
+        pub checks: Vec<(String, String)>,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalNodeDogfoodRun {
-    pub decision: String,
-    pub workflow_ref: String,
-    pub workflow_value: IoValue,
-    pub step_values: Vec<IoValue>,
-    pub checkpoint_values: Vec<IoValue>,
-    pub report_ref: String,
-    pub report_value: IoValue,
-    pub release_gate_ref: Option<String>,
-    pub release_gate_value: Option<IoValue>,
-    pub replay_verify_ref: Option<String>,
-    pub replay_verify_value: Option<IoValue>,
-    pub replay_index_ref: Option<String>,
-    pub replay_index_value: Option<IoValue>,
-    pub ledger_import_receipt_refs: Vec<String>,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalNodeDogfoodInput<'a> {
+        pub state_root: &'a Path,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct LocalNodeDogfoodRun {
+        pub decision: String,
+        pub workflow_ref: String,
+        pub workflow_value: IoValue,
+        pub step_values: Vec<IoValue>,
+        pub checkpoint_values: Vec<IoValue>,
+        pub report_ref: String,
+        pub report_value: IoValue,
+        pub release_gate_ref: Option<String>,
+        pub release_gate_value: Option<IoValue>,
+        pub replay_verify_ref: Option<String>,
+        pub replay_verify_value: Option<IoValue>,
+        pub replay_index_ref: Option<String>,
+        pub replay_index_value: Option<IoValue>,
+        pub ledger_import_receipt_refs: Vec<String>,
+    }
 }
+pub use self::records::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OperatorStep {

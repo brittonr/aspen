@@ -23,7 +23,7 @@ struct Output {
     cv: [u32; 8],
     block: [u32; 16],
     counter: u64,
-    length: u32,
+    length_bytes: u32,
     flags: u32,
 }
 
@@ -34,7 +34,7 @@ impl Output {
         let counter = self.counter.to_le_bytes();
         let mut s12 = u32::from_le_bytes([counter[0], counter[1], counter[2], counter[3]]);
         let mut s13 = u32::from_le_bytes([counter[4], counter[5], counter[6], counter[7]]);
-        let mut s14 = self.length;
+        let mut s14 = self.length_bytes;
         let mut s15 = self.flags | if root { 8 } else { 0 };
         let m = &self.block;
         macro_rules! round {
@@ -105,22 +105,22 @@ fn chunk(bytes: &[u8], counter: u64) -> Output {
     let blocks = bytes.len().max(1).div_ceil(64);
     let last = blocks.saturating_sub(1);
     for index in 0..last {
-        let (block, length) = chunk_block(bytes, index * 64);
+        let (block, length_bytes) = chunk_block(bytes, index * 64);
         let output = Output {
             cv,
             block,
             counter,
-            length,
+            length_bytes,
             flags: if index == 0 { 1 } else { 0 },
         };
         cv = output.chaining();
     }
-    let (block, length) = chunk_block(bytes, last * 64);
+    let (block, length_bytes) = chunk_block(bytes, last * 64);
     Output {
         cv,
         block,
         counter,
-        length,
+        length_bytes,
         flags: (if last == 0 { 1 } else { 0 }) | 2,
     }
 }
@@ -132,7 +132,7 @@ fn parent(left: [u32; 8], right: [u32; 8]) -> Output {
         cv: IV,
         block,
         counter: 0,
-        length: 64,
+        length_bytes: 64,
         flags: 4,
     }
 }
@@ -140,23 +140,23 @@ fn parent(left: [u32; 8], right: [u32; 8]) -> Output {
 pub fn reference(bytes: &[u8]) -> [u8; 71] {
     let count = bytes.len().max(1).div_ceil(1024);
     let mut stack = [[0u32; 8]; core::mem::size_of::<usize>() * 8];
-    let mut stack_length = 0;
+    let mut stack_depth = 0;
     for index in 0..count - 1 {
         let mut cv = chunk(&bytes[index * 1024..index * 1024 + 1024], index as u64).chaining();
         let mut total = index + 1;
         while total & 1 == 0 {
-            stack_length -= 1;
-            cv = parent(stack[stack_length], cv).chaining();
+            stack_depth -= 1;
+            cv = parent(stack[stack_depth], cv).chaining();
             total >>= 1;
         }
-        stack[stack_length] = cv;
-        stack_length += 1;
+        stack[stack_depth] = cv;
+        stack_depth += 1;
     }
     let index = count - 1;
     let mut output = chunk(&bytes[index * 1024..], index as u64);
-    while stack_length != 0 {
-        stack_length -= 1;
-        output = parent(stack[stack_length], output.chaining());
+    while stack_depth != 0 {
+        stack_depth -= 1;
+        output = parent(stack[stack_depth], output.chaining());
     }
     let words = output.compress(true);
     let mut text = [0; 71];

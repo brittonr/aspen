@@ -20,7 +20,7 @@ impl super::Host {
         let listener = tokio::net::TcpListener::bind(self.admission.endpoint).await.map_err(super::io_error)?;
         super::super::super::operator::control::started(&self.context, &self.admission)?;
         let result = self.serve_bound(&listener).await;
-        let stop_result = self.apply(crate::fabric_consistency::raft::ReplicaEvent::Stop).await;
+        let stop_result = super::dispatch::apply(&mut self, crate::fabric_consistency::raft::ReplicaEvent::Stop).await;
         self.replica.ports_mut().time.cancel_all();
         let ingress_result = self.ingress.shutdown().await;
         super::super::super::operator::control::publish(
@@ -66,7 +66,7 @@ impl super::Host {
                 Incoming::Timer(event)
                     if crate::fabric_consistency::raft::stale_timer_event(self.replica.state(), &event).is_some() => {}
                 Incoming::Timer(event) | Incoming::Peer(event) => {
-                    self.apply(event).await?;
+                    super::dispatch::apply(self, event).await?;
                 }
                 Incoming::Client(admitted) => {
                     if self.connection(admitted).await? {
@@ -85,9 +85,9 @@ impl super::Host {
         let Ok(request) = super::parse_request(&frame) else {
             return Ok(false);
         };
-        let response = match self.admit(&request) {
+        let response = match super::dispatch::admit(self, &request) {
             Err(diagnostic) => super::denied(&request, diagnostic),
-            Ok(()) => self.execute(&request).await,
+            Ok(()) => super::dispatch::execute(self, &request).await,
         };
         let should_stop = request.phase == super::super::super::super::protocol::Phase::Teardown
             && response.outcome == super::super::super::super::protocol::Outcome::Ok;

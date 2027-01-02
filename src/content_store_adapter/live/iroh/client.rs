@@ -157,11 +157,11 @@ fn append_verified_leaf(
     maximum: usize,
     maximum_bytes: u64,
 ) -> std::result::Result<(), BlobTransferError> {
-    let next_length = bytes.len().checked_add(data.len()).ok_or_else(|| {
+    let next_length_bytes = bytes.len().checked_add(data.len()).ok_or_else(|| {
         BlobTransferError::InvalidRequest("iroh-blobs received payload length overflowed usize".to_owned())
     })?;
-    if next_length > maximum {
-        let actual = u64::try_from(next_length).map_err(|_| {
+    if next_length_bytes > maximum {
+        let actual = u64::try_from(next_length_bytes).map_err(|_| {
             BlobTransferError::InvalidRequest("iroh-blobs received payload length does not fit u64".to_owned())
         })?;
         return Err(BlobTransferError::BoundExceeded {

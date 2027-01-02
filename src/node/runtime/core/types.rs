@@ -30,109 +30,113 @@ pub(in super::super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }
 
-pub use molten_service_fsm_core::bindings::ConfigValueInput;
-pub use molten_service_fsm_core::bindings::NodeAdapterBinding;
-pub use molten_service_fsm_core::bindings::REQUIRED_RUNTIME_ADAPTERS;
+mod inputs {
+    pub use molten_service_fsm_core::bindings::ConfigValueInput;
+    pub use molten_service_fsm_core::bindings::NodeAdapterBinding;
+    pub use molten_service_fsm_core::bindings::REQUIRED_RUNTIME_ADAPTERS;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct NodeRuntimeStartInput {
+        pub config_value: super::IoValue,
+        pub identity_receipt_ref: String,
+        pub index_receipt_refs: Vec<String>,
+        pub source_gate_receipt_refs: Vec<String>,
+        pub source_gate_receipt_values: Vec<super::IoValue>,
+        pub profile_metadata_refs: Vec<String>,
+        pub capability_receipt_refs: Vec<String>,
+        pub resource_receipt_refs: Vec<String>,
+        pub version_refs: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct AdapterLifecycleReceiptInput<'a> {
+        pub operation: &'a str,
+        pub decision: &'a str,
+        pub adapter: &'a NodeAdapterBinding,
+        pub index_receipt_refs: &'a [String],
+        pub resource_receipt_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct StartupReceiptValueInput<'a> {
+        pub decision: &'a str,
+        pub config: &'a super::NodeConfig,
+        pub identity_receipt_ref: &'a str,
+        pub adapter_receipts: &'a [super::NodeAdapterReceiptRef],
+        pub source_gate_receipt_refs: &'a [String],
+        pub source_gate_validation_refs: &'a [String],
+        pub profile_metadata_refs: &'a [String],
+        pub capability_receipt_refs: &'a [String],
+        pub resource_receipt_refs: &'a [String],
+        pub version_refs: &'a [String],
+        pub diagnostics: &'a [String],
+        /// The source gate is an unqualified fixture, not authenticated Octet evidence.
+        pub is_unqualified_fixture_gate: bool,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlRequestValueInput<'a> {
+        pub operation: &'a str,
+        pub target_ref: Option<&'a str>,
+        pub payload_ref: Option<&'a str>,
+        pub authority_refs: &'a [String],
+        pub policy_refs: &'a [String],
+        pub resource_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlReceiptValueInput<'a> {
+        pub decision: &'a str,
+        pub request: &'a super::ControlRequest,
+        pub startup_receipt_ref: &'a str,
+        pub authority_receipt_refs: &'a [String],
+        pub resource_receipt_refs: &'a [String],
+        pub subreceipt_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ShutdownReceiptValueInput<'a> {
+        pub decision: &'a str,
+        pub startup_receipt_ref: &'a str,
+        pub adapter_receipts: &'a [super::NodeAdapterReceiptRef],
+        pub drained_job_refs: &'a [String],
+        pub index_receipt_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct HealthReceiptValueInput<'a> {
+        pub decision: &'a str,
+        pub startup_receipt_ref: &'a str,
+        pub shutdown_receipt_ref: Option<&'a str>,
+        pub adapter_receipts: &'a [super::NodeAdapterReceiptRef],
+        pub index_receipt_refs: &'a [String],
+        pub head_refs: &'a [String],
+        pub open_job_refs: &'a [String],
+        pub replay_is_eligible: bool,
+        pub diagnostics: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct RestartHealthReceiptValueInput<'a> {
+        pub startup_receipt: &'a super::NodeStartupReceipt,
+        pub shutdown_receipt_ref: Option<&'a str>,
+        pub index_receipt_refs: &'a [String],
+        pub head_refs: &'a [String],
+        pub open_job_refs: &'a [String],
+        pub diagnostics: &'a [String],
+    }
+}
+
+pub use self::inputs::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeAdapterReceiptRef {
     pub name: String,
     pub receipt_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NodeRuntimeStartInput {
-    pub config_value: IoValue,
-    pub identity_receipt_ref: String,
-    pub index_receipt_refs: Vec<String>,
-    pub source_gate_receipt_refs: Vec<String>,
-    pub source_gate_receipt_values: Vec<IoValue>,
-    pub profile_metadata_refs: Vec<String>,
-    pub capability_receipt_refs: Vec<String>,
-    pub resource_receipt_refs: Vec<String>,
-    pub version_refs: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct AdapterLifecycleReceiptInput<'a> {
-    pub operation: &'a str,
-    pub decision: &'a str,
-    pub adapter: &'a NodeAdapterBinding,
-    pub index_receipt_refs: &'a [String],
-    pub resource_receipt_refs: &'a [String],
-    pub diagnostics: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct StartupReceiptValueInput<'a> {
-    pub decision: &'a str,
-    pub config: &'a NodeConfig,
-    pub identity_receipt_ref: &'a str,
-    pub adapter_receipts: &'a [NodeAdapterReceiptRef],
-    pub source_gate_receipt_refs: &'a [String],
-    pub source_gate_validation_refs: &'a [String],
-    pub profile_metadata_refs: &'a [String],
-    pub capability_receipt_refs: &'a [String],
-    pub resource_receipt_refs: &'a [String],
-    pub version_refs: &'a [String],
-    pub diagnostics: &'a [String],
-    /// The source gate is an unqualified fixture, not authenticated Octet evidence.
-    pub is_unqualified_fixture_gate: bool,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlRequestValueInput<'a> {
-    pub operation: &'a str,
-    pub target_ref: Option<&'a str>,
-    pub payload_ref: Option<&'a str>,
-    pub authority_refs: &'a [String],
-    pub policy_refs: &'a [String],
-    pub resource_refs: &'a [String],
-    pub evidence_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlReceiptValueInput<'a> {
-    pub decision: &'a str,
-    pub request: &'a ControlRequest,
-    pub startup_receipt_ref: &'a str,
-    pub authority_receipt_refs: &'a [String],
-    pub resource_receipt_refs: &'a [String],
-    pub subreceipt_refs: &'a [String],
-    pub diagnostics: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ShutdownReceiptValueInput<'a> {
-    pub decision: &'a str,
-    pub startup_receipt_ref: &'a str,
-    pub adapter_receipts: &'a [NodeAdapterReceiptRef],
-    pub drained_job_refs: &'a [String],
-    pub index_receipt_refs: &'a [String],
-    pub diagnostics: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct HealthReceiptValueInput<'a> {
-    pub decision: &'a str,
-    pub startup_receipt_ref: &'a str,
-    pub shutdown_receipt_ref: Option<&'a str>,
-    pub adapter_receipts: &'a [NodeAdapterReceiptRef],
-    pub index_receipt_refs: &'a [String],
-    pub head_refs: &'a [String],
-    pub open_job_refs: &'a [String],
-    pub replay_is_eligible: bool,
-    pub diagnostics: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct RestartHealthReceiptValueInput<'a> {
-    pub startup_receipt: &'a NodeStartupReceipt,
-    pub shutdown_receipt_ref: Option<&'a str>,
-    pub index_receipt_refs: &'a [String],
-    pub head_refs: &'a [String],
-    pub open_job_refs: &'a [String],
-    pub diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

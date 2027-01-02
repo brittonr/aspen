@@ -19,7 +19,7 @@ pub struct FaultBudget {
     pub duplicates: u32,
     pub crashes: u32,
     pub partitions: u32,
-    pub election_timeouts: u32,
+    pub election_fires: u32,
     pub heartbeats: u32,
     pub storage_exhaustions: u32,
     pub cancellations: u32,
@@ -30,16 +30,20 @@ impl FaultBudget {
     /// Every class at its maximum: a script names each fault it activates, and settling never
     /// activates one.
     pub const fn scripted() -> Self {
+        Self::uniform(MAX_FAULT_ACTIVATIONS)
+    }
+
+    const fn uniform(cap: u32) -> Self {
         Self {
-            drops: MAX_FAULT_ACTIVATIONS,
-            duplicates: MAX_FAULT_ACTIVATIONS,
-            crashes: MAX_FAULT_ACTIVATIONS,
-            partitions: MAX_FAULT_ACTIVATIONS,
-            election_timeouts: MAX_FAULT_ACTIVATIONS,
-            heartbeats: MAX_FAULT_ACTIVATIONS,
-            storage_exhaustions: MAX_FAULT_ACTIVATIONS,
-            cancellations: MAX_FAULT_ACTIVATIONS,
-            drains: MAX_FAULT_ACTIVATIONS,
+            drops: cap,
+            duplicates: cap,
+            crashes: cap,
+            partitions: cap,
+            election_fires: cap,
+            heartbeats: cap,
+            storage_exhaustions: cap,
+            cancellations: cap,
+            drains: cap,
         }
     }
 
@@ -50,7 +54,7 @@ impl FaultBudget {
             duplicates: 3,
             crashes: 2,
             partitions: 1,
-            election_timeouts: 4,
+            election_fires: 4,
             heartbeats: 32,
             storage_exhaustions: 2,
             cancellations: 1,
@@ -64,7 +68,7 @@ impl FaultBudget {
             ("duplicates", self.duplicates),
             ("crashes", self.crashes),
             ("partitions", self.partitions),
-            ("election-timeouts", self.election_timeouts),
+            ("election-timeouts", self.election_fires),
             ("heartbeats", self.heartbeats),
             ("storage-exhaustions", self.storage_exhaustions),
             ("cancellations", self.cancellations),

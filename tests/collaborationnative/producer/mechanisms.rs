@@ -154,7 +154,7 @@ pub(super) fn experimental(
             registration_authority_ref: super::reference("collaboration-protocol-registration-request"),
             value_schema_ref: super::reference(molten::collaboration_scope::SCHEMA),
             operation_deadline_ticks: 100,
-            max_duration_ticks: 100_000,
+            max_span_ticks: 100_000,
         },
     )?)
 }

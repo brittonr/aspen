@@ -158,12 +158,15 @@ pub(in super::super) fn validate_status(status: &str) -> Result<()> {
 pub(in super::super) fn output_ref_value(output: &OutputRef) -> IoValue {
     record("output", vec![match output {
         OutputRef::None => record("none", Vec::new()),
-        OutputRef::Inline { output_ref, length } => record("inline", vec![string(output_ref), u64_value(*length)]),
+        OutputRef::Inline {
+            output_ref,
+            length_bytes,
+        } => record("inline", vec![string(output_ref), u64_value(*length_bytes)]),
         OutputRef::ContentRef {
             manifest_ref,
             output_ref,
-            length,
-        } => record("content-ref", vec![string(manifest_ref), string(output_ref), u64_value(*length)]),
+            length_bytes,
+        } => record("content-ref", vec![string(manifest_ref), string(output_ref), u64_value(*length_bytes)]),
     }])
 }
 
@@ -177,14 +180,14 @@ pub(in super::super) fn parse_output_ref(value: &PreservesValue<IoValue>) -> Res
     if let Some(inline) = payload.collect_simple_record("inline", Some(2)) {
         return Ok(OutputRef::Inline {
             output_ref: required_ref(&inline[0], "inline output ref")?,
-            length: required_u64(&inline[1], "inline output length")?,
+            length_bytes: required_u64(&inline[1], "inline output length")?,
         });
     }
     if let Some(content) = payload.collect_simple_record("content-ref", Some(3)) {
         return Ok(OutputRef::ContentRef {
             manifest_ref: required_ref(&content[0], "content output manifest ref")?,
             output_ref: required_ref(&content[1], "content output ref")?,
-            length: required_u64(&content[2], "content output length")?,
+            length_bytes: required_u64(&content[2], "content output length")?,
         });
     }
     Err(Failure::invalid_harness("eval cache output must be none, inline, or content-ref"))

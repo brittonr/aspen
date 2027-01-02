@@ -30,7 +30,7 @@ fn required(bundle: &mantle_wasm_consumer_verifier::MaterializationBundle) -> Ve
             role,
             logical_path: object.logical_path.clone(),
             digest: object.digest_blake3.to_string(),
-            size: object.size_bytes,
+            size_bytes: object.size_bytes,
         })
         .collect()
 }
@@ -213,7 +213,7 @@ fn directory_source_does_not_grant_directory_acceptance_to_another_role() {
         role: "stage-artifact",
         logical_path: bundle.source_closure.logical_path.clone(),
         digest: bundle.source_closure.digest_blake3.to_string(),
-        size: bundle.source_closure.size_bytes,
+        size_bytes: bundle.source_closure.size_bytes,
     });
     assert!(
         staging::with_private_stage(output.dir(), "tree-stage", |stage| {

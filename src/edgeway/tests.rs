@@ -52,14 +52,14 @@ fn manifest_fixture() -> (PathBuf, ChunkManifest, Map<String, Vec<u8>>) {
     let body = b"abcdefghi";
     let put = crate::blocks::put_bytes(&root, "artifact", body, CHUNK_SIZE).expect("put");
     let manifest = crate::blocks::parse_manifest_value(&put.manifest_value, Some(&put.manifest_ref)).expect("manifest");
-    let chunk_size = usize::try_from(CHUNK_SIZE).expect("fixture chunk size fits usize");
+    let chunk_size_bytes = usize::try_from(CHUNK_SIZE).expect("fixture chunk size fits usize");
     let chunks = manifest
         .chunks
         .iter()
         .enumerate()
         .map(|(index, chunk)| {
-            let start = index * chunk_size;
-            let end = (start + chunk_size).min(body.len());
+            let start = index * chunk_size_bytes;
+            let end = (start + chunk_size_bytes).min(body.len());
             (chunk.chunk_ref.clone(), body[start..end].to_vec())
         })
         .collect::<Map<_, _>>();
@@ -73,8 +73,8 @@ fn readback_decision_normalizes_range_and_requires_chunks_before_io() {
         object_ref: manifest.manifest_ref.clone(),
         member: None,
         requested_range: Some(Range {
-            offset: RANGE_OFFSET,
-            length: RANGE_LENGTH,
+            offset_bytes: RANGE_OFFSET,
+            length_bytes: RANGE_LENGTH,
         }),
         requester_ref: fixture_ref("operator"),
         manifest: Some(&manifest),
@@ -82,7 +82,7 @@ fn readback_decision_normalizes_range_and_requires_chunks_before_io() {
     })
     .expect("read decision");
     assert_eq!(read.decision, "pass");
-    assert_eq!(read.normalized_range.expect("range").length, RANGE_LENGTH);
+    assert_eq!(read.normalized_range.expect("range").length_bytes, RANGE_LENGTH);
     assert!(!read.required_chunk_refs.is_empty());
 }
 
@@ -109,8 +109,8 @@ fn verified_range_returns_bytes_and_denies_corrupt_chunks() {
             object_ref: manifest.manifest_ref.clone(),
             member: None,
             requested_range: Some(Range {
-                offset: RANGE_OFFSET,
-                length: RANGE_LENGTH,
+                offset_bytes: RANGE_OFFSET,
+                length_bytes: RANGE_LENGTH,
             }),
             requester_ref: fixture_ref("operator"),
             manifest: Some(&manifest),
@@ -170,7 +170,7 @@ fn index_omits_hidden_and_redacts_sensitive_members() {
             Member {
                 name: "secret-name".to_string(),
                 object_ref: visible_ref,
-                size: MEMBER_SIZE,
+                size_bytes: MEMBER_SIZE,
                 mime_hint: Some("application/preserves".to_string()),
                 sensitive: true,
                 visible: true,
@@ -178,7 +178,7 @@ fn index_omits_hidden_and_redacts_sensitive_members() {
             Member {
                 name: "hidden".to_string(),
                 object_ref: hidden_ref,
-                size: MEMBER_SIZE,
+                size_bytes: MEMBER_SIZE,
                 mime_hint: None,
                 sensitive: false,
                 visible: true,
@@ -215,8 +215,8 @@ fn http3_iroh_adapter_delegates_to_canonical_gateway_receipt() {
         requester_ref: &fixture_ref("operator"),
         object_ref: &manifest.manifest_ref,
         requested_range: Some(Range {
-            offset: RANGE_OFFSET,
-            length: RANGE_LENGTH,
+            offset_bytes: RANGE_OFFSET,
+            length_bytes: RANGE_LENGTH,
         }),
         manifest: Some(&manifest),
         chunk_bytes: chunks,
@@ -256,8 +256,8 @@ fn http3_iroh_adapter_rejects_mutating_methods_and_hidden_refs() {
         requester_ref: &fixture_ref("operator"),
         object_ref: &manifest.manifest_ref,
         requested_range: Some(Range {
-            offset: RANGE_OFFSET,
-            length: RANGE_LENGTH,
+            offset_bytes: RANGE_OFFSET,
+            length_bytes: RANGE_LENGTH,
         }),
         manifest: Some(&manifest),
         chunk_bytes: chunks,

@@ -46,7 +46,7 @@ fn assert_renamed_mantle_trust_fails_closed(
         ed25519_public_key: &'a str,
         signature_hex_v2: &'a str,
     }
-    let mutated_keys = molten_cli::derive_serialized_object_keys(&MutatedPayload {
+    let mutated_keys = molten_cli::manifest::derive_serialized_object_keys(&MutatedPayload {
         schema: molten::daemon_core::MANTLE_TRUST_SCHEMA,
         host: "test",
         molten_bin_path: "/run/current-system/sw/bin/molten",
@@ -66,7 +66,7 @@ fn assert_renamed_mantle_trust_fails_closed(
     checked_in["payload"]["surfaces"]["source-gate-trust"]["envelope_schemas"]["mantle_trust"]["required_fields"] =
         serde_json::json!(mutated_keys);
     let encoded = serde_json::to_vec_pretty(&checked_in).map_err(|err| format!("encode json: {err}"))?;
-    let Err(err) = molten_cli::check_contract_bytes(&encoded) else {
+    let Err(err) = molten_cli::manifest::check_contract_bytes(&encoded) else {
         return Err(String::from("renamed envelope struct field must fail contract check closed"));
     };
     assert!(
@@ -86,8 +86,8 @@ fn envelope_required_fields_track_live_serialized_structs_and_catch_field_rename
     .expect("parse checked-in contract");
 
     let hex = "0000000000000000000000000000000000000000000000000000000000000000";
-    let live_receipt_keys =
-        molten_cli::derive_serialized_object_keys(&sample_rising_tide_receipt(hex)).expect("derive live keys");
+    let live_receipt_keys = molten_cli::manifest::derive_serialized_object_keys(&sample_rising_tide_receipt(hex))
+        .expect("derive live keys");
     let contract_receipt_keys = contract_required_fields(&checked_in, "rising-tide", "receipt").expect("receipt keys");
     assert_eq!(contract_receipt_keys, live_receipt_keys);
 
@@ -101,7 +101,7 @@ fn envelope_required_fields_track_live_serialized_structs_and_catch_field_rename
         ed25519_public_key: String::from(hex),
         signature_hex: String::from(hex),
     };
-    let live_trust_keys = molten_cli::derive_serialized_object_keys(&real_trust).expect("derive trust keys");
+    let live_trust_keys = molten_cli::manifest::derive_serialized_object_keys(&real_trust).expect("derive trust keys");
     let contract_trust_keys =
         contract_required_fields(&checked_in, "source-gate-trust", "mantle_trust").expect("trust keys");
     assert_eq!(contract_trust_keys, live_trust_keys);

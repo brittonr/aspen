@@ -51,6 +51,6 @@ fn artifact(
     Ok(super::Artifact {
         role: item.role.clone(),
         path: item.path.clone(),
-        blake3: super::super::super::digest(&bytes),
+        digest_ref: super::super::super::digest(&bytes),
     })
 }

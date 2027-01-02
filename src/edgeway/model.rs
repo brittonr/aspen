@@ -32,9 +32,30 @@ pub(super) fn validate_content_ref(value: &str) -> Result<()> {
     crate::codec::validate_content_ref(value)
 }
 
-pub const READ_SCHEMA: &str = "molten.operator.gateway-read-receipt.v1";
-pub const RANGE_SCHEMA: &str = "molten.operator.gateway-range-receipt.v1";
-pub const INDEX_SCHEMA: &str = "molten.operator.gateway-index-receipt.v1";
+mod schema_types {
+    pub const READ_SCHEMA: &str = "molten.operator.gateway-read-receipt.v1";
+    pub const RANGE_SCHEMA: &str = "molten.operator.gateway-range-receipt.v1";
+    pub const INDEX_SCHEMA: &str = "molten.operator.gateway-index-receipt.v1";
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct Range {
+        pub offset_bytes: u64,
+        pub length_bytes: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Visibility {
+        pub profile: String,
+        pub visibility_policy_refs: Vec<String>,
+        pub retention_refs: Vec<String>,
+        pub reveal_refs: Vec<String>,
+        pub redaction_refs: Vec<String>,
+        pub hidden_refs: Vec<String>,
+        pub allow_sensitive_names: bool,
+    }
+}
+
+pub use self::schema_types::*;
 
 pub(super) const MAX_REFS: usize = 256;
 pub(super) const MAX_DIAGNOSTICS: usize = 64;
@@ -56,23 +77,6 @@ const _: () = assert!(MAX_MEMBERS > 0);
 const _: () = assert!(MAX_MEMBER_NAME_BYTES > 0);
 const _: () = assert!(MAX_MIME_BYTES > 0);
 const _: () = assert!(MIN_CHUNK_SIZE > 0);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Range {
-    pub offset: u64,
-    pub length: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Visibility {
-    pub profile: String,
-    pub visibility_policy_refs: Vec<String>,
-    pub retention_refs: Vec<String>,
-    pub reveal_refs: Vec<String>,
-    pub redaction_refs: Vec<String>,
-    pub hidden_refs: Vec<String>,
-    pub allow_sensitive_names: bool,
-}
 
 #[derive(Debug, Clone)]
 pub struct ReadInput<'a> {
@@ -116,7 +120,7 @@ pub struct RangeVerification {
 pub struct Member {
     pub name: String,
     pub object_ref: String,
-    pub size: u64,
+    pub size_bytes: u64,
     pub mime_hint: Option<String>,
     pub sensitive: bool,
     pub visible: bool,
@@ -220,8 +224,8 @@ pub fn verify_range(input: &RangeVerificationInput<'_>) -> Result<RangeVerificat
         .manifest
         .ok_or_else(|| Failure::invalid_harness("gateway range verification requires a chunk manifest"))?;
     let range = read.normalized_range.unwrap_or(Range {
-        offset: RANGE_START,
-        length: EMPTY_RANGE_LENGTH,
+        offset_bytes: RANGE_START,
+        length_bytes: EMPTY_RANGE_LENGTH,
     });
     let mut diagnostics = read.diagnostics.clone();
     if read.decision != "pass" {
@@ -245,13 +249,13 @@ pub fn verify_range(input: &RangeVerificationInput<'_>) -> Result<RangeVerificat
     if manifest.transforms != ChunkTransforms::public_plaintext() {
         push_diagnostic(&mut diagnostics, "unsupported transform denies before response bytes")?;
     }
-    let chunk_size = usize::try_from(manifest.chunk_size)
+    let chunk_size_bytes = usize::try_from(manifest.chunk_size_bytes)
         .map_err(|error| Failure::invalid_harness(format!("gateway chunk size unsupported: {error}")))?;
-    if chunk_size < MIN_CHUNK_SIZE {
+    if chunk_size_bytes < MIN_CHUNK_SIZE {
         push_diagnostic(&mut diagnostics, "manifest chunk size must be non-zero")?;
     }
     let verified = if diagnostics.is_empty() {
-        reconstruct_verified_range(manifest, range, &input.chunk_bytes, chunk_size, &mut diagnostics)?
+        reconstruct_verified_range(manifest, range, &input.chunk_bytes, chunk_size_bytes, &mut diagnostics)?
     } else {
         Vec::new()
     };

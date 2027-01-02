@@ -17,9 +17,9 @@ pub fn persist_partial_state(
         return Err(crate::failures::Failure::invalid_harness(format!("partial state persistence denied: {issues:?}")));
     }
     let encoded = encode_partial_state(state);
-    let encoded_length = u64::try_from(encoded.len())
+    let encoded_length_bytes = u64::try_from(encoded.len())
         .map_err(|_| crate::failures::Failure::invalid_harness("partial state length does not fit u64"))?;
-    if encoded_length > MAX_PARTIAL_STATE_BYTES {
+    if encoded_length_bytes > MAX_PARTIAL_STATE_BYTES {
         return Err(crate::failures::Failure::invalid_harness("partial state exceeds persistence bound"));
     }
     namespace.write(&partial_state_path(&state.operation_ref)?, encoded.as_bytes())

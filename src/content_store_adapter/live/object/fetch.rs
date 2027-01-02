@@ -44,7 +44,7 @@ pub async fn publish_object_chunks(
     {
         return Err(crate::failures::Failure::invalid_harness("object-storage publication exceeds adapter bounds"));
     }
-    let chunk_size = usize::try_from(source_manifest.chunk_size)
+    let chunk_size = usize::try_from(source_manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("object-storage chunk size does not fit usize"))?;
     let mut keys = Vec::with_capacity(source_manifest.chunks.len());
     for chunk in &source_manifest.chunks {

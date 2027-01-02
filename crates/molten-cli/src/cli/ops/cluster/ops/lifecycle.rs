@@ -84,7 +84,7 @@ pub(crate) fn init_from_topology(
         cluster_id: validated.cluster_id,
         config_epoch: validated.config_epoch,
         algorithm_profile: validated.algorithm_profile,
-        quorum_size: validated.quorum_size,
+        quorum_nodes: validated.quorum_nodes,
         state_root: plan.state_root.display().to_string(),
         topology_digest_blake3: validated.topology_digest_blake3,
         initialized_nodes,

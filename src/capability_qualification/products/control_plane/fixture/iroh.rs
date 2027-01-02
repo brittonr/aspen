@@ -77,7 +77,7 @@ fn listener_identity_ref(node_id: &str) -> String {
     super::reference(&format!("{node_id}/listener"))
 }
 
-pub(in crate::capability_qualification::products::control_plane) fn listener_input(
+pub(crate) fn listener_input(
     group: &crate::fabric_consistency::Group,
     node_id: &str,
 ) -> crate::failures::Result<crate::fabric_transport::ListenerInput> {
@@ -128,7 +128,7 @@ fn admitted_peers(
 /// The admitted client of `node_id` towards one peer's published endpoint.
 /// Everything but the peer's public identity and descriptor profile ref is
 /// bound from the fixed declarations, so a substituted listener is refused.
-pub(in crate::capability_qualification::products::control_plane) fn client_input(
+pub(crate) fn client_input(
     group: &crate::fabric_consistency::Group,
     node_id: &str,
     peer_id: &str,
@@ -165,7 +165,7 @@ pub(in crate::capability_qualification::products::control_plane) fn client_input
     })
 }
 
-pub(in crate::capability_qualification::products::control_plane) fn session_ref() -> String {
+pub(crate) fn session_ref() -> String {
     super::reference("replica-session")
 }
 

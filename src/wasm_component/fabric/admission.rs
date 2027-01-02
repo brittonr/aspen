@@ -122,9 +122,9 @@ fn verify_mantle_bundle(input: BundleCheckInput<'_>) -> molten_wasm_policy_core:
         && bundle.expected_profile_id == molten_wasm_policy_core::fabric::PROFILE_ID
         && bundle.expected_cohort_ref == expected_profile_ref
         && bundle.component.content_ref == measured_component_ref
-        && bundle.component.byte_length == component_len_bytes
+        && bundle.component.size_bytes == component_len_bytes
         && bundle.wit.content_ref == measured_wit_ref
-        && bundle.wit.byte_length == wit_len_bytes
+        && bundle.wit.size_bytes == wit_len_bytes
         && measured_wit_ref == molten_wasm_policy_core::fabric::WIT_SOURCE_REF
         && bundle.has_portable_bytes
         && !bundle.has_precompiled_bytes

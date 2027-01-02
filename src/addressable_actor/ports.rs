@@ -127,88 +127,94 @@ pub trait ActorCommitPort {
     fn compare_and_commit(&mut self, request: &CommitRequest) -> PortResult<CommitObservation>;
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct EffectAdmissionObservation {
-    pub admission_ref: String,
-    pub actor_key_ref: String,
-    pub profile_ref: String,
-    pub system_extension_manifest_ref: String,
-    pub placement_ref: String,
-    pub extension_generation: u64,
-    pub policy_current: bool,
-    pub capability_current: bool,
-    pub placement_current: bool,
-    pub generation_current: bool,
-    pub resources_admitted: bool,
-    pub adapter_admitted: bool,
-}
+mod observations {
+    use super::*;
 
-impl EffectAdmissionObservation {
-    #[must_use]
-    pub fn admits(&self, effect: &EntityEffectIntent) -> bool {
-        valid_reference(&self.admission_ref)
-            && self.actor_key_ref == effect.actor_key_ref
-            && self.profile_ref == effect.profile_ref
-            && self.system_extension_manifest_ref == effect.system_extension_manifest_ref
-            && self.placement_ref == effect.placement_ref
-            && self.extension_generation == effect.extension_generation
-            && self.policy_current
-            && self.capability_current
-            && self.placement_current
-            && self.generation_current
-            && self.resources_admitted
-            && self.adapter_admitted
-            && effect.requires_fresh_admission
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub struct EffectAdmissionObservation {
+        pub admission_ref: String,
+        pub actor_key_ref: String,
+        pub profile_ref: String,
+        pub system_extension_manifest_ref: String,
+        pub placement_ref: String,
+        pub extension_generation: u64,
+        pub policy_current: bool,
+        pub capability_current: bool,
+        pub placement_current: bool,
+        pub generation_current: bool,
+        pub resources_admitted: bool,
+        pub adapter_admitted: bool,
     }
-}
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[octet::sealed_enum]
-pub enum EffectDisposition {
-    Succeeded,
-    Failed,
-    Unknown,
-    AdmissionDenied,
-}
-
-impl EffectDisposition {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Succeeded => "succeeded",
-            Self::Failed => "failed",
-            Self::Unknown => "unknown",
-            Self::AdmissionDenied => "admission-denied",
+    impl EffectAdmissionObservation {
+        #[must_use]
+        pub fn admits(&self, effect: &EntityEffectIntent) -> bool {
+            valid_reference(&self.admission_ref)
+                && self.actor_key_ref == effect.actor_key_ref
+                && self.profile_ref == effect.profile_ref
+                && self.system_extension_manifest_ref == effect.system_extension_manifest_ref
+                && self.placement_ref == effect.placement_ref
+                && self.extension_generation == effect.extension_generation
+                && self.policy_current
+                && self.capability_current
+                && self.placement_current
+                && self.generation_current
+                && self.resources_admitted
+                && self.adapter_admitted
+                && effect.requires_fresh_admission
         }
     }
+
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    #[octet::sealed_enum]
+    pub enum EffectDisposition {
+        Succeeded,
+        Failed,
+        Unknown,
+        AdmissionDenied,
+    }
+
+    impl EffectDisposition {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Succeeded => "succeeded",
+                Self::Failed => "failed",
+                Self::Unknown => "unknown",
+                Self::AdmissionDenied => "admission-denied",
+            }
+        }
+    }
+
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub struct EffectObservation {
+        pub effect_ref: String,
+        pub admission_ref: String,
+        pub disposition: EffectDisposition,
+        pub outcome_ref: Option<String>,
+    }
+
+    pub trait ActorEffectPort {
+        fn observe_admission(&mut self, effect: &EntityEffectIntent) -> PortResult<EffectAdmissionObservation>;
+
+        fn execute(
+            &mut self,
+            effect: &EntityEffectIntent,
+            admission: &EffectAdmissionObservation,
+        ) -> PortResult<EffectObservation>;
+    }
+
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub struct StatusObservation {
+        pub status_ref: Option<String>,
+        pub outcome_unknown: bool,
+    }
+
+    pub trait ActorStatusPort {
+        fn publish_status(&mut self, status: &EntitySummary) -> PortResult<StatusObservation>;
+    }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct EffectObservation {
-    pub effect_ref: String,
-    pub admission_ref: String,
-    pub disposition: EffectDisposition,
-    pub outcome_ref: Option<String>,
-}
-
-pub trait ActorEffectPort {
-    fn observe_admission(&mut self, effect: &EntityEffectIntent) -> PortResult<EffectAdmissionObservation>;
-
-    fn execute(
-        &mut self,
-        effect: &EntityEffectIntent,
-        admission: &EffectAdmissionObservation,
-    ) -> PortResult<EffectObservation>;
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct StatusObservation {
-    pub status_ref: Option<String>,
-    pub outcome_unknown: bool,
-}
-
-pub trait ActorStatusPort {
-    fn publish_status(&mut self, status: &EntitySummary) -> PortResult<StatusObservation>;
-}
+pub use self::observations::*;
 
 pub(crate) fn valid_reference(value: &str) -> bool {
     let Some(hex) = value.strip_prefix(BLAKE3_REFERENCE_PREFIX) else {

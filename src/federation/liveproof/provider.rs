@@ -71,8 +71,8 @@ struct Role<'a> {
     context: &'a str,
     diagnostics: &'a crate::node_state::Scope,
 }
-fn announce(role: &Role<'_>, head: &str, length: usize) -> crate::failures::Result<()> {
-    let inventory = inventory(&role.key.handle.handle, head, length)?;
+fn announce(role: &Role<'_>, head: &str, length_bytes: usize) -> crate::failures::Result<()> {
+    let inventory = inventory(&role.key.handle.handle, head, length_bytes)?;
     let signing = super::setup::exchange::signing(
         role.adapter,
         &role.key.handle.handle,
@@ -144,7 +144,7 @@ fn fetch(
 fn inventory(
     handle: &crate::fabric_crypto_identity::OpaqueKeyHandle,
     head: &str,
-    length: usize,
+    length_bytes: usize,
 ) -> crate::failures::Result<preserves::IOValue> {
     crate::mesh::envelope::records::inventory_payload(&molten_core::federation::InventoryObservation {
         peer_ref: super::setup::transport::reference("federation-live-provider"),
@@ -158,7 +158,7 @@ fn inventory(
             head_ref: head.to_string(),
             ancestry_ref: super::setup::transport::reference("federation-live-genesis"),
             policy_ref: super::setup::transport::reference("federation-live-export-policy"),
-            bytes: u64::try_from(length).map_err(|_| super::invalid("artifact length overflow"))?,
+            bytes: u64::try_from(length_bytes).map_err(|_| super::invalid("artifact length overflow"))?,
             dag_nodes: 1,
             chunks: 1,
         }],

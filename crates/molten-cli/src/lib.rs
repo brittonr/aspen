@@ -32,59 +32,67 @@ mod cli_compute {
 mod cli_contract {
     pub(crate) use crate::app::ops::manifest::*;
 }
-pub use crate::app::engine::transform::admit_source_gate_trust_v2_from_root;
-pub use crate::app::ops::capacity::ComputeExecReceipt;
-pub use crate::app::ops::capacity::ComputeReleaseReceipt;
-pub use crate::app::ops::capacity::ComputeServeSummary;
-pub use crate::app::ops::capacity::ComputeStoreState;
-pub use crate::app::ops::capacity::MAX_COMPUTE_TOP_RENDER_BYTES;
-pub use crate::app::ops::capacity::PersistedReservation;
-pub use crate::app::ops::capacity::load_live_reservations_readonly;
-pub use crate::app::ops::capacity::probe_live_host_readonly;
-pub use crate::app::ops::capacity::render_compute_top;
-pub use crate::app::ops::capacity::render_offers_json;
-pub use crate::app::ops::capacity::render_offers_text;
-pub use crate::app::ops::host::MantleTrustVerifyMode;
-pub use crate::app::ops::host::verify_mantle_trust_file_with_roots;
-pub use crate::app::ops::manifest::CURRENT_JSON_ENVELOPE_ENCODING;
-pub use crate::app::ops::manifest::CURRENT_PRESERVES_TEXT_ENCODING;
-pub use crate::app::ops::manifest::ContractFormat;
-pub use crate::app::ops::manifest::DEFAULT_CONTRACT_PATH;
-pub use crate::app::ops::manifest::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
-pub use crate::app::ops::manifest::MOLTEN_CLI_CONTRACT_SCHEMA;
-pub use crate::app::ops::manifest::check_contract_bytes;
-pub use crate::app::ops::manifest::check_contract_file;
-pub use crate::app::ops::manifest::derive_serialized_object_keys;
-pub use crate::app::ops::manifest::export_contract_json;
+pub mod capacity {
+    pub use crate::app::ops::capacity::ComputeExecReceipt;
+    pub use crate::app::ops::capacity::ComputeReleaseReceipt;
+    pub use crate::app::ops::capacity::ComputeServeSummary;
+    pub use crate::app::ops::capacity::ComputeStoreState;
+    pub use crate::app::ops::capacity::MAX_COMPUTE_TOP_RENDER_BYTES;
+    pub use crate::app::ops::capacity::PersistedReservation;
+    pub use crate::app::ops::capacity::load_live_reservations_readonly;
+    pub use crate::app::ops::capacity::probe_live_host_readonly;
+    pub use crate::app::ops::capacity::render_compute_top;
+    pub use crate::app::ops::capacity::render_offers_json;
+    pub use crate::app::ops::capacity::render_offers_text;
+}
+pub mod manifest {
+    pub use crate::app::ops::manifest::CURRENT_JSON_ENVELOPE_ENCODING;
+    pub use crate::app::ops::manifest::CURRENT_PRESERVES_TEXT_ENCODING;
+    pub use crate::app::ops::manifest::ContractFormat;
+    pub use crate::app::ops::manifest::DEFAULT_CONTRACT_PATH;
+    pub use crate::app::ops::manifest::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING;
+    pub use crate::app::ops::manifest::MOLTEN_CLI_CONTRACT_SCHEMA;
+    pub use crate::app::ops::manifest::check_contract_bytes;
+    pub use crate::app::ops::manifest::check_contract_file;
+    pub use crate::app::ops::manifest::derive_serialized_object_keys;
+    pub use crate::app::ops::manifest::export_contract_json;
+}
 mod cli_dev {
     pub(crate) use crate::app::ops::sandbox::*;
 }
 mod cli_status {
     pub(crate) use crate::app::ops::health::*;
 }
-pub use crate::app::ops::health::ReadonlyNodeStatus;
-pub use crate::app::ops::health::inspect_node_status_readonly;
 mod cli_top {
     pub(crate) use crate::app::ops::monitor::*;
 }
-pub use crate::app::ops::monitor::AspenTopSnapshot;
-pub use crate::app::ops::monitor::TopClusterMember;
-pub use crate::app::ops::monitor::TopMemberRole;
-pub use crate::app::ops::monitor::TopVaultStatus;
-pub use crate::app::ops::monitor::inspect_state_root_readonly;
-pub use crate::app::ops::monitor::render_aspen_top;
+pub mod monitor {
+    pub use crate::app::ops::health::ReadonlyNodeStatus;
+    pub use crate::app::ops::health::inspect_node_status_readonly;
+    pub use crate::app::ops::monitor::AspenTopSnapshot;
+    pub use crate::app::ops::monitor::TopClusterMember;
+    pub use crate::app::ops::monitor::TopMemberRole;
+    pub use crate::app::ops::monitor::TopVaultStatus;
+    pub use crate::app::ops::monitor::inspect_state_root_readonly;
+    pub use crate::app::ops::monitor::render_aspen_top;
+}
 mod cli_trace {
     pub(crate) use crate::app::ops::blackbox::*;
 }
-pub use crate::app::ops::blackbox::TraceCapsuleKindArg;
-pub use crate::app::ops::blackbox::TraceDebugReport;
-pub use crate::app::ops::blackbox::run_trace_debug_file;
-pub use crate::app::ops::blackbox::seal_recorder_capsule_to_file;
 mod cli_verify {
     pub(crate) use crate::app::ops::probe::*;
 }
-pub use crate::app::ops::probe::VerifyNetReport;
-pub use crate::app::ops::probe::verify_network_bind;
+pub mod diagnostics {
+    pub use crate::app::engine::transform::admit_source_gate_trust_v2_from_root;
+    pub use crate::app::ops::blackbox::TraceCapsuleKindArg;
+    pub use crate::app::ops::blackbox::TraceDebugReport;
+    pub use crate::app::ops::blackbox::run_trace_debug_file;
+    pub use crate::app::ops::blackbox::seal_recorder_capsule_to_file;
+    pub use crate::app::ops::host::MantleTrustVerifyMode;
+    pub use crate::app::ops::host::verify_mantle_trust_file_with_roots;
+    pub use crate::app::ops::probe::VerifyNetReport;
+    pub use crate::app::ops::probe::verify_network_bind;
+}
 mod cli_coordination {
     pub(crate) use crate::app::flows::quorum::*;
 }

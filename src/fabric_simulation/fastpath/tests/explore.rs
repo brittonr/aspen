@@ -26,7 +26,7 @@ const STEADY_BUDGET: crate::fabric_simulation::fastpath::FaultBudget =
         duplicates: 2,
         crashes: 1,
         partitions: 0,
-        election_timeouts: 2,
+        election_fires: 2,
         heartbeats: 32,
         storage_exhaustions: 1,
         cancellations: 0,
@@ -253,10 +253,10 @@ fn a_seeded_failure_shrinks_and_replays_to_the_same_violation() {
         "seed {} shrunk {} of {} choices in {} reruns",
         input.seed,
         shrunk.schedule.len(),
-        shrunk.original_length,
+        shrunk.original_steps,
         shrunk.reruns
     );
-    assert!(shrunk.schedule.len() < shrunk.original_length);
+    assert!(shrunk.schedule.len() < shrunk.original_steps);
     assert_eq!(shrunk.fingerprint, failing.fingerprint());
     let replayed = super::super::run_world(input.clone(), super::super::Selection::Replay(&shrunk.schedule))
         .expect("strict replay");
@@ -275,7 +275,7 @@ fn a_scripted_failure_shrinks_and_only_a_failing_run_shrinks() {
     let failing = super::super::run_world(input.clone(), super::super::Selection::Script(&view_straddle_five()))
         .expect("failing run");
     let shrunk = crate::fabric_simulation::fastpath::shrink_run(&input, &failing, SHRINK_RERUNS).expect("shrink");
-    assert!(shrunk.schedule.len() < shrunk.original_length);
+    assert!(shrunk.schedule.len() < shrunk.original_steps);
     let replayed = super::super::run_world(input.clone(), super::super::Selection::Replay(&shrunk.schedule))
         .expect("strict replay");
     assert_eq!(replayed.fingerprint(), failing.fingerprint(), "{}", describe(&replayed));

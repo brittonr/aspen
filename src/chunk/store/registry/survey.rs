@@ -132,10 +132,11 @@ fn scan_manifest_chunks(
     manifest: &crate::blocks::ChunkManifest,
     chunk_entries: &mut std::collections::BTreeMap<String, (crate::blocks::ChunkRef, &'static str)>,
 ) -> crate::failures::Result<()> {
-    let chunk_size = crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
+    let chunk_size_bytes =
+        crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size_bytes, "manifest chunk size")?;
     for chunk in &manifest.chunks {
         let available = if root.root().try_exists(&crate::blocks::tree::layout::chunk_path(&chunk.chunk_ref)?)? {
-            crate::blocks::read_verified_chunk(root, chunk, chunk_size)?;
+            crate::blocks::read_verified_chunk(root, chunk, chunk_size_bytes)?;
             "available"
         } else {
             "missing"

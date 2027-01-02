@@ -21,13 +21,13 @@ pub(super) fn time_for(
     // The replica inbox is the time profile's scheduler queue: its admitted depth bounds undrained
     // timer events. At most one election and one heartbeat timer task is armed per port; a full
     // inbox parks the timer task, so events are delayed, never dropped.
-    let capacity = usize::try_from(time_profile.max_scheduler_queue_depth)
+    let queue_depth = usize::try_from(time_profile.max_scheduler_queue_depth)
         .ok()
-        .filter(|capacity| *capacity > 0)
+        .filter(|depth| *depth > 0)
         .ok_or_else(|| {
             crate::failures::Failure::invalid_harness("live Raft inbox needs a positive admitted queue depth")
         })?;
-    let (sender, receiver) = tokio::sync::mpsc::channel(capacity);
+    let (sender, receiver) = tokio::sync::mpsc::channel(queue_depth);
     let config = time_config(group, node_id, time_profile, entropy_binding_ref, explicit);
     Ok((TokioReplicaPort::new_operating_system(config, sender)?, receiver))
 }

@@ -37,53 +37,57 @@ pub struct BudgetGateEvidence {
     pub checks: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExecutorPreflightsEvidence {
-    pub value: preserves::IOValue,
-    pub preflights: Vec<ExecutorPreflightEvidence>,
+mod readiness_types {
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ExecutorPreflightsEvidence {
+        pub value: preserves::IOValue,
+        pub preflights: Vec<ExecutorPreflightEvidence>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ExecutorPreflightEvidence {
+        pub value: preserves::IOValue,
+        pub actor_id: String,
+        pub kind: super::super::super::model::ActorKind,
+        pub artifact_ref: Option<String>,
+        pub sandbox_ref: String,
+        pub allowed_hostcalls: Vec<String>,
+        pub conformance_refs: Vec<String>,
+        pub executor_receipts: Vec<preserves::IOValue>,
+        pub steel_review: Option<SteelReviewReceipt>,
+        pub wasm_inspection: Option<WasmInspectionReceipt>,
+        pub checks: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SteelReviewReceipt {
+        pub value: preserves::IOValue,
+        pub source_ref: String,
+        pub callable: String,
+        pub allowed_hostcalls: Vec<String>,
+        pub checks: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct WasmInspectionReceipt {
+        pub value: preserves::IOValue,
+        pub module_ref: String,
+        pub module_kind: String,
+        pub imports: Vec<WasmImportEvidence>,
+        pub wit_ref: String,
+        pub allowed_hostcalls: Vec<String>,
+        pub checks: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct WasmImportEvidence {
+        pub module: String,
+        pub name: String,
+        pub kind: String,
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExecutorPreflightEvidence {
-    pub value: preserves::IOValue,
-    pub actor_id: String,
-    pub kind: super::super::model::ActorKind,
-    pub artifact_ref: Option<String>,
-    pub sandbox_ref: String,
-    pub allowed_hostcalls: Vec<String>,
-    pub conformance_refs: Vec<String>,
-    pub executor_receipts: Vec<preserves::IOValue>,
-    pub steel_review: Option<SteelReviewReceipt>,
-    pub wasm_inspection: Option<WasmInspectionReceipt>,
-    pub checks: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SteelReviewReceipt {
-    pub value: preserves::IOValue,
-    pub source_ref: String,
-    pub callable: String,
-    pub allowed_hostcalls: Vec<String>,
-    pub checks: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WasmInspectionReceipt {
-    pub value: preserves::IOValue,
-    pub module_ref: String,
-    pub module_kind: String,
-    pub imports: Vec<WasmImportEvidence>,
-    pub wit_ref: String,
-    pub allowed_hostcalls: Vec<String>,
-    pub checks: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WasmImportEvidence {
-    pub module: String,
-    pub name: String,
-    pub kind: String,
-}
+pub use self::readiness_types::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Observation {

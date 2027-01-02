@@ -8,9 +8,9 @@ impl molten_playback::PlaybackChunkStore for BlocksChunkStore {
         chunk_root: &std::path::Path,
         object_kind: &str,
         bytes: &[u8],
-        chunk_size: u64,
+        chunk_size_bytes: u64,
     ) -> crate::failures::Result<molten_playback::ChunkPut> {
-        let put = crate::blocks::put_bytes(chunk_root, object_kind, bytes, chunk_size)?;
+        let put = crate::blocks::put_bytes(chunk_root, object_kind, bytes, chunk_size_bytes)?;
         Ok(molten_playback::ChunkPut {
             manifest_ref: put.manifest_ref,
         })
@@ -20,10 +20,10 @@ impl molten_playback::PlaybackChunkStore for BlocksChunkStore {
         &self,
         chunk_root: &std::path::Path,
         manifest_ref: &str,
-        offset: u64,
-        length: u64,
+        offset_bytes: u64,
+        length_bytes: u64,
     ) -> crate::failures::Result<molten_playback::ChunkRangeRead> {
-        let read = crate::blocks::range_read(chunk_root, manifest_ref, offset, length)?;
+        let read = crate::blocks::range_read(chunk_root, manifest_ref, offset_bytes, length_bytes)?;
         Ok(molten_playback::ChunkRangeRead {
             bytes: read.bytes,
             receipt_value: read.receipt_value,

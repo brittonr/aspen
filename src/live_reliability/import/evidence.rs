@@ -1,101 +1,106 @@
 //! Pure admission of external finite live observations. Never an authority grant.
 
-#[derive(Debug, Clone)]
-pub struct Expected {
-    pub admitted: crate::live_reliability::profile::Admitted,
-    pub plan: crate::live_reliability::generator::OperationPlan,
-    pub fault: ExpectedFault,
-    pub identities: std::collections::BTreeMap<String, String>,
-    pub endpoints: std::collections::BTreeSet<String>,
-    pub max_events: usize,
-    pub max_witness_bytes: usize,
-    pub max_recovery_ms: u64,
-    pub checked: crate::live_reliability::checker::CheckedReport,
-    pub reference_checked: Option<crate::live_reliability::checker::CheckedReport>,
-    pub readiness: std::collections::BTreeMap<String, crate::live_reliability::evidenceproof::ExpectedReadiness>,
+mod types {
+    #[derive(Debug, Clone)]
+    pub struct Expected {
+        pub admitted: crate::live_reliability::profile::Admitted,
+        pub plan: crate::live_reliability::generator::OperationPlan,
+        pub fault: ExpectedFault,
+        pub identities: std::collections::BTreeMap<String, String>,
+        pub endpoints: std::collections::BTreeSet<String>,
+        pub max_events: usize,
+        pub max_witness_bytes: usize,
+        pub max_recovery_ms: u64,
+        pub checked: crate::live_reliability::checker::CheckedReport,
+        pub reference_checked: Option<crate::live_reliability::checker::CheckedReport>,
+        pub readiness: std::collections::BTreeMap<String, crate::live_reliability::evidenceproof::ExpectedReadiness>,
+    }
+
+    /// Fault policy and effect record independently selected by the importing operator.
+    #[derive(Debug, Clone, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct ExpectedFault {
+        pub profile: crate::live_reliability::fault::Profile,
+        pub effect_ref: Option<String>,
+    }
+
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct Observed {
+        pub identities: std::collections::BTreeMap<String, String>,
+        pub profile_ref: String,
+        pub plan_ref: String,
+        pub history: serde_json::Value,
+        pub report: serde_json::Value,
+        pub reference_report: Option<serde_json::Value>,
+        pub faults: Vec<FaultObservation>,
+        pub recovery: Vec<FinalRead>,
+        pub readiness: std::collections::BTreeMap<String, crate::live_reliability::evidenceproof::ReadinessEvidence>,
+        pub teardown: bool,
+        pub non_claims: std::collections::BTreeSet<String>,
+    }
+
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct FaultObservation {
+        pub id: String,
+        pub mechanism: String,
+        pub selected: u64,
+        pub applied: u64,
+        pub observed: u64,
+        pub healed: u64,
+        pub recovered: u64,
+        pub effect_ref: String,
+        /// The exact bytes of the effect record `effect_ref` names, which import loads and checks
+        /// for a fault whose kind it judges by its record (a disk loss); absent from older
+        /// observations.
+        #[serde(default = "absent_effect_record", skip_serializing_if = "Option::is_none")]
+        pub effect_record: Option<String>,
+    }
+
+    const fn absent_effect_record() -> Option<String> {
+        None
+    }
+
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct FinalRead {
+        pub endpoint: String,
+        pub attempt_id: String,
+        pub value: serde_json::Value,
+        pub ready: bool,
+        pub ready_event: u64,
+        pub stable_membership_event: u64,
+        pub stable_membership_observations: u32,
+        pub stable_membership: bool,
+        pub elapsed_ms: u64,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    #[serde(rename_all = "kebab-case")]
+    pub enum Issue {
+        Bounds,
+        Identity,
+        Plan,
+        History,
+        Fault,
+        Recovery,
+        Checker,
+        Witness,
+        Teardown,
+        Claim,
+    }
+
+    #[derive(Debug, Clone)]
+    pub struct ExternalReceipt {
+        pub receipt_ref: String,
+        pub value: preserves::IOValue,
+        pub verdict: String,
+        pub status: String,
+    }
 }
 
-/// Fault policy and effect record independently selected by the importing operator.
-#[derive(Debug, Clone, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ExpectedFault {
-    pub profile: crate::live_reliability::fault::Profile,
-    pub effect_ref: Option<String>,
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Observed {
-    pub identities: std::collections::BTreeMap<String, String>,
-    pub profile_ref: String,
-    pub plan_ref: String,
-    pub history: serde_json::Value,
-    pub report: serde_json::Value,
-    pub reference_report: Option<serde_json::Value>,
-    pub faults: Vec<FaultObservation>,
-    pub recovery: Vec<FinalRead>,
-    pub readiness: std::collections::BTreeMap<String, crate::live_reliability::evidenceproof::ReadinessEvidence>,
-    pub teardown: bool,
-    pub non_claims: std::collections::BTreeSet<String>,
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FaultObservation {
-    pub id: String,
-    pub mechanism: String,
-    pub selected: u64,
-    pub applied: u64,
-    pub observed: u64,
-    pub healed: u64,
-    pub recovered: u64,
-    pub effect_ref: String,
-    /// The exact bytes of the effect record `effect_ref` names, which import loads and checks for
-    /// a fault whose kind it judges by its record (a disk loss); absent from older observations.
-    #[serde(default = "absent_effect_record", skip_serializing_if = "Option::is_none")]
-    pub effect_record: Option<String>,
-}
-
-const fn absent_effect_record() -> Option<String> {
-    None
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FinalRead {
-    pub endpoint: String,
-    pub attempt_id: String,
-    pub value: serde_json::Value,
-    pub ready: bool,
-    pub ready_event: u64,
-    pub stable_membership_event: u64,
-    pub stable_membership_observations: u32,
-    pub stable_membership: bool,
-    pub elapsed_ms: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Issue {
-    Bounds,
-    Identity,
-    Plan,
-    History,
-    Fault,
-    Recovery,
-    Checker,
-    Witness,
-    Teardown,
-    Claim,
-}
-
-#[derive(Debug, Clone)]
-pub struct ExternalReceipt {
-    pub receipt_ref: String,
-    pub value: preserves::IOValue,
-    pub verdict: String,
-    pub status: String,
-}
+pub use self::types::*;
 
 /// Claims no imported live receipt makes. The last five are the campaign boundary
 /// (`r[molten.testing.live_reliability_campaign_non_claims]`): one host, disposable VMs, disposable

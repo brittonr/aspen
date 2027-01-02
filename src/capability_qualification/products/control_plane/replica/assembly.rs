@@ -26,13 +26,13 @@ pub(super) async fn open(
     let plan = super::super::fixture::start_plan(&group, node_id, &time.profile.profile_ref)?;
     let mut durability = durability_port(run_directory, node_id, &plan)?;
     let (plan, recovery) = recover(mode, &mut durability, plan)?;
-    let capacity = usize::try_from(time.profile.max_scheduler_queue_depth)
+    let queue_slots = usize::try_from(time.profile.max_scheduler_queue_depth)
         .ok()
-        .filter(|capacity| *capacity > 0)
+        .filter(|slots| *slots > 0)
         .ok_or_else(|| {
             crate::capability_qualification::invalid("live Raft inbox needs a positive admitted queue depth")
         })?;
-    let (timer_sender, inbox) = tokio::sync::mpsc::channel(capacity);
+    let (timer_sender, inbox) = tokio::sync::mpsc::channel(queue_slots);
     let time_port = time_adapter(&group, node_id, &plan, time, timer_sender)?;
     let application = application_port(&group)?;
     let (control_sender, control) = tokio::sync::mpsc::channel(CONTROL_OBSERVATION_CAPACITY);
@@ -58,8 +58,8 @@ pub(super) async fn open(
         crate::fabric_consistency::raft::ReplicaIngressConfig {
             session_ref: super::super::fixture::iroh::session_ref(),
             accept_timeout: INGRESS_ACCEPT_TIMEOUT,
-            event_capacity: INGRESS_EVENT_CAPACITY,
-            delivery_limit: super::INGRESS_DELIVERY_LIMIT,
+            event_cap: INGRESS_EVENT_CAPACITY,
+            delivery_cap: super::INGRESS_DELIVERY_LIMIT,
             delivery_window: super::INGRESS_DELIVERY_WINDOW,
         },
     )?;

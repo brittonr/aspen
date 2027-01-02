@@ -73,9 +73,9 @@ fn step_budget_action(
             }
         }
         _ => {
-            let timeout = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_500));
-            let res = ledger.validate_host_deadline_ms(timeout);
-            assert_eq!(res.is_ok(), timeout > 0 && timeout <= limits.host_future_deadline_ms);
+            let timeout_ms = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_500));
+            let res = ledger.validate_host_deadline_ms(timeout_ms);
+            assert_eq!(res.is_ok(), timeout_ms > 0 && timeout_ms <= limits.host_future_deadline_ms);
             if let Err(denial) = res {
                 assert_eq!(denial.class, molten_wasm_policy_core::fabric::DenialClass::HostDeadlineExceeded);
             }

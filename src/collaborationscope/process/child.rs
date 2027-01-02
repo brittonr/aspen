@@ -7,8 +7,8 @@ pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> c
     let mut ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(30),
-        event_capacity: 32,
-        delivery_limit: 2048,
+        event_cap: 32,
+        delivery_cap: 2048,
         delivery_window: std::time::Duration::from_secs(1),
     })?;
     signal(&file(root, phase, node_id, "ready"));

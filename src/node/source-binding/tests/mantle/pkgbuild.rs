@@ -10,12 +10,12 @@ pub(super) fn seal_nld1_internal_digest(nld1: &mut [u8]) {
 }
 
 fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
-    let ehdr_size: usize = 64;
-    let phent_size: usize = 56;
-    let p_offset_usize: usize = 4096;
-    let p_offset: u64 = 4096;
+    let ehdr_size_bytes: usize = 64;
+    let phent_size_bytes: usize = 56;
+    let p_offset_idx_bytes: usize = 4096;
+    let p_offset_bytes: u64 = 4096;
     let p_vaddr: u64 = 0x40_1000;
-    let mut elf = vec![0u8; p_offset_usize + pf_x_code.len()];
+    let mut elf = vec![0u8; p_offset_idx_bytes + pf_x_code.len()];
     elf[0..4].copy_from_slice(b"\x7fELF");
     elf[4] = 2;
     elf[5] = 1;
@@ -24,28 +24,29 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     elf[18..20].copy_from_slice(&e_machine.to_le_bytes());
     elf[20..24].copy_from_slice(&1u32.to_le_bytes());
     elf[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
-    elf[32..40].copy_from_slice(&(ehdr_size as u64).to_le_bytes());
-    elf[52..54].copy_from_slice(&u16::try_from(ehdr_size).expect("ehdr_size").to_le_bytes());
-    elf[54..56].copy_from_slice(&u16::try_from(phent_size).expect("phent_size").to_le_bytes());
+    elf[32..40].copy_from_slice(&(ehdr_size_bytes as u64).to_le_bytes());
+    elf[52..54].copy_from_slice(&u16::try_from(ehdr_size_bytes).expect("ehdr_size").to_le_bytes());
+    elf[54..56].copy_from_slice(&u16::try_from(phent_size_bytes).expect("phent_size").to_le_bytes());
     elf[56..58].copy_from_slice(&1u16.to_le_bytes());
 
-    let ph = &mut elf[ehdr_size..ehdr_size + phent_size];
+    let ph = &mut elf[ehdr_size_bytes..ehdr_size_bytes + phent_size_bytes];
     ph[0..4].copy_from_slice(&1u32.to_le_bytes());
     ph[4..8].copy_from_slice(&(1u32 | 4u32).to_le_bytes());
-    ph[8..16].copy_from_slice(&p_offset.to_le_bytes());
+    ph[8..16].copy_from_slice(&p_offset_bytes.to_le_bytes());
     ph[16..24].copy_from_slice(&p_vaddr.to_le_bytes());
     ph[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
     ph[32..40].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
     ph[40..48].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
     ph[48..56].copy_from_slice(&4096u64.to_le_bytes());
 
-    elf[p_offset_usize..p_offset_usize + pf_x_code.len()].copy_from_slice(pf_x_code);
+    elf[p_offset_idx_bytes..p_offset_idx_bytes + pf_x_code.len()].copy_from_slice(pf_x_code);
     elf
 }
 
 fn build_dual_isa_symtab(x86_len: u32, arm_len: u32) -> Vec<u8> {
-    let symtab_entry_size = usize::try_from(super::super::crown::NPKG_SYMTAB_ENTRY_SIZE).expect("symtab entry size");
-    let mut symtab = vec![0u8; 2 * symtab_entry_size];
+    let symtab_entry_size_bytes =
+        usize::try_from(super::super::crown::NPKG_SYMTAB_ENTRY_SIZE).expect("symtab entry size");
+    let mut symtab = vec![0u8; 2 * symtab_entry_size_bytes];
     {
         let e0 = &mut symtab[0..128];
         e0[0..6].copy_from_slice(b"k_main");
@@ -163,7 +164,7 @@ fn assemble_npkg_v3(parts: &NpkgV3Parts<'_>) -> Vec<u8> {
     while !bytes.len().is_multiple_of(8) {
         bytes.push(0);
     }
-    let proof_table_offset = bytes.len() as u64;
+    let proof_table_offset_bytes = bytes.len() as u64;
     let proof_table_len = parts.proof_table.len() as u64;
     bytes.extend_from_slice(parts.proof_table);
 
@@ -192,7 +193,7 @@ fn assemble_npkg_v3(parts: &NpkgV3Parts<'_>) -> Vec<u8> {
     bytes[288..320].copy_from_slice(blake3::hash(parts.metadata).as_bytes());
     bytes[320..352].copy_from_slice(payload_b3.as_bytes());
     bytes[352..384].copy_from_slice(blake3::hash(parts.exec_text).as_bytes());
-    bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
+    bytes[512..520].copy_from_slice(&proof_table_offset_bytes.to_le_bytes());
     bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
     bytes[528..532].copy_from_slice(&parts.entry_count.to_le_bytes());
     bytes[532..536]
@@ -228,12 +229,12 @@ pub(super) fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u
 }
 
 pub(super) fn reseal_npkg_v3_headers(bytes: &mut [u8]) {
-    let table_offset = usize::try_from(u64::from_le_bytes(bytes[512..520].try_into().expect("offset")))
+    let table_offset_bytes = usize::try_from(u64::from_le_bytes(bytes[512..520].try_into().expect("offset")))
         .expect("table_offset fits usize");
     let table_len =
         usize::try_from(u64::from_le_bytes(bytes[520..528].try_into().expect("len"))).expect("table_len fits usize");
-    if table_offset + table_len <= bytes.len() {
-        let table_hash = blake3::hash(&bytes[table_offset..table_offset + table_len]);
+    if table_offset_bytes + table_len <= bytes.len() {
+        let table_hash = blake3::hash(&bytes[table_offset_bytes..table_offset_bytes + table_len]);
         bytes[544..576].copy_from_slice(table_hash.as_bytes());
     }
     let mut ext_hasher = blake3::Hasher::new();

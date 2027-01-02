@@ -25,7 +25,7 @@ fn create_chunk_manifest(dir: &Path) -> ChunkFixture {
         input,
         store: store.clone(),
         kind: "artifact".to_string(),
-        chunk_size: 4,
+        chunk_size_bytes: 4,
         manifest_out: Some(manifest.clone()),
         receipt_out: Some(dir.join("put-receipt.preserves")),
     })
@@ -55,8 +55,8 @@ fn read_chunk_ranges(dir: &Path, fixture: &ChunkFixture) {
     run(Top::Range {
         manifest_ref: fixture.manifest_ref.clone(),
         store: fixture.store.clone(),
-        offset: 2,
-        length: 8,
+        offset_bytes: 2,
+        length_bytes: 8,
         out: range.clone(),
         receipt_out: Some(dir.join("range-receipt.preserves")),
     })

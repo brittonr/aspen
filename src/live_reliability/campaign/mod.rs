@@ -26,26 +26,34 @@ mod proofs;
 mod simulation;
 mod soaking;
 
-pub use self::admission::actions;
-pub use self::admission::config;
-pub use self::admission::tokens;
-pub use self::execution::driver;
-pub use self::execution::effects;
-pub use self::execution::ports;
-pub use self::execution::recorder;
-pub use self::execution::workload;
-pub use self::faulting::faults;
-pub use self::faulting::retained;
-pub use self::faulting::verify;
-pub use self::probes::membership;
-pub use self::probes::replay;
-pub use self::probes::runbook;
-pub use self::proofs::bundle;
-pub use self::proofs::classes;
-pub use self::proofs::coverage;
-pub use self::simulation::simulated;
-pub use self::soaking::sampler;
-pub use self::soaking::soak;
+mod execution_facade {
+    pub use super::admission::actions;
+    pub use super::admission::config;
+    pub use super::admission::tokens;
+    pub use super::execution::driver;
+    pub use super::execution::effects;
+    pub use super::execution::ports;
+    pub use super::execution::recorder;
+    pub use super::execution::workload;
+    pub use super::faulting::faults;
+    pub use super::faulting::retained;
+    pub use super::faulting::verify;
+}
+
+mod evidence_facade {
+    pub use super::probes::membership;
+    pub use super::probes::replay;
+    pub use super::probes::runbook;
+    pub use super::proofs::bundle;
+    pub use super::proofs::classes;
+    pub use super::proofs::coverage;
+    pub use super::simulation::simulated;
+    pub use super::soaking::sampler;
+    pub use super::soaking::soak;
+}
+
+pub use self::evidence_facade::*;
+pub use self::execution_facade::*;
 
 /// The campaign summary schema; [`bundle`] admits only `mode = "live"` summaries.
 pub const SUMMARY_SCHEMA: &str = "molten.live-cohort-campaign-summary.v1";

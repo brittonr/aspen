@@ -118,13 +118,13 @@ impl DeterministicPortRouter {
         fault: Option<&SimulationFaultAction>,
     ) -> Result<String, crate::fabric::BoundaryError> {
         let transmission_id = format!("{}:{}:{}", profile.port_id, effect.request_ref, self.current_choice_position);
-        let fault_delay = fault
+        let fault_wait_ticks = fault
             .filter(|fault| fault.kind == SimulationFaultKind::Delay)
             .and_then(|fault| fault.duration_choices)
             .unwrap_or(UNIT_RESOURCE_COST);
         let eligible_at_tick = self
             .current_virtual_tick
-            .checked_add(fault_delay)
+            .checked_add(fault_wait_ticks)
             .ok_or_else(|| crate::fabric::BoundaryError::malformed("simulation transport delay tick overflow"))?;
         let transmission = SimulatedTransmission {
             transmission_id: transmission_id.clone(),
@@ -170,10 +170,10 @@ impl DeterministicPortRouter {
             crate::fabric::BoundaryError::malformed(format!("simulation storage submit denied: {error:?}"))
         })?;
         if let Some(fault) = fault.filter(|fault| fault.kind == SimulationFaultKind::Delay) {
-            let delay = fault.duration_choices.unwrap_or(DEFAULT_COMPLETION_DELAY_TICKS);
+            let hold_ticks = fault.duration_choices.unwrap_or(DEFAULT_COMPLETION_DELAY_TICKS);
             let eligible_at_tick = self
                 .current_virtual_tick
-                .checked_add(delay)
+                .checked_add(hold_ticks)
                 .ok_or_else(|| crate::fabric::BoundaryError::malformed("simulation storage delay tick overflow"))?;
             self.storage.hold_completion(&operation_id, eligible_at_tick).map_err(|error| {
                 crate::fabric::BoundaryError::malformed(format!("simulation storage hold denied: {error:?}"))

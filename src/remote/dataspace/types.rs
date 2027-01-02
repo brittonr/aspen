@@ -59,14 +59,19 @@ pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }
 
-pub const LOCAL_GOSSIP_TRANSPORT: &str = "iroh-local-gossip";
-pub const LIVE_GOSSIP_TRANSPORT: &str = "iroh-gossip";
+mod stores {
+    use super::*;
 
-pub type CapabilityDataspaceRoot = crate::local_store::DataspaceStoreRoot;
+    pub const LOCAL_GOSSIP_TRANSPORT: &str = "iroh-local-gossip";
+    pub const LIVE_GOSSIP_TRANSPORT: &str = "iroh-gossip";
 
-pub fn open_capability_dataspace_root(root: &Path) -> Result<CapabilityDataspaceRoot> {
-    crate::local_store::DataspaceStoreRoot::open(root)
+    pub type CapabilityDataspaceRoot = crate::local_store::DataspaceStoreRoot;
+
+    pub fn open_capability_dataspace_root(root: &Path) -> Result<CapabilityDataspaceRoot> {
+        crate::local_store::DataspaceStoreRoot::open(root)
+    }
 }
+pub use self::stores::*;
 
 pub(super) const MAX_REPLAY_EVENTS: usize = 4_096;
 const _: () = assert!(MAX_REPLAY_EVENTS > 0);
@@ -173,47 +178,52 @@ pub struct TwoPeerHarness {
     pub replayed_events: Vec<RuntimeEvent>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EnvelopeInput {
-    pub from_peer: String,
-    pub from_actor: String,
-    pub to_peer: String,
-    pub topic: String,
-    pub operation: Operation,
-    pub payload: IoValue,
-    pub content_refs: Vec<String>,
-    pub capability_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
+mod inputs {
+    use super::*;
 
-pub struct AssertEnvelopeInput<'a> {
-    pub from_peer: &'a str,
-    pub from_actor: &'a str,
-    pub to_peer: &'a str,
-    pub topic: &'a str,
-    pub payload: IoValue,
-    pub capability_refs: Vec<String>,
-    pub evidence_refs: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct EnvelopeInput {
+        pub from_peer: String,
+        pub from_actor: String,
+        pub to_peer: String,
+        pub topic: String,
+        pub operation: Operation,
+        pub payload: IoValue,
+        pub content_refs: Vec<String>,
+        pub capability_refs: Vec<String>,
+        pub evidence_refs: Vec<String>,
+    }
 
-pub struct LocalTransportReceiptInput<'a> {
-    pub operation: &'a str,
-    pub decision: &'a str,
-    pub node: &'a str,
-    pub envelope: &'a Envelope,
-    pub diagnostics: Vec<String>,
-    pub checks: Vec<(String, String)>,
-}
+    pub struct AssertEnvelopeInput<'a> {
+        pub from_peer: &'a str,
+        pub from_actor: &'a str,
+        pub to_peer: &'a str,
+        pub topic: &'a str,
+        pub payload: IoValue,
+        pub capability_refs: Vec<String>,
+        pub evidence_refs: Vec<String>,
+    }
 
-pub struct TransportReceiptInput<'a> {
-    pub transport: &'a str,
-    pub operation: &'a str,
-    pub decision: &'a str,
-    pub node: &'a str,
-    pub envelope: &'a Envelope,
-    pub diagnostics: Vec<String>,
-    pub checks: Vec<(String, String)>,
+    pub struct LocalTransportReceiptInput<'a> {
+        pub operation: &'a str,
+        pub decision: &'a str,
+        pub node: &'a str,
+        pub envelope: &'a Envelope,
+        pub diagnostics: Vec<String>,
+        pub checks: Vec<(String, String)>,
+    }
+
+    pub struct TransportReceiptInput<'a> {
+        pub transport: &'a str,
+        pub operation: &'a str,
+        pub decision: &'a str,
+        pub node: &'a str,
+        pub envelope: &'a Envelope,
+        pub diagnostics: Vec<String>,
+        pub checks: Vec<(String, String)>,
+    }
 }
+pub use self::inputs::*;
 
 pub(super) struct AdmissionReceiptInput<'a> {
     pub(super) decision: &'a str,

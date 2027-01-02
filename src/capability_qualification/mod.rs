@@ -12,22 +12,29 @@ mod source;
 #[cfg(test)]
 mod tests;
 
-pub use model::CAPABILITIES;
-pub use model::Definition;
-pub use model::Environment;
-pub use model::NativeProducer;
-pub use model::ObservedReadback;
-pub use model::ObservedSubject;
-pub use model::Produced;
-pub use model::Scenario;
-pub use model::Subject;
-pub use model::Validated;
-pub use model::adapter_ref;
+mod model_exports {
+    pub use super::model::CAPABILITIES;
+    pub use super::model::Definition;
+    pub use super::model::Environment;
+    pub use super::model::NativeProducer;
+    pub use super::model::ObservedReadback;
+    pub use super::model::ObservedSubject;
+    pub use super::model::Produced;
+    pub use super::model::Scenario;
+    pub use super::model::Subject;
+    pub use super::model::Validated;
+    pub use super::model::adapter_ref;
+}
+mod runtime_exports {
+    pub use super::products::Launcher;
+    pub use super::products::Programs;
+    pub use super::source::ReadbackFeed;
+    pub use super::source::readback;
+}
 use preserves::ValueImpl as _;
-pub use products::Launcher;
-pub use products::Programs;
-pub use source::ReadbackFeed;
-pub use source::readback;
+
+pub use self::model_exports::*;
+pub use self::runtime_exports::*;
 
 pub fn fixture(scenario: Scenario) -> crate::failures::Result<preserves::IOValue> {
     match scenario {

@@ -74,7 +74,7 @@ fn readonly_status_succeeds_against_chmod_0555_state_root_with_zero_writes() {
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).expect("chmod 0555");
     }
 
-    let status = crate::inspect_node_status_readonly(dir.path()).expect("read-only status");
+    let status = crate::monitor::inspect_node_status_readonly(dir.path()).expect("read-only status");
     assert_eq!(status.lifecycle, "running");
     assert!(status.has_startup_receipt);
     assert!(!status.has_shutdown_receipt);
@@ -97,14 +97,15 @@ fn assert_diagnostic_scope_denials(
     let denied_path = work_dir.join("denied.capsule");
     let denied_req =
         capture_request("cap-denied", molten_core::fabric_observability::CapsuleKind::ReplayComplete, &diag_grant);
-    assert!(crate::seal_recorder_capsule_to_file(recorder, &denied_req, fence, &denied_path).is_err());
+    assert!(crate::diagnostics::seal_recorder_capsule_to_file(recorder, &denied_req, fence, &denied_path).is_err());
     assert!(!denied_path.exists());
 
     let diag_path = work_dir.join("diag.capsule");
     let diag_req =
         capture_request("cap-diag", molten_core::fabric_observability::CapsuleKind::DiagnosticRedacted, &diag_grant);
-    let _ = crate::seal_recorder_capsule_to_file(recorder, &diag_req, fence, &diag_path).expect("seal diag");
-    assert!(crate::run_trace_debug_file(&diag_path, empty_root, None, None).is_err());
+    let _ =
+        crate::diagnostics::seal_recorder_capsule_to_file(recorder, &diag_req, fence, &diag_path).expect("seal diag");
+    assert!(crate::diagnostics::run_trace_debug_file(&diag_path, empty_root, None, None).is_err());
 }
 
 // r[verify molten.runtime_spine.causal_index_and_live_capsule_capture]
@@ -129,17 +130,20 @@ fn trace_capture_and_debug_enforce_scope_empty_root_and_first_divergence() {
     let replay_path = work.path().join("replay.capsule");
     let replay_req =
         capture_request("cap-replay", molten_core::fabric_observability::CapsuleKind::ReplayComplete, &replay_grant);
-    let _ = crate::seal_recorder_capsule_to_file(&recorder, &replay_req, &fence, &replay_path).expect("seal replay");
+    let _ = crate::diagnostics::seal_recorder_capsule_to_file(&recorder, &replay_req, &fence, &replay_path)
+        .expect("seal replay");
 
     let diverged_recorder = build_single_turn_recorder(closure, b"v999", b3(99));
     let candidate_path = work.path().join("candidate.capsule");
     let candidate_req =
         capture_request("cap-cand", molten_core::fabric_observability::CapsuleKind::ReplayComplete, &replay_grant);
-    let _ = crate::seal_recorder_capsule_to_file(&diverged_recorder, &candidate_req, &fence, &candidate_path)
-        .expect("seal candidate");
+    let _ =
+        crate::diagnostics::seal_recorder_capsule_to_file(&diverged_recorder, &candidate_req, &fence, &candidate_path)
+            .expect("seal candidate");
 
-    let report = crate::run_trace_debug_file(&replay_path, empty_root.path(), Some(1), Some(&candidate_path))
-        .expect("trace debug");
+    let report =
+        crate::diagnostics::run_trace_debug_file(&replay_path, empty_root.path(), Some(1), Some(&candidate_path))
+            .expect("trace debug");
     assert!(report.is_network_disabled);
     assert_eq!(report.cursor, 1);
     assert_eq!(report.diff_entry_count, 1);
@@ -154,9 +158,9 @@ fn trace_capture_and_debug_enforce_scope_empty_root_and_first_divergence() {
 // r[verify molten.fabric_observability.live_telemetry_and_causal_propagation]
 #[test]
 fn verify_net_enforces_explicit_unicast_bind() {
-    let ok = crate::verify_network_bind("127.0.0.1:9191".parse().expect("addr")).expect("unicast");
+    let ok = crate::diagnostics::verify_network_bind("127.0.0.1:9191".parse().expect("addr")).expect("unicast");
     assert!(ok.is_loopback);
     assert!(ok.is_unicast);
-    assert!(crate::verify_network_bind("0.0.0.0:9191".parse().expect("addr")).is_err());
-    assert!(crate::verify_network_bind("127.0.0.1:0".parse().expect("addr")).is_err());
+    assert!(crate::diagnostics::verify_network_bind("0.0.0.0:9191".parse().expect("addr")).is_err());
+    assert!(crate::diagnostics::verify_network_bind("127.0.0.1:0".parse().expect("addr")).is_err());
 }

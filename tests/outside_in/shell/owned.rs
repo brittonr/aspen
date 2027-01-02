@@ -9,13 +9,13 @@ const READ_CHUNK_BYTES: usize = 4096;
 /// Output retained up to a byte limit; the rest is noted, not kept.
 struct Capture {
     bytes: Vec<u8>,
-    limit: usize,
+    max_bytes: usize,
     is_overflowed: bool,
 }
 
 impl Capture {
     fn append(&mut self, chunk: &[u8]) {
-        let room = self.limit.saturating_sub(self.bytes.len());
+        let room = self.max_bytes.saturating_sub(self.bytes.len());
         self.bytes.extend_from_slice(&chunk[..chunk.len().min(room)]);
         if chunk.len() > room {
             self.is_overflowed = true;
@@ -43,11 +43,11 @@ pub(crate) struct Child {
 }
 
 impl Child {
-    /// Take ownership of a spawned child, retaining its output up to `limit` bytes.
-    pub(crate) fn adopt(mut child: std::process::Child, limit: usize) -> Self {
+    /// Take ownership of a spawned child, retaining its output up to `max_bytes` bytes.
+    pub(crate) fn adopt(mut child: std::process::Child, max_bytes: usize) -> Self {
         let capture = std::sync::Arc::new(std::sync::Mutex::new(Capture {
-            bytes: Vec::with_capacity(limit.min(READ_CHUNK_BYTES)),
-            limit,
+            bytes: Vec::with_capacity(max_bytes.min(READ_CHUNK_BYTES)),
+            max_bytes,
             is_overflowed: false,
         }));
         let streams: [Option<Box<dyn Read + Send>>; 2] = [

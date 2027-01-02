@@ -9,44 +9,50 @@ pub fn open_capability_ledger_root(root: &std::path::Path) -> crate::failures::R
     CapabilityLedgerRoot::open(root)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Entry {
-    pub artifact_ref: String,
-    pub artifact_kind: String,
+mod records {
+    use super::*;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Entry {
+        pub artifact_ref: String,
+        pub artifact_kind: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Import {
+        pub artifact_ref: String,
+        pub artifact_kind: String,
+        pub receipt_value: preserves::IOValue,
+        /// The torn content member this import replaced, if it found one.
+        pub torn_repair: Option<TornMemberRepair>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Export {
+        pub artifact_ref: String,
+        pub artifact_kind: String,
+        pub receipt_value: preserves::IOValue,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Gc {
+        pub dry_run: bool,
+        pub decision: String,
+        pub removed_refs: Vec<String>,
+        pub retention_receipt_refs: Vec<String>,
+        pub execution_gate_refs: Vec<String>,
+        pub receipt_value: preserves::IOValue,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct GcInput<'a> {
+        pub dry_run: bool,
+        pub retention_evidence: &'a crate::custody::DestructiveEvidence,
+        pub apply_refs: &'a [String],
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Import {
-    pub artifact_ref: String,
-    pub artifact_kind: String,
-    pub receipt_value: preserves::IOValue,
-    /// The torn content member this import replaced, if it found one.
-    pub torn_repair: Option<TornMemberRepair>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Export {
-    pub artifact_ref: String,
-    pub artifact_kind: String,
-    pub receipt_value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Gc {
-    pub dry_run: bool,
-    pub decision: String,
-    pub removed_refs: Vec<String>,
-    pub retention_receipt_refs: Vec<String>,
-    pub execution_gate_refs: Vec<String>,
-    pub receipt_value: preserves::IOValue,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct GcInput<'a> {
-    pub dry_run: bool,
-    pub retention_evidence: &'a crate::custody::DestructiveEvidence,
-    pub apply_refs: &'a [String],
-}
+pub use self::records::*;
 
 pub fn import_artifact(root: &std::path::Path, artifact: &preserves::IOValue) -> crate::failures::Result<Import> {
     let root = open_capability_ledger_root(root)?;
@@ -133,13 +139,13 @@ pub fn read_artifact_bounded_with_root(
     if !metadata.is_file() || metadata.len() > maximum_bytes {
         return Err(crate::failures::Failure::invalid_harness("ledger artifact is not a bounded regular file"));
     }
-    let limit = maximum_bytes
+    let read_limit_bytes = maximum_bytes
         .checked_add(1)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("ledger read bound overflow"))?;
-    let capacity = usize::try_from(metadata.len())
+    let initial_bytes = usize::try_from(metadata.len())
         .map_err(|_| crate::failures::Failure::invalid_harness("ledger artifact size exceeds host size"))?;
-    let mut bytes = Vec::with_capacity(capacity);
-    file.take(limit).read_to_end(&mut bytes).map_err(crate::failures::Failure::from)?;
+    let mut bytes = Vec::with_capacity(initial_bytes);
+    file.take(read_limit_bytes).read_to_end(&mut bytes).map_err(crate::failures::Failure::from)?;
     let actual = u64::try_from(bytes.len())
         .map_err(|_| crate::failures::Failure::invalid_harness("ledger artifact size exceeds bound representation"))?;
     if actual > maximum_bytes {

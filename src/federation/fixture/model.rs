@@ -32,9 +32,9 @@ pub(super) mod chunk_store {
         root: &super::Path,
         object_kind: &str,
         bytes: &[u8],
-        chunk_size: u64,
+        chunk_size_bytes: u64,
     ) -> super::Result<crate::blocks::ChunkPut> {
-        crate::blocks::put_bytes(root, object_kind, bytes, chunk_size)
+        crate::blocks::put_bytes(root, object_kind, bytes, chunk_size_bytes)
     }
 
     #[cfg(test)]

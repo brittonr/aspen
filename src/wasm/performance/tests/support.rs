@@ -34,7 +34,7 @@ pub fn fixture_component_profile_ref() -> String {
 pub fn fixture_bundle(kind: ArtifactKind, artifact_bytes: &[u8], source_component_ref: String) -> Bundle {
     let component_profile_ref = fixture_component_profile_ref();
     let artifact_ref = fixture_bytes_ref(artifact_bytes);
-    let artifact_length = u64::try_from(artifact_bytes.len()).expect("bounded fixture artifact length");
+    let artifact_size_bytes = u64::try_from(artifact_bytes.len()).expect("bounded fixture artifact length");
     let mut bundle = Bundle {
         schema_id: PERFORMANCE_MANTLE_BUNDLE_SCHEMA.to_string(),
         bundle_ref: String::new(),
@@ -42,7 +42,7 @@ pub fn fixture_bundle(kind: ArtifactKind, artifact_bytes: &[u8], source_componen
         consumer: crate::wasm_component::Consumer::Actor,
         source_component_ref,
         artifact_ref,
-        artifact_length,
+        artifact_bytes: artifact_size_bytes,
         component_profile_ref,
         runtime_configuration_ref: fixture_ref("runtime-configuration"),
         wasmtime_revision: WASMTIME_COMPONENT_COHORT.to_string(),

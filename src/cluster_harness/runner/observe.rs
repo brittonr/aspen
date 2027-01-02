@@ -132,7 +132,7 @@ pub(super) fn render_run_index(entries: &[molten_core::cluster_harness::RunArtif
     output
 }
 
-pub(in crate::cluster_harness) fn parse_run_index(
+pub(crate) fn parse_run_index(
     source: &str,
 ) -> crate::failures::Result<Vec<molten_core::cluster_harness::RunArtifactIndexEntry>> {
     if source.len() > MAX_RUN_INDEX_BYTES {

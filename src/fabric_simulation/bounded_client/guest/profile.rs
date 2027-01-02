@@ -6,23 +6,27 @@
 
 use super::*;
 
-pub const GUEST_PROFILE: &str = "chaoscontrol-three-guest-raft-v1";
-pub const GUEST_CLOSURE_SCHEMA: &str = "molten.chaoscontrol-guest-closure.v1";
-pub const GUEST_KERNEL_SCHEMA: &str = "molten.chaoscontrol-guest-kernel.v1";
-pub const GUEST_SIGNING_PROFILE: &str = "disposable-experimental-ed25519-v1";
-pub const GUEST_ENTRY_TEST: &str = "fabric_consistency::raft::live_process::guest::chaoscontrol_guest_node";
-pub const GUEST_KERNEL_ATTRIBUTE: &str = "net-vmlinux";
-pub const GUEST_VCPUS: u32 = 1;
-pub const MAX_GUEST_MANIFEST_BYTES: usize = 65_536;
-/// Claims a disposable-key guest manifest never makes.
-pub const GUEST_NON_CLAIMS: [&str; 6] = [
-    "production-trust",
-    "operator-trust-root",
-    "signing-key-custody",
-    "guest-execution",
-    "campaign-qualification",
-    "snapshot-backed-replay",
-];
+mod consts {
+    pub const GUEST_PROFILE: &str = "chaoscontrol-three-guest-raft-v1";
+    pub const GUEST_CLOSURE_SCHEMA: &str = "molten.chaoscontrol-guest-closure.v1";
+    pub const GUEST_KERNEL_SCHEMA: &str = "molten.chaoscontrol-guest-kernel.v1";
+    pub const GUEST_SIGNING_PROFILE: &str = "disposable-experimental-ed25519-v1";
+    pub const GUEST_ENTRY_TEST: &str = "fabric_consistency::raft::live_process::guest::chaoscontrol_guest_node";
+    pub const GUEST_KERNEL_ATTRIBUTE: &str = "net-vmlinux";
+    pub const GUEST_VCPUS: u32 = 1;
+    pub const MAX_GUEST_MANIFEST_BYTES: usize = 65_536;
+    /// Claims a disposable-key guest manifest never makes.
+    pub const GUEST_NON_CLAIMS: [&str; 6] = [
+        "production-trust",
+        "operator-trust-root",
+        "signing-key-custody",
+        "guest-execution",
+        "campaign-qualification",
+        "snapshot-backed-replay",
+    ];
+}
+
+pub use self::consts::*;
 const ED25519_PUBLIC_KEY_BYTES: usize = 32;
 const ED25519_SIGNATURE_BYTES: usize = 64;
 

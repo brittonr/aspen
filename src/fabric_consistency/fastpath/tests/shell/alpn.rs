@@ -93,8 +93,8 @@ async fn ingress(admitted: &[&str], sender_of: SenderOf) -> (Pump, Endpoint) {
     let pump = Pump::spawn_source(source, crate::fabric_consistency::raft::ReplicaIngressConfig {
         session_ref,
         accept_timeout: timeout(),
-        event_capacity: INGRESS_CAPACITY,
-        delivery_limit: DELIVERY_LIMIT,
+        event_cap: INGRESS_CAPACITY,
+        delivery_cap: DELIVERY_LIMIT,
         delivery_window: DELIVERY_WINDOW,
     })
     .expect("fast-path ingress pump");

@@ -67,8 +67,8 @@ pub(super) async fn run(
     let ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS),
-        event_capacity: INGRESS_EVENT_CAPACITY,
-        delivery_limit: INGRESS_DELIVERY_LIMIT,
+        event_cap: INGRESS_EVENT_CAPACITY,
+        delivery_cap: INGRESS_DELIVERY_LIMIT,
         delivery_window: INGRESS_DELIVERY_WINDOW,
     })?;
     let parts = super::turn::Parts {

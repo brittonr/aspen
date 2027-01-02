@@ -65,8 +65,8 @@ fn assert_cli_checks_and_determinism(contract_path: &std::path::Path) -> Result<
 }
 
 fn assert_honest_encodings_and_surfaces(doc: &serde_json::Value) -> Result<(), String> {
-    assert_eq!(doc["schema"], molten_cli::MOLTEN_CLI_CONTRACT_SCHEMA);
-    assert_eq!(doc["envelope_encoding"], molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING);
+    assert_eq!(doc["schema"], molten_cli::manifest::MOLTEN_CLI_CONTRACT_SCHEMA);
+    assert_eq!(doc["envelope_encoding"], molten_cli::manifest::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING);
     assert_eq!(doc["hash_algorithm"], "blake3");
 
     let non_claims = doc["non_claims"].as_array().ok_or("top-level non_claims array")?;
@@ -86,11 +86,11 @@ fn assert_honest_encodings_and_surfaces(doc: &serde_json::Value) -> Result<(), S
     assert!(digest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
 
     for (surface, expected_encoding) in [
-        ("rising-tide", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
-        ("mantle-coord", molten_cli::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
-        ("source-gate-trust", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
-        ("fabric-time", molten_cli::CURRENT_PRESERVES_TEXT_ENCODING),
-        ("node-runtime-ops", molten_cli::CURRENT_JSON_ENVELOPE_ENCODING),
+        ("rising-tide", molten_cli::manifest::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        ("mantle-coord", molten_cli::manifest::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
+        ("source-gate-trust", molten_cli::manifest::CURRENT_JSON_ENVELOPE_ENCODING),
+        ("fabric-time", molten_cli::manifest::CURRENT_PRESERVES_TEXT_ENCODING),
+        ("node-runtime-ops", molten_cli::manifest::CURRENT_JSON_ENVELOPE_ENCODING),
     ] {
         assert!(doc["payload"]["surfaces"][surface].is_object(), "missing surface `{surface}`");
         assert_eq!(doc["payload"]["surfaces"][surface]["envelope_encoding"], expected_encoding);

@@ -11,8 +11,8 @@ pub(super) struct FinalizeInput<'a> {
     pub(super) root: &'a crate::blocks::CapabilityChunkRoot,
     pub(super) object_kind: &'a str,
     pub(super) total_len: u64,
-    pub(super) chunk_size_input: u64,
-    pub(super) chunk_size: usize,
+    pub(super) chunk_size_input_bytes: u64,
+    pub(super) chunk_size_bytes: usize,
     pub(super) transforms: &'a crate::blocks::ChunkTransforms,
     pub(super) metadata_ref: &'a str,
     pub(super) policy_refs: &'a [String],
@@ -25,9 +25,9 @@ pub(super) struct FinalizeInput<'a> {
 fn ensure_part(
     root: &crate::blocks::CapabilityChunkRoot,
     chunk: &[u8],
-    chunk_size: usize,
+    chunk_size_bytes: usize,
 ) -> crate::failures::Result<(String, bool)> {
-    let chunk_ref = crate::blocks::hash_chunk(chunk, chunk_size);
+    let chunk_ref = crate::blocks::hash_chunk(chunk, chunk_size_bytes);
     let path = crate::blocks::tree::layout::chunk_path(&chunk_ref)?;
     if let Some(kind) = root.root().entry_kind_optional(&path)?
         && kind != crate::local_store::MemberKind::File
@@ -46,8 +46,12 @@ fn ensure_part(
         expected_ref: &chunk_ref,
     };
     let member = crate::blocks::tree::layout::store_member(&write, |existing| {
-        let verified =
-            crate::blocks::tree::integrity::verify_existing_chunk(existing, &chunk_ref, chunk.len() as u64, chunk_size);
+        let verified = crate::blocks::tree::integrity::verify_existing_chunk(
+            existing,
+            &chunk_ref,
+            chunk.len() as u64,
+            chunk_size_bytes,
+        );
         if let Err(error) = &verified {
             record_dedup_denial(root, &chunk_ref, error)?;
         }
@@ -77,7 +81,7 @@ fn record_dedup_denial(
 pub(super) fn write_put_parts(
     root: &crate::blocks::CapabilityChunkRoot,
     bytes: &[u8],
-    chunk_size: usize,
+    chunk_size_bytes: usize,
     transforms: &crate::blocks::ChunkTransforms,
 ) -> crate::failures::Result<Written> {
     let mut values = Vec::new();
@@ -85,8 +89,8 @@ pub(super) fn write_put_parts(
     let mut dedup_refs = Vec::new();
     let mut dedup_hits = 0usize;
     let chunker = crate::blocks::FIXED_V1_CHUNKER.to_string();
-    for chunk in bytes.chunks(chunk_size) {
-        let (chunk_ref, was_present) = ensure_part(root, chunk, chunk_size)?;
+    for chunk in bytes.chunks(chunk_size_bytes) {
+        let (chunk_ref, was_present) = ensure_part(root, chunk, chunk_size_bytes)?;
         if was_present {
             dedup_hits = dedup_hits.saturating_add(1);
             crate::bounded::push(
@@ -100,8 +104,8 @@ pub(super) fn write_put_parts(
             &mut refs,
             crate::blocks::ChunkRef {
                 chunk_ref: chunk_ref.clone(),
-                length: chunk.len() as u64,
-                domain: crate::blocks::tree::integrity::chunk_domain(chunk_size),
+                length_bytes: chunk.len() as u64,
+                domain: crate::blocks::tree::integrity::chunk_domain(chunk_size_bytes),
                 chunker: chunker.clone(),
                 transforms: transforms.clone(),
             },
@@ -110,7 +114,12 @@ pub(super) fn write_put_parts(
         )?;
         crate::bounded::push(
             &mut values,
-            crate::blocks::tree::wire::encode::chunk_ref_value(&chunk_ref, chunk.len() as u64, chunk_size, transforms),
+            crate::blocks::tree::wire::encode::chunk_ref_value(
+                &chunk_ref,
+                chunk.len() as u64,
+                chunk_size_bytes,
+                transforms,
+            ),
             crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store chunk values",
         )?;
@@ -161,7 +170,7 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<cr
         &crate::blocks::tree::wire::encode::ChunkManifestValueInput {
             object_kind: input.object_kind,
             total_len: input.total_len,
-            chunk_size: input.chunk_size_input,
+            chunk_size_bytes: input.chunk_size_input_bytes,
             transforms: input.transforms,
             metadata_ref: input.metadata_ref,
             policy_refs: input.policy_refs,
@@ -201,7 +210,7 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<cr
             details: vec![
                 crate::codec::record("object-kind", vec![crate::codec::string(input.object_kind)]),
                 crate::codec::record("total-len", vec![crate::codec::u64_value(input.total_len)]),
-                crate::codec::record("chunk-size", vec![crate::codec::u64_value(input.chunk_size as u64)]),
+                crate::codec::record("chunk-size", vec![crate::codec::u64_value(input.chunk_size_bytes as u64)]),
                 crate::codec::record("dedup-hits", vec![crate::codec::u64_value(dedup_hits as u64)]),
             ],
         });

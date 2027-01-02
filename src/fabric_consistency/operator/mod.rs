@@ -10,112 +10,118 @@ use crate::fabric_consistency::raft::BoundLiveReplicaEffectPorts;
 
 pub const MAX_OPERATOR_EVIDENCE_REFS: usize = 64;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum Action {
-    Create,
-    Inspect,
-    Drain,
-    Snapshot,
-    Recover,
-    Remove,
-    EnableAcceleration,
-    DisableAcceleration,
-}
+mod types {
+    use super::*;
 
-impl Action {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Create => "create",
-            Self::Inspect => "inspect",
-            Self::Drain => "drain",
-            Self::Snapshot => "snapshot",
-            Self::Recover => "recover",
-            Self::Remove => "remove",
-            Self::EnableAcceleration => "enable-acceleration",
-            Self::DisableAcceleration => "disable-acceleration",
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum Action {
+        Create,
+        Inspect,
+        Drain,
+        Snapshot,
+        Recover,
+        Remove,
+        EnableAcceleration,
+        DisableAcceleration,
+    }
+
+    impl Action {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::Create => "create",
+                Self::Inspect => "inspect",
+                Self::Drain => "drain",
+                Self::Snapshot => "snapshot",
+                Self::Recover => "recover",
+                Self::Remove => "remove",
+                Self::EnableAcceleration => "enable-acceleration",
+                Self::DisableAcceleration => "disable-acceleration",
+            }
+        }
+
+        /// Whether this action runs only through the fast-path operator surface.
+        pub const fn is_acceleration(self) -> bool {
+            matches!(self, Self::EnableAcceleration | Self::DisableAcceleration)
         }
     }
 
-    /// Whether this action runs only through the fast-path operator surface.
-    pub const fn is_acceleration(self) -> bool {
-        matches!(self, Self::EnableAcceleration | Self::DisableAcceleration)
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Preflight {
+        pub action: Action,
+        pub dry_run: bool,
+        pub plan: PortPlan,
+        pub preflight_ref: String,
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum ExecutionStatus {
+        DryRun,
+        Applied,
+        Denied,
+    }
+
+    impl ExecutionStatus {
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::DryRun => "dry-run",
+                Self::Applied => "applied",
+                Self::Denied => "denied",
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Execution {
+        pub action: Action,
+        pub status: ExecutionStatus,
+        pub plan_ref: String,
+        pub effect_ref: Option<String>,
+        pub execution_ref: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReplicaState {
+        pub group_binding_ref: String,
+        pub service_generation: u64,
+        pub node_id: String,
+        pub role: crate::fabric_consistency::raft::ReplicaRole,
+        pub lifecycle: crate::fabric_consistency::raft::ReplicaLifecycle,
+        pub term: u64,
+        pub commit_index: u64,
+        pub last_applied: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Readback {
+        pub binding_ref: String,
+        pub group_id: String,
+        pub extension_id: String,
+        pub service_id: String,
+        pub service_generation: u64,
+        pub lifecycle: GroupLifecycle,
+        pub node_id: String,
+        pub role: crate::fabric_consistency::raft::ReplicaRole,
+        pub replica_lifecycle: crate::fabric_consistency::raft::ReplicaLifecycle,
+        pub term: u64,
+        pub commit_index: u64,
+        pub last_applied: u64,
+        pub selected_evidence_refs: Vec<String>,
+        pub evidence_truncated: bool,
+        pub aggregate_health_ref: String,
+        pub production_admitted: bool,
+        pub non_claims: Vec<String>,
+        pub readback_ref: String,
     }
 }
+
+pub use self::types::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub command: PortCommandInput,
     pub dry_run: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Preflight {
-    pub action: Action,
-    pub dry_run: bool,
-    pub plan: PortPlan,
-    pub preflight_ref: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum ExecutionStatus {
-    DryRun,
-    Applied,
-    Denied,
-}
-
-impl ExecutionStatus {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::DryRun => "dry-run",
-            Self::Applied => "applied",
-            Self::Denied => "denied",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Execution {
-    pub action: Action,
-    pub status: ExecutionStatus,
-    pub plan_ref: String,
-    pub effect_ref: Option<String>,
-    pub execution_ref: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplicaState {
-    pub group_binding_ref: String,
-    pub service_generation: u64,
-    pub node_id: String,
-    pub role: crate::fabric_consistency::raft::ReplicaRole,
-    pub lifecycle: crate::fabric_consistency::raft::ReplicaLifecycle,
-    pub term: u64,
-    pub commit_index: u64,
-    pub last_applied: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Readback {
-    pub binding_ref: String,
-    pub group_id: String,
-    pub extension_id: String,
-    pub service_id: String,
-    pub service_generation: u64,
-    pub lifecycle: GroupLifecycle,
-    pub node_id: String,
-    pub role: crate::fabric_consistency::raft::ReplicaRole,
-    pub replica_lifecycle: crate::fabric_consistency::raft::ReplicaLifecycle,
-    pub term: u64,
-    pub commit_index: u64,
-    pub last_applied: u64,
-    pub selected_evidence_refs: Vec<String>,
-    pub evidence_truncated: bool,
-    pub aggregate_health_ref: String,
-    pub production_admitted: bool,
-    pub non_claims: Vec<String>,
-    pub readback_ref: String,
 }
 
 pub trait ConsistencyOperatorEffects {

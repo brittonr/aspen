@@ -31,12 +31,12 @@ pub(crate) struct LabeledChild {
 }
 
 impl LabeledChild {
-    pub(crate) fn spawn(label: &str, command: std::process::Command, limit: usize) -> StepResult<Self> {
+    pub(crate) fn spawn(label: &str, command: std::process::Command, limit_bytes: usize) -> StepResult<Self> {
         let child = super::owned::spawn_piped(command).map_err(|_| ScenarioStop::StartupFailed(label.to_string()))?;
         Ok(Self {
             label: label.to_string(),
             pid: child.id(),
-            owned: super::owned::Child::adopt(child, limit),
+            owned: super::owned::Child::adopt(child, limit_bytes),
         })
     }
 

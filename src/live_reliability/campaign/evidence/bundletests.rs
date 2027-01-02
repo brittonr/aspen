@@ -71,7 +71,7 @@ fn assembled_bundle_is_sorted_digested_and_bound_to_canonical_preserves() {
         .iter()
         .find(|artifact| artifact.role == "summary.json")
         .expect("summary");
-    assert_eq!(summary.blake3, format!("blake3:{}", blake3::hash(&files["run-a/summary.json"]).to_hex()));
+    assert_eq!(summary.digest_ref, format!("blake3:{}", blake3::hash(&files["run-a/summary.json"]).to_hex()));
     let canonical = crate::live_reliability::profile::canonical_ref(bundle).expect("canonical ref");
     assert_eq!(assembled.evidence_ref, canonical);
     let rendered = serde_json::to_vec(bundle).expect("rendered json");
@@ -189,7 +189,7 @@ fn verify_recomputes_digests_requires_canonical_order_and_rejudges() {
     assert_eq!(verify(&changed(|copy| copy.entries.reverse()), &files), Err(Issue::Order));
     assert_eq!(verify(&changed(|copy| copy.entries[0].artifacts.reverse()), &files), Err(Issue::Order));
     assert_eq!(verify(&changed(|copy| copy.entries[1] = copy.entries[0].clone()), &files), Err(Issue::DuplicateRun));
-    let forged = changed(|copy| copy.entries[0].artifacts[0].blake3 = format!("blake3:{}", "0".repeat(64)));
+    let forged = changed(|copy| copy.entries[0].artifacts[0].digest_ref = format!("blake3:{}", "0".repeat(64)));
     assert_eq!(verify(&forged, &files), Err(Issue::Digest));
     assert_eq!(verify(&changed(|copy| copy.class = "uptime".into()), &files), Err(Issue::Class));
     assert_eq!(verify(&changed(|copy| copy.class = "durable-recovery".into()), &files), Err(Issue::RunKind));

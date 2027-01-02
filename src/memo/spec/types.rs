@@ -54,21 +54,11 @@ pub(in super::super) fn value_to_iovalue(value: &PreservesValue<IoValue>) -> IoV
     crate::codec::value_to_iovalue(value)
 }
 
-pub const INLINE_OUTPUT_LIMIT: usize = 4096;
+pub use super::constants::*;
 
 pub(in super::super) const MAX_EVAL_CACHE_SCAN_ENTRIES: usize = 100_000;
 pub(in super::super) const CACHE_HIT_VALIDITY_DIAGNOSTIC_CAPACITY: usize = 8;
 const _: () = assert!(MAX_EVAL_CACHE_SCAN_ENTRIES > 0);
-
-pub const TIER_PURE: &str = "pure";
-pub const TIER_SIMULATED: &str = "simulated";
-pub const TIER_POLICY_CURRENT: &str = "policy-current";
-pub const TIER_PRODUCTION_TRACE_ONLY: &str = "production-effectful-trace-only";
-
-pub const STATUS_PASS: &str = "pass";
-pub const STATUS_DENY: &str = "deny";
-pub const STATUS_ERROR: &str = "error";
-pub const STATUS_TRACE_ONLY: &str = "trace-only";
 
 pub(in super::super) const INDEX_FILE: &str = "eval-cache.redb";
 pub(in super::super) const INDEX_KEYS: TableDefinition<&str, &[u8]> = TableDefinition::new("eval_cache_keys_v1");
@@ -153,12 +143,12 @@ pub enum OutputRef {
     None,
     Inline {
         output_ref: String,
-        length: u64,
+        length_bytes: u64,
     },
     ContentRef {
         manifest_ref: String,
         output_ref: String,
-        length: u64,
+        length_bytes: u64,
     },
 }
 
@@ -263,28 +253,34 @@ impl Default for GetInput {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Receipt {
-    pub receipt_ref: String,
-    pub operation: String,
-    pub decision: String,
-    pub key_ref: Option<String>,
-    pub value_ref: Option<String>,
-    pub value: IoValue,
+mod summary_types {
+    use super::*;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Receipt {
+        pub receipt_ref: String,
+        pub operation: String,
+        pub decision: String,
+        pub key_ref: Option<String>,
+        pub value_ref: Option<String>,
+        pub value: IoValue,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
+    pub struct Status {
+        pub keys: usize,
+        pub values: usize,
+        pub tombstones: usize,
+        pub receipts: usize,
+        pub pure: usize,
+        pub simulated: usize,
+        pub policy_current: usize,
+        pub trace_only_tier: usize,
+        pub pass: usize,
+        pub deny: usize,
+        pub error: usize,
+        pub trace_only_status: usize,
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Status {
-    pub keys: usize,
-    pub values: usize,
-    pub tombstones: usize,
-    pub receipts: usize,
-    pub pure: usize,
-    pub simulated: usize,
-    pub policy_current: usize,
-    pub trace_only_tier: usize,
-    pub pass: usize,
-    pub deny: usize,
-    pub error: usize,
-    pub trace_only_status: usize,
-}
+pub use self::summary_types::*;

@@ -13,7 +13,8 @@ pub struct ExperimentalInput {
     pub registration_authority_ref: String,
     pub value_schema_ref: String,
     pub operation_deadline_ticks: u64,
-    pub max_duration_ticks: u64,
+    #[serde(rename = "max_duration_ticks")]
+    pub max_span_ticks: u64,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -93,7 +94,7 @@ fn time_definition(input: &ExperimentalInput) -> crate::failures::Result<serde_j
     referenced(serde_json::json!({
         "schema": crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA, "profile_id": input.service_id,
         "kind": "live", "supported_domains": ["wall-clock", "monotonic", "logical", "virtual"],
-        "max_duration_ticks": input.max_duration_ticks, "max_uncertainty_ticks": 0,
+        "max_duration_ticks": input.max_span_ticks, "max_uncertainty_ticks": 0,
         "max_timers": 128, "max_runnables": 128, "max_entropy_request_bytes": 4096,
         "max_entropy_total_bytes": 1048576, "max_scheduler_concurrency": 4,
         "max_scheduler_queue_depth": 128, "fairness_bound_turns": null,

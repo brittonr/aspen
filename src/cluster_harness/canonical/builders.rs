@@ -1,17 +1,20 @@
 use super::*;
 pub type IoValue = preserves::IOValue;
 
-pub const FIXTURE_METADATA_KIND: &str = "cluster-harness-fixture-metadata";
-pub const COMMAND_PLAN_KIND: &str = "cluster-harness-command-plan";
-pub const LOCAL_PLAN_KIND: &str = "local-multiprocess-plan";
-pub const LOCAL_EXECUTABLE_RUN_KIND: &str = "local-multiprocess-executable-run";
-pub const CLUSTER_LIFECYCLE_KIND: &str = "cluster-lifecycle-run";
-pub const DRIFT_SUMMARY_KIND: &str = "cluster-harness-drift-summary";
-pub const CHILD_PROCESS_KIND: &str = "cluster-harness-child-process";
-pub const CLEANUP_KIND: &str = "cluster-harness-cleanup";
-pub const CLUSTER_RUN_KIND: &str = "cluster-harness-run";
-pub const VERIFICATION_KIND: &str = "cluster-run-verification";
-pub const DIAGNOSTIC_LOG_KIND: &str = "cluster-harness-diagnostic-log";
+mod kinds {
+    pub const FIXTURE_METADATA_KIND: &str = "cluster-harness-fixture-metadata";
+    pub const COMMAND_PLAN_KIND: &str = "cluster-harness-command-plan";
+    pub const LOCAL_PLAN_KIND: &str = "local-multiprocess-plan";
+    pub const LOCAL_EXECUTABLE_RUN_KIND: &str = "local-multiprocess-executable-run";
+    pub const CLUSTER_LIFECYCLE_KIND: &str = "cluster-lifecycle-run";
+    pub const DRIFT_SUMMARY_KIND: &str = "cluster-harness-drift-summary";
+    pub const CHILD_PROCESS_KIND: &str = "cluster-harness-child-process";
+    pub const CLEANUP_KIND: &str = "cluster-harness-cleanup";
+    pub const CLUSTER_RUN_KIND: &str = "cluster-harness-run";
+    pub const VERIFICATION_KIND: &str = "cluster-run-verification";
+    pub const DIAGNOSTIC_LOG_KIND: &str = "cluster-harness-diagnostic-log";
+}
+pub use self::kinds::*;
 
 pub(super) const FIXTURE_METADATA_SCHEMA: &str = "molten.testing.cluster-harness-fixture-metadata.v1";
 pub(super) const COMMAND_PLAN_SCHEMA: &str = "molten.testing.cluster-harness-command-plan.v1";
@@ -31,62 +34,67 @@ pub(super) const CLUSTER_LIFECYCLE_RECORD_ARITY: u64 = 12;
 pub(super) const CHILD_PROCESS_RECORD_ARITY: u64 = 10;
 pub(super) const CLEANUP_RECORD_ARITY: u64 = 9;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChildProcessInput {
-    pub node_id: String,
-    pub phase: String,
-    pub command_profile_ref: String,
-    pub diagnostic_log_ref: String,
-    pub exit_code: Option<i32>,
-    pub timed_out: bool,
-    pub orphaned: bool,
-    pub succeeded: bool,
-}
+mod records {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CleanupInput {
-    pub child_process_refs: Vec<String>,
-    pub stopped_node_ids: Vec<String>,
-    pub orphaned_processes: Vec<String>,
-    pub removed_ticket_refs: Vec<String>,
-    pub remaining_ticket_paths: Vec<String>,
-    pub cleanup_succeeded: bool,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ChildProcessInput {
+        pub node_id: String,
+        pub phase: String,
+        pub command_profile_ref: String,
+        pub diagnostic_log_ref: String,
+        pub exit_code: Option<i32>,
+        pub timed_out: bool,
+        pub orphaned: bool,
+        pub succeeded: bool,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParentInput {
-    pub fixture_ref: String,
-    pub command_plan_ref: String,
-    pub local_plan_ref: String,
-    pub local_run_ref: String,
-    pub lifecycle_ref: String,
-    pub drift_summary_ref: String,
-    pub cleanup_ref: String,
-    pub child_receipt_refs: Vec<String>,
-    pub diagnostic_log_refs: Vec<String>,
-    pub observed_artifact_kinds: Vec<String>,
-    pub required_artifact_kinds: Vec<String>,
-    pub unsupported_pass_claim: bool,
-    pub diagnostics: Vec<String>,
-    pub caveats: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CleanupInput {
+        pub child_process_refs: Vec<String>,
+        pub stopped_node_ids: Vec<String>,
+        pub orphaned_processes: Vec<String>,
+        pub removed_ticket_refs: Vec<String>,
+        pub remaining_ticket_paths: Vec<String>,
+        pub cleanup_succeeded: bool,
+        pub caveats: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParentReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub receipt_ref: String,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ParentInput {
+        pub fixture_ref: String,
+        pub command_plan_ref: String,
+        pub local_plan_ref: String,
+        pub local_run_ref: String,
+        pub lifecycle_ref: String,
+        pub drift_summary_ref: String,
+        pub cleanup_ref: String,
+        pub child_receipt_refs: Vec<String>,
+        pub diagnostic_log_refs: Vec<String>,
+        pub observed_artifact_kinds: Vec<String>,
+        pub required_artifact_kinds: Vec<String>,
+        pub unsupported_pass_claim: bool,
+        pub diagnostics: Vec<String>,
+        pub caveats: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RunVerificationReceipt {
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-    pub verification_ref: String,
-    pub value: IoValue,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ParentReceipt {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub receipt_ref: String,
+        pub value: IoValue,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RunVerificationReceipt {
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+        pub verification_ref: String,
+        pub value: IoValue,
+    }
 }
+pub use self::records::*;
 
 // r[impl molten.testing.fixture_driven_cluster_execution.fixture_source_of_truth]
 pub fn fixture_metadata_value(

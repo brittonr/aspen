@@ -37,7 +37,7 @@ pub fn run_sightglass_process(
 ) -> super::super::model::Result<SightglassProcessResult> {
     validate_invocation(invocation)?;
     let [runner_file, engine_file, benchmark_file] = open_admitted_files(invocation)?;
-    let stdout_limit = usize::try_from(invocation.max_output_bytes).map_err(|error| {
+    let stdout_limit_bytes = usize::try_from(invocation.max_output_bytes).map_err(|error| {
         super::super::model::Denial::new(format!("Sightglass output bound is unsupported: {error}"))
     })?;
     let total_timeout = std::time::Duration::from_secs(invocation.profile.comparison.max_sightglass_run_seconds);
@@ -50,7 +50,7 @@ pub fn run_sightglass_process(
         let remaining_timeout = Some(suite_deadline.remaining().map_err(supervision_denial)?)
             .filter(|duration| !duration.is_zero())
             .ok_or_else(|| super::super::model::Denial::new("Sightglass suite exceeded its admitted total runtime"))?;
-        let remaining_stdout = stdout_limit
+        let remaining_stdout = stdout_limit_bytes
             .checked_sub(total_stdout_bytes)
             .filter(|remaining| *remaining > 0)
             .ok_or_else(|| super::super::model::Denial::new("Sightglass suite exceeded its admitted total output"))?;
@@ -59,7 +59,7 @@ pub fn run_sightglass_process(
             engine: &engine_file.process_path,
             benchmark: &benchmark_file.process_path,
             suite: invocation.suite,
-            stdout_limit: remaining_stdout,
+            stdout_limit_bytes: remaining_stdout,
             timeout: remaining_timeout,
         })?;
         total_stdout_bytes = total_stdout_bytes
@@ -73,7 +73,7 @@ pub fn run_sightglass_process(
     let stdout = serde_json::to_vec(&raw_measurements).map_err(|error| {
         super::super::model::Denial::new(format!("Sightglass raw JSON normalization failed: {error}"))
     })?;
-    if stdout.len() > stdout_limit {
+    if stdout.len() > stdout_limit_bytes {
         return Err(super::super::model::Denial::new("Sightglass normalized suite output exceeded its admitted bound"));
     }
     let diagnostic_stderr = bounded_diagnostic(&diagnostic_stderr_bytes);
@@ -192,7 +192,7 @@ struct SubprocessInput<'a> {
     engine: &'a std::path::Path,
     benchmark: &'a std::path::Path,
     suite: &'a super::super::model::BenchmarkSuite,
-    stdout_limit: usize,
+    stdout_limit_bytes: usize,
     timeout: std::time::Duration,
 }
 
@@ -202,7 +202,7 @@ fn run_sightglass_subprocess(input: SubprocessInput<'_>) -> super::super::model:
         engine,
         benchmark,
         suite,
-        stdout_limit,
+        stdout_limit_bytes,
         timeout,
     } = input;
     let mut command = std::process::Command::new(runner);
@@ -226,7 +226,7 @@ fn run_sightglass_subprocess(input: SubprocessInput<'_>) -> super::super::model:
         .stderr
         .take()
         .ok_or_else(|| super::super::model::Denial::new("Sightglass process stderr pipe is unavailable"))?;
-    let stdout_reader = std::thread::spawn(move || super::metrics::read_bounded(stdout, stdout_limit));
+    let stdout_reader = std::thread::spawn(move || super::metrics::read_bounded(stdout, stdout_limit_bytes));
     let stderr_reader = std::thread::spawn(move || super::metrics::read_bounded(stderr, MAX_DIAGNOSTIC_STDERR_BYTES));
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout).map_err(supervision_denial)?;
     let status = loop {

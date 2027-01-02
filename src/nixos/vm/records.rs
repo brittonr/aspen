@@ -14,10 +14,13 @@ pub(super) const NIXOS_VM_NETWORK_CONTROL_PROBE_SCHEMA: &str = "molten.testing.n
 pub(super) const NIXOS_VM_SHARD_RUN_SCHEMA: &str = "molten.testing.nixos-vm.shard-run.v2";
 pub(super) const NIXOS_VM_LEGACY_SHARD_RUN_SCHEMA: &str = "molten.testing.nixos-vm.shard-run.v1";
 pub(super) const NIXOS_VM_MULTINODE_AGGREGATE_SCHEMA: &str = "molten.testing.nixos-vm.multinode-aggregate.v1";
-pub const NIXOS_VM_SCOPE_FIXTURE_METADATA: &str = "fixture-metadata";
-pub const NIXOS_VM_SCOPE_EXECUTABLE_VM: &str = "executable-vm";
-pub const NIXOS_VM_SCOPE_AGGREGATE_INDEX: &str = "aggregate-index";
-pub const NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY: &str = "diagnostic-only";
+mod scopes {
+    pub const NIXOS_VM_SCOPE_FIXTURE_METADATA: &str = "fixture-metadata";
+    pub const NIXOS_VM_SCOPE_EXECUTABLE_VM: &str = "executable-vm";
+    pub const NIXOS_VM_SCOPE_AGGREGATE_INDEX: &str = "aggregate-index";
+    pub const NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY: &str = "diagnostic-only";
+}
+pub use self::scopes::*;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::codec::record(label, fields)

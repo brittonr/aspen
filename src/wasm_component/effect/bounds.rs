@@ -1,8 +1,8 @@
 // Inspect only packed framing before the upstream recursive decoder builds a
 // value tree. Scalar depth is enough: every compound uses the same end tag.
 pub(super) fn check(bytes: &[u8]) -> super::super::model::Result<()> {
-    let length = u64::try_from(bytes.len()).map_err(|error| super::invalid(error.to_string()))?;
-    if length > super::HOST_PAYLOAD_BYTES {
+    let length_bytes = u64::try_from(bytes.len()).map_err(|error| super::invalid(error.to_string()))?;
+    if length_bytes > super::HOST_PAYLOAD_BYTES {
         return Err(limit("component effect carrier exceeds the admitted byte bound"));
     }
     let mut remaining = bytes;
@@ -60,16 +60,17 @@ fn consume(
 }
 
 fn skip_body(remaining: &mut &[u8]) -> super::super::model::Result<()> {
-    let mut length = 0_usize;
+    let mut length_bytes = 0_usize;
     // At most three varint bytes can describe an atom inside a 65,536-byte
     // carrier. Longer encodings are oversized or noncanonical, never admitted.
     for shift in [0, 7, 14] {
         let (&byte, rest) = remaining.split_first().ok_or_else(|| super::invalid("truncated atom length"))?;
         *remaining = rest;
-        length |= usize::from(byte & 0x7f) << shift;
+        length_bytes |= usize::from(byte & 0x7f) << shift;
         if byte & 0x80 == 0 {
-            *remaining =
-                remaining.get(length..).ok_or_else(|| super::invalid("atom exceeds remaining carrier bytes"))?;
+            *remaining = remaining
+                .get(length_bytes..)
+                .ok_or_else(|| super::invalid("atom exceeds remaining carrier bytes"))?;
             return Ok(());
         }
     }

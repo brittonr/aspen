@@ -60,11 +60,11 @@ pub async fn start(input: Startup) -> crate::failures::Result<super::super::runn
     let mut durability = input.durability.reconcile_repaired_storage()?;
     plan = plan_start(&mut durability, plan, input.production.as_ref())?;
     let identity = identity(&input.group, &plan);
-    let capacity = usize::try_from(input.timer.profile.max_scheduler_queue_depth)
+    let queue_depth = usize::try_from(input.timer.profile.max_scheduler_queue_depth)
         .ok()
-        .filter(|capacity| (1..=256).contains(capacity))
+        .filter(|depth| (1..=256).contains(depth))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("registry timer queue must be bounded to 1..256"))?;
-    let (sender, inbox) = tokio::sync::mpsc::channel(capacity);
+    let (sender, inbox) = tokio::sync::mpsc::channel(queue_depth);
     let time = crate::fabric_consistency::raft::TokioReplicaPort::new_operating_system(input.timer, sender)?;
     let (sender, observations) = tokio::sync::mpsc::channel(256);
     let control = crate::fabric_consistency::raft::ChannelReplicaPort::new(

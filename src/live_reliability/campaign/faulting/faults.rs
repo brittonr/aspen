@@ -213,12 +213,14 @@ pub fn boot_id(session: &super::super::effects::Session<'_>, host: &super::super
 }
 
 pub mod diskloss;
-
-pub use diskloss::raft_namespace;
-
 mod phases;
 
-pub use phases::effect_record;
-pub use phases::heal;
-pub use phases::observe;
-pub use phases::recover;
+mod facade {
+    pub use super::diskloss::raft_namespace;
+    pub use super::phases::effect_record;
+    pub use super::phases::heal;
+    pub use super::phases::observe;
+    pub use super::phases::recover;
+}
+
+pub use self::facade::*;

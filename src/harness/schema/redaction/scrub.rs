@@ -27,12 +27,12 @@ enum RedactionTraversalFrame {
 
 pub(in super::super) fn ensure_redaction_bound(
     count: usize,
-    limit: usize,
+    max_count: usize,
     context: &str,
 ) -> crate::failures::Result<()> {
-    if count > limit {
+    if count > max_count {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "{context} exceeds redaction transform bound {limit}"
+            "{context} exceeds redaction transform bound {max_count}"
         )));
     }
     Ok(())

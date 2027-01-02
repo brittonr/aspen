@@ -14,7 +14,7 @@ fn mutate_and_reseal(base: &[u8], mutate: impl FnOnce(&mut [u8])) -> Vec<u8> {
 
 fn mutate_nld1_and_reseal(
     base: &[u8],
-    table_offset: usize,
+    table_offset_bytes: usize,
     nld1_span: (usize, usize),
     mutate: impl FnOnce(&mut [u8]),
 ) -> Vec<u8> {
@@ -23,7 +23,7 @@ fn mutate_nld1_and_reseal(
     mutate(&mut copy[nld1_abs..nld1_abs + nld1_len]);
     super::pkgbuild::seal_nld1_internal_digest(&mut copy[nld1_abs..nld1_abs + nld1_len]);
     let proof_hash = blake3::hash(&copy[nld1_abs..nld1_abs + nld1_len]);
-    copy[table_offset + 16 + 128..table_offset + 16 + 160].copy_from_slice(proof_hash.as_bytes());
+    copy[table_offset_bytes + 16 + 128..table_offset_bytes + 16 + 160].copy_from_slice(proof_hash.as_bytes());
     super::pkgbuild::reseal_npkg_v3_headers(&mut copy);
     copy
 }
@@ -118,63 +118,67 @@ fn build_header_mutation_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8>,
 }
 
 fn build_proof_mutation_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8>, &'static str)> {
-    let table_offset = read_le_usize(valid_base, 512, "offset");
-    let first_nld1_rel = read_le_usize(valid_base, table_offset + 16 + 160, "nld1 off");
-    let nld1_span = (table_offset + first_nld1_rel, read_le_usize(valid_base, table_offset + 16 + 168, "nld1 len"));
+    let table_offset_bytes = read_le_usize(valid_base, 512, "offset");
+    let first_nld1_rel = read_le_usize(valid_base, table_offset_bytes + 16 + 160, "nld1 off");
+    let nld1_span = (
+        table_offset_bytes + first_nld1_rel,
+        read_le_usize(valid_base, table_offset_bytes + 16 + 168, "nld1 len"),
+    );
 
     let mut bad_nld1_internal = valid_base.to_vec();
     bad_nld1_internal[nld1_span.0 + 64] ^= 0x01;
     let resealed_entry_b3 = blake3::hash(&bad_nld1_internal[nld1_span.0..nld1_span.0 + nld1_span.1]);
-    bad_nld1_internal[table_offset + 16 + 128..table_offset + 16 + 160].copy_from_slice(resealed_entry_b3.as_bytes());
+    bad_nld1_internal[table_offset_bytes + 16 + 128..table_offset_bytes + 16 + 160]
+        .copy_from_slice(resealed_entry_b3.as_bytes());
     super::pkgbuild::reseal_npkg_v3_headers(&mut bad_nld1_internal);
 
     vec![
         (
             "bad-nptb-magic",
             mutate_and_reseal(valid_base, |b| {
-                b[table_offset..table_offset + 8].copy_from_slice(b"NPTB\x02\x00\x00\x00")
+                b[table_offset_bytes..table_offset_bytes + 8].copy_from_slice(b"NPTB\x02\x00\x00\x00")
             }),
             "NPTB proof table missing",
         ),
         (
             "bad-entry-depth",
             mutate_and_reseal(valid_base, |b| {
-                b[table_offset + 16 + 184..table_offset + 16 + 188].copy_from_slice(&2u32.to_le_bytes());
+                b[table_offset_bytes + 16 + 184..table_offset_bytes + 16 + 188].copy_from_slice(&2u32.to_le_bytes());
             }),
             "entry verification_depth",
         ),
         (
             "bad-entry-reserved",
             mutate_and_reseal(valid_base, |b| {
-                b[table_offset + 16 + 188..table_offset + 16 + 192].copy_from_slice(&1u32.to_le_bytes());
+                b[table_offset_bytes + 16 + 188..table_offset_bytes + 16 + 192].copy_from_slice(&1u32.to_le_bytes());
             }),
             "entry_reserved",
         ),
         (
             "overlapping-nld1",
             mutate_and_reseal(valid_base, |b| {
-                let entry0 = b[table_offset + 16..table_offset + 16 + 256].to_vec();
-                b[table_offset + 16 + 256..table_offset + 16 + 512].copy_from_slice(&entry0);
+                let entry0 = b[table_offset_bytes + 16..table_offset_bytes + 16 + 256].to_vec();
+                b[table_offset_bytes + 16 + 256..table_offset_bytes + 16 + 512].copy_from_slice(&entry0);
             }),
             "overlapping NLD1",
         ),
         (
             "bad-nld1-flags",
-            mutate_nld1_and_reseal(valid_base, table_offset, nld1_span, |n| {
+            mutate_nld1_and_reseal(valid_base, table_offset_bytes, nld1_span, |n| {
                 n[6..8].copy_from_slice(&1u16.to_le_bytes())
             }),
             "NLD1 flags must be 0",
         ),
         (
             "zero-delta-decls",
-            mutate_nld1_and_reseal(valid_base, table_offset, nld1_span, |n| {
+            mutate_nld1_and_reseal(valid_base, table_offset_bytes, nld1_span, |n| {
                 n[44..48].copy_from_slice(&0u32.to_le_bytes())
             }),
             "zero delta declarations",
         ),
         (
             "all-zero-nld1-payload",
-            mutate_nld1_and_reseal(valid_base, table_offset, nld1_span, |n| {
+            mutate_nld1_and_reseal(valid_base, table_offset_bytes, nld1_span, |n| {
                 n[super::super::crown::NLD1_HEADER_SIZE..].fill(0);
             }),
             "all-zero",
@@ -182,7 +186,7 @@ fn build_proof_mutation_cases(valid_base: &[u8]) -> Vec<(&'static str, Vec<u8>, 
         ("bad-nld1-internal-digest", bad_nld1_internal, "NLD1 internal payload BLAKE3 header digest mismatch"),
         (
             "bad-nld1-proof-blake3",
-            mutate_and_reseal(valid_base, |b| b[table_offset + 16 + 128] ^= 0x01),
+            mutate_and_reseal(valid_base, |b| b[table_offset_bytes + 16 + 128] ^= 0x01),
             "proof_blake3 digest mismatch",
         ),
     ]

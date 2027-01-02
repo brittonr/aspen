@@ -94,20 +94,24 @@ pub enum RebuildStatus {
     Rebuilt,
 }
 
-pub const SCHEMA: &str = "onixos.live-client.v1";
-pub const MAX_FRAME_BYTES: u64 = 1_048_576;
-/// A follower observes no admitted leader.
-pub const LEADER_NOT_OBSERVED: &str = "leader-not-observed";
-/// A follower records itself as leader while it is not one.
-pub const LEADER_NOT_CURRENT: &str = "leader-not-current";
-/// A follower's connection to its observed leader never opened.
-pub const LEADER_UNREACHABLE: &str = "leader-unreachable";
-/// A leader no quorum acknowledged for an election timeout refused the operation before proposing
-/// or reading (a definite `fail`), or lost contact while the operation waited: a write it had
-/// proposed is then uncertain (`info`, its entry may still commit) and a read it had started fails.
-/// Retryable: the leader keeps its term, and its next acknowledgement from a quorum restores
-/// service.
-pub const LEADER_WITHOUT_QUORUM: &str = "leader-without-quorum-contact";
+mod consts {
+    pub const SCHEMA: &str = "onixos.live-client.v1";
+    pub const MAX_FRAME_BYTES: u64 = 1_048_576;
+    /// A follower observes no admitted leader.
+    pub const LEADER_NOT_OBSERVED: &str = "leader-not-observed";
+    /// A follower records itself as leader while it is not one.
+    pub const LEADER_NOT_CURRENT: &str = "leader-not-current";
+    /// A follower's connection to its observed leader never opened.
+    pub const LEADER_UNREACHABLE: &str = "leader-unreachable";
+    /// A leader no quorum acknowledged for an election timeout refused the operation before
+    /// proposing or reading (a definite `fail`), or lost contact while the operation waited: a
+    /// write it had proposed is then uncertain (`info`, its entry may still commit) and a read
+    /// it had started fails. Retryable: the leader keeps its term, and its next acknowledgement
+    /// from a quorum restores service.
+    pub const LEADER_WITHOUT_QUORUM: &str = "leader-without-quorum-contact";
+}
+
+pub use self::consts::*;
 
 /// Whether `response` is a follower's routing denial: it sent nothing on, so no leader judged the
 /// request.

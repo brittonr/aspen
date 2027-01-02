@@ -100,7 +100,7 @@ fn insert_cluster_and_status_schemas(
         cluster_id: String::from("sample"),
         config_epoch: 1,
         algorithm_profile: String::from("raft"),
-        quorum_size: 3,
+        quorum_nodes: 3,
         state_root: String::from("sample"),
         topology_digest_blake3: String::from(super::SAMPLE_HEX),
         initialized_nodes: Vec::new(),

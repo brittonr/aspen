@@ -116,17 +116,17 @@ pub fn assemble_verified(
     if chunks.len() != manifest.chunks.len() {
         return Err(crate::failures::Failure::invalid_harness("verified payload count does not match manifest"));
     }
-    let manifest_chunk_size = usize::try_from(manifest.chunk_size_bytes)
+    let manifest_chunk_size_bytes = usize::try_from(manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("manifest chunk size does not fit usize"))?;
     let mut bytes = Vec::new();
     for (position, (descriptor, payload)) in manifest.chunks.iter().zip(chunks).enumerate() {
         if payload.position != position || payload.chunk_ref != descriptor.chunk_ref {
             return Err(crate::failures::Failure::invalid_harness("verified payload ordering does not match manifest"));
         }
-        let payload_length = u64::try_from(payload.bytes.len())
+        let payload_length_bytes = u64::try_from(payload.bytes.len())
             .map_err(|_| crate::failures::Failure::invalid_harness("verified payload length does not fit u64"))?;
-        if payload_length != descriptor.length_bytes
-            || crate::blocks::hash_chunk(&payload.bytes, manifest_chunk_size) != descriptor.chunk_ref
+        if payload_length_bytes != descriptor.length_bytes
+            || crate::blocks::hash_chunk(&payload.bytes, manifest_chunk_size_bytes) != descriptor.chunk_ref
         {
             return Err(crate::failures::Failure::invalid_harness(
                 "verified payload no longer matches canonical chunk identity",

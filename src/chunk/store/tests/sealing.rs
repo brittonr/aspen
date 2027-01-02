@@ -16,7 +16,7 @@ fn assert_confidential_write_denials() {
         root: &confidential_root,
         object_kind: "artifact",
         bytes: b"secret bytes",
-        chunk_size: 4,
+        chunk_size_bytes: 4,
         metadata: &metadata,
         policy_refs: &[],
         transforms: &confidential_without_commitment,
@@ -36,7 +36,7 @@ fn assert_confidential_write_denials() {
         root: &confidential_root,
         object_kind: "artifact",
         bytes: b"secret bytes",
-        chunk_size: 4,
+        chunk_size_bytes: 4,
         metadata: &metadata,
         policy_refs: &[],
         transforms: &protected_shape,
@@ -61,7 +61,7 @@ fn write_unsupported_manifest() -> (crate::test_support::ProcessWorkspace, Strin
         .iter()
         .map(|chunk| crate::blocks::ChunkRef {
             chunk_ref: chunk.chunk_ref.clone(),
-            length: chunk.length,
+            length_bytes: chunk.length_bytes,
             domain: chunk.domain.clone(),
             chunker: chunk.chunker.clone(),
             transforms: unsupported.clone(),
@@ -72,8 +72,8 @@ fn write_unsupported_manifest() -> (crate::test_support::ProcessWorkspace, Strin
         .map(|chunk| {
             crate::blocks::tree::wire::encode::chunk_ref_value(
                 &chunk.chunk_ref,
-                chunk.length,
-                usize::try_from(public_manifest.chunk_size).expect("test chunk size fits usize"),
+                chunk.length_bytes,
+                usize::try_from(public_manifest.chunk_size_bytes).expect("test chunk size fits usize"),
                 &unsupported,
             )
         })
@@ -84,7 +84,7 @@ fn write_unsupported_manifest() -> (crate::test_support::ProcessWorkspace, Strin
         &crate::blocks::tree::wire::encode::ChunkManifestValueInput {
             object_kind: &public_manifest.object_kind,
             total_len: public_manifest.total_len,
-            chunk_size: public_manifest.chunk_size,
+            chunk_size_bytes: public_manifest.chunk_size_bytes,
             transforms: &unsupported,
             metadata_ref: &public_manifest.metadata_ref,
             policy_refs: &public_manifest.policy_refs,

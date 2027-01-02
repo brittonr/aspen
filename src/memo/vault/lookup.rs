@@ -111,7 +111,10 @@ pub(in super::super) fn read_key_value_pair(root: &Path, key_ref: &str) -> Resul
 pub(in super::super) fn read_output(root: &Path, key_ref: &str, value: &Value) -> Result<Option<IoValue>> {
     match &value.output {
         OutputRef::None => Ok(None),
-        OutputRef::Inline { output_ref, length } => {
+        OutputRef::Inline {
+            output_ref,
+            length_bytes,
+        } => {
             let db = ensure_index_tables(root)?;
             let read_txn = db.begin_read().map_err(index_error)?;
             let outputs = read_txn.open_table(INDEX_OUTPUTS).map_err(index_error)?;
@@ -119,7 +122,7 @@ pub(in super::super) fn read_output(root: &Path, key_ref: &str, value: &Value) -
                 return Err(Failure::invalid_harness(format!("missing inline eval cache output for {key_ref}")));
             };
             let bytes = bytes.value().to_vec();
-            if bytes.len() as u64 != *length {
+            if bytes.len() as u64 != *length_bytes {
                 return Err(Failure::invalid_harness("eval cache inline output length mismatch"));
             }
             let output = parse_canonical_bytes(&bytes)?;
@@ -134,10 +137,10 @@ pub(in super::super) fn read_output(root: &Path, key_ref: &str, value: &Value) -
         OutputRef::ContentRef {
             manifest_ref,
             output_ref,
-            length,
+            length_bytes,
         } => {
             let read = crate::blocks::read_object(&chunk_root(root), manifest_ref)?;
-            if read.bytes.len() as u64 != *length {
+            if read.bytes.len() as u64 != *length_bytes {
                 return Err(Failure::invalid_harness("eval cache content output length mismatch"));
             }
             let output = parse_canonical_bytes(&read.bytes)?;

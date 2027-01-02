@@ -14,14 +14,14 @@ fn adoption_manifest() -> (crate::test_support::ProcessWorkspace, crate::blocks:
     let body = b"abcdefgh";
     let put = crate::blocks::put_bytes(&root, "artifact", body, IROH_ADOPTION_TEST_CHUNK_SIZE).expect("put bytes");
     let manifest = crate::blocks::parse_manifest_value(&put.manifest_value, Some(&put.manifest_ref)).expect("manifest");
-    let chunk_size = usize::try_from(IROH_ADOPTION_TEST_CHUNK_SIZE).expect("chunk size fits usize");
+    let chunk_size_bytes = usize::try_from(IROH_ADOPTION_TEST_CHUNK_SIZE).expect("chunk size fits usize");
     let bytes = manifest
         .chunks
         .iter()
         .enumerate()
         .map(|(index, chunk)| {
-            let start = index * chunk_size;
-            let end = (start + chunk_size).min(body.len());
+            let start = index * chunk_size_bytes;
+            let end = (start + chunk_size_bytes).min(body.len());
             (chunk.chunk_ref.clone(), body[start..end].to_vec())
         })
         .collect::<Vec<_>>();
@@ -80,8 +80,8 @@ fn remote_byte_source_hint_verifies_range_before_exposure() {
     let pass = crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: IROH_ADOPTION_RANGE_OFFSET,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: IROH_ADOPTION_RANGE_OFFSET,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &bytes,
     })
     .expect("remote range pass");
@@ -93,8 +93,8 @@ fn remote_byte_source_hint_verifies_range_before_exposure() {
     let denied = crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: IROH_ADOPTION_RANGE_OFFSET,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: IROH_ADOPTION_RANGE_OFFSET,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &corrupt,
     })
     .expect("remote range deny");
@@ -107,7 +107,7 @@ fn chunk_manifest_count_preflight_bounds_remote_readback() {
     let (_root, mut manifest, bytes) = adoption_manifest();
     let chunk = manifest.chunks[0].clone();
     manifest.chunks.resize(crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS, chunk);
-    manifest.total_len = manifest.chunk_size * crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS as u64;
+    manifest.total_len = manifest.chunk_size_bytes * crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS as u64;
     let hint = crate::blocks::remote_byte_source_hint(&crate::blocks::RemoteByteSourceHintInput {
         manifest_ref: &manifest.manifest_ref,
         location: "https://example.invalid/object",
@@ -118,8 +118,8 @@ fn chunk_manifest_count_preflight_bounds_remote_readback() {
     let admitted = crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: 0,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: 0,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &bytes[..1],
     })
     .expect("exact-limit manifest is admitted");
@@ -131,8 +131,8 @@ fn chunk_manifest_count_preflight_bounds_remote_readback() {
     let error = match crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: 0,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: 0,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &bytes[..1],
     }) {
         Ok(_) => panic!("oversized caller-built manifest must be denied before range collection"),
@@ -200,8 +200,8 @@ fn remote_readback_preflights_supplied_chunk_count() {
     let exact = crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: 0,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: 0,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &supplied,
     })
     .expect("exactly bounded supplied tuples");
@@ -210,8 +210,8 @@ fn remote_readback_preflights_supplied_chunk_count() {
     let range_error = match crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: u64::MAX,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: u64::MAX,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &supplied,
     }) {
         Ok(_) => panic!("range overflow must precede admitted tuple lookup"),
@@ -223,8 +223,8 @@ fn remote_readback_preflights_supplied_chunk_count() {
     let error = match crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: 0,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: 0,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &supplied,
     }) {
         Ok(_) => panic!("65,537 supplied tuples must be rejected before lookup"),
@@ -251,8 +251,8 @@ fn remote_readback_uses_last_supplied_duplicate_for_verification() {
     let denied = crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: 0,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: 0,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &supplied,
     })
     .expect("last duplicate is corrupt");
@@ -262,8 +262,8 @@ fn remote_readback_uses_last_supplied_duplicate_for_verification() {
     let admitted = crate::blocks::verify_remote_range_readback(&crate::blocks::RemoteRangeReadbackInput {
         hint: &hint,
         manifest: &manifest,
-        offset: 0,
-        length: IROH_ADOPTION_RANGE_LENGTH,
+        offset_bytes: 0,
+        length_bytes: IROH_ADOPTION_RANGE_LENGTH,
         chunk_bytes: &supplied,
     })
     .expect("last duplicate is verified");

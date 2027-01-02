@@ -11,7 +11,7 @@ pub(super) fn validate_npkg_v3_payload_and_elf_binding(
         syms_by_isa
             .entry(sym.isa)
             .or_default()
-            .push((sym.exec_offset, sym.exec_offset.saturating_add(sym.size_bytes)));
+            .push((sym.exec_offset_bytes, sym.exec_offset_bytes.saturating_add(sym.size_bytes)));
     }
     for spans in syms_by_isa.values_mut() {
         spans.sort_unstable();
@@ -146,7 +146,9 @@ fn verify_exec_text_matches_pf_x(
         return Err(super::invalid("npkg v3 split-brain detected: ELF64 PT_LOAD(PF_X) bytes do not match exec_text"));
     }
     let has_other_isa_overlap = all_symbols.iter().any(|sym| {
-        sym.isa != isa && sym.exec_offset < end && sym.exec_offset.saturating_add(sym.size_bytes) > first_start
+        sym.isa != isa
+            && sym.exec_offset_bytes < end
+            && sym.exec_offset_bytes.saturating_add(sym.size_bytes) > first_start
     });
     if !has_other_isa_overlap
         && exec_text.get(first_start..end) == Some(elf_pf_x_bytes)

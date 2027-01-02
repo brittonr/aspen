@@ -109,8 +109,8 @@ pub(crate) enum Command {
         registry: std::path::PathBuf,
         #[arg(long)]
         ledger: Option<std::path::PathBuf>,
-        #[arg(long, default_value_t = molten::inventory::DEFAULT_SHORT_ID_MIN_LENGTH)]
-        min_length: usize,
+        #[arg(id = "min_length", long = "min-length", default_value_t = molten::inventory::DEFAULT_SHORT_ID_MIN_LENGTH)]
+        min_chars: usize,
         #[arg(long = "hide-ref")]
         hidden_refs: Vec<String>,
         #[arg(long)]

@@ -16,13 +16,13 @@ pub use gate::*;
 pub use launch::*;
 pub use targets::*;
 
+pub use crate::codec::guards::validate_ref;
+pub use crate::codec::guards::validate_request_materialization;
 use crate::codec::*;
 use crate::denial::*;
 use crate::limits::*;
 
 mod forms {
-    pub use crate::codec::guards::validate_ref;
-    pub use crate::codec::guards::validate_request_materialization;
     #[cfg(not(test))]
     #[allow(unused_imports)]
     use crate::prelude::*;
@@ -97,21 +97,21 @@ mod forms {
         pub provenance_refs: &'a [String],
         pub evidence_refs: &'a [String],
     }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct OutputRequest<V = super::PackedValue> {
+        pub request_ref: String,
+        pub dag_ref: String,
+        pub roots: Vec<String>,
+        pub materialization: String,
+        pub policy_refs: Vec<String>,
+        pub handler_profile_ref: Option<String>,
+        pub seed_config_ref: Option<String>,
+        pub value: V,
+    }
 }
 
 pub use self::forms::*;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OutputRequest<V = PackedValue> {
-    pub request_ref: String,
-    pub dag_ref: String,
-    pub roots: Vec<String>,
-    pub materialization: String,
-    pub policy_refs: Vec<String>,
-    pub handler_profile_ref: Option<String>,
-    pub seed_config_ref: Option<String>,
-    pub value: V,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncRequest<V = PackedValue> {

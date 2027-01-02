@@ -87,7 +87,7 @@ pub struct ControlSupervisorPolicy {
     pub policy_ref: String,
     pub max_restarts: u64,
     pub restart_window_ticks: u64,
-    pub heartbeat_timeout_ticks: u64,
+    pub heartbeat_expiry_ticks: u64,
     pub shutdown_drain_ticks: u64,
     pub stale_lock_recovery: bool,
     pub policy_refs: Vec<String>,

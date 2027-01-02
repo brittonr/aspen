@@ -187,12 +187,12 @@ pub(in super::super) async fn scan_events(
     receiver: &mut iroh_gossip::api::GossipTopic,
     node_id: &str,
 ) -> crate::failures::Result<EventScan> {
-    let event_capacity = usize::try_from(input.max_events).map_err(|_| {
+    let event_cap = usize::try_from(input.max_events).map_err(|_| {
         crate::failures::Failure::invalid_harness("node control live listener max events exceeds usize capacity")
     })?;
-    let mut diagnostics = Vec::with_capacity(event_capacity.saturating_add(2));
-    let mut transport_receipt_refs = Vec::with_capacity(event_capacity);
-    let mut neighbor_events = Vec::with_capacity(event_capacity);
+    let mut diagnostics = Vec::with_capacity(event_cap.saturating_add(2));
+    let mut transport_receipt_refs = Vec::with_capacity(event_cap);
+    let mut neighbor_events = Vec::with_capacity(event_cap);
     let mut observed_events = 0_u64;
     let mut dropped_unauthenticated = 0_u64;
     let max_dropped = super::super::vocabulary::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS;

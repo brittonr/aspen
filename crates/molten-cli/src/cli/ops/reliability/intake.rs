@@ -90,7 +90,7 @@ fn read_listed_entry(
     directory: &cap_std::fs::Dir,
     entry: &cap_std::fs::DirEntry,
     prefix: &str,
-    limit: u64,
+    limit_bytes: u64,
 ) -> molten::failures::Result<Option<(String, Vec<u8>)>> {
     let name = entry.file_name();
     let name = name
@@ -99,23 +99,24 @@ fn read_listed_entry(
     let Some(key) = name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".json")) else {
         return Ok(None);
     };
-    let bytes = member(directory, name, limit)?;
+    let bytes = member(directory, name, limit_bytes)?;
     Ok(Some((key.to_owned(), bytes)))
 }
 
-/// `<prefix><key>.json` regular files of one directory keyed by `<key>`, each at most `limit` bytes
-/// and together at most `total`.
+/// `<prefix><key>.json` regular files of one directory keyed by `<key>`, each at most
+/// `limit_bytes` bytes and together at most `total`.
 fn listed(
     directory: &cap_std::fs::Dir,
     prefix: &str,
-    limit: u64,
+    limit_bytes: u64,
     total: u64,
 ) -> molten::failures::Result<std::collections::BTreeMap<String, Vec<u8>>> {
     let mut files = std::collections::BTreeMap::new();
     let mut kept = 0_u64;
     for entry in directory.entries().map_err(molten::failures::Failure::from)? {
         let entry = entry.map_err(molten::failures::Failure::from)?;
-        let Some((key, bytes)) = read_listed_entry(directory, &entry, prefix, limit.min(total.saturating_sub(kept)))?
+        let Some((key, bytes)) =
+            read_listed_entry(directory, &entry, prefix, limit_bytes.min(total.saturating_sub(kept)))?
         else {
             continue;
         };
@@ -128,9 +129,9 @@ fn listed(
     Ok(files)
 }
 
-/// One regular file of at most `limit` bytes, opened without following a symlink or blocking on a
-/// FIFO.
-fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::failures::Result<Vec<u8>> {
+/// One regular file of at most `limit_bytes` bytes, opened without following a symlink or blocking
+/// on a FIFO.
+fn member(directory: &cap_std::fs::Dir, name: &str, limit_bytes: u64) -> molten::failures::Result<Vec<u8>> {
     use std::io::Read;
 
     use cap_fs_ext::OpenOptionsFollowExt;
@@ -143,16 +144,16 @@ fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::failu
     options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
     let file = directory.open_with(name, &options).map_err(molten::failures::Failure::from)?;
     let metadata = file.metadata().map_err(molten::failures::Failure::from)?;
-    if !metadata.is_file() || metadata.len() > limit {
+    if !metadata.is_file() || metadata.len() > limit_bytes {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "campaign {name} is not a bounded regular file"
         )));
     }
     let mut bytes = Vec::new();
-    file.take(limit.saturating_add(1))
+    file.take(limit_bytes.saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(molten::failures::Failure::from)?;
-    if bytes.len() as u64 > limit {
+    if bytes.len() as u64 > limit_bytes {
         return Err(molten::failures::Failure::invalid_harness(format!("campaign {name} grew past its bound")));
     }
     Ok(bytes)

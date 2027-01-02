@@ -185,7 +185,7 @@ fn recovering_policy(policy_refs: &[String]) -> preserves::IOValue {
         &super::super::super::vocabulary::requests::ControlSupervisorPolicyInput {
             max_restarts: 1,
             restart_window_ticks: 1,
-            heartbeat_timeout_ticks: 1,
+            heartbeat_expiry_ticks: 1,
             shutdown_drain_ticks: 1,
             stale_lock_recovery: true,
             policy_refs,
@@ -200,7 +200,7 @@ fn bounded_shutdown_policy(policy_refs: &[String]) -> preserves::IOValue {
         &super::super::super::vocabulary::requests::ControlSupervisorPolicyInput {
             max_restarts: 0,
             restart_window_ticks: 1,
-            heartbeat_timeout_ticks: 1,
+            heartbeat_expiry_ticks: 1,
             shutdown_drain_ticks: 0,
             stale_lock_recovery: false,
             policy_refs,

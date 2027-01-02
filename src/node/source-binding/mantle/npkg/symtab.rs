@@ -50,7 +50,7 @@ impl NpkgIsaProfile {
 }
 
 pub(super) struct NpkgParsedSymbol {
-    pub(super) exec_offset: usize,
+    pub(super) exec_offset_bytes: usize,
     pub(super) size_bytes: usize,
     pub(super) isa: NpkgIsaProfile,
 }
@@ -75,7 +75,7 @@ fn decode_npkg_nul_padded_ascii<'a>(slice: &'a [u8], field: &str) -> crate::fail
 
 pub(super) fn verify_npkg_exec_gap_padding(
     gap: &[u8],
-    gap_offset: usize,
+    gap_offset_bytes: usize,
     isa: NpkgIsaProfile,
 ) -> crate::failures::Result<()> {
     if gap.is_empty() {
@@ -92,7 +92,7 @@ pub(super) fn verify_npkg_exec_gap_padding(
             if gap.iter().all(|&byte| byte == 0x00) {
                 return Ok(());
             }
-            if !gap_offset.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
+            if !gap_offset_bytes.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
                 return Err(super::invalid("npkg v3 exec_text aarch64 gap is not 4-byte aligned"));
             }
             if gap.chunks_exact(4).any(|word| word != [0, 0, 0, 0] && word != AARCH64_NOP_LE) {
@@ -104,7 +104,7 @@ pub(super) fn verify_npkg_exec_gap_padding(
             if gap.iter().all(|&byte| byte == 0x00) {
                 return Ok(());
             }
-            if !gap_offset.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
+            if !gap_offset_bytes.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
                 return Err(super::invalid("npkg v3 exec_text riscv64 gap is not 4-byte aligned"));
             }
             if gap.chunks_exact(4).any(|word| word != [0, 0, 0, 0] && word != RISCV64_NOP_LE) {
@@ -127,27 +127,27 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
     symtab_count: u32,
 ) -> crate::failures::Result<Vec<NpkgParsedSymbol>> {
     let count = usize::try_from(symtab_count).map_err(|_| super::invalid("symtab_count cast"))?;
-    let entry_size = usize::try_from(super::super::types::NPKG_SYMTAB_ENTRY_SIZE)
+    let entry_size_bytes = usize::try_from(super::super::types::NPKG_SYMTAB_ENTRY_SIZE)
         .map_err(|_| super::invalid("symtab_entry_size cast"))?;
     let mut symbols = Vec::with_capacity(count);
     let mut intervals: Vec<(usize, usize, NpkgIsaProfile)> = Vec::with_capacity(count);
     let mut seen: std::collections::BTreeSet<(&str, NpkgIsaProfile)> = std::collections::BTreeSet::new();
 
     for idx in 0..count {
-        let base = idx.checked_mul(entry_size).ok_or_else(|| super::invalid("symtab entry offset overflow"))?;
+        let base = idx.checked_mul(entry_size_bytes).ok_or_else(|| super::invalid("symtab entry offset overflow"))?;
         let entry = symtab
-            .get(base..base.saturating_add(entry_size))
+            .get(base..base.saturating_add(entry_size_bytes))
             .ok_or_else(|| super::invalid("symtab entry truncated"))?;
         let name =
             decode_npkg_nul_padded_ascii(&entry[0..super::super::types::NPKG_SYM_NAME_MAX], "symtab symbol name")?;
-        let offset = super::super::verify::read_u32_le(entry, 64, "symtab exec_offset")?;
-        let size = super::super::verify::read_u32_le(entry, 68, "symtab size")?;
+        let offset_bytes = super::super::verify::read_u32_le(entry, 64, "symtab exec_offset")?;
+        let size_bytes = super::super::verify::read_u32_le(entry, 68, "symtab size")?;
         let sym_reserved = super::super::verify::read_u32_le(entry, 76, "symtab reserved")?;
-        if sym_reserved != 0 || size == 0 {
+        if sym_reserved != 0 || size_bytes == 0 {
             return Err(super::invalid("npkg v3 symtab entry has non-zero reserved field or zero size"));
         }
-        let start = usize::try_from(offset).map_err(|_| super::invalid("symtab offset cast"))?;
-        let sz = usize::try_from(size).map_err(|_| super::invalid("symtab size cast"))?;
+        let start = usize::try_from(offset_bytes).map_err(|_| super::invalid("symtab offset cast"))?;
+        let sz = usize::try_from(size_bytes).map_err(|_| super::invalid("symtab size cast"))?;
         let end = start.checked_add(sz).ok_or_else(|| super::invalid("symtab span overflow"))?;
         if end > exec_text.len() {
             return Err(super::invalid("npkg v3 symtab symbol extends past exec_text"));
@@ -166,7 +166,7 @@ pub(super) fn validate_npkg_v3_symtab_and_exec_text(
         }
         intervals.push((start, end, isa));
         symbols.push(NpkgParsedSymbol {
-            exec_offset: start,
+            exec_offset_bytes: start,
             size_bytes: sz,
             isa,
         });

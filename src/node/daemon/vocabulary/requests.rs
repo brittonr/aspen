@@ -53,20 +53,6 @@ pub struct ControlLoopInput<'a> {
     pub max_requests: u64,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ControlServeInput<'a> {
-    pub state_root: &'a std::path::Path,
-    pub topic: &'a str,
-    pub max_ticks: u64,
-    /// Wait between idle ticks, within `1..=60000` milliseconds; bound into every heartbeat and run
-    /// receipt.
-    pub tick_interval_ms: u64,
-    pub max_requests_per_tick: u64,
-    pub supervisor_policy_value: Option<&'a preserves::IOValue>,
-    /// Optional state-root-relative marker whose presence ends the run at the next tick boundary.
-    pub stop_marker: Option<&'a str>,
-}
-
 /// How `node run` treats a previous startup that has no clean shutdown receipt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[octet::sealed_enum]
@@ -110,103 +96,122 @@ impl UncleanRestart {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ControlSupervisorPolicyInput<'a> {
-    pub max_restarts: u64,
-    pub restart_window_ticks: u64,
-    pub heartbeat_timeout_ticks: u64,
-    pub shutdown_drain_ticks: u64,
-    pub stale_lock_recovery: bool,
-    pub policy_refs: &'a [String],
-    pub evidence_refs: &'a [String],
+mod transport_forms {
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlServeInput<'a> {
+        pub state_root: &'a std::path::Path,
+        pub topic: &'a str,
+        pub max_ticks: u64,
+        /// Wait between idle ticks, within `1..=60000` milliseconds; bound into every heartbeat and
+        /// run receipt.
+        pub tick_interval_ms: u64,
+        pub max_requests_per_tick: u64,
+        pub supervisor_policy_value: Option<&'a preserves::IOValue>,
+        /// Optional state-root-relative marker whose presence ends the run at the next tick
+        /// boundary.
+        pub stop_marker: Option<&'a str>,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlSupervisorPolicyInput<'a> {
+        pub max_restarts: u64,
+        pub restart_window_ticks: u64,
+        pub heartbeat_expiry_ticks: u64,
+        pub shutdown_drain_ticks: u64,
+        pub stale_lock_recovery: bool,
+        pub policy_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlIngressEnvelopeInput<'a> {
+        pub request_value: &'a preserves::IOValue,
+        pub from_peer: &'a str,
+        pub to_node: &'a str,
+        pub topic: &'a str,
+        pub sequence: u64,
+        pub peer_bootstrap_refs: &'a [String],
+        pub authority_refs: &'a [String],
+        pub policy_refs: &'a [String],
+        pub resource_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlIngressPublishInput<'a> {
+        pub state_root: &'a std::path::Path,
+        pub envelope_value: &'a preserves::IOValue,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlIngressDeliverInput<'a> {
+        pub state_root: &'a std::path::Path,
+        pub topic: &'a str,
+        pub envelope_ref: &'a str,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlLiveIngressPublishInput<'a> {
+        pub sender: &'a iroh_gossip::api::GossipSender,
+        pub envelope_value: &'a preserves::IOValue,
+        pub node_id: &'a str,
+        pub topology_profile_ref: Option<&'a str>,
+        pub transport_profile_ref: Option<&'a str>,
+        pub effective_max_attempts: Option<u64>,
+        pub effective_join_timeout_ms: Option<u64>,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlLiveIngressReceiveBytesInput<'a> {
+        pub state_root: &'a std::path::Path,
+        pub topic: &'a str,
+        pub receiver_node: &'a str,
+        pub delivered_from: &'a str,
+        pub bytes: &'a [u8],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlLiveLoopbackInput<'a> {
+        pub state_root: &'a std::path::Path,
+        pub request_value: &'a preserves::IOValue,
+        pub from_peer: &'a str,
+        pub to_node: &'a str,
+        pub topic: &'a str,
+        pub sequence: u64,
+        pub peer_bootstrap_refs: &'a [String],
+        pub authority_refs: &'a [String],
+        pub policy_refs: &'a [String],
+        pub resource_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlLiveServeInput<'a> {
+        pub state_root: &'a std::path::Path,
+        pub topic: &'a str,
+        pub max_events: u64,
+        pub event_timeout_ms: u64,
+        pub max_requests_per_tick: u64,
+        pub supervisor_policy_value: Option<&'a preserves::IOValue>,
+        /// Explicit routable listener address; `None` keeps the loopback-only default.
+        pub bind_addr: Option<std::net::SocketAddr>,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct ControlLiveServeLoopbackInput<'a> {
+        pub state_root: &'a std::path::Path,
+        pub request_value: &'a preserves::IOValue,
+        pub from_peer: &'a str,
+        pub to_node: &'a str,
+        pub topic: &'a str,
+        pub sequence: u64,
+        pub peer_bootstrap_refs: &'a [String],
+        pub authority_refs: &'a [String],
+        pub policy_refs: &'a [String],
+        pub resource_refs: &'a [String],
+        pub evidence_refs: &'a [String],
+        pub max_requests_per_tick: u64,
+    }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ControlIngressEnvelopeInput<'a> {
-    pub request_value: &'a preserves::IOValue,
-    pub from_peer: &'a str,
-    pub to_node: &'a str,
-    pub topic: &'a str,
-    pub sequence: u64,
-    pub peer_bootstrap_refs: &'a [String],
-    pub authority_refs: &'a [String],
-    pub policy_refs: &'a [String],
-    pub resource_refs: &'a [String],
-    pub evidence_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlIngressPublishInput<'a> {
-    pub state_root: &'a std::path::Path,
-    pub envelope_value: &'a preserves::IOValue,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlIngressDeliverInput<'a> {
-    pub state_root: &'a std::path::Path,
-    pub topic: &'a str,
-    pub envelope_ref: &'a str,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlLiveIngressPublishInput<'a> {
-    pub sender: &'a iroh_gossip::api::GossipSender,
-    pub envelope_value: &'a preserves::IOValue,
-    pub node_id: &'a str,
-    pub topology_profile_ref: Option<&'a str>,
-    pub transport_profile_ref: Option<&'a str>,
-    pub effective_max_attempts: Option<u64>,
-    pub effective_join_timeout_ms: Option<u64>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlLiveIngressReceiveBytesInput<'a> {
-    pub state_root: &'a std::path::Path,
-    pub topic: &'a str,
-    pub receiver_node: &'a str,
-    pub delivered_from: &'a str,
-    pub bytes: &'a [u8],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlLiveLoopbackInput<'a> {
-    pub state_root: &'a std::path::Path,
-    pub request_value: &'a preserves::IOValue,
-    pub from_peer: &'a str,
-    pub to_node: &'a str,
-    pub topic: &'a str,
-    pub sequence: u64,
-    pub peer_bootstrap_refs: &'a [String],
-    pub authority_refs: &'a [String],
-    pub policy_refs: &'a [String],
-    pub resource_refs: &'a [String],
-    pub evidence_refs: &'a [String],
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlLiveServeInput<'a> {
-    pub state_root: &'a std::path::Path,
-    pub topic: &'a str,
-    pub max_events: u64,
-    pub event_timeout_ms: u64,
-    pub max_requests_per_tick: u64,
-    pub supervisor_policy_value: Option<&'a preserves::IOValue>,
-    /// Explicit routable listener address; `None` keeps the loopback-only default.
-    pub bind_addr: Option<std::net::SocketAddr>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlLiveServeLoopbackInput<'a> {
-    pub state_root: &'a std::path::Path,
-    pub request_value: &'a preserves::IOValue,
-    pub from_peer: &'a str,
-    pub to_node: &'a str,
-    pub topic: &'a str,
-    pub sequence: u64,
-    pub peer_bootstrap_refs: &'a [String],
-    pub authority_refs: &'a [String],
-    pub policy_refs: &'a [String],
-    pub resource_refs: &'a [String],
-    pub evidence_refs: &'a [String],
-    pub max_requests_per_tick: u64,
-}
+pub use self::transport_forms::*;

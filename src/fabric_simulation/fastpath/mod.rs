@@ -23,26 +23,38 @@ mod scheduler;
 #[cfg(test)]
 mod tests;
 
-pub use self::model::cluster::FastDecision;
-pub use self::model::cluster::FastPathWorld;
-pub use self::model::config::FastPathDefect;
-pub use self::model::config::FastPathWorldInput;
-pub use self::model::config::FaultBudget;
-pub use self::model::config::MAX_FAULT_ACTIVATIONS;
-pub use self::model::config::MAX_WORLD_CHOICES;
-pub use self::model::config::MAX_WORLD_OPERATIONS;
-pub use self::model::config::WorldInputIssue;
-pub use self::model::config::validate_world_input;
-pub use self::scheduler::driver::Directive;
-pub use self::scheduler::driver::FastPathRun;
-pub use self::scheduler::driver::Selection;
-pub use self::scheduler::driver::run_world;
-pub use self::scheduler::invariant::FastPathOracle;
-pub use self::scheduler::invariant::OracleViolation;
-pub use self::scheduler::search::ExplorationSummary;
-pub use self::scheduler::search::MAX_SHRINK_RERUNS;
-pub use self::scheduler::search::SeedFailure;
-pub use self::scheduler::search::ShrunkSchedule;
-pub use self::scheduler::search::explore_seeds;
-pub use self::scheduler::search::replay_run;
-pub use self::scheduler::search::shrink_run;
+mod model_facade {
+    pub use super::model::cluster::FastDecision;
+    pub use super::model::cluster::FastPathWorld;
+    pub use super::model::config::FastPathDefect;
+    pub use super::model::config::FastPathWorldInput;
+    pub use super::model::config::FaultBudget;
+    pub use super::model::config::MAX_FAULT_ACTIVATIONS;
+    pub use super::model::config::MAX_WORLD_CHOICES;
+    pub use super::model::config::MAX_WORLD_OPERATIONS;
+    pub use super::model::config::WorldInputIssue;
+    pub use super::model::config::validate_world_input;
+}
+
+mod scheduler_facade {
+    pub use super::scheduler::driver::Directive;
+    pub use super::scheduler::driver::FastPathRun;
+    pub use super::scheduler::driver::Selection;
+    pub use super::scheduler::driver::run_world;
+    pub use super::scheduler::invariant::FastPathOracle;
+    pub use super::scheduler::invariant::OracleViolation;
+}
+
+mod search_facade {
+    pub use super::scheduler::search::ExplorationSummary;
+    pub use super::scheduler::search::MAX_SHRINK_RERUNS;
+    pub use super::scheduler::search::SeedFailure;
+    pub use super::scheduler::search::ShrunkSchedule;
+    pub use super::scheduler::search::explore_seeds;
+    pub use super::scheduler::search::replay_run;
+    pub use super::scheduler::search::shrink_run;
+}
+
+pub use self::model_facade::*;
+pub use self::scheduler_facade::*;
+pub use self::search_facade::*;

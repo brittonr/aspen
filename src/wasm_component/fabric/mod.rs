@@ -14,35 +14,47 @@ pub mod profile;
 pub mod replay;
 pub mod runtime;
 
-pub use adapter::CancellationOwner;
-pub use adapter::HostSession;
-pub use adapter::HostcallOutcome;
-pub use adapter::HostcallRequest;
-pub use adapter::SessionConfig;
-pub use admission::AdmittedArtifact;
-pub use admission::ArtifactSource;
-pub use admission::admit_artifact;
-pub use ports::EffectLogPort;
-pub use ports::FabricHostPort;
-pub use ports::HostDispatch;
-pub use ports::HostFuture;
-pub use ports::HostPortError;
-pub use ports::InMemory;
-pub use ports::InMemoryEffectLog;
-pub use ports::PersistedEffectRecord;
-pub use ports::PersistedReservation;
-pub use profile::build_wasmtime_engine;
-pub use profile::r#ref;
-pub use profile::supported;
-pub use profile::tier_limits;
-pub use profile::verify_effects_v1_inactive;
-pub use replay::OfflineSession;
-pub use replay::StepInput;
-pub use replay::StepOutcome;
-pub use runtime::Executor;
-pub use runtime::LiveTurnInput;
-pub use runtime::OfflineReplayInput;
-pub use runtime::TurnOutput;
+mod host_facade {
+    pub use super::adapter::CancellationOwner;
+    pub use super::adapter::HostSession;
+    pub use super::adapter::HostcallOutcome;
+    pub use super::adapter::HostcallRequest;
+    pub use super::adapter::SessionConfig;
+    pub use super::admission::AdmittedArtifact;
+    pub use super::admission::ArtifactSource;
+    pub use super::admission::admit_artifact;
+}
+
+mod ports_facade {
+    pub use super::ports::EffectLogPort;
+    pub use super::ports::FabricHostPort;
+    pub use super::ports::HostDispatch;
+    pub use super::ports::HostFuture;
+    pub use super::ports::HostPortError;
+    pub use super::ports::InMemory;
+    pub use super::ports::InMemoryEffectLog;
+    pub use super::ports::PersistedEffectRecord;
+    pub use super::ports::PersistedReservation;
+}
+
+mod runtime_facade {
+    pub use super::profile::build_wasmtime_engine;
+    pub use super::profile::r#ref;
+    pub use super::profile::supported;
+    pub use super::profile::tier_limits;
+    pub use super::profile::verify_effects_v1_inactive;
+    pub use super::replay::OfflineSession;
+    pub use super::replay::StepInput;
+    pub use super::replay::StepOutcome;
+    pub use super::runtime::Executor;
+    pub use super::runtime::LiveTurnInput;
+    pub use super::runtime::OfflineReplayInput;
+    pub use super::runtime::TurnOutput;
+}
+
+pub use self::host_facade::*;
+pub use self::ports_facade::*;
+pub use self::runtime_facade::*;
 
 #[cfg(test)]
 mod tests;

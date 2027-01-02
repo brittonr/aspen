@@ -9,16 +9,20 @@ mod facade;
 mod ingest;
 mod model;
 
-pub use self::facade::client;
-pub use self::facade::protocol;
-pub use self::ingest::checker;
-pub use self::ingest::comparison;
-pub use self::ingest::evidence;
-pub use self::ingest::evidenceproof;
-pub use self::ingest::intake;
-pub use self::model::fault;
-pub use self::model::generator;
-pub use self::model::history;
-pub use self::model::profile;
+mod facade_exports {
+    pub use super::facade::client;
+    pub use super::facade::protocol;
+    pub use super::ingest::checker;
+    pub use super::ingest::comparison;
+    pub use super::ingest::evidence;
+    pub use super::ingest::evidenceproof;
+    pub use super::ingest::intake;
+    pub use super::model::fault;
+    pub use super::model::generator;
+    pub use super::model::history;
+    pub use super::model::profile;
+}
+
+pub use self::facade_exports::*;
 pub mod readiness;
 pub mod service;

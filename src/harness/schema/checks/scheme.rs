@@ -137,9 +137,9 @@ fn validate_steel_execution_resources(value: &preserves::Value<preserves::IOValu
     let resources = super::super::model::fields::simple_record(&resources_value, "resources", 5)?;
     let fuel_value = crate::codec::value_to_iovalue(&resources[0]);
     let fuel = super::super::model::fields::simple_record(&fuel_value, "fuel", 2)?;
-    let fuel_limit = super::super::model::fields::required_u64(&fuel[0], "Steel execution fuel limit")?;
+    let fuel_budget = super::super::model::fields::required_u64(&fuel[0], "Steel execution fuel limit")?;
     let fuel_remaining = super::super::model::fields::required_u64(&fuel[1], "Steel execution fuel remaining")?;
-    if fuel_remaining > fuel_limit {
+    if fuel_remaining > fuel_budget {
         return Err(crate::failures::Failure::invalid_harness("Steel execution remaining fuel exceeds limit"));
     }
     super::super::model::fields::required_record_u64(
@@ -155,11 +155,11 @@ fn validate_steel_execution_resources(value: &preserves::Value<preserves::IOValu
     )?;
     let hostcalls_value = crate::codec::value_to_iovalue(&resources[4]);
     let hostcalls_record = super::super::model::fields::simple_record(&hostcalls_value, "hostcalls", 2)?;
-    let hostcall_limit =
+    let hostcall_budget =
         super::super::model::fields::required_u64(&hostcalls_record[0], "Steel execution hostcall limit")?;
     let hostcall_count =
         super::super::model::fields::required_u64(&hostcalls_record[1], "Steel execution hostcall count")?;
-    if hostcall_count > hostcall_limit {
+    if hostcall_count > hostcall_budget {
         return Err(crate::failures::Failure::invalid_harness("Steel execution hostcall count exceeds limit"));
     }
     Ok(())

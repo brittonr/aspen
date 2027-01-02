@@ -54,7 +54,16 @@ pub(super) fn value_to_iovalue(value: &PreservesValue<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }
 
-pub const RUNNER_TOOL_VERSION: &str = "local-transcript-runner-v1";
+mod kinds {
+    pub const RUNNER_TOOL_VERSION: &str = "local-transcript-runner-v1";
+    pub const KIND_MOLTEN_CLI: &str = "molten-cli";
+    pub const KIND_PRESERVES: &str = "preserves";
+    pub const KIND_ARTIFACT: &str = "artifact";
+    pub const KIND_POLICY: &str = "policy";
+    pub const KIND_EXPECT: &str = "expect";
+    pub const KIND_COMMENT: &str = "comment";
+}
+pub use self::kinds::*;
 
 pub(super) const MAX_TRANSCRIPT_SEQUENCE_ITEMS: usize = 4_096;
 pub(super) const TRANSCRIPT_ARTIFACT_LEGACY_FIELD_COUNT: usize = 11;
@@ -66,13 +75,6 @@ pub(super) const TRANSCRIPT_RUN_RECEIPT_FIELD_COUNT: usize = 12;
 const _: () = assert!(MAX_TRANSCRIPT_SEQUENCE_ITEMS > 0);
 const _: () = assert!(TRANSCRIPT_ARTIFACT_FIELD_COUNT > TRANSCRIPT_ARTIFACT_LEGACY_FIELD_COUNT);
 const _: () = assert!(TRANSCRIPT_RUN_RECEIPT_FIELD_COUNT > TRANSCRIPT_RUN_RECEIPT_LEGACY_FIELD_COUNT);
-
-pub const KIND_MOLTEN_CLI: &str = "molten-cli";
-pub const KIND_PRESERVES: &str = "preserves";
-pub const KIND_ARTIFACT: &str = "artifact";
-pub const KIND_POLICY: &str = "policy";
-pub const KIND_EXPECT: &str = "expect";
-pub const KIND_COMMENT: &str = "comment";
 
 pub(super) const DECISION_PASS: &str = "pass";
 pub(super) const DECISION_DENY: &str = "deny";

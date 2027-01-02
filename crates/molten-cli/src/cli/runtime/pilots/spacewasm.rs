@@ -1,6 +1,7 @@
 type FilePath = std::path::PathBuf;
 
 #[derive(Debug, clap::Subcommand)]
+#[octet::sealed_enum]
 pub(crate) enum Command {
     RunFixture {
         #[arg(long)]
@@ -37,6 +38,7 @@ pub(crate) enum Command {
 }
 
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
+#[octet::sealed_enum]
 pub(crate) enum StatusKind {
     Execution,
     AdmissionDenial,

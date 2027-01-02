@@ -8,9 +8,9 @@ fn pad_to(buf: &mut Vec<u8>, align: usize) {
 }
 
 fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
-    let ehdr_size: usize = 64;
-    let phent_size: usize = 56;
-    let p_offset: u64 = 4096;
+    let ehdr_size_bytes: usize = 64;
+    let phent_size_bytes: usize = 56;
+    let p_offset_bytes: u64 = 4096;
     let p_vaddr: u64 = 0x40_1000;
     let mut elf = vec![0u8; 4096 + pf_x_code.len()];
     elf[0..4].copy_from_slice(b"\x7fELF");
@@ -21,15 +21,15 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     elf[18..20].copy_from_slice(&e_machine.to_le_bytes());
     elf[20..24].copy_from_slice(&1u32.to_le_bytes());
     elf[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
-    elf[32..40].copy_from_slice(&(ehdr_size as u64).to_le_bytes());
-    elf[52..54].copy_from_slice(&u16::try_from(ehdr_size).expect("ehdr_size").to_le_bytes());
-    elf[54..56].copy_from_slice(&u16::try_from(phent_size).expect("phent_size").to_le_bytes());
+    elf[32..40].copy_from_slice(&(ehdr_size_bytes as u64).to_le_bytes());
+    elf[52..54].copy_from_slice(&u16::try_from(ehdr_size_bytes).expect("ehdr_size").to_le_bytes());
+    elf[54..56].copy_from_slice(&u16::try_from(phent_size_bytes).expect("phent_size").to_le_bytes());
     elf[56..58].copy_from_slice(&1u16.to_le_bytes());
 
-    let ph = &mut elf[ehdr_size..ehdr_size + phent_size];
+    let ph = &mut elf[ehdr_size_bytes..ehdr_size_bytes + phent_size_bytes];
     ph[0..4].copy_from_slice(&1u32.to_le_bytes());
     ph[4..8].copy_from_slice(&(1u32 | 4u32).to_le_bytes());
-    ph[8..16].copy_from_slice(&p_offset.to_le_bytes());
+    ph[8..16].copy_from_slice(&p_offset_bytes.to_le_bytes());
     ph[16..24].copy_from_slice(&p_vaddr.to_le_bytes());
     ph[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
     ph[32..40].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
@@ -40,9 +40,9 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
 }
 
 fn build_dual_isa_symtab() -> Result<Vec<u8>, String> {
-    let sym_entry_size =
+    let sym_entry_size_bytes =
         usize::try_from(super::super::super::types::NPKG_SYMTAB_ENTRY_SIZE).map_err(|_| String::from("symtab size"))?;
-    let mut symtab = vec![0u8; 2 * sym_entry_size];
+    let mut symtab = vec![0u8; 2 * sym_entry_size_bytes];
     {
         let e0 = &mut symtab[0..128];
         e0[0..6].copy_from_slice(b"k_main");
@@ -155,7 +155,7 @@ fn assemble_v2_npkg(parts: &NpkgParts<'_>) -> Result<Vec<u8>, String> {
     let exec_text_off = u64::try_from(bytes.len()).map_err(|_| String::from("exec_text_off"))?;
     bytes.extend_from_slice(parts.exec_text);
     pad_to(&mut bytes, 8);
-    let proof_table_offset = u64::try_from(bytes.len()).map_err(|_| String::from("proof_table_offset"))?;
+    let proof_table_offset_bytes = u64::try_from(bytes.len()).map_err(|_| String::from("proof_table_offset"))?;
     let proof_table_len = u64::try_from(parts.proof_table.len()).map_err(|_| String::from("proof_table_len"))?;
     bytes.extend_from_slice(parts.proof_table);
 
@@ -183,13 +183,13 @@ fn assemble_v2_npkg(parts: &NpkgParts<'_>) -> Result<Vec<u8>, String> {
     bytes[288..320].copy_from_slice(blake3::hash(parts.metadata).as_bytes());
     bytes[320..352].copy_from_slice(payload_b3.as_bytes());
     bytes[352..384].copy_from_slice(blake3::hash(parts.exec_text).as_bytes());
-    bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
+    bytes[512..520].copy_from_slice(&proof_table_offset_bytes.to_le_bytes());
     bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
     bytes[528..532].copy_from_slice(&parts.entry_count.to_le_bytes());
     bytes[532..536].copy_from_slice(&256u32.to_le_bytes());
     bytes[536..540].copy_from_slice(&super::super::super::types::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
 
-    let table_start = usize::try_from(proof_table_offset).map_err(|_| String::from("table_start"))?;
+    let table_start = usize::try_from(proof_table_offset_bytes).map_err(|_| String::from("table_start"))?;
     let table_len = usize::try_from(proof_table_len).map_err(|_| String::from("table_len"))?;
     let table_hash = blake3::hash(&bytes[table_start..table_start + table_len]);
     bytes[544..576].copy_from_slice(table_hash.as_bytes());

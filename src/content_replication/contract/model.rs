@@ -30,71 +30,86 @@ pub struct ServiceInstance {
     pub last_plan_ref: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AuthorityObservation {
-    pub observation_ref: String,
-    pub authority_ref: String,
-    pub service_id: String,
-    pub generation: u64,
-    pub admitted: bool,
+mod observations {
+    use molten_core::content_replication::*;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct AuthorityObservation {
+        pub observation_ref: String,
+        pub authority_ref: String,
+        pub service_id: String,
+        pub generation: u64,
+        pub admitted: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct IdentityObservation {
+        pub observation_ref: String,
+        pub identity_ref: String,
+        pub service_id: String,
+        pub generation: u64,
+        pub current: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MembershipObservation {
+        pub observation_ref: String,
+        pub membership_epoch: u64,
+        pub peers: Vec<Peer>,
+        pub current: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct PlacementObservation {
+        pub observation_ref: String,
+        pub membership_epoch: u64,
+        pub placement_epoch: u64,
+        pub current: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct TimeObservation {
+        pub observation_ref: String,
+        pub observed_tick: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ResourceObservation {
+        pub reservation_ref: String,
+        pub plan_ref: String,
+        pub generation: u64,
+        pub admitted: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct PinObservation {
+        pub pin_ref: String,
+        pub operation_id: String,
+        pub content_ref: String,
+        pub generation: u64,
+        pub admitted: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct CleanupObservation {
+        pub cleanup_ref: String,
+        pub operation_id: String,
+        pub content_ref: String,
+        pub generation: u64,
+        pub admitted: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct VerificationObservation {
+        pub verification_ref: String,
+        pub operation_id: String,
+        pub replica: Replica,
+        pub identity_verified: bool,
+        pub authorization_admitted: bool,
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct IdentityObservation {
-    pub observation_ref: String,
-    pub identity_ref: String,
-    pub service_id: String,
-    pub generation: u64,
-    pub current: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MembershipObservation {
-    pub observation_ref: String,
-    pub membership_epoch: u64,
-    pub peers: Vec<Peer>,
-    pub current: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlacementObservation {
-    pub observation_ref: String,
-    pub membership_epoch: u64,
-    pub placement_epoch: u64,
-    pub current: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TimeObservation {
-    pub observation_ref: String,
-    pub observed_tick: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResourceObservation {
-    pub reservation_ref: String,
-    pub plan_ref: String,
-    pub generation: u64,
-    pub admitted: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PinObservation {
-    pub pin_ref: String,
-    pub operation_id: String,
-    pub content_ref: String,
-    pub generation: u64,
-    pub admitted: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CleanupObservation {
-    pub cleanup_ref: String,
-    pub operation_id: String,
-    pub content_ref: String,
-    pub generation: u64,
-    pub admitted: bool,
-}
+pub use self::observations::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransferEnvelope {
@@ -121,15 +136,6 @@ pub enum TransferOutcome {
     Uncertain(String),
     Unavailable(String),
     TimedOut(String),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VerificationObservation {
-    pub verification_ref: String,
-    pub operation_id: String,
-    pub replica: Replica,
-    pub identity_verified: bool,
-    pub authorization_admitted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

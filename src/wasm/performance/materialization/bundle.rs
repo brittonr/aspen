@@ -11,7 +11,7 @@ pub struct Bundle {
     pub consumer: crate::wasm_component::Consumer,
     pub source_component_ref: String,
     pub artifact_ref: String,
-    pub artifact_length: u64,
+    pub artifact_bytes: u64,
     pub component_profile_ref: String,
     pub runtime_configuration_ref: String,
     pub wasmtime_revision: String,
@@ -31,7 +31,7 @@ pub fn bundle_ref(bundle: &Bundle) -> String {
         format!("consumer:{}", bundle.consumer.as_str()),
         format!("source-component-ref:{}", bundle.source_component_ref),
         format!("artifact-ref:{}", bundle.artifact_ref),
-        format!("artifact-length:{}", bundle.artifact_length),
+        format!("artifact-length:{}", bundle.artifact_bytes),
         format!("component-profile-ref:{}", bundle.component_profile_ref),
         format!("runtime-configuration-ref:{}", bundle.runtime_configuration_ref),
         format!("wasmtime-revision:{}", bundle.wasmtime_revision),
@@ -73,7 +73,7 @@ pub fn verify(
         ))
     })?;
     let expected_component_profile_ref = crate::wasm_component::r#ref(&component_profile);
-    let artifact_length = u64::try_from(artifact_bytes.len()).map_err(|error| {
+    let measured_bytes = u64::try_from(artifact_bytes.len()).map_err(|error| {
         super::super::model::Denial::new(format!("performance artifact length is unsupported: {error}"))
     })?;
     let measured_artifact_ref = super::super::model::content_ref(artifact_bytes);
@@ -87,8 +87,8 @@ pub fn verify(
     if !suite.materialization_bundle_refs.iter().any(|value| value == &bundle.bundle_ref) {
         blockers.push("performance suite does not bind the supplied Mantle bundle".to_string());
     }
-    let is_bounded_length = artifact_length > 0 && artifact_length <= MAX_PERFORMANCE_ARTIFACT_BYTES;
-    let is_identity_match = artifact_length == bundle.artifact_length && measured_artifact_ref == bundle.artifact_ref;
+    let is_bounded_length = measured_bytes > 0 && measured_bytes <= MAX_PERFORMANCE_ARTIFACT_BYTES;
+    let is_identity_match = measured_bytes == bundle.artifact_bytes && measured_artifact_ref == bundle.artifact_ref;
     if !is_bounded_length || !is_identity_match {
         blockers.push("performance artifact bytes differ from the remeasured Mantle identity or bound".to_string());
     }
@@ -111,7 +111,7 @@ pub fn verify(
         consumer: bundle.consumer,
         source_component_ref: bundle.source_component_ref.clone(),
         artifact_ref: bundle.artifact_ref.clone(),
-        artifact_length: bundle.artifact_length,
+        artifact_bytes: bundle.artifact_bytes,
         mantle_bundle_ref: bundle.bundle_ref.clone(),
         valence_sidecar_refs: bundle.valence_sidecar_refs.clone(),
         build_receipt_refs: bundle.mantle_stage_receipt_refs.clone(),

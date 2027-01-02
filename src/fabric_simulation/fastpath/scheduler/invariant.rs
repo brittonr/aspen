@@ -87,8 +87,8 @@ fn committed_order_agreement(world: &super::super::model::cluster::FastPathWorld
 
 // r[impl molten.consensus.fast_path_acceleration.recovery]
 fn recoverability(world: &super::super::model::cluster::FastPathWorld) -> Option<String> {
-    let capacity = world.nodes.iter().map(|node| node.raft.log.len()).max().unwrap_or(0);
-    let mut projection = Vec::with_capacity(capacity);
+    let max_entries = world.nodes.iter().map(|node| node.raft.log.len()).max().unwrap_or(0);
+    let mut projection = Vec::with_capacity(max_entries);
     for node in &world.nodes {
         projection.clear();
         for (_, role) in world.catalog.committed(&node.raft) {

@@ -49,7 +49,7 @@ fn digest_entry(
         artifacts.push(crate::live_reliability::campaign::bundle::Artifact {
             role: item.role.clone(),
             path: item.path.clone(),
-            blake3: crate::live_reliability::campaign::digest(&bytes),
+            digest_ref: crate::live_reliability::campaign::digest(&bytes),
         });
     }
     artifacts.sort_by(|left, right| (&left.role, &left.path).cmp(&(&right.role, &right.path)));

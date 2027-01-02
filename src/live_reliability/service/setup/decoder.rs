@@ -13,9 +13,11 @@ pub struct Configuration {
     pub registry: super::super::setup::registry::CatalogAdmission,
     pub admission: super::super::runner::runtime::HostAdmission,
     pub handler_ref: String,
-    pub ingress_capacity: usize,
+    #[serde(rename = "ingress_capacity")]
+    pub ingress_event_cap: usize,
     /// Deliveries admitted per `ingress_delivery_window_ms`; a rate, not a lifetime total.
-    pub ingress_delivery_limit: u64,
+    #[serde(rename = "ingress_delivery_limit")]
+    pub ingress_delivery_cap: u64,
     pub ingress_delivery_window_ms: u64,
     pub health_path: String,
     pub peer_probes: std::collections::BTreeMap<String, super::super::runner::leader::PeerProbe>,
@@ -47,8 +49,8 @@ impl Configuration {
             .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
         let is_schema_bad =
             configuration.schema != "molten.live-registry-service.v1" || configuration.bindings.len() != 7;
-        let is_ingress_bad = !(1..=256).contains(&configuration.ingress_capacity)
-            || !(1..=65_536).contains(&configuration.ingress_delivery_limit);
+        let is_ingress_bad = !(1..=256).contains(&configuration.ingress_event_cap)
+            || !(1..=65_536).contains(&configuration.ingress_delivery_cap);
         let is_timing_bad = !(1..=60_000).contains(&configuration.ingress_delivery_window_ms)
             || !(1..=30_000).contains(&configuration.time.tick_ms);
         if is_schema_bad || is_ingress_bad || is_timing_bad {
@@ -126,8 +128,8 @@ impl Configuration {
             ingress: crate::fabric_consistency::raft::ReplicaIngressConfig {
                 session_ref: authority.grant.grant().transport_session_ref.clone(),
                 accept_timeout: std::time::Duration::from_millis(self.transport.timeout_ms),
-                event_capacity: self.ingress_capacity,
-                delivery_limit: self.ingress_delivery_limit,
+                event_cap: self.ingress_event_cap,
+                delivery_cap: self.ingress_delivery_cap,
                 delivery_window: std::time::Duration::from_millis(self.ingress_delivery_window_ms),
             },
             timer: crate::fabric_consistency::raft::TokioReplicaConfig {

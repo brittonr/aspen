@@ -2,22 +2,30 @@
 //! `molten_wasm_policy_core::performance::model` vocabulary; benchmark runs, comparisons, and the
 //! sealed materialized artifact stay in the shell that produces them.
 
-pub use molten_wasm_policy_core::performance::model::BenchmarkLane;
-pub use molten_wasm_policy_core::performance::model::BenchmarkSuite;
-pub use molten_wasm_policy_core::performance::model::CapacityDecision;
-pub use molten_wasm_policy_core::performance::model::CompilationStrategy;
-pub use molten_wasm_policy_core::performance::model::Denial;
-pub use molten_wasm_policy_core::performance::model::EvidenceRole;
-pub use molten_wasm_policy_core::performance::model::OptimizationProfile;
-pub use molten_wasm_policy_core::performance::model::PERFORMANCE_PHASE_COUNT;
-pub use molten_wasm_policy_core::performance::model::Phase;
-pub use molten_wasm_policy_core::performance::model::Profile;
-pub use molten_wasm_policy_core::performance::model::ProfileExport;
-pub use molten_wasm_policy_core::performance::model::Result;
-pub use molten_wasm_policy_core::performance::model::content_ref;
-pub use molten_wasm_policy_core::performance::model::sorted_unique;
-pub use molten_wasm_policy_core::performance::model::valid_content_ref;
-pub use molten_wasm_policy_core::performance::model::valid_ref_collection;
+mod core_types_facade {
+    pub use molten_wasm_policy_core::performance::model::BenchmarkLane;
+    pub use molten_wasm_policy_core::performance::model::BenchmarkSuite;
+    pub use molten_wasm_policy_core::performance::model::CapacityDecision;
+    pub use molten_wasm_policy_core::performance::model::CompilationStrategy;
+    pub use molten_wasm_policy_core::performance::model::Denial;
+    pub use molten_wasm_policy_core::performance::model::EvidenceRole;
+    pub use molten_wasm_policy_core::performance::model::OptimizationProfile;
+    pub use molten_wasm_policy_core::performance::model::PERFORMANCE_PHASE_COUNT;
+    pub use molten_wasm_policy_core::performance::model::Phase;
+}
+
+mod core_helpers_facade {
+    pub use molten_wasm_policy_core::performance::model::Profile;
+    pub use molten_wasm_policy_core::performance::model::ProfileExport;
+    pub use molten_wasm_policy_core::performance::model::Result;
+    pub use molten_wasm_policy_core::performance::model::content_ref;
+    pub use molten_wasm_policy_core::performance::model::sorted_unique;
+    pub use molten_wasm_policy_core::performance::model::valid_content_ref;
+    pub use molten_wasm_policy_core::performance::model::valid_ref_collection;
+}
+
+pub use self::core_helpers_facade::*;
+pub use self::core_types_facade::*;
 
 #[derive(
     Debug,
@@ -57,7 +65,7 @@ pub struct MaterializedArtifact {
     pub(crate) consumer: crate::wasm_component::Consumer,
     pub(crate) source_component_ref: String,
     pub(crate) artifact_ref: String,
-    pub(crate) artifact_length: u64,
+    pub(crate) artifact_bytes: u64,
     pub(crate) mantle_bundle_ref: String,
     pub(crate) valence_sidecar_refs: Vec<String>,
     pub(crate) build_receipt_refs: Vec<String>,
@@ -88,7 +96,7 @@ impl MaterializedArtifact {
     }
 
     pub const fn artifact_length(&self) -> u64 {
-        self.artifact_length
+        self.artifact_bytes
     }
 
     pub fn mantle_bundle_ref(&self) -> &str {

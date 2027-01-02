@@ -26,7 +26,7 @@ unsafe impl GlobalAlloc for Arena {
             let remaining = 64 - index % 64;
             if word & 1 != 0 {
                 run = 0;
-                index += usize::try_from(word.trailing_ones()).expect("bitmap run fits usize").min(remaining);
+                index += usize::try_from(word.trailing_ones()).unwrap_or(remaining).min(remaining);
                 continue;
             }
             if run == 0 {
@@ -36,7 +36,7 @@ unsafe impl GlobalAlloc for Arena {
                 }
                 start = index;
             }
-            let available = usize::try_from(word.trailing_zeros()).expect("bitmap run fits usize").min(remaining);
+            let available = usize::try_from(word.trailing_zeros()).unwrap_or(remaining).min(remaining);
             run += available;
             index += available;
             if run >= blocks {
@@ -54,9 +54,9 @@ unsafe impl GlobalAlloc for Arena {
         unsafe { set_range(first, blocks, false); }
     }
 
-    unsafe fn realloc(&self, pointer: *mut u8, layout: core::alloc::Layout, new_size: usize) -> *mut u8 {
+    unsafe fn realloc(&self, pointer: *mut u8, layout: core::alloc::Layout, new_size_bytes: usize) -> *mut u8 {
         let old_blocks = layout.size().max(1).div_ceil(BLOCK_BYTES);
-        let new_blocks = new_size.max(1).div_ceil(BLOCK_BYTES);
+        let new_blocks = new_size_bytes.max(1).div_ceil(BLOCK_BYTES);
         let base = unsafe { core::ptr::addr_of_mut!(HEAP.0).cast::<u8>() };
         let first = (pointer as usize - base as usize) / BLOCK_BYTES;
         if new_blocks <= old_blocks {
@@ -69,13 +69,13 @@ unsafe impl GlobalAlloc for Arena {
             unsafe { set_range(first + old_blocks, new_blocks - old_blocks, true); }
             return pointer;
         }
-        let Ok(new_layout) = core::alloc::Layout::from_size_align(new_size, layout.align()) else {
+        let Ok(new_layout) = core::alloc::Layout::from_size_align(new_size_bytes, layout.align()) else {
             return core::ptr::null_mut();
         };
         let replacement = unsafe { self.alloc(new_layout) };
         if !replacement.is_null() {
             unsafe {
-                core::ptr::copy_nonoverlapping(pointer, replacement, layout.size().min(new_size));
+                core::ptr::copy_nonoverlapping(pointer, replacement, layout.size().min(new_size_bytes));
                 self.dealloc(pointer, layout);
             }
         }
@@ -85,9 +85,9 @@ unsafe impl GlobalAlloc for Arena {
 
 unsafe fn set_range(mut first: usize, mut blocks: usize, is_used: bool) {
     while blocks != 0 {
-        let offset = first % 64;
-        let count = blocks.min(64 - offset);
-        let mask = (u64::MAX >> (64 - count)) << offset;
+        let bit_index = first % 64;
+        let count = blocks.min(64 - bit_index);
+        let mask = (u64::MAX >> (64 - count)) << bit_index;
         let word = unsafe { &mut (*core::ptr::addr_of_mut!(USED))[first / 64] };
         if is_used {
             *word |= mask;
@@ -101,9 +101,9 @@ unsafe fn set_range(mut first: usize, mut blocks: usize, is_used: bool) {
 
 unsafe fn is_range_free(mut first: usize, mut blocks: usize) -> bool {
     while blocks != 0 {
-        let offset = first % 64;
-        let count = blocks.min(64 - offset);
-        let mask = (u64::MAX >> (64 - count)) << offset;
+        let bit_index = first % 64;
+        let count = blocks.min(64 - bit_index);
+        let mask = (u64::MAX >> (64 - count)) << bit_index;
         if unsafe { (*core::ptr::addr_of!(USED))[first / 64] } & mask != 0 {
             return false;
         }

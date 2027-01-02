@@ -19,33 +19,45 @@ mod sync;
 #[cfg(test)]
 mod tests;
 
-pub use self::align::WireRangeBound;
-pub use self::align::WireRangeBounds;
-pub use self::align::WireRangeSummary;
-pub use self::align::WireSignedDigest;
-pub use self::driver::FederatedDataspaceShell;
-pub use self::driver::FederatedShellAction;
-pub use self::driver::PeerFacetRevocation;
-pub use self::hints::AddressLeakAudit;
-pub use self::hints::RebindHintRequest;
-pub use self::hints::ScopedHintVault;
-pub use self::hints::ScopedRebindHint;
-pub use self::hints::audit_wire_bytes_for_plaintext_leak;
-pub use self::hints::cluster_id;
-pub use self::packet::FederatedGossipFrame;
-pub use self::packet::FederatedShellError;
-pub use self::packet::MAX_FEDERATED_FRAME_BYTES;
-pub use self::packet::WireAssertion;
-pub use self::packet::WireFacetFence;
-pub use self::packet::WireTombstone;
-pub use self::packet::decode_frame;
-pub use self::packet::encode_frame;
-pub use self::packet::sign_digest;
-pub use self::packet::verify_signed_digest;
-pub use self::rumor::AspenGossipDriver;
-pub use self::rumor::FEDERATED_GOSSIP_ALPN;
-pub use self::rumor::GossipInboundAction;
-pub use self::rumor::GossipOutboundAction;
-pub use self::rumor::GossipPeerKey;
-pub use self::rumor::PeerDataSuppressionStats;
-pub use self::rumor::peer_key_for_node;
+mod driver_exports {
+    pub use super::align::WireRangeBound;
+    pub use super::align::WireRangeBounds;
+    pub use super::align::WireRangeSummary;
+    pub use super::align::WireSignedDigest;
+    pub use super::driver::FederatedDataspaceShell;
+    pub use super::driver::FederatedShellAction;
+    pub use super::driver::PeerFacetRevocation;
+    pub use super::hints::AddressLeakAudit;
+    pub use super::hints::RebindHintRequest;
+    pub use super::hints::ScopedHintVault;
+    pub use super::hints::ScopedRebindHint;
+    pub use super::hints::audit_wire_bytes_for_plaintext_leak;
+}
+
+mod packet_exports {
+    pub use super::hints::cluster_id;
+    pub use super::packet::FederatedGossipFrame;
+    pub use super::packet::FederatedShellError;
+    pub use super::packet::MAX_FEDERATED_FRAME_BYTES;
+    pub use super::packet::WireAssertion;
+    pub use super::packet::WireFacetFence;
+    pub use super::packet::WireTombstone;
+    pub use super::packet::decode_frame;
+    pub use super::packet::encode_frame;
+    pub use super::packet::sign_digest;
+    pub use super::packet::verify_signed_digest;
+}
+
+mod rumor_exports {
+    pub use super::rumor::AspenGossipDriver;
+    pub use super::rumor::FEDERATED_GOSSIP_ALPN;
+    pub use super::rumor::GossipInboundAction;
+    pub use super::rumor::GossipOutboundAction;
+    pub use super::rumor::GossipPeerKey;
+    pub use super::rumor::PeerDataSuppressionStats;
+    pub use super::rumor::peer_key_for_node;
+}
+
+pub use self::driver_exports::*;
+pub use self::packet_exports::*;
+pub use self::rumor_exports::*;

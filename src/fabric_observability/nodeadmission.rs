@@ -11,15 +11,24 @@ mod observerlease;
 #[cfg(test)]
 mod observertests;
 mod observerwire;
-pub use observerlease::ObserverAuthorityLease;
-pub use observerlease::ObserverReadback;
-pub use observerlease::ObserverReadiness;
-pub use observerlease::ObserverWindowTick;
-pub use observerlease::admit_node_observation;
-pub use observerwire::decode_node_observer_credential;
-pub use observerwire::decode_node_observer_trust;
-pub use observerwire::encode_node_observer_credential;
-pub use observerwire::encode_node_observer_trust;
+
+mod lease_facade {
+    pub use super::observerlease::ObserverAuthorityLease;
+    pub use super::observerlease::ObserverReadback;
+    pub use super::observerlease::ObserverReadiness;
+    pub use super::observerlease::ObserverWindowTick;
+    pub use super::observerlease::admit_node_observation;
+}
+
+mod wire_facade {
+    pub use super::observerwire::decode_node_observer_credential;
+    pub use super::observerwire::decode_node_observer_trust;
+    pub use super::observerwire::encode_node_observer_credential;
+    pub use super::observerwire::encode_node_observer_trust;
+}
+
+pub use self::lease_facade::*;
+pub use self::wire_facade::*;
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

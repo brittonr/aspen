@@ -129,12 +129,12 @@ pub(in super::super) fn decode_recorded(bytes: &[u8]) -> Result<RecordedSessionD
 
 pub(in super::super) fn encode_recorded(data: &RecordedSessionData) -> Result<Vec<u8>> {
     let bytes = serde_json::to_vec(data).map_err(recorded_error)?;
-    let limit = if data.closed {
+    let max_bytes = if data.closed {
         MAX_RECORDED_SESSION_BYTES
     } else {
         MAX_RECORDED_SESSION_BYTES - RECORDED_CLOSE_RESERVE_BYTES
     };
-    if bytes.len() > limit {
+    if bytes.len() > max_bytes {
         return Err(recorded_error("recording byte bound exceeded"));
     }
     Ok(bytes)
@@ -147,12 +147,12 @@ pub(in super::super) fn append_recorded(
     content_refs: &[String],
     source_envelope_ref: Option<&str>,
 ) -> Result<RecordedSessionCommit> {
-    let limit = if operation == "close" {
+    let max_observations = if operation == "close" {
         MAX_RECORDED_OBSERVATIONS
     } else {
         MAX_RECORDED_OBSERVATIONS - 1
     };
-    if data.observations.len() >= limit {
+    if data.observations.len() >= max_observations {
         return Err(recorded_error("observation bound exceeded"));
     }
     let mut observation = RecordedObservation {

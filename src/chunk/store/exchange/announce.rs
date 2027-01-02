@@ -47,7 +47,7 @@ struct PartsInput<'a> {
     iroh_root: &'a crate::blocks::CapabilityChunkRoot,
     manifest: &'a crate::blocks::ChunkManifest,
     chunk_refs: &'a [String],
-    chunk_size: usize,
+    chunk_size_bytes: usize,
 }
 
 fn record_part_denial(input: &PartsInput<'_>, error: &crate::failures::Failure) -> crate::failures::Result<()> {
@@ -69,7 +69,7 @@ fn write_parts(
 ) -> crate::failures::Result<Vec<crate::blocks::tree::exchange::token::IrohChunkBlob>> {
     let mut chunk_blobs = Vec::new();
     for chunk in &input.manifest.chunks {
-        let bytes = match crate::blocks::read_verified_chunk(input.store_root, chunk, input.chunk_size) {
+        let bytes = match crate::blocks::read_verified_chunk(input.store_root, chunk, input.chunk_size_bytes) {
             Ok(bytes) => bytes,
             Err(error) => {
                 record_part_denial(&input, &error)?;
@@ -89,7 +89,7 @@ fn write_parts(
             crate::blocks::tree::exchange::token::IrohChunkBlob {
                 chunk_ref: chunk.chunk_ref.clone(),
                 blob_ref,
-                length: chunk.length,
+                length_bytes: chunk.length_bytes,
             },
             crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store Iroh chunk blobs",
@@ -194,13 +194,14 @@ pub fn publish_iroh_blobs_with_roots(
         chunk_refs: &chunk_refs,
     })?;
 
-    let chunk_size = crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
+    let chunk_size_bytes =
+        crate::blocks::tree::limits::chunk_size_to_usize(manifest.chunk_size_bytes, "manifest chunk size")?;
     let chunk_blobs = write_parts(PartsInput {
         store_root,
         iroh_root,
         manifest: &manifest,
         chunk_refs: &chunk_refs,
-        chunk_size,
+        chunk_size_bytes,
     })?;
 
     finish_pass(FinishInput {

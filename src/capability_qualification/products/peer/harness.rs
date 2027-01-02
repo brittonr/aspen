@@ -3,7 +3,7 @@
 #![cfg(test)]
 
 impl super::Launcher {
-    pub(in crate::capability_qualification) fn test_harness() -> Self {
+    pub(crate) fn test_harness() -> Self {
         Self::TestHarness {
             program: std::env::current_exe().expect("current unit-test executable"),
         }

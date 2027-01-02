@@ -14,16 +14,20 @@ pub(crate) mod walk;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub use molten_catalog_upgrades_core::inventory::ChunkStoreInput;
-pub use molten_catalog_upgrades_core::inventory::DEFAULT_SHORT_ID_MIN_LENGTH;
-pub use molten_catalog_upgrades_core::inventory::Filter;
-pub use molten_catalog_upgrades_core::inventory::GraphInput;
-pub use molten_catalog_upgrades_core::inventory::ListInput;
-pub use molten_catalog_upgrades_core::inventory::SearchInput;
-pub use molten_catalog_upgrades_core::inventory::ShortIdInput;
-pub use molten_catalog_upgrades_core::inventory::TOOL_VERSION;
-pub use molten_catalog_upgrades_core::inventory::ViewInput;
-pub use molten_catalog_upgrades_core::inventory::VisibilityInput;
+mod core_exports {
+    pub use molten_catalog_upgrades_core::inventory::ChunkStoreInput;
+    pub use molten_catalog_upgrades_core::inventory::DEFAULT_SHORT_ID_MIN_LENGTH;
+    pub use molten_catalog_upgrades_core::inventory::Filter;
+    pub use molten_catalog_upgrades_core::inventory::GraphInput;
+    pub use molten_catalog_upgrades_core::inventory::ListInput;
+    pub use molten_catalog_upgrades_core::inventory::SearchInput;
+    pub use molten_catalog_upgrades_core::inventory::ShortIdInput;
+    pub use molten_catalog_upgrades_core::inventory::TOOL_VERSION;
+    pub use molten_catalog_upgrades_core::inventory::ViewInput;
+    pub use molten_catalog_upgrades_core::inventory::VisibilityInput;
+}
+
+pub use self::core_exports::*;
 
 type IoValue = preserves::IOValue;
 type Path = std::path::Path;
@@ -41,53 +45,59 @@ fn stores<'a>(registry_root: &'a Path, ledger_root: Option<&'a Path>) -> walk::S
     }
 }
 
-pub fn list(registry_root: &Path, ledger_root: Option<&Path>, input: &ListInput) -> Result<QueryResult> {
-    stores(registry_root, ledger_root).list(input)?.try_map_values(walk::io)
+mod queries {
+    use super::*;
+
+    pub fn list(registry_root: &Path, ledger_root: Option<&Path>, input: &ListInput) -> Result<QueryResult> {
+        stores(registry_root, ledger_root).list(input)?.try_map_values(walk::io)
+    }
+
+    pub fn search(registry_root: &Path, ledger_root: Option<&Path>, input: &SearchInput) -> Result<QueryResult> {
+        stores(registry_root, ledger_root).search(input)?.try_map_values(walk::io)
+    }
+
+    pub fn view(registry_root: &Path, ledger_root: Option<&Path>, input: &ViewInput) -> Result<QueryResult> {
+        stores(registry_root, ledger_root).view(input)?.try_map_values(walk::io)
+    }
+
+    pub fn dependencies(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+        stores(registry_root, ledger_root).dependencies(input)?.try_map_values(walk::io)
+    }
+
+    pub fn dependents(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+        stores(registry_root, ledger_root).dependents(input)?.try_map_values(walk::io)
+    }
+
+    // r[impl molten.catalog.share_like_linked_views]
+    // r[impl molten.catalog.redaction_authorization]
+    pub fn impact(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+        stores(registry_root, ledger_root).impact(input)?.try_map_values(walk::io)
+    }
+
+    pub fn receipts(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
+        stores(registry_root, ledger_root).receipts(input)?.try_map_values(walk::io)
+    }
+
+    pub fn chunk_store(chunk_root: &Path, input: &ChunkStoreInput) -> Result<QueryResult> {
+        walk::chunks::chunk_store(chunk_root, input)?.try_map_values(walk::io)
+    }
+
+    pub fn resolve_short_id(
+        registry_root: &Path,
+        ledger_root: Option<&Path>,
+        input: &ShortIdInput,
+    ) -> Result<ShortIdResolution> {
+        stores(registry_root, ledger_root).resolve_short_id(input)?.try_map_values(walk::io)
+    }
+
+    pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
+        let receipt = molten_catalog_upgrades_core::inventory::parse_receipt(&walk::packed(value)?)?;
+        Ok(receipt.with_value(value.clone()))
+    }
+
+    pub fn summary(value: &IoValue) -> Result<String> {
+        Ok(molten_catalog_upgrades_core::inventory::summary(&walk::packed(value)?)?)
+    }
 }
 
-pub fn search(registry_root: &Path, ledger_root: Option<&Path>, input: &SearchInput) -> Result<QueryResult> {
-    stores(registry_root, ledger_root).search(input)?.try_map_values(walk::io)
-}
-
-pub fn view(registry_root: &Path, ledger_root: Option<&Path>, input: &ViewInput) -> Result<QueryResult> {
-    stores(registry_root, ledger_root).view(input)?.try_map_values(walk::io)
-}
-
-pub fn dependencies(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
-    stores(registry_root, ledger_root).dependencies(input)?.try_map_values(walk::io)
-}
-
-pub fn dependents(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
-    stores(registry_root, ledger_root).dependents(input)?.try_map_values(walk::io)
-}
-
-// r[impl molten.catalog.share_like_linked_views]
-// r[impl molten.catalog.redaction_authorization]
-pub fn impact(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
-    stores(registry_root, ledger_root).impact(input)?.try_map_values(walk::io)
-}
-
-pub fn receipts(registry_root: &Path, ledger_root: Option<&Path>, input: &GraphInput) -> Result<QueryResult> {
-    stores(registry_root, ledger_root).receipts(input)?.try_map_values(walk::io)
-}
-
-pub fn chunk_store(chunk_root: &Path, input: &ChunkStoreInput) -> Result<QueryResult> {
-    walk::chunks::chunk_store(chunk_root, input)?.try_map_values(walk::io)
-}
-
-pub fn resolve_short_id(
-    registry_root: &Path,
-    ledger_root: Option<&Path>,
-    input: &ShortIdInput,
-) -> Result<ShortIdResolution> {
-    stores(registry_root, ledger_root).resolve_short_id(input)?.try_map_values(walk::io)
-}
-
-pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
-    let receipt = molten_catalog_upgrades_core::inventory::parse_receipt(&walk::packed(value)?)?;
-    Ok(receipt.with_value(value.clone()))
-}
-
-pub fn summary(value: &IoValue) -> Result<String> {
-    Ok(molten_catalog_upgrades_core::inventory::summary(&walk::packed(value)?)?)
-}
+pub use self::queries::*;

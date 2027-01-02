@@ -53,8 +53,8 @@ pub(super) async fn run(
     let mut ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS),
-        event_capacity: INGRESS_EVENT_CAPACITY,
-        delivery_limit: INGRESS_DELIVERY_LIMIT,
+        event_cap: INGRESS_EVENT_CAPACITY,
+        delivery_cap: INGRESS_DELIVERY_LIMIT,
         delivery_window: INGRESS_DELIVERY_WINDOW,
     })?;
     write_signal(&run_directory.join(format!("{node_id}-ready.preserves")), "ready")?;
@@ -70,14 +70,14 @@ pub(super) async fn run(
     crate::fabric_consistency::raft::live_cluster::setup::try_close_node(node).await.map(|_| ())
 }
 
-/// Handle ingress events until `is_done` holds or `limit` polls pass; returns whether it holds.
+/// Handle ingress events until `is_done` holds or `max_polls` polls pass; returns whether it holds.
 async fn pump_until(
     node: &mut Node,
     ingress: &mut ReplicaIngressPump,
-    limit: usize,
+    max_polls: usize,
     mut is_done: impl FnMut(&Node) -> bool,
 ) -> crate::failures::Result<bool> {
-    for _poll in 0..limit {
+    for _poll in 0..max_polls {
         if is_done(node) {
             return Ok(true);
         }

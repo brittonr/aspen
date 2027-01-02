@@ -33,8 +33,8 @@ fn run_check(
         return Err(molten::failures::Failure::invalid_harness("checker-admission"));
     }
     // r[impl molten.testing.live_reliability_import_bounds]
-    let limit = molten::live_reliability::evidence::max_document_bytes(checker.max_bytes as u64);
-    let (checked, _) = super::checked(&checker, None, &super::read_bounded(&history, limit)?, &work_root)?;
+    let limit_bytes = molten::live_reliability::evidence::max_document_bytes(checker.max_bytes as u64);
+    let (checked, _) = super::checked(&checker, None, &super::read_bounded(&history, limit_bytes)?, &work_root)?;
     super::write(&report, checked.report())
 }
 

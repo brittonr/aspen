@@ -39,8 +39,8 @@ fn validate_bounds_and_namespaces(
     input: &super::Input,
     time: &crate::fabric_time::AdmittedTimeProfile,
 ) -> Result<(), ()> {
-    let is_ingress_invalid = !(1..=256).contains(&input.ingress_capacity)
-        || !(1..=65536).contains(&input.ingress_delivery_limit)
+    let is_ingress_invalid = !(1..=256).contains(&input.ingress_slots)
+        || !(1..=65536).contains(&input.ingress_delivery_cap)
         || !(1..=60000).contains(&input.ingress_delivery_window_ms);
     let is_timeout_invalid = crate::fabric_consistency::raft::validate_retention_bounds(&input.replica.decode())
         .is_err()

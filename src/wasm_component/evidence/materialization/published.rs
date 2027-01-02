@@ -35,7 +35,7 @@ struct RequiredMember {
     role: &'static str,
     logical_path: String,
     digest: String,
-    size: u64,
+    size_bytes: u64,
 }
 
 impl VerifiedBundle {
@@ -78,7 +78,7 @@ impl VerifiedBundle {
                 role,
                 logical_path: object.logical_path.clone(),
                 digest: object.digest_blake3.to_string(),
-                size: object.size_bytes,
+                size_bytes: object.size_bytes,
             })
             .collect();
         let component_path = bundle.final_portable.logical_path.clone();

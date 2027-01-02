@@ -1,9 +1,5 @@
 use super::*;
-pub(in crate::addressable_actor::delivery) fn exact_ack_replay(
-    state: &DispatchLedger,
-    request: &DispatchCall,
-    token: &DispatchToken,
-) -> bool {
+pub(crate) fn exact_ack_replay(state: &DispatchLedger, request: &DispatchCall, token: &DispatchToken) -> bool {
     state
         .completed
         .get(&token.item_ref)
@@ -16,8 +12,8 @@ pub(in crate::addressable_actor::delivery) fn exact_ack_replay(
 }
 
 #[derive(Default)]
-pub(in crate::addressable_actor::delivery) struct ObservedStatus {
-    pub(in crate::addressable_actor::delivery) observed_ref: Option<String>,
+pub(crate) struct ObservedStatus {
+    pub(crate) observed_ref: Option<String>,
 }
 
 impl crate::coordination_delivery::DeliveryStatusPort for ObservedStatus {
@@ -39,17 +35,15 @@ impl crate::coordination_delivery::DeliveryStatusPort for ObservedStatus {
     }
 }
 
-pub(in crate::addressable_actor::delivery) fn problem(error: impl std::fmt::Debug) -> crate::failures::Failure {
+pub(crate) fn problem(error: impl std::fmt::Debug) -> crate::failures::Failure {
     invalid(format!("actor coordination delivery: {error:?}"))
 }
 
-pub(in crate::addressable_actor::delivery) fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+pub(crate) fn invalid(message: impl Into<String>) -> crate::failures::Failure {
     crate::failures::Failure::invalid_harness(message)
 }
 
-pub(in crate::addressable_actor::delivery) fn admit_time_profile(
-    profile: &crate::fabric_time::AdmittedTimeProfile,
-) -> crate::failures::Result<String> {
+pub(crate) fn admit_time_profile(profile: &crate::fabric_time::AdmittedTimeProfile) -> crate::failures::Result<String> {
     let admitted = crate::fabric_time::admit_profile(&crate::fabric_time::TimeProfileDescriptor {
         schema: crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: profile.profile_id.clone(),
@@ -72,7 +66,7 @@ pub(in crate::addressable_actor::delivery) fn admit_time_profile(
     Ok(admitted.profile_ref)
 }
 
-pub(in crate::addressable_actor::delivery) fn pending_items(state: &DispatchLedger) -> crate::failures::Result<u32> {
+pub(crate) fn pending_items(state: &DispatchLedger) -> crate::failures::Result<u32> {
     let pending = state
         .ready
         .len()

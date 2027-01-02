@@ -15,15 +15,20 @@ mod native_host;
 #[cfg(test)]
 pub(crate) mod tests;
 
+mod component_exports {
+    pub use super::component::Binding;
+    pub use super::component::ComponentCallbackHostFactory;
+    pub use super::component::Executor;
+    pub use super::component::HostedObservation;
+    pub use super::component::Installation;
+    pub use super::component::PublicationObservation;
+}
+
 pub use canonical::*;
-pub use component::Binding;
-pub use component::ComponentCallbackHostFactory;
-pub use component::Executor;
-pub use component::HostedObservation;
-pub use component::Installation;
-pub use component::PublicationObservation;
 pub use executionfabric::*;
 pub use fixture::*;
 pub use host::*;
 pub use molten_core::system_extension::*;
 pub use native_host::*;
+
+pub use self::component_exports::*;

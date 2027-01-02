@@ -1,6 +1,6 @@
 use super::*;
 
-pub(in crate::addressable_actor::command) fn execute(
+pub(crate) fn execute(
     session: &mut super::super::Session,
     action: &str,
     input: Option<&serde_json::Value>,

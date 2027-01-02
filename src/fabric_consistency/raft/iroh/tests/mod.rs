@@ -29,13 +29,13 @@ fn ingress_config_admits_bounded_values_and_denies_zero_capacity() {
     let valid = ReplicaIngressConfig {
         session_ref: super::tests::test_ref("ingress-session"),
         accept_timeout: std::time::Duration::from_secs(POSITIVE_TIMEOUT_SECONDS),
-        event_capacity: INGRESS_TEST_CAPACITY,
-        delivery_limit: INGRESS_TEST_DELIVERY_LIMIT,
+        event_cap: INGRESS_TEST_CAPACITY,
+        delivery_cap: INGRESS_TEST_DELIVERY_LIMIT,
         delivery_window: INGRESS_TEST_WINDOW,
     };
     assert!(super::iroh::pump::validate_ingress_config(&valid).is_ok());
     let mut invalid = valid.clone();
-    invalid.event_capacity = 0;
+    invalid.event_cap = 0;
     let error = super::iroh::pump::validate_ingress_config(&invalid).expect_err("zero ingress capacity must deny");
     assert!(error.to_string().contains("capacity"));
     let mut no_window = valid;
@@ -53,8 +53,8 @@ async fn ingress_shutdown_cancels_accept_and_returns_the_listener() {
         accept_timeout: std::time::Duration::from_secs(
             crate::fabric_transport::cross_process::tests::TEST_TIMEOUT_SECONDS,
         ),
-        event_capacity: INGRESS_TEST_CAPACITY,
-        delivery_limit: INGRESS_TEST_DELIVERY_LIMIT,
+        event_cap: INGRESS_TEST_CAPACITY,
+        delivery_cap: INGRESS_TEST_DELIVERY_LIMIT,
         delivery_window: INGRESS_TEST_WINDOW,
     })
     .expect("ingress pump");
@@ -82,8 +82,8 @@ async fn idle_ingress_keeps_its_delivery_budget_and_accepts_a_later_frame() {
     let mut pump = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: input.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(POSITIVE_TIMEOUT_SECONDS),
-        event_capacity: 1,
-        delivery_limit: 2,
+        event_cap: 1,
+        delivery_cap: 2,
         delivery_window: INGRESS_TEST_WINDOW,
     })
     .expect("pump");
@@ -234,7 +234,7 @@ fn scripted_event(label: &str) -> ReceivedReplicaEvent {
 
 fn scripted_pump(
     frames: Vec<crate::failures::Result<PolledReplicaFrame>>,
-    delivery_limit: u64,
+    delivery_cap: u64,
 ) -> (ReplicaIngressPump<ScriptedFrames>, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
     let polls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let source = ScriptedFrames {
@@ -244,8 +244,8 @@ fn scripted_pump(
     let pump = ReplicaIngressPump::spawn_source(source, ReplicaIngressConfig {
         session_ref: super::tests::test_ref("scripted-session"),
         accept_timeout: std::time::Duration::from_secs(POSITIVE_TIMEOUT_SECONDS),
-        event_capacity: INGRESS_TEST_CAPACITY,
-        delivery_limit,
+        event_cap: INGRESS_TEST_CAPACITY,
+        delivery_cap: delivery_cap,
         delivery_window: INGRESS_TEST_WINDOW,
     })
     .expect("scripted pump");

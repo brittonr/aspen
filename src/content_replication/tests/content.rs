@@ -28,9 +28,9 @@ pub struct SimulatedStore {
 impl SimulatedStore {
     pub fn new(manifest: &Manifest, events: &Events, fault: Option<Fault>) -> crate::failures::Result<Self> {
         let bytes = fixture_bytes()?;
-        let chunk_size = usize::try_from(CONTENT_BYTES)
+        let chunk_size_bytes = usize::try_from(CONTENT_BYTES)
             .map_err(|_| crate::failures::Failure::invalid_harness("content fixture size exceeds usize"))?;
-        let chunk_ref = crate::blocks::hash_chunk(&bytes, chunk_size);
+        let chunk_ref = crate::blocks::hash_chunk(&bytes, chunk_size_bytes);
         let descriptor = descriptor(manifest, chunk_ref.clone());
         let profile = profile(manifest, ContentAdapterClass::DeterministicSimulation)?;
         Ok(Self {
@@ -229,7 +229,7 @@ fn verification(
 }
 
 fn fixture_bytes() -> crate::failures::Result<Vec<u8>> {
-    let length = usize::try_from(CONTENT_BYTES)
+    let length_bytes = usize::try_from(CONTENT_BYTES)
         .map_err(|_| crate::failures::Failure::invalid_harness("content fixture size exceeds usize"))?;
-    Ok(vec![CONTENT_BYTES_VALUE; length])
+    Ok(vec![CONTENT_BYTES_VALUE; length_bytes])
 }

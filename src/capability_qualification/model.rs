@@ -1,9 +1,9 @@
 mod manifest;
 mod scenarios;
 
-pub const SCHEMA: &str = "molten.capability-runtime-execution.v1";
-pub const PRODUCT_OBSERVATION_SCHEMA: &str = "molten.capability-product-observation.v1";
-pub const PRODUCT_PLAN_SCHEMA: &str = "molten.capability-product-plan.v1";
+pub(super) const SCHEMA: &str = "molten.capability-runtime-execution.v1";
+pub(super) const PRODUCT_OBSERVATION_SCHEMA: &str = "molten.capability-product-observation.v1";
+pub(super) const PRODUCT_PLAN_SCHEMA: &str = "molten.capability-product-plan.v1";
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -51,42 +51,42 @@ pub struct NativeProducer {
     pub adapter_scope: &'static str,
 }
 
-pub const HARNESS: NativeProducer = NativeProducer {
+pub(super) const HARNESS: NativeProducer = NativeProducer {
     id: "harness-runtime-capability-binding",
     execution_profile: "harness-simulation-v1",
     environment: Environment::Simulation,
     adapter: "native-runtime-core",
     adapter_scope: "deterministic-logical-time-seeded-rng-no-live-ports",
 };
-pub const DURABLE_STATE_RECOVERY: NativeProducer = NativeProducer {
+pub(super) const DURABLE_STATE_RECOVERY: NativeProducer = NativeProducer {
     id: "durable-state-recovery",
     execution_profile: "native-host-redb-v1",
     environment: Environment::SameProcess,
     adapter: "redb-durable-state-adapter",
     adapter_scope: "capability-rooted-redb-store-restart-by-close-and-reopen",
 };
-pub const EFFECT_UNCERTAINTY: NativeProducer = NativeProducer {
+pub(super) const EFFECT_UNCERTAINTY: NativeProducer = NativeProducer {
     id: "effect-uncertainty",
     execution_profile: "native-process",
     environment: Environment::DistinctProcess,
     adapter: "bounded-exec-live-process",
     adapter_scope: "unix-process-group-child-effect-no-automatic-retry",
 };
-pub const CROSS_PROCESS_TRANSPORT: NativeProducer = NativeProducer {
+pub(super) const CROSS_PROCESS_TRANSPORT: NativeProducer = NativeProducer {
     id: "cross-process-transport",
     execution_profile: "iroh-cross-process-v1",
     environment: Environment::DistinctProcess,
     adapter: "iroh-direct-loopback",
     adapter_scope: "relay-disabled-loopback-peer-process",
 };
-pub const WORLD_REPLAY_PROMOTION_RESTORE: NativeProducer = NativeProducer {
+pub(super) const WORLD_REPLAY_PROMOTION_RESTORE: NativeProducer = NativeProducer {
     id: "world-replay-promotion-restore",
     execution_profile: "runtime-spine-committed-turn-v1",
     environment: Environment::SameProcess,
     adapter: "runtime-spine-committed-turn",
     adapter_scope: "capability-rooted-local-world-stores-current-admission",
 };
-pub const CONTROL_PLANE_FAILOVER: NativeProducer = NativeProducer {
+pub(super) const CONTROL_PLANE_FAILOVER: NativeProducer = NativeProducer {
     id: "control-plane-failover",
     execution_profile: "live-raft-static-v1",
     environment: Environment::DistinctProcess,

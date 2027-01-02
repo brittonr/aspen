@@ -138,7 +138,8 @@ pub struct ProtocolDescriptorDto {
     #[serde(deserialize_with = "super::bounded::text")]
     pub service_id: String,
     pub generation: u64,
-    pub listener_limit: u64,
+    #[serde(rename = "listener_limit")]
+    pub max_listeners: u64,
     #[serde(deserialize_with = "super::bounded::texts")]
     pub requested_capabilities: Vec<String>,
     pub framing: FramingProfileDto,
@@ -159,7 +160,7 @@ impl ProtocolDescriptorDto {
             extension_id: self.extension_id,
             service_id: self.service_id,
             generation: self.generation,
-            max_listeners: self.listener_limit,
+            max_listeners: self.max_listeners,
             requested_capabilities: super::choices(
                 self.requested_capabilities,
                 &[

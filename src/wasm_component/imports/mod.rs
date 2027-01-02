@@ -3,29 +3,37 @@ pub(crate) mod observation;
 mod receipt;
 pub(crate) mod surface;
 
-pub use observation::AdmissionRecord;
-pub use observation::ManifestSource;
-pub use observation::observe_artifact_surface;
-pub use observation::record_surface_admission;
-pub use receipt::ADMISSION_EVIDENCE_SCHEMA;
-pub use receipt::ADMISSION_NON_CLAIMS;
-pub use receipt::AdmissionEvidence;
-pub use receipt::AdmissionInput;
-pub use receipt::admission_evidence_value;
-pub use receipt::build_admission_evidence;
-pub use receipt::validate_admission_evidence;
-pub use receipt::validate_non_claims;
-pub use surface::DeclaredManifest;
-pub use surface::DeclaredObservation;
-pub use surface::DeclaredVerdict;
-pub use surface::DeclaredWorld;
-pub use surface::MANIFEST_SCHEMA;
-pub use surface::ManifestInput;
-pub use surface::admit_declared;
-pub use surface::build_manifest;
-pub use surface::declared_world;
-pub use surface::facts_observation;
-pub use surface::manifest_value;
+mod receipt_facade {
+    pub use super::observation::AdmissionRecord;
+    pub use super::observation::ManifestSource;
+    pub use super::observation::observe_artifact_surface;
+    pub use super::observation::record_surface_admission;
+    pub use super::receipt::ADMISSION_EVIDENCE_SCHEMA;
+    pub use super::receipt::ADMISSION_NON_CLAIMS;
+    pub use super::receipt::AdmissionEvidence;
+    pub use super::receipt::AdmissionInput;
+    pub use super::receipt::admission_evidence_value;
+    pub use super::receipt::build_admission_evidence;
+    pub use super::receipt::validate_admission_evidence;
+    pub use super::receipt::validate_non_claims;
+}
+
+mod surface_facade {
+    pub use super::surface::DeclaredManifest;
+    pub use super::surface::DeclaredObservation;
+    pub use super::surface::DeclaredVerdict;
+    pub use super::surface::DeclaredWorld;
+    pub use super::surface::MANIFEST_SCHEMA;
+    pub use super::surface::ManifestInput;
+    pub use super::surface::admit_declared;
+    pub use super::surface::build_manifest;
+    pub use super::surface::declared_world;
+    pub use super::surface::facts_observation;
+    pub use super::surface::manifest_value;
+}
+
+pub use self::receipt_facade::*;
+pub use self::surface_facade::*;
 
 /// Identity of the verifier that owns declared-surface admission.
 pub const ADMISSION_VERIFIER: &str = "molten.wasm-import-admission/1";

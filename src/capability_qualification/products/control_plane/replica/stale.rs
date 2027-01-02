@@ -58,9 +58,7 @@ pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crat
 /// Classify a frame from the crashed leader's process at the re-elected leader.
 /// The recovered node A never campaigns nor leads, so every append or vote
 /// request it sends to node B is one of the stale probes.
-pub(in crate::capability_qualification::products::control_plane) fn classify(
-    event: &crate::fabric_consistency::raft::ReplicaEvent,
-) -> Option<super::super::receipt::Probe> {
+pub(crate) fn classify(event: &crate::fabric_consistency::raft::ReplicaEvent) -> Option<super::super::receipt::Probe> {
     let crate::fabric_consistency::raft::ReplicaEvent::Message { envelope } = event else {
         return None;
     };

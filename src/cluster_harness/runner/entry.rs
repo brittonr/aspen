@@ -7,15 +7,15 @@ pub const DEFAULT_CLUSTER_CHILD_TIMEOUT_MS: u64 = 30_000;
 pub const MAX_CLUSTER_CHILD_TIMEOUT_MS: u64 = 1_800_000;
 pub(super) const CHILD_POLL_INTERVAL_MS: u64 = 10;
 pub(super) const MAX_TICKET_FILES: usize = 1_024;
-pub(in crate::cluster_harness) const RUN_INDEX_HEADER: &str = "molten.cluster-run-index.v1";
+pub(crate) const RUN_INDEX_HEADER: &str = "molten.cluster-run-index.v1";
 pub(super) const RUN_INDEX_FIELD_COUNT: usize = 4;
 pub(super) const RUN_INDEX_REF_FIELD: usize = 2;
 pub(super) const RUN_INDEX_FORMAT_FIELD: usize = 3;
 pub(super) const RUN_INDEX_ENTRY_LINE_OFFSET: usize = 2;
 // One past molten-core's run-artifact cap, so an oversized index still reaches the core
 // too-many-artifacts diagnostic.
-pub(in crate::cluster_harness) const MAX_RUN_INDEX_ENTRIES: usize = molten_core::cluster_harness::MAX_RUN_ARTIFACTS + 1;
-pub(in crate::cluster_harness) const MAX_RUN_INDEX_BYTES: usize = 4 * 1_024 * 1_024;
+pub(crate) const MAX_RUN_INDEX_ENTRIES: usize = molten_core::cluster_harness::MAX_RUN_ARTIFACTS + 1;
+pub(crate) const MAX_RUN_INDEX_BYTES: usize = 4 * 1_024 * 1_024;
 pub(super) const RUN_INDEX_FILE: &str = "artifact-index.tsv";
 pub(super) const VERIFICATION_FILE: &str = "verification.preserves";
 pub(super) const FAILURE_BUNDLE_FILE: &str = "failure-repro-bundle.preserves";

@@ -11,8 +11,8 @@ const EXEC_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis
 pub(super) fn spawn_bounded_reader(pipe: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<String> {
     std::thread::spawn(move || {
         let mut buf = Vec::new();
-        let limit = u64::try_from(MAX_EXEC_CAPTURE_BYTES).unwrap_or(65_536);
-        if let Err(err) = pipe.take(limit).read_to_end(&mut buf) {
+        let limit_bytes = u64::try_from(MAX_EXEC_CAPTURE_BYTES).unwrap_or(65_536);
+        if let Err(err) = pipe.take(limit_bytes).read_to_end(&mut buf) {
             eprintln!("warning: compute exec pipe read failed: {err}");
         }
         String::from_utf8_lossy(&buf).into_owned()

@@ -28,22 +28,7 @@ pub use self::commit::apply;
 pub use self::commit::parse_rewrite_receipt;
 pub use self::commit::rewrite_query_value;
 pub use self::commit::rewrite_summary;
-pub use self::dryrun::RewriteApply;
-pub use self::dryrun::RewriteBinding;
-pub use self::dryrun::RewriteDiff;
-pub use self::dryrun::RewriteInstalledArtifact;
-pub use self::dryrun::RewriteMatch;
-pub use self::dryrun::RewritePattern;
-pub use self::dryrun::RewritePlanInput;
-pub use self::dryrun::RewritePreview;
-pub use self::dryrun::RewriteQuery;
-pub use self::dryrun::RewriteQueryInput;
-pub use self::dryrun::RewriteReceipt;
-pub use self::dryrun::RewriteReplacement;
-pub use self::dryrun::TOOL_VERSION;
-pub use self::dryrun::default_local_ref;
-pub use self::dryrun::find;
-pub use self::dryrun::preview;
+pub use self::dryrun::*;
 pub use self::migrate::apply_with_upgrade_plan;
 
 fn bool_value(value: bool) -> IoValue {

@@ -3,19 +3,23 @@
 //! retained content ([`super::content`]) and authenticated against the environment declaration's
 //! keys. Evidence, never admission.
 
-/// The environment declaration whose member probe keys and controller client key a bundle's
-/// signed content is authenticated against; never a key the bundle carries.
-pub type Declaration = crate::fabric_consistency::raft::source::EnvironmentDeclaration;
+mod consts {
+    /// The environment declaration whose member probe keys and controller client key a bundle's
+    /// signed content is authenticated against; never a key the bundle carries.
+    pub type Declaration = crate::fabric_consistency::raft::source::EnvironmentDeclaration;
 
-pub const SCHEMA: &str = "molten.production-evidence-bundle.v1";
-pub const INPUT_SCHEMA: &str = "molten.production-evidence-bundle-input.v1";
-pub const MAX_ENTRIES: usize = 64;
-pub const MAX_ARTIFACTS: usize = 64;
-pub const MAX_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
-/// The most bytes of one run's judged files held at once; runs are judged one at a time.
-pub const MAX_JUDGED_BYTES: u64 = 128 * 1024 * 1024;
-pub const MAX_PATH_BYTES: usize = 256;
-pub const MAX_NAME_BYTES: usize = 128;
+    pub const SCHEMA: &str = "molten.production-evidence-bundle.v1";
+    pub const INPUT_SCHEMA: &str = "molten.production-evidence-bundle-input.v1";
+    pub const MAX_ENTRIES: usize = 64;
+    pub const MAX_ARTIFACTS: usize = 64;
+    pub const MAX_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
+    /// The most bytes of one run's judged files held at once; runs are judged one at a time.
+    pub const MAX_JUDGED_BYTES: u64 = 128 * 1024 * 1024;
+    pub const MAX_PATH_BYTES: usize = 256;
+    pub const MAX_NAME_BYTES: usize = 128;
+}
+
+pub use self::consts::*;
 
 /// One bundle document: the operator request lists [`Locator`]s, the bundle digested [`Artifact`]s.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -48,19 +52,24 @@ pub struct Locator {
 pub struct Artifact {
     pub role: String,
     pub path: String,
-    pub blake3: String,
+    #[serde(rename = "blake3")]
+    pub digest_ref: String,
 }
 
-/// Operator-authored request `molten.production-evidence-bundle-input.v1`.
-pub type Input = Document<Locator>;
-/// Digested bundle `molten.production-evidence-bundle.v1`.
-pub type Digested = Document<Artifact>;
+mod model_types {
+    /// Operator-authored request `molten.production-evidence-bundle-input.v1`.
+    pub type Input = super::Document<super::Locator>;
+    /// Digested bundle `molten.production-evidence-bundle.v1`.
+    pub type Digested = super::Document<super::Artifact>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Assembled {
-    pub bundle: Digested,
-    pub evidence_ref: String,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Assembled {
+        pub bundle: Digested,
+        pub evidence_ref: String,
+    }
 }
+
+pub use self::model_types::*;
 
 /// Declares `Issue` and its stable kebab-case `as_str` names from one list.
 macro_rules! issues {

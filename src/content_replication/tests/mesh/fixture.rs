@@ -97,21 +97,21 @@ pub(super) struct PooledClusterHarness {
 }
 
 impl PooledClusterHarness {
-    pub(super) async fn start(label: &str, seed_offset: u8) -> Self {
-        let payload = payload_bytes(LARGE_REPLICATION_BYTES, seed_offset);
+    pub(super) async fn start(label: &str, seed_delta: u8) -> Self {
+        let payload = payload_bytes(LARGE_REPLICATION_BYTES, seed_delta);
         let content_ref = crate::codec::content_ref_from_bytes(&payload);
         let dir_a = unique_dir(&format!("{label}-a"));
         let dir_b = unique_dir(&format!("{label}-b"));
         let client_endpoint = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
-            .secret_key(iroh::SecretKey::from_bytes(&[60u8.wrapping_add(seed_offset); 32]))
+            .secret_key(iroh::SecretKey::from_bytes(&[60u8.wrapping_add(seed_delta); 32]))
             .relay_mode(iroh::RelayMode::Disabled)
             .bind()
             .await
             .expect("client endpoint");
         let provider_a =
-            start_provider(&dir_a, client_endpoint.id(), &content_ref, 70u8.wrapping_add(seed_offset)).await;
+            start_provider(&dir_a, client_endpoint.id(), &content_ref, 70u8.wrapping_add(seed_delta)).await;
         let provider_b =
-            start_provider(&dir_b, client_endpoint.id(), &content_ref, 80u8.wrapping_add(seed_offset)).await;
+            start_provider(&dir_b, client_endpoint.id(), &content_ref, 80u8.wrapping_add(seed_delta)).await;
         let published = provider_a.publish_blob(Some(&content_ref), &payload).expect("publish on A");
         assert!(published.exceeds_control_frame_bound);
         let manifest = pooled_manifest(&content_ref, published.byte_len);
@@ -192,9 +192,9 @@ async fn start_provider(
 pub(super) fn pooled_facts_and_effects(manifest: &Manifest) -> (FactPorts, EffectPorts) {
     let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let mut facts = FactPorts::admitted(&events);
-    let capacity = manifest.resources.max_transfer_bytes;
+    let capacity_bytes = manifest.resources.max_transfer_bytes;
     for peer in &mut facts.membership.peers {
-        peer.capacity_bytes = capacity;
+        peer.capacity_bytes = capacity_bytes;
     }
     let effects = EffectPorts::admitted(manifest, &events);
     (facts, effects)

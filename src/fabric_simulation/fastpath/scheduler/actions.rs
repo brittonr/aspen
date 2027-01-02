@@ -135,7 +135,7 @@ fn apply_fault(
 /// A timer fired while something is in flight or someone leads spends the election budget.
 fn spend_election_timeout(world: &mut super::super::model::cluster::FastPathWorld) {
     if !world.is_idle_and_leaderless() {
-        world.budget.election_timeouts = world.budget.election_timeouts.saturating_sub(1);
+        world.budget.election_fires = world.budget.election_fires.saturating_sub(1);
     }
 }
 

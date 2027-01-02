@@ -7,7 +7,7 @@ pub(super) fn chunk_index_value(chunk: &crate::blocks::ChunkRef) -> preserves::I
     crate::codec::record("chunk-index-v1", vec![
         crate::codec::string(CHUNK_INDEX_SCHEMA),
         crate::codec::record("chunk-ref", vec![crate::codec::string(&chunk.chunk_ref)]),
-        crate::codec::record("length", vec![crate::codec::u64_value(chunk.length)]),
+        crate::codec::record("length", vec![crate::codec::u64_value(chunk.length_bytes)]),
         crate::codec::record("domain", vec![crate::codec::string(&chunk.domain)]),
         crate::codec::record("chunker", vec![crate::codec::string(&chunk.chunker)]),
         crate::codec::record("transforms", vec![crate::blocks::tree::wire::encode::transforms_value(

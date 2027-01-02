@@ -141,7 +141,7 @@ fn catalog_short_id(dir: &Path, fixture: &CatalogFixture) {
         prefix: fixture.dep_ref[7..19].to_string(),
         registry: fixture.registry.clone(),
         ledger: Some(fixture.ledger_root.clone()),
-        min_length: 8,
+        min_chars: 8,
         hidden_refs: Vec::new(),
         receipt_out: Some(dir.join("catalog-short-id-receipt.preserves")),
     })

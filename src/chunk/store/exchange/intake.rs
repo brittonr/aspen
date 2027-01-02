@@ -195,12 +195,12 @@ fn available_ref(
     manifest: &crate::blocks::ChunkManifest,
     refs: &[String],
     part: &crate::blocks::ChunkRef,
-    part_size: usize,
+    part_size_bytes: usize,
 ) -> crate::failures::Result<Option<String>> {
     if crate::blocks::tree::layout::needs_chunk_copy(dest_root, part)? {
         return Ok(None);
     }
-    match crate::blocks::read_verified_chunk(dest_root, part, part_size) {
+    match crate::blocks::read_verified_chunk(dest_root, part, part_size_bytes) {
         Ok(_) => Ok(Some(part.chunk_ref.clone())),
         Err(error) => {
             let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
@@ -224,13 +224,13 @@ pub(super) fn plan_incoming(
     manifest: &crate::blocks::ChunkManifest,
     refs: &[String],
     parts: &std::collections::BTreeMap<String, crate::blocks::tree::exchange::token::IrohChunkBlob>,
-    part_size: usize,
+    part_size_bytes: usize,
 ) -> crate::failures::Result<crate::blocks::tree::exchange::mirror::Scan> {
     let mut missing_before = Vec::new();
     let mut already_available = Vec::new();
     for part in &manifest.chunks {
         require_part(parts, dest_root, manifest, refs, &part.chunk_ref)?;
-        if let Some(part_ref) = available_ref(dest_root, manifest, refs, part, part_size)? {
+        if let Some(part_ref) = available_ref(dest_root, manifest, refs, part, part_size_bytes)? {
             crate::bounded::push(
                 &mut already_available,
                 part_ref,
@@ -279,12 +279,12 @@ pub(super) fn require_blob_len(
     part: &crate::blocks::ChunkRef,
     blob: &crate::blocks::tree::exchange::token::IrohChunkBlob,
 ) -> crate::failures::Result<()> {
-    if blob.length == part.length {
+    if blob.length_bytes == part.length_bytes {
         return Ok(());
     }
     let message = format!(
         "Iroh ticket length {} for chunk {} does not match manifest length {}",
-        blob.length, part.chunk_ref, part.length
+        blob.length_bytes, part.chunk_ref, part.length_bytes
     );
     let receipt_value = crate::blocks::tree::wire::outcome::denial_receipt_value(
         "iroh-fetch",

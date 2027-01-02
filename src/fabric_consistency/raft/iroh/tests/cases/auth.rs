@@ -22,8 +22,8 @@ fn pump(
     ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref,
         accept_timeout,
-        event_capacity: INGRESS_TEST_CAPACITY,
-        delivery_limit: INGRESS_TEST_DELIVERY_LIMIT,
+        event_cap: INGRESS_TEST_CAPACITY,
+        delivery_cap: INGRESS_TEST_DELIVERY_LIMIT,
         delivery_window: INGRESS_TEST_WINDOW,
     })
     .expect("ingress pump")

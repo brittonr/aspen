@@ -54,13 +54,13 @@ pub(super) fn admit_request(request: &ExecutionRequest<'_>) -> super::super::mod
             format!("component input is not canonical Preserves: {error}"),
         )
     })?;
-    let input_length = u64::try_from(input_bytes.len()).map_err(|error| {
+    let input_len_bytes = u64::try_from(input_bytes.len()).map_err(|error| {
         super::super::model::Denial::classified(
             super::super::model::DenialClass::ResourceDenial,
             format!("component input length is unsupported: {error}"),
         )
     })?;
-    if input_length > request.profile.resources.max_hostcall_bytes {
+    if input_len_bytes > request.profile.resources.max_hostcall_bytes {
         return Err(super::super::model::Denial::classified(
             super::super::model::DenialClass::ResourceDenial,
             "component input exceeds the admitted canonical payload bound",
@@ -79,13 +79,13 @@ pub(super) fn decode_output(
     profile: &super::super::model::RuntimeProfile,
     output_bytes: &[u8],
 ) -> super::super::model::Result<(preserves::IOValue, String)> {
-    let output_length = u64::try_from(output_bytes.len()).map_err(|error| {
+    let output_len_bytes = u64::try_from(output_bytes.len()).map_err(|error| {
         super::super::model::Denial::classified(
             super::super::model::DenialClass::ResourceDenial,
             format!("component output length is unsupported: {error}"),
         )
     })?;
-    if output_length > profile.resources.max_result_bytes {
+    if output_len_bytes > profile.resources.max_result_bytes {
         return Err(super::super::model::Denial::classified(
             super::super::model::DenialClass::ResourceDenial,
             "component output exceeds the admitted canonical result bound",

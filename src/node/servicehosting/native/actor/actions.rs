@@ -125,6 +125,26 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         self.deliver(input)
     }
 
+    pub fn actor_submit_dormant_preview(
+        &self,
+        member: &str,
+        presentation: &crate::system_extension::WorkPresentation,
+        payload: &crate::system_extension::GuestCallbackValue,
+        logical_tick: u64,
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
+        super::dormant::stage_preview(self, member, presentation, payload, logical_tick)
+    }
+
+    pub fn actor_submit_dormant(
+        &mut self,
+        member: &str,
+        presentation: crate::system_extension::WorkPresentation,
+        payload: crate::system_extension::GuestCallbackValue,
+        logical_tick: u64,
+    ) -> crate::failures::Result<()> {
+        super::dormant::stage_submit(self, member, presentation, payload, logical_tick)
+    }
+
     pub(super) fn actor_current(
         &self,
         member: &str,

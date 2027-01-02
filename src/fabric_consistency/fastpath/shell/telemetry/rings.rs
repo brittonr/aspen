@@ -65,7 +65,7 @@ pub struct WindowSummary {
 #[derive(Debug)]
 pub struct FastPathMeter {
     clock: super::super::FastPathTicker,
-    sample_interval: u64,
+    sample_cadence_ticks: u64,
     last_sample: Option<u64>,
     submitted: std::collections::BTreeMap<String, u64>,
     fast: std::collections::VecDeque<u64>,
@@ -80,15 +80,15 @@ impl FastPathMeter {
         clock: super::super::FastPathTicker,
         sample_interval: std::time::Duration,
     ) -> crate::failures::Result<Self> {
-        let sample_interval = super::clock::ticks(sample_interval);
-        if sample_interval == 0 {
+        let sample_cadence_ticks = super::clock::ticks(sample_interval);
+        if sample_cadence_ticks == 0 {
             return Err(crate::failures::Failure::invalid_harness(
                 "fast-path telemetry sample interval must be at least one tick",
             ));
         }
         Ok(Self {
             clock,
-            sample_interval,
+            sample_cadence_ticks,
             last_sample: None,
             submitted: std::collections::BTreeMap::new(),
             fast: std::collections::VecDeque::with_capacity(MAX_LATENCY_SAMPLES),
@@ -145,21 +145,25 @@ impl FastPathMeter {
         let super::super::PathOutcome::Fast { outcome, purpose } = observation.outcome else {
             return self.committed_original(&observation.request_ref);
         };
-        let latency_ticks = self.latency(&observation.request_ref, false)?;
-        self.record_fast(outcome, latency_ticks);
+        let elapsed_ticks = self.latency(&observation.request_ref, false)?;
+        self.record_fast(outcome, elapsed_ticks);
         Some(Observation::FastAttempt {
-            elapsed_ticks: latency_ticks,
+            elapsed_ticks,
             outcome,
             purpose,
         })
     }
 
-    fn record_fast(&mut self, outcome: molten_fastpath_core::acceleration::helm::gauge::FastOutcome, latency: u64) {
+    fn record_fast(
+        &mut self,
+        outcome: molten_fastpath_core::acceleration::helm::gauge::FastOutcome,
+        elapsed_ticks: u64,
+    ) {
         let counts = &mut self.counts;
         match outcome {
             molten_fastpath_core::acceleration::helm::gauge::FastOutcome::Committed => {
                 counts.fast_commits = counts.fast_commits.saturating_add(1);
-                push(&mut self.fast, latency);
+                push(&mut self.fast, elapsed_ticks);
             }
             molten_fastpath_core::acceleration::helm::gauge::FastOutcome::Conflict => {
                 counts.conflicts = counts.conflicts.saturating_add(1);
@@ -173,19 +177,17 @@ impl FastPathMeter {
 
     /// The base log committed `request_ref`: one base latency sample.
     pub fn committed_original(&mut self, request_ref: &str) -> Option<Observation> {
-        let latency_ticks = self.latency(request_ref, true)?;
+        let elapsed_ticks = self.latency(request_ref, true)?;
         self.counts.original_commits = self.counts.original_commits.saturating_add(1);
-        push(&mut self.base, latency_ticks);
-        Some(Observation::BaseLatency {
-            elapsed_ticks: latency_ticks,
-        })
+        push(&mut self.base, elapsed_ticks);
+        Some(Observation::BaseLatency { elapsed_ticks })
     }
 
     /// The health and resource samples due now: none until a sample interval has passed.
     // r[impl molten.consensus.fast_path_acceleration.adaptive_policy]
     pub fn sample(&mut self, health: SampleHealth, inflight: u32, inflight_bound: u32) -> Vec<Observation> {
         let now = self.tick();
-        if self.last_sample.is_some_and(|last| now.saturating_sub(last) < self.sample_interval) {
+        if self.last_sample.is_some_and(|last| now.saturating_sub(last) < self.sample_cadence_ticks) {
             return Vec::new();
         }
         self.last_sample = Some(now);

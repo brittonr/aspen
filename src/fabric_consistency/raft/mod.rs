@@ -20,33 +20,45 @@ mod time;
 #[path = "kernel/voters.rs"]
 mod voters;
 
-pub use admission::*;
-pub use application::*;
-pub use canonical::*;
-pub use clearance::*;
-pub use control::*;
-pub use durability::*;
-pub use evidence::*;
-pub use executor::*;
-pub use iroh::*;
-pub use kernel::*;
-pub use molten_raft_core::admission::ReplicaStartPlan;
-pub use molten_raft_core::denial::ReplicaError;
-pub use molten_raft_core::denial::ReplicaErrorClass;
-pub use molten_raft_core::model::*;
-pub use molten_raft_core::ports::ReplicaAdapterSet;
-pub use molten_raft_core::ports::ReplicaPortBundle;
-pub use molten_raft_core::ports::ReplicaRuntimePortIdentity;
-pub use molten_raft_core::ports::validate_replica_runtime_identity_for_start;
-pub use molten_raft_core::transition::StaleTimerEvent;
-pub use molten_raft_core::transition::is_cut_off_leader;
-pub use molten_raft_core::transition::is_snapshot_due;
-pub use molten_raft_core::transition::stale_timer_event;
-pub use ports::*;
-pub use recovery::*;
-pub use service::*;
-pub use time::*;
-pub use voters::*;
+mod shell_facade {
+    pub use super::admission::*;
+    pub use super::application::*;
+    pub use super::canonical::*;
+    pub use super::clearance::*;
+    pub use super::control::*;
+    pub use super::durability::*;
+    pub use super::evidence::*;
+    pub use super::executor::*;
+    pub use super::iroh::*;
+    pub use super::kernel::*;
+}
+
+mod core_facade {
+    pub use molten_raft_core::admission::ReplicaStartPlan;
+    pub use molten_raft_core::denial::ReplicaError;
+    pub use molten_raft_core::denial::ReplicaErrorClass;
+    pub use molten_raft_core::model::*;
+    pub use molten_raft_core::ports::ReplicaAdapterSet;
+    pub use molten_raft_core::ports::ReplicaPortBundle;
+    pub use molten_raft_core::ports::ReplicaRuntimePortIdentity;
+    pub use molten_raft_core::ports::validate_replica_runtime_identity_for_start;
+    pub use molten_raft_core::transition::StaleTimerEvent;
+    pub use molten_raft_core::transition::is_cut_off_leader;
+    pub use molten_raft_core::transition::is_snapshot_due;
+    pub use molten_raft_core::transition::stale_timer_event;
+}
+
+mod runtime_facade {
+    pub use super::ports::*;
+    pub use super::recovery::*;
+    pub use super::service::*;
+    pub use super::time::*;
+    pub use super::voters::*;
+}
+
+pub use self::core_facade::*;
+pub use self::runtime_facade::*;
+pub use self::shell_facade::*;
 
 #[cfg(test)]
 #[path = "canonical/tests.rs"]

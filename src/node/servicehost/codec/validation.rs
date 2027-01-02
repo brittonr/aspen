@@ -47,11 +47,11 @@ pub(super) fn bundle(bundle: &super::Bundle) -> crate::failures::Result<()> {
 
 fn replacement_chains(bundle: &super::Bundle) -> crate::failures::Result<()> {
     // Every known manifest is a base service or a replacement, each bounded by `MAX_SERVICES`.
-    let known_limit = super::MAX_SERVICES.saturating_mul(2);
+    let known_cap = super::MAX_SERVICES.saturating_mul(2);
     let mut known = std::collections::BTreeMap::new();
     let mut identities = std::collections::BTreeSet::new();
     for service in &bundle.services {
-        if known.len() >= known_limit {
+        if known.len() >= known_cap {
             return Err(super::wire::error("replacement ancestry exceeds bundle bound"));
         }
         identities.insert(&service.executable.manifest_ref);
@@ -75,7 +75,7 @@ fn replacement_chains(bundle: &super::Bundle) -> crate::failures::Result<()> {
         for replacement in pending.drain(..) {
             if let Some(original) = known.get(replacement.previous_manifest_ref.as_str()).copied() {
                 same_incarnation(original, &replacement.service)?;
-                if known.len() >= known_limit {
+                if known.len() >= known_cap {
                     return Err(super::wire::error("replacement ancestry exceeds bundle bound"));
                 }
                 known.insert(replacement.service.executable.manifest_ref.as_str(), original);

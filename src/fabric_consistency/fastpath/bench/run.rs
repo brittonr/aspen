@@ -46,7 +46,7 @@ pub(super) fn measure_arm(profile: &Profile, arm: super::profile::Arm) -> ArmSam
     }
     let network_before = super::probe::loopback_bytes().expect("loopback bytes before the measured phases");
     let measured = super::probe::now();
-    let latencies = (0..profile.latency_operations)
+    let latencies = (0..profile.timed_operations)
         .map(|number| {
             let sent = super::probe::now();
             commit(&mut cluster, leader, &put(arm, "latency", number, &format!("l{number}")));

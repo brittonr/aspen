@@ -121,97 +121,104 @@ pub fn mutation_value(mutation: &Mutation) -> preserves::IOValue {
     }
 }
 
-pub fn mutation_request_value(request: &MutationRequest) -> preserves::IOValue {
-    record("scope-mutation-request-v1", vec![
-        text(request.operation.as_str()),
-        text(request.before.as_str()),
-        text(request.actor.as_str()),
-        currentness_value(&request.currentness),
-        mutation_value(&request.mutation),
-    ])
+mod requests {
+    use super::*;
+
+    pub fn mutation_request_value(request: &MutationRequest) -> preserves::IOValue {
+        record("scope-mutation-request-v1", vec![
+            text(request.operation.as_str()),
+            text(request.before.as_str()),
+            text(request.actor.as_str()),
+            currentness_value(&request.currentness),
+            mutation_value(&request.mutation),
+        ])
+    }
+
+    pub fn mutation_request_ref(request: &MutationRequest) -> crate::failures::Result<RequestRef> {
+        RequestRef::new(crate::codec::canonical_hash(&mutation_request_value(request))?)
+            .map_err(|_| denied(Denial::Domain))
+    }
+
+    pub fn audience_value(request: &AudienceRequest) -> preserves::IOValue {
+        record("scope-audience-request-v1", vec![
+            text(request.scope.as_str()),
+            number(request.scope_revision),
+            number(request.membership_epoch),
+            text(request.binding.as_str()),
+            text(request.resource.as_str()),
+            sequence(request.audience.iter().map(|subject| text(subject.as_str())).collect()),
+            text(request.ability.as_str()),
+            optional(request.target.as_ref().map(|target| target.as_str())),
+            expiry(request.target_revision),
+            expiry(request.target_membership_epoch),
+            text(request.scope_policy.as_str()),
+            text(request.resource_policy.as_str()),
+            optional(request.organization_floor.as_ref().map(|policy| policy.as_str())),
+            optional(request.consent.as_ref().map(|consent| consent.as_str())),
+            currentness_value(&request.currentness),
+        ])
+    }
+
+    pub fn audience_request_ref(request: &AudienceRequest) -> crate::failures::Result<RequestRef> {
+        RequestRef::new(crate::codec::canonical_hash(&audience_value(request))?).map_err(|_| denied(Denial::Domain))
+    }
+
+    pub fn decision_value(fact: &AuthorityDecision) -> preserves::IOValue {
+        record("scope-authority-decision-v1", vec![
+            text(fact.request.as_str()),
+            text(fact.subject.as_str()),
+            text(fact.policy.as_str()),
+            text(fact.ability.as_str()),
+            text(fact.basalt.as_str()),
+            text(fact.ucan.as_str()),
+            optional(fact.consent.as_ref().map(|consent| consent.as_str())),
+            currentness_value(&fact.currentness),
+            text(if fact.is_allowed { "allowed" } else { "denied" }),
+        ])
+    }
+
+    // r[impl molten.collaboration_scope.safe_projection]
+    // r[impl molten.collaboration_scope.authority_snapshot]
+    pub fn snapshot_value(snapshot: &ScopeAdmissionSnapshot) -> preserves::IOValue {
+        record("scope-admission-snapshot-v1", vec![
+            audience_value(&snapshot.request),
+            text(snapshot.request.reference.as_str()),
+            text(snapshot.state.as_str()),
+            sequence(snapshot.decisions.iter().map(decision_value).collect()),
+            text("one-request-evidence-not-bearer-authority"),
+        ])
+    }
+
+    pub fn snapshot_ref(snapshot: &ScopeAdmissionSnapshot) -> crate::failures::Result<SnapshotRef> {
+        SnapshotRef::new(crate::codec::canonical_hash(&snapshot_value(snapshot))?).map_err(|_| denied(Denial::Domain))
+    }
+
+    pub fn status_value(state: &State, state_ref: &StateRef) -> preserves::IOValue {
+        record("collaboration-status-v1", vec![
+            text(state_ref.as_str()),
+            currentness_value(&state.currentness),
+            sequence(
+                state
+                    .scopes
+                    .values()
+                    .map(|scope| {
+                        record("scope-status-v1", vec![
+                            text(scope.reference.as_str()),
+                            number(scope.revision),
+                            number(scope.membership_epoch),
+                            number(scope.members.len() as u64),
+                            text("active"),
+                        ])
+                    })
+                    .collect(),
+            ),
+            number(state.bindings.len() as u64),
+            text("not-global-revocation-or-confidentiality-or-release-proof"),
+        ])
+    }
 }
 
-pub fn mutation_request_ref(request: &MutationRequest) -> crate::failures::Result<RequestRef> {
-    RequestRef::new(crate::codec::canonical_hash(&mutation_request_value(request))?).map_err(|_| denied(Denial::Domain))
-}
-
-pub fn audience_value(request: &AudienceRequest) -> preserves::IOValue {
-    record("scope-audience-request-v1", vec![
-        text(request.scope.as_str()),
-        number(request.scope_revision),
-        number(request.membership_epoch),
-        text(request.binding.as_str()),
-        text(request.resource.as_str()),
-        sequence(request.audience.iter().map(|subject| text(subject.as_str())).collect()),
-        text(request.ability.as_str()),
-        optional(request.target.as_ref().map(|target| target.as_str())),
-        expiry(request.target_revision),
-        expiry(request.target_membership_epoch),
-        text(request.scope_policy.as_str()),
-        text(request.resource_policy.as_str()),
-        optional(request.organization_floor.as_ref().map(|policy| policy.as_str())),
-        optional(request.consent.as_ref().map(|consent| consent.as_str())),
-        currentness_value(&request.currentness),
-    ])
-}
-
-pub fn audience_request_ref(request: &AudienceRequest) -> crate::failures::Result<RequestRef> {
-    RequestRef::new(crate::codec::canonical_hash(&audience_value(request))?).map_err(|_| denied(Denial::Domain))
-}
-
-pub fn decision_value(fact: &AuthorityDecision) -> preserves::IOValue {
-    record("scope-authority-decision-v1", vec![
-        text(fact.request.as_str()),
-        text(fact.subject.as_str()),
-        text(fact.policy.as_str()),
-        text(fact.ability.as_str()),
-        text(fact.basalt.as_str()),
-        text(fact.ucan.as_str()),
-        optional(fact.consent.as_ref().map(|consent| consent.as_str())),
-        currentness_value(&fact.currentness),
-        text(if fact.is_allowed { "allowed" } else { "denied" }),
-    ])
-}
-
-// r[impl molten.collaboration_scope.safe_projection]
-// r[impl molten.collaboration_scope.authority_snapshot]
-pub fn snapshot_value(snapshot: &ScopeAdmissionSnapshot) -> preserves::IOValue {
-    record("scope-admission-snapshot-v1", vec![
-        audience_value(&snapshot.request),
-        text(snapshot.request.reference.as_str()),
-        text(snapshot.state.as_str()),
-        sequence(snapshot.decisions.iter().map(decision_value).collect()),
-        text("one-request-evidence-not-bearer-authority"),
-    ])
-}
-
-pub fn snapshot_ref(snapshot: &ScopeAdmissionSnapshot) -> crate::failures::Result<SnapshotRef> {
-    SnapshotRef::new(crate::codec::canonical_hash(&snapshot_value(snapshot))?).map_err(|_| denied(Denial::Domain))
-}
-
-pub fn status_value(state: &State, state_ref: &StateRef) -> preserves::IOValue {
-    record("collaboration-status-v1", vec![
-        text(state_ref.as_str()),
-        currentness_value(&state.currentness),
-        sequence(
-            state
-                .scopes
-                .values()
-                .map(|scope| {
-                    record("scope-status-v1", vec![
-                        text(scope.reference.as_str()),
-                        number(scope.revision),
-                        number(scope.membership_epoch),
-                        number(scope.members.len() as u64),
-                        text("active"),
-                    ])
-                })
-                .collect(),
-        ),
-        number(state.bindings.len() as u64),
-        text("not-global-revocation-or-confidentiality-or-release-proof"),
-    ])
-}
+pub use self::requests::*;
 
 pub(crate) fn denied(denial: Denial) -> crate::failures::Failure {
     let class = match denial {

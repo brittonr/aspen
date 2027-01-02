@@ -7,11 +7,11 @@ pub(in super::super) fn run_service_ticks(
     input: super::super::ops::serving::ServiceTickInput<'_>,
 ) -> crate::failures::Result<super::super::ops::serving::ServiceRunParts> {
     let mut run = super::super::ops::serving::ServiceRunParts {
-        heartbeat_receipt_refs: Vec::with_capacity(input.tick_capacity),
-        ingress_receipt_refs: Vec::with_capacity(input.event_capacity),
-        loop_receipt_refs: Vec::with_capacity(input.tick_capacity),
-        processed_request_refs: Vec::with_capacity(input.event_capacity),
-        diagnostics: Vec::with_capacity(input.tick_capacity.saturating_mul(2)),
+        heartbeat_receipt_refs: Vec::with_capacity(input.tick_cap),
+        ingress_receipt_refs: Vec::with_capacity(input.event_cap),
+        loop_receipt_refs: Vec::with_capacity(input.tick_cap),
+        processed_request_refs: Vec::with_capacity(input.event_cap),
+        diagnostics: Vec::with_capacity(input.tick_cap.saturating_mul(2)),
         ticks: 0,
         has_stopped: false,
         undelivered_ingress_refs: Vec::new(),

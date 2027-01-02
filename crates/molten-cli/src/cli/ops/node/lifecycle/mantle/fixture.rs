@@ -1,14 +1,14 @@
 #![cfg(test)]
 
 fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
-    let ehdr_size: usize = 64;
-    let ehdr_size_u16: u16 = 64;
-    let phent_size: usize = 56;
-    let phent_size_u16: u16 = 56;
-    let p_offset_usize: usize = 4096;
-    let p_offset: u64 = 4096;
+    let ehdr_size_bytes: usize = 64;
+    let ehdr_u16_bytes: u16 = 64;
+    let phent_size_bytes: usize = 56;
+    let phent_u16_bytes: u16 = 56;
+    let p_off_usize: usize = 4096;
+    let p_offset_bytes: u64 = 4096;
     let p_vaddr: u64 = 0x40_1000;
-    let mut elf = vec![0u8; p_offset_usize + pf_x_code.len()];
+    let mut elf = vec![0u8; p_off_usize + pf_x_code.len()];
     elf[0..4].copy_from_slice(b"\x7fELF");
     elf[4] = 2;
     elf[5] = 1;
@@ -17,22 +17,22 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     elf[18..20].copy_from_slice(&e_machine.to_le_bytes());
     elf[20..24].copy_from_slice(&1u32.to_le_bytes());
     elf[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
-    elf[32..40].copy_from_slice(&(ehdr_size as u64).to_le_bytes());
-    elf[52..54].copy_from_slice(&ehdr_size_u16.to_le_bytes());
-    elf[54..56].copy_from_slice(&phent_size_u16.to_le_bytes());
+    elf[32..40].copy_from_slice(&(ehdr_size_bytes as u64).to_le_bytes());
+    elf[52..54].copy_from_slice(&ehdr_u16_bytes.to_le_bytes());
+    elf[54..56].copy_from_slice(&phent_u16_bytes.to_le_bytes());
     elf[56..58].copy_from_slice(&1u16.to_le_bytes());
 
-    let ph = &mut elf[ehdr_size..ehdr_size + phent_size];
+    let ph = &mut elf[ehdr_size_bytes..ehdr_size_bytes + phent_size_bytes];
     ph[0..4].copy_from_slice(&1u32.to_le_bytes());
     ph[4..8].copy_from_slice(&(1u32 | 4u32).to_le_bytes());
-    ph[8..16].copy_from_slice(&p_offset.to_le_bytes());
+    ph[8..16].copy_from_slice(&p_offset_bytes.to_le_bytes());
     ph[16..24].copy_from_slice(&p_vaddr.to_le_bytes());
     ph[24..32].copy_from_slice(&p_vaddr.to_le_bytes());
     ph[32..40].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
     ph[40..48].copy_from_slice(&(pf_x_code.len() as u64).to_le_bytes());
     ph[48..56].copy_from_slice(&4096u64.to_le_bytes());
 
-    elf[p_offset_usize..p_offset_usize + pf_x_code.len()].copy_from_slice(pf_x_code);
+    elf[p_off_usize..p_off_usize + pf_x_code.len()].copy_from_slice(pf_x_code);
     elf
 }
 
@@ -41,9 +41,9 @@ fn build_npkg_symtab_and_payload(x86_code: &[u8; 8], arm_code: &[u8; 8]) -> (Vec
     exec_text[0..x86_code.len()].copy_from_slice(x86_code);
     exec_text[4096..4096 + arm_code.len()].copy_from_slice(arm_code);
 
-    let symtab_entry_size =
+    let symtab_entry_size_bytes =
         usize::try_from(molten::daemon_core::NPKG_SYMTAB_ENTRY_SIZE).expect("NPKG_SYMTAB_ENTRY_SIZE fits in usize");
-    let mut symtab = vec![0u8; 2 * symtab_entry_size];
+    let mut symtab = vec![0u8; 2 * symtab_entry_size_bytes];
     let e0 = &mut symtab[0..128];
     e0[0..6].copy_from_slice(b"k_main");
     e0[64..68].copy_from_slice(&0u32.to_le_bytes());
@@ -133,16 +133,17 @@ fn pad_to(bytes: &mut Vec<u8>, alignment: usize) {
 
 fn write_npkg_v3_proof_table_header(
     bytes: &mut [u8],
-    proof_table_offset: u64,
+    proof_table_offset_bytes: u64,
     proof_table_len: u64,
     entry_count: u32,
     proof_table_blake3: &blake3::Hash,
 ) -> blake3::Hash {
-    let nptb_entry_size = u32::try_from(molten::daemon_core::NPTB_ENTRY_SIZE).expect("NPTB_ENTRY_SIZE fits in u32");
-    bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
+    let nptb_entry_size_bytes =
+        u32::try_from(molten::daemon_core::NPTB_ENTRY_SIZE).expect("NPTB_ENTRY_SIZE fits in u32");
+    bytes[512..520].copy_from_slice(&proof_table_offset_bytes.to_le_bytes());
     bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
     bytes[528..532].copy_from_slice(&entry_count.to_le_bytes());
-    bytes[532..536].copy_from_slice(&nptb_entry_size.to_le_bytes());
+    bytes[532..536].copy_from_slice(&nptb_entry_size_bytes.to_le_bytes());
     bytes[536..540].copy_from_slice(&molten::daemon_core::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
     bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
     bytes[544..576].copy_from_slice(proof_table_blake3.as_bytes());
@@ -174,14 +175,14 @@ fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
     let exec_text_off = bytes.len() as u64;
     bytes.extend_from_slice(&exec_text);
     pad_to(&mut bytes, 8);
-    let proof_table_offset = bytes.len() as u64;
+    let proof_table_offset_bytes = bytes.len() as u64;
     let proof_table_len = proof_table.len() as u64;
     let proof_table_blake3 = blake3::hash(&proof_table);
     bytes.extend_from_slice(&proof_table);
 
     let ext_hdr_blake3 = write_npkg_v3_proof_table_header(
         &mut bytes,
-        proof_table_offset,
+        proof_table_offset_bytes,
         proof_table_len,
         entry_count,
         &proof_table_blake3,

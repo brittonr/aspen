@@ -238,7 +238,7 @@ const MAX_CONCURRENT_CONNECTIONS: u64 = 256;
 #[path = "runtime/connections.rs"]
 mod connections;
 #[path = "runtime/dispatch.rs"]
-mod dispatch;
+pub(super) mod dispatch;
 #[path = "runtime/listen.rs"]
 mod listen;
 #[path = "runtime/operation.rs"]

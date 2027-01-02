@@ -55,7 +55,7 @@ fn read_header_ranges(bytes: &[u8]) -> crate::failures::Result<HeaderRanges> {
     let artifact_blake3 = super::super::verify::read_bytes32(bytes, 112, "npkg v3 artifact_blake3")?;
     let symtab_off = super::super::verify::read_u64_le(bytes, 144, "npkg v3 symtab_offset")?;
     let symtab_count = super::super::verify::read_u32_le(bytes, 152, "npkg v3 symtab_count")?;
-    let symtab_entry_size = super::super::verify::read_u32_le(bytes, 156, "npkg v3 symtab_entry_size")?;
+    let symtab_entry_size_bytes = super::super::verify::read_u32_le(bytes, 156, "npkg v3 symtab_entry_size")?;
     let metadata_span = (
         super::super::verify::read_u64_le(bytes, 160, "npkg v3 metadata_offset")?,
         super::super::verify::read_u64_le(bytes, 168, "npkg v3 metadata_len")?,
@@ -78,17 +78,17 @@ fn read_header_ranges(bytes: &[u8]) -> crate::failures::Result<HeaderRanges> {
     );
     if symtab_count == 0
         || symtab_count > super::super::types::NPKG_MAX_SYMBOLS
-        || symtab_entry_size != super::super::types::NPKG_SYMTAB_ENTRY_SIZE
+        || symtab_entry_size_bytes != super::super::types::NPKG_SYMTAB_ENTRY_SIZE
     {
         return Err(super::invalid(format!(
-            "npkg v3 invalid symtab header: count={symtab_count} entry_size={symtab_entry_size}"
+            "npkg v3 invalid symtab header: count={symtab_count} entry_size={symtab_entry_size_bytes}"
         )));
     }
     if metadata_span.1 == 0 || payload_span.1 == 0 || exec_text_span.1 == 0 {
         return Err(super::invalid("npkg v3 metadata, payload, and exec_text sections must all be non-empty"));
     }
     let symtab_len = u64::from(symtab_count)
-        .checked_mul(u64::from(symtab_entry_size))
+        .checked_mul(u64::from(symtab_entry_size_bytes))
         .ok_or_else(|| super::invalid("npkg v3 symtab length overflow"))?;
     let digests = [
         super::super::verify::read_bytes32(bytes, 256, "npkg v3 symtab_blake3")?,
@@ -126,7 +126,7 @@ fn verify_disjoint_regions(
         ranges.exec_text_span,
         ranges.witness_span,
         ranges.approval_span,
-        (ext.proof_table_offset, ext.proof_table_len),
+        (ext.proof_table_offset_bytes, ext.proof_table_len),
     ] {
         if len > 0 {
             let end = off.checked_add(len).ok_or_else(|| super::invalid("npkg v3 section region overflow"))?;

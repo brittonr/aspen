@@ -90,8 +90,8 @@ async fn ingress_spends_the_raft_delivery_allowance_and_refills_per_window() {
         crate::fabric_consistency::raft::ReplicaIngressConfig {
             session_ref: super::super::test_ref("scripted-session"),
             accept_timeout: super::timeout(),
-            event_capacity: super::INGRESS_CAPACITY,
-            delivery_limit: BUDGET,
+            event_cap: super::INGRESS_CAPACITY,
+            delivery_cap: BUDGET,
             delivery_window: super::DELIVERY_WINDOW,
         },
     )

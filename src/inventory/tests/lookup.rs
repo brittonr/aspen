@@ -6,12 +6,12 @@ use crate::inventory::*;
 fn resolve(
     registry: &std::path::Path,
     prefix: &str,
-    min_length: usize,
+    min_chars: usize,
     hidden_refs: Vec<String>,
 ) -> crate::inventory::ShortIdResolution {
     crate::inventory::resolve_short_id(registry, None, &ShortIdInput {
         prefix: prefix.to_string(),
-        min_chars: min_length,
+        min_chars,
         visibility: VisibilityInput {
             hidden_refs,
             ..VisibilityInput::default()

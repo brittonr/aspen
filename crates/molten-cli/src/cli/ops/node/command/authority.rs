@@ -83,8 +83,12 @@ pub(crate) struct PolicyFixture {
     pub(crate) max_restarts: u64,
     #[arg(long, default_value_t = 1)]
     pub(crate) restart_window_ticks: u64,
-    #[arg(long, default_value_t = 1)]
-    pub(crate) heartbeat_timeout_ticks: u64,
+    #[arg(
+        id = "heartbeat_timeout_ticks",
+        long = "heartbeat-timeout-ticks",
+        default_value_t = 1
+    )]
+    pub(crate) heartbeat_expiry_ticks: u64,
     #[arg(long, default_value_t = 1)]
     pub(crate) shutdown_drain_ticks: u64,
     #[arg(long)]

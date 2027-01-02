@@ -144,9 +144,9 @@ pub(super) fn observe_vm_state_tree(root: &cap_std::fs::Dir, block: &mut [u8]) -
         let meta = root.symlink_metadata(path).map_err(molten::failures::Failure::from)?;
         let name =
             relative.to_str().ok_or_else(|| molten::failures::Failure::invalid_harness("non-UTF8 state path"))?;
-        let length = u64::try_from(name.len())
+        let length_bytes = u64::try_from(name.len())
             .map_err(|_| molten::failures::Failure::invalid_harness("state path length overflow"))?;
-        hasher.update(&length.to_le_bytes());
+        hasher.update(&length_bytes.to_le_bytes());
         hasher.update(name.as_bytes());
         hasher.update(&meta.mode().to_le_bytes());
         hasher.update(&meta.uid().to_le_bytes());

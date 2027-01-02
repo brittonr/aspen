@@ -3,7 +3,7 @@ pub(super) fn put(command: super::super::Top) -> super::Outcome<()> {
         input,
         store,
         kind,
-        chunk_size,
+        chunk_size_bytes,
         manifest_out,
         receipt_out,
     } = command
@@ -11,7 +11,7 @@ pub(super) fn put(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("put");
     };
     let bytes = crate::app::shared::io::read_bytes(&input)?;
-    let put = molten::blocks::put_bytes(&store, &kind, &bytes, chunk_size)?;
+    let put = molten::blocks::put_bytes(&store, &kind, &bytes, chunk_size_bytes)?;
     if let Some(path) = manifest_out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&put.manifest_value)?)?;
     }
@@ -67,22 +67,22 @@ pub(super) fn range(command: super::super::Top) -> super::Outcome<()> {
     let super::super::Top::Range {
         manifest_ref,
         store,
-        offset,
-        length,
+        offset_bytes,
+        length_bytes,
         out,
         receipt_out,
     } = command
     else {
         return super::wrong_handler("range");
     };
-    let read = molten::blocks::range_read(&store, &manifest_ref, offset, length)?;
+    let read = molten::blocks::range_read(&store, &manifest_ref, offset_bytes, length_bytes)?;
     crate::app::shared::io::write_bytes(&out, &read.bytes)?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
     println!(
         "chunk range ok manifest={} offset={} length={} out={}",
         read.manifest_ref,
-        read.offset,
-        read.length,
+        read.offset_bytes,
+        read.length_bytes,
         out.display()
     );
     Ok(())

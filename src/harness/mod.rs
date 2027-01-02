@@ -31,80 +31,108 @@ mod wasm_executor {
 
 pub type HarnessStep = nucleus::CoreStep;
 
-pub use barrier::Check;
-pub use barrier::Receipt;
-pub use barrier::check_summary;
-pub use barrier::check_value;
-pub use barrier::parse_receipt;
-pub use barrier::parse_repro_verify_receipt;
-pub use barrier::receipt_summary;
-pub use barrier::receipt_value;
-pub use barrier::repro_bundle_value_with_export_profile;
-pub use barrier::repro_verify_receipt_summary;
-pub use barrier::repro_verify_receipt_value;
-pub use barrier::sealed_repro_bundle_value_with_command;
-pub use driver::ActorExecutorDecl;
-pub use driver::ActorExecutorKind;
-pub use driver::actor_executor_registry;
-pub use rerun::ReplayOutcome;
-pub use rerun::ReportValidation;
-pub use rerun::replay_report_value;
-pub use rerun::report_summary;
-pub use rerun::validate_report_value;
-pub use runner::HarnessRun;
-pub use runner::run_suite;
-pub use runner::run_suite_value;
-pub use schema::ActorDecl;
-pub use schema::ActorExecutorConfig;
-pub use schema::ActorKind;
-pub use schema::AdapterExecutorConfig;
-pub use schema::Budget;
-pub use schema::CapabilityGateEvidence;
-pub use schema::Failure;
-pub use schema::RemoteProxyExecutorConfig;
-pub use schema::ReproBundle;
-pub use schema::ReproBundleKind;
-pub use schema::ReproExportProfile;
-pub use schema::SteelExecutorConfig;
-pub use schema::Suite;
-pub use schema::WasmExecutorConfig;
-pub use schema::actor_registry_value;
-pub use schema::boundary_coverage_value;
-pub use schema::budget_gate_value;
-pub use schema::budget_limits_value;
-pub use schema::capabilities_value;
-pub use schema::capability_gate_value;
-pub use schema::deterministic_multipeer_receipt_value;
-pub use schema::executor_preflights_value;
-pub use schema::failure_repro_bundle_value;
-pub use schema::failure_repro_bundle_value_with_command;
-pub use schema::failure_summary;
-pub use schema::failure_value;
-pub use schema::golden_trace_update_receipt_value;
-pub use schema::parse_budget_gate;
-pub use schema::parse_capabilities;
-pub use schema::parse_capability_gate;
-pub use schema::parse_executor_preflights;
-pub use schema::parse_failure;
-pub use schema::parse_policy;
-pub use schema::parse_policy_gate;
-pub use schema::parse_repro_bundle;
-pub use schema::parse_suite;
-pub use schema::policy_gate_value;
-pub use schema::policy_value;
-pub use schema::report_failure_value;
-pub use schema::report_suite_value;
-pub use schema::repro_bundle_report_value;
-pub use schema::repro_bundle_summary;
-pub use schema::repro_bundle_value;
-pub use schema::repro_bundle_value_with_command;
-pub use schema::run_receipt_value;
-pub use schema::suite_failure_value;
-pub use schema::upgrade_replay_receipt_value;
-pub use schema::validate_deterministic_multipeer_receipt;
-pub use schema::validate_golden_trace_update_receipt;
-pub use schema::validate_harness_run_receipt;
-pub use schema::validate_upgrade_replay_receipt;
+mod barrier_facade {
+    pub use super::barrier::Check;
+    pub use super::barrier::Receipt;
+    pub use super::barrier::check_summary;
+    pub use super::barrier::check_value;
+    pub use super::barrier::parse_receipt;
+    pub use super::barrier::parse_repro_verify_receipt;
+    pub use super::barrier::receipt_summary;
+    pub use super::barrier::receipt_value;
+    pub use super::barrier::repro_bundle_value_with_export_profile;
+    pub use super::barrier::repro_verify_receipt_summary;
+    pub use super::barrier::repro_verify_receipt_value;
+    pub use super::barrier::sealed_repro_bundle_value_with_command;
+}
+
+mod runner_facade {
+    pub use super::driver::ActorExecutorDecl;
+    pub use super::driver::ActorExecutorKind;
+    pub use super::driver::actor_executor_registry;
+    pub use super::rerun::ReplayOutcome;
+    pub use super::rerun::ReportValidation;
+    pub use super::rerun::replay_report_value;
+    pub use super::rerun::report_summary;
+    pub use super::rerun::validate_report_value;
+    pub use super::runner::HarnessRun;
+    pub use super::runner::run_suite;
+    pub use super::runner::run_suite_value;
+}
+
+mod schema_types_facade {
+    pub use super::schema::ActorDecl;
+    pub use super::schema::ActorExecutorConfig;
+    pub use super::schema::ActorKind;
+    pub use super::schema::AdapterExecutorConfig;
+    pub use super::schema::Budget;
+    pub use super::schema::CapabilityGateEvidence;
+    pub use super::schema::Failure;
+    pub use super::schema::RemoteProxyExecutorConfig;
+    pub use super::schema::ReproBundle;
+    pub use super::schema::ReproBundleKind;
+}
+
+mod schema_config_facade {
+    pub use super::schema::ReproExportProfile;
+    pub use super::schema::SteelExecutorConfig;
+    pub use super::schema::Suite;
+    pub use super::schema::WasmExecutorConfig;
+    pub use super::schema::actor_registry_value;
+    pub use super::schema::boundary_coverage_value;
+    pub use super::schema::budget_gate_value;
+    pub use super::schema::budget_limits_value;
+    pub use super::schema::capabilities_value;
+    pub use super::schema::capability_gate_value;
+}
+
+mod schema_values_facade {
+    pub use super::schema::deterministic_multipeer_receipt_value;
+    pub use super::schema::executor_preflights_value;
+    pub use super::schema::failure_repro_bundle_value;
+    pub use super::schema::failure_repro_bundle_value_with_command;
+    pub use super::schema::failure_summary;
+    pub use super::schema::failure_value;
+    pub use super::schema::golden_trace_update_receipt_value;
+    pub use super::schema::policy_gate_value;
+    pub use super::schema::policy_value;
+    pub use super::schema::report_failure_value;
+}
+
+mod schema_parse_facade {
+    pub use super::schema::parse_budget_gate;
+    pub use super::schema::parse_capabilities;
+    pub use super::schema::parse_capability_gate;
+    pub use super::schema::parse_executor_preflights;
+    pub use super::schema::parse_failure;
+    pub use super::schema::parse_policy;
+    pub use super::schema::parse_policy_gate;
+    pub use super::schema::parse_repro_bundle;
+    pub use super::schema::parse_suite;
+    pub use super::schema::report_suite_value;
+    pub use super::schema::repro_bundle_report_value;
+}
+
+mod schema_receipts_facade {
+    pub use super::schema::repro_bundle_summary;
+    pub use super::schema::repro_bundle_value;
+    pub use super::schema::repro_bundle_value_with_command;
+    pub use super::schema::run_receipt_value;
+    pub use super::schema::suite_failure_value;
+    pub use super::schema::upgrade_replay_receipt_value;
+    pub use super::schema::validate_deterministic_multipeer_receipt;
+    pub use super::schema::validate_golden_trace_update_receipt;
+    pub use super::schema::validate_harness_run_receipt;
+    pub use super::schema::validate_upgrade_replay_receipt;
+}
+
+pub use self::barrier_facade::*;
+pub use self::runner_facade::*;
+pub use self::schema_config_facade::*;
+pub use self::schema_parse_facade::*;
+pub use self::schema_receipts_facade::*;
+pub use self::schema_types_facade::*;
+pub use self::schema_values_facade::*;
 
 #[cfg(test)]
 mod tests;

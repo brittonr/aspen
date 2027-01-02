@@ -101,12 +101,12 @@ fn parse_npkg_v3_ext_header(
     bytes: &[u8],
     total_file_len: u64,
 ) -> crate::failures::Result<super::types::NpkgV3ExtHeader> {
-    let proof_table_offset = super::verify::read_u64_le(bytes, 512, "npkg v3 proof_table_offset")?;
-    let header_size_u64 =
+    let proof_table_offset_bytes = super::verify::read_u64_le(bytes, 512, "npkg v3 proof_table_offset")?;
+    let header_size_bytes =
         u64::try_from(super::types::NPKG_V3_HEADER_SIZE).map_err(|_| invalid("header size overflow"))?;
-    if proof_table_offset < header_size_u64 || !proof_table_offset.is_multiple_of(8) {
+    if proof_table_offset_bytes < header_size_bytes || !proof_table_offset_bytes.is_multiple_of(8) {
         return Err(invalid(format!(
-            "npkg v3 proof_table_offset {proof_table_offset} must be >= {} and 8-byte aligned",
+            "npkg v3 proof_table_offset {proof_table_offset_bytes} must be >= {} and 8-byte aligned",
             super::types::NPKG_V3_HEADER_SIZE
         )));
     }
@@ -119,7 +119,7 @@ fn parse_npkg_v3_ext_header(
             super::types::NPTB_HEADER_SIZE
         )));
     }
-    let proof_table_end = proof_table_offset
+    let proof_table_end = proof_table_offset_bytes
         .checked_add(proof_table_len)
         .ok_or_else(|| invalid("npkg v3 proof_table range overflow"))?;
     if proof_table_end > total_file_len {
@@ -132,12 +132,12 @@ fn parse_npkg_v3_ext_header(
             super::types::NPTB_MAX_ENTRIES
         )));
     }
-    let proof_entry_size = super::verify::read_u32_le(bytes, 532, "npkg v3 proof_entry_size")?;
-    let expected_entry_size =
+    let proof_entry_size_bytes = super::verify::read_u32_le(bytes, 532, "npkg v3 proof_entry_size")?;
+    let expected_entry_size_bytes =
         u32::try_from(super::types::NPTB_ENTRY_SIZE).map_err(|_| invalid("entry size overflow"))?;
-    if proof_entry_size != expected_entry_size {
+    if proof_entry_size_bytes != expected_entry_size_bytes {
         return Err(invalid(format!(
-            "npkg v3 proof_entry_size {proof_entry_size} must equal {}",
+            "npkg v3 proof_entry_size {proof_entry_size_bytes} must equal {}",
             super::types::NPTB_ENTRY_SIZE
         )));
     }
@@ -154,7 +154,7 @@ fn parse_npkg_v3_ext_header(
     }
     let proof_table_blake3 = super::verify::read_bytes32(bytes, 544, "npkg v3 proof_table_blake3")?;
     Ok(super::types::NpkgV3ExtHeader {
-        proof_table_offset,
+        proof_table_offset_bytes,
         proof_table_len,
         proof_entry_count,
         proof_table_blake3,

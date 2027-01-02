@@ -171,14 +171,14 @@ pub(in super::super) fn decode_preserves(
     if bytes.is_empty() {
         return Err(torn_record(path, "empty (0 bytes)"));
     }
-    let length = bytes.len();
+    let length_bytes = bytes.len();
     let text = String::from_utf8(bytes).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!(
-            "torn node-state record {path}: undecodable ({length} bytes): not UTF-8: {error}"
+            "torn node-state record {path}: undecodable ({length_bytes} bytes): not UTF-8: {error}"
         ))
     })?;
     crate::codec::parse_text(&text)
-        .map_err(|error| torn_record(path, &format!("undecodable ({length} bytes): {error}")))
+        .map_err(|error| torn_record(path, &format!("undecodable ({length_bytes} bytes): {error}")))
 }
 
 fn torn_record(path: &dyn std::fmt::Display, condition: &str) -> crate::failures::Failure {

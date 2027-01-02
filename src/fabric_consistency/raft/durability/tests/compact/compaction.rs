@@ -179,9 +179,9 @@ pub(in super::super) fn assert_recovers(recovered: &ReplicaState, compacted: &Re
 pub(in super::super) fn compaction_keeps_records_and_snapshots_bounded_beyond_the_snapshot_limit() {
     let root = crate::test_support::process_workspace("live-raft-bounded-compaction").expect("workspace");
     let mut durable = DurableLeader::elected(open_compacting_port(&root));
-    let snapshot_limit = durable.port.adapter().profile().profile.max_snapshots;
-    let record_limit = durable.port.adapter().profile().profile.max_log_records;
-    let writes = snapshot_limit * u64::try_from(COMPACTION_SNAPSHOT_THRESHOLD).expect("threshold") + 6;
+    let snapshot_cap = durable.port.adapter().profile().profile.max_snapshots;
+    let record_cap = durable.port.adapter().profile().profile.max_log_records;
+    let writes = snapshot_cap * u64::try_from(COMPACTION_SNAPSHOT_THRESHOLD).expect("threshold") + 6;
     let mut snapshots = 0_u64;
     for write in 0..writes {
         if let Some(event) = durable.commit(&format!("compaction-write-{write}")) {
@@ -191,9 +191,9 @@ pub(in super::super) fn compaction_keeps_records_and_snapshots_bounded_beyond_th
             assert_eq!(state.snapshots.len(), 1, "only the newest snapshot stays");
             assert!(state.durable_log.first().is_some_and(|record| record.sequence > 0));
         }
-        assert!((durable.port.adapter().state().durable_log.len() as u64) < record_limit);
+        assert!((durable.port.adapter().state().durable_log.len() as u64) < record_cap);
     }
-    assert!(snapshots > snapshot_limit, "more snapshots than the namespace could ever hold at once");
+    assert!(snapshots > snapshot_cap, "more snapshots than the namespace could ever hold at once");
     let compacted = durable.leader.clone();
     drop(durable);
     let reopened = open_compacting_port(&root);

@@ -65,8 +65,8 @@ fn read_evidence(
     path: &std::path::Path,
     admitted: &molten::live_reliability::profile::Admitted,
 ) -> molten::failures::Result<molten::live_reliability::evidence::Observed> {
-    let limit = molten::live_reliability::evidence::max_input_bytes(admitted.profile().evidence.max_bytes);
-    super::read_bounded(path, limit)
+    let limit_bytes = molten::live_reliability::evidence::max_input_bytes(admitted.profile().evidence.max_bytes);
+    super::read_bounded(path, limit_bytes)
 }
 
 /// History-carrying inputs are read under the admitted profile's evidence bound, not a fixed frame.

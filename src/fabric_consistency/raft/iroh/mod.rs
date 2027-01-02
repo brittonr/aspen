@@ -27,95 +27,103 @@ pub struct ReplicaTransportRefs {
     pub request_ref: String,
 }
 
-pub const MAX_REPLICA_INGRESS_EVENTS: usize = 256;
-pub const MAX_REPLICA_INGRESS_DELIVERIES: u64 = 65_536;
-pub const MAX_REPLICA_INGRESS_DELIVERY_WINDOW: std::time::Duration = std::time::Duration::from_secs(3_600);
+mod intake {
+    use super::*;
 
-/// Ingress admits at most `delivery_limit` deliveries per `delivery_window`: a rate, not a lifetime
-/// total. A spent budget pauses polling until the window ends.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplicaIngressConfig {
-    pub session_ref: String,
-    pub accept_timeout: std::time::Duration,
-    pub event_capacity: usize,
-    pub delivery_limit: u64,
-    pub delivery_window: std::time::Duration,
-}
+    pub const MAX_REPLICA_INGRESS_EVENTS: usize = 256;
+    pub const MAX_REPLICA_INGRESS_DELIVERIES: u64 = 65_536;
+    pub const MAX_REPLICA_INGRESS_DELIVERY_WINDOW: std::time::Duration = std::time::Duration::from_secs(3_600);
 
-/// One bounded payload poll: a decoded frame, idle deadline, or a rejected connection. A rejected
-/// connection ends only that connection, without acknowledgement. The frame source's outer result
-/// separately carries fatal listener failures; the decoded frame stays inline.
-pub type PolledReplicaFrame<T = ReceivedReplicaEvent> = std::result::Result<Option<T>, RejectedReplicaFrame>;
+    /// Ingress admits at most `delivery_cap` deliveries per `delivery_window`: a rate, not a
+    /// lifetime total. A spent budget pauses polling until the window ends.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReplicaIngressConfig {
+        pub session_ref: String,
+        pub accept_timeout: std::time::Duration,
+        pub event_cap: usize,
+        pub delivery_cap: u64,
+        pub delivery_window: std::time::Duration,
+    }
 
-pub type ReplicaFrameFuture<'a, T = ReceivedReplicaEvent> =
-    std::pin::Pin<Box<dyn Future<Output = crate::failures::Result<PolledReplicaFrame<T>>> + Send + 'a>>;
+    /// One bounded payload poll: a decoded frame, idle deadline, or a rejected connection. A
+    /// rejected connection ends only that connection, without acknowledgement. The frame
+    /// source's outer result separately carries fatal listener failures; the decoded frame
+    /// stays inline.
+    pub type PolledReplicaFrame<T = ReceivedReplicaEvent> = std::result::Result<Option<T>, RejectedReplicaFrame>;
 
-/// Why ingress dropped one connection without delivering an event.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum RejectedReplicaFrame {
-    /// The connection failed or stalled (handshake, stream, frame bound, peer close) or its payload
-    /// is not a canonical Raft envelope.
-    Connection(crate::failures::Failure),
-    /// The authenticated remote endpoint is not admitted, or it is not the admitted endpoint of the
-    /// envelope's `from` voter.
-    Unauthenticated(crate::failures::Failure),
-}
+    pub type ReplicaFrameFuture<'a, T = ReceivedReplicaEvent> =
+        std::pin::Pin<Box<dyn Future<Output = crate::failures::Result<PolledReplicaFrame<T>>> + Send + 'a>>;
 
-impl RejectedReplicaFrame {
-    pub fn failure(&self) -> &crate::failures::Failure {
-        match self {
-            Self::Connection(failure) | Self::Unauthenticated(failure) => failure,
+    /// Why ingress dropped one connection without delivering an event.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum RejectedReplicaFrame {
+        /// The connection failed or stalled (handshake, stream, frame bound, peer close) or its
+        /// payload is not a canonical Raft envelope.
+        Connection(crate::failures::Failure),
+        /// The authenticated remote endpoint is not admitted, or it is not the admitted endpoint of
+        /// the envelope's `from` voter.
+        Unauthenticated(crate::failures::Failure),
+    }
+
+    impl RejectedReplicaFrame {
+        pub fn failure(&self) -> &crate::failures::Failure {
+            match self {
+                Self::Connection(failure) | Self::Unauthenticated(failure) => failure,
+            }
+        }
+    }
+
+    /// A source of peer frames for the ingress pump. An outer `Err` is a listener failure and ends
+    /// ingress; an inner `Err` is one rejected connection that the pump drops and counts. The Raft
+    /// listener yields Raft events; the fast-path listener of `fastpath` yields fast-path frames
+    /// through the same authentication and delivery budget.
+    pub trait ReplicaFrameSource: Send + 'static {
+        type Frame: Send + 'static;
+
+        fn poll_frame<'a>(
+            &'a mut self,
+            session_ref: &'a str,
+            timeout: std::time::Duration,
+        ) -> ReplicaFrameFuture<'a, Self::Frame>;
+
+        /// Retire the one session a poll cancelled mid-session left counted (0 or 1), before the
+        /// source is returned for drain. Any other counted session must stay counted.
+        fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64>;
+    }
+
+    impl ReplicaFrameSource for crate::fabric_transport::Listener {
+        type Frame = ReceivedReplicaEvent;
+
+        fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a> {
+            Box::pin(poll_listener_frame(self, session_ref, timeout))
+        }
+
+        fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
+            crate::fabric_transport::Listener::retire_abandoned_sessions(self)
+        }
+    }
+
+    pub trait ReplicaListenerSource {
+        fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener>;
+    }
+
+    impl ReplicaListenerSource for crate::fabric_transport::Listener {
+        fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener> {
+            Ok(self)
+        }
+    }
+
+    impl ReplicaListenerSource for Option<crate::fabric_transport::Listener> {
+        fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener> {
+            self.as_mut().ok_or_else(|| {
+                crate::failures::Failure::invalid_harness("live Raft listener is detached from its owner")
+            })
         }
     }
 }
 
-/// A source of peer frames for the ingress pump. An outer `Err` is a listener failure and ends
-/// ingress; an inner `Err` is one rejected connection that the pump drops and counts. The Raft
-/// listener yields Raft events; the fast-path listener of `fastpath` yields fast-path frames
-/// through the same authentication and delivery budget.
-pub trait ReplicaFrameSource: Send + 'static {
-    type Frame: Send + 'static;
-
-    fn poll_frame<'a>(
-        &'a mut self,
-        session_ref: &'a str,
-        timeout: std::time::Duration,
-    ) -> ReplicaFrameFuture<'a, Self::Frame>;
-
-    /// Retire the one session a poll cancelled mid-session left counted (0 or 1), before the
-    /// source is returned for drain. Any other counted session must stay counted.
-    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64>;
-}
-
-impl ReplicaFrameSource for crate::fabric_transport::Listener {
-    type Frame = ReceivedReplicaEvent;
-
-    fn poll_frame<'a>(&'a mut self, session_ref: &'a str, timeout: std::time::Duration) -> ReplicaFrameFuture<'a> {
-        Box::pin(poll_listener_frame(self, session_ref, timeout))
-    }
-
-    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
-        crate::fabric_transport::Listener::retire_abandoned_sessions(self)
-    }
-}
-
-pub trait ReplicaListenerSource {
-    fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener>;
-}
-
-impl ReplicaListenerSource for crate::fabric_transport::Listener {
-    fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener> {
-        Ok(self)
-    }
-}
-
-impl ReplicaListenerSource for Option<crate::fabric_transport::Listener> {
-    fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener> {
-        self.as_mut()
-            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft listener is detached from its owner"))
-    }
-}
+pub use self::intake::*;
 
 pub struct ReplicaIngressPump<S: ReplicaFrameSource = crate::fabric_transport::Listener> {
     events: tokio::sync::mpsc::Receiver<S::Frame>,

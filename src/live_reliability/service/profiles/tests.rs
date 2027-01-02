@@ -181,7 +181,7 @@ fn experimental_recipe_binds_limits_and_preserves_explicit_authority() {
         registration_authority_ref: content_ref("signed-grant"),
         value_schema_ref: content_ref("coordination-value-schema"),
         operation_deadline_ticks: 1000,
-        max_duration_ticks: 10000,
+        max_span_ticks: 10000,
     };
     let profiles = experimental(input.clone()).unwrap();
     assert_eq!(profiles.protocol.registration_authority_ref, input.registration_authority_ref);
@@ -199,6 +199,6 @@ fn experimental_recipe_binds_limits_and_preserves_explicit_authority() {
     malformed.registration_authority_ref.clear();
     assert!(experimental(malformed).is_err());
     let mut unbounded = input;
-    unbounded.max_duration_ticks = 0;
+    unbounded.max_span_ticks = 0;
     assert!(experimental(unbounded).is_err());
 }

@@ -11,12 +11,12 @@ pub(super) fn executing_ref() -> crate::failures::Result<String> {
     executing_hash().map(crate::codec::content_ref_from_blake3_hash)
 }
 
-pub(super) fn hash_regular_file(file: std::fs::File, limit: u64) -> crate::failures::Result<blake3::Hash> {
+pub(super) fn hash_regular_file(file: std::fs::File, limit_bytes: u64) -> crate::failures::Result<blake3::Hash> {
     if !file.metadata().map_err(crate::failures::Failure::from)?.is_file() {
         return Err(super::invalid("measured target must be a regular file"));
     }
     let mut hasher = blake3::Hasher::new();
-    hash_file(file, &mut hasher, limit)?;
+    hash_file(file, &mut hasher, limit_bytes)?;
     Ok(hasher.finalize())
 }
 
@@ -54,15 +54,15 @@ pub(super) fn cohort_ref(root: &cap_std::fs::Dir, directory: &str) -> crate::fai
     let mut total = 0u64;
     for name in files {
         let file = scope.open(&name).map_err(crate::failures::Failure::from)?;
-        let size = file.metadata().map_err(crate::failures::Failure::from)?.len();
-        total = total.checked_add(size).ok_or_else(|| super::invalid("gate cohort size overflow"))?;
+        let size_bytes = file.metadata().map_err(crate::failures::Failure::from)?.len();
+        total = total.checked_add(size_bytes).ok_or_else(|| super::invalid("gate cohort size overflow"))?;
         if total > MAX_COHORT_BYTES {
             return Err(super::invalid("gate cohort size bound exceeded"));
         }
         hasher.update(&(name.len() as u64).to_le_bytes());
         hasher.update(name.as_bytes());
-        hasher.update(&size.to_le_bytes());
-        hash_file(file.into_std(), &mut hasher, size)?;
+        hasher.update(&size_bytes.to_le_bytes());
+        hash_file(file.into_std(), &mut hasher, size_bytes)?;
     }
     Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
 }
@@ -115,7 +115,7 @@ fn collect(scope: &cap_std::fs::Dir) -> crate::failures::Result<Vec<String>> {
     Ok(files)
 }
 
-fn hash_file(mut file: std::fs::File, hasher: &mut blake3::Hasher, limit: u64) -> crate::failures::Result<()> {
+fn hash_file(mut file: std::fs::File, hasher: &mut blake3::Hasher, limit_bytes: u64) -> crate::failures::Result<()> {
     let mut buffer = [0u8; 65536];
     let mut total = 0u64;
     loop {
@@ -124,7 +124,7 @@ fn hash_file(mut file: std::fs::File, hasher: &mut blake3::Hasher, limit: u64) -
             break;
         }
         total = total.checked_add(count as u64).ok_or_else(|| super::invalid("measured file size overflow"))?;
-        if total > limit {
+        if total > limit_bytes {
             return Err(super::invalid("measured file size bound exceeded"));
         }
         hasher.update(&buffer[..count]);
@@ -132,16 +132,16 @@ fn hash_file(mut file: std::fs::File, hasher: &mut blake3::Hasher, limit: u64) -
     Ok(())
 }
 
-pub(super) fn read(root: &cap_std::fs::Dir, path: &str, limit: u64) -> crate::failures::Result<Vec<u8>> {
+pub(super) fn read(root: &cap_std::fs::Dir, path: &str, limit_bytes: u64) -> crate::failures::Result<Vec<u8>> {
     let metadata = root.symlink_metadata(path).map_err(crate::failures::Failure::from)?;
-    if !metadata.is_file() || metadata.len() > limit {
+    if !metadata.is_file() || metadata.len() > limit_bytes {
         return Err(super::invalid("source evidence must be a bounded regular file"));
     }
     let file = root.open(path).map_err(crate::failures::Failure::from)?;
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit.saturating_add(1)), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit_bytes.saturating_add(1)), &mut bytes)
         .map_err(crate::failures::Failure::from)?;
-    if bytes.len() as u64 > limit {
+    if bytes.len() as u64 > limit_bytes {
         return Err(super::invalid("source evidence grew beyond its bound"));
     }
     Ok(bytes)
@@ -150,7 +150,7 @@ pub(super) fn read(root: &cap_std::fs::Dir, path: &str, limit: u64) -> crate::fa
 pub(super) fn read_regular_nofollow(
     root: &cap_std::fs::Dir,
     path: &str,
-    limit: u64,
+    limit_bytes: u64,
 ) -> crate::failures::Result<Vec<u8>> {
     use cap_fs_ext::OpenOptionsFollowExt;
 
@@ -158,13 +158,13 @@ pub(super) fn read_regular_nofollow(
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
     let file = root.open_with(path, &options).map_err(crate::failures::Failure::from)?;
     let metadata = file.metadata().map_err(crate::failures::Failure::from)?;
-    if !metadata.is_file() || metadata.len() > limit {
+    if !metadata.is_file() || metadata.len() > limit_bytes {
         return Err(super::invalid("source evidence must be a bounded regular file"));
     }
     let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit.saturating_add(1)), &mut bytes)
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit_bytes.saturating_add(1)), &mut bytes)
         .map_err(crate::failures::Failure::from)?;
-    if bytes.len() as u64 > limit {
+    if bytes.len() as u64 > limit_bytes {
         return Err(super::invalid("source evidence grew beyond its bound"));
     }
     Ok(bytes)

@@ -6,9 +6,9 @@
 const PEER_POLL_MILLISECONDS: u64 = 10;
 const PEER_FILE_MAX_BYTES: u64 = 1_048_576;
 #[cfg(test)]
-pub(in crate::capability_qualification) const PEER_ROLE_ENV: &str = "MOLTEN_QUALIFICATION_PEER_ROLE";
+pub(crate) const PEER_ROLE_ENV: &str = "MOLTEN_QUALIFICATION_PEER_ROLE";
 #[cfg(test)]
-pub(in crate::capability_qualification) const PEER_RUN_DIRECTORY_ENV: &str = "MOLTEN_QUALIFICATION_PEER_RUN_DIRECTORY";
+pub(crate) const PEER_RUN_DIRECTORY_ENV: &str = "MOLTEN_QUALIFICATION_PEER_RUN_DIRECTORY";
 #[cfg(test)]
 const PEER_TEST_FILTER: &str = "capability_qualification::tests::peer_entry";
 
@@ -158,10 +158,7 @@ fn poll<T>(
 }
 
 /// Entry for a peer process: dispatch one fixed role.
-pub(in crate::capability_qualification) fn run(
-    role: &str,
-    run_directory: &std::path::Path,
-) -> crate::failures::Result<()> {
+pub(crate) fn run(role: &str, run_directory: &std::path::Path) -> crate::failures::Result<()> {
     if !run_directory.is_dir() {
         return Err(super::super::invalid("qualification peer requires an existing run directory"));
     }

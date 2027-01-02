@@ -29,7 +29,8 @@ pub(crate) struct ValidatedClusterTopology {
     pub(crate) config_epoch: u64,
     pub(crate) state_root: Option<std::path::PathBuf>,
     pub(crate) algorithm_profile: String,
-    pub(crate) quorum_size: usize,
+    #[serde(rename = "quorum_size")]
+    pub(crate) quorum_nodes: usize,
     pub(crate) nodes: Vec<TopologyNodeSpec>,
     pub(crate) topology_digest_blake3: String,
 }
@@ -41,7 +42,8 @@ pub(crate) struct ClusterTopologyInitReceipt {
     pub(crate) cluster_id: String,
     pub(crate) config_epoch: u64,
     pub(crate) algorithm_profile: String,
-    pub(crate) quorum_size: usize,
+    #[serde(rename = "quorum_size")]
+    pub(crate) quorum_nodes: usize,
     pub(crate) state_root: String,
     pub(crate) topology_digest_blake3: String,
     pub(crate) initialized_nodes: Vec<String>,
@@ -61,11 +63,11 @@ pub(crate) fn load_bounded_topology(
             path.display()
         )));
     }
-    let effective_limit = max_bytes.min(self::syntax::MAX_CLUSTER_TOPOLOGY_BYTES);
-    if effective_limit == 0 {
+    let effective_limit_bytes = max_bytes.min(self::syntax::MAX_CLUSTER_TOPOLOGY_BYTES);
+    if effective_limit_bytes == 0 {
         return Err(molten::failures::Failure::invalid_harness("max_topology_bytes must be > 0"));
     }
-    let raw = super::book::read_bounded_regular_text(path, effective_limit)?;
+    let raw = super::book::read_bounded_regular_text(path, effective_limit_bytes)?;
     let root = self::syntax::parse_bounded_record(&raw)?;
     rules::validate_topology_record(&root, raw.as_bytes())
 }

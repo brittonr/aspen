@@ -196,14 +196,14 @@ fn conflicts_and_fallbacks_count_and_unknown_submissions_go_unmeasured() {
 #[test]
 fn latency_rings_and_pending_submissions_stay_bounded() {
     let mut telemetry = telemetry();
-    let latency_bound = crate::fabric_consistency::fastpath::shell::MAX_LATENCY_SAMPLES;
-    for sequence in 0..latency_bound + 8 {
+    let sample_cap = crate::fabric_consistency::fastpath::shell::MAX_LATENCY_SAMPLES;
+    for sequence in 0..sample_cap + 8 {
         let request_ref = format!("op-{sequence}");
         telemetry.submitted(&request_ref);
         super::rig::advance(MILLI);
         let _measured = telemetry.committed_original(&request_ref);
     }
-    assert_eq!(telemetry.base_samples(), latency_bound);
+    assert_eq!(telemetry.base_samples(), sample_cap);
     let pending_bound = crate::fabric_consistency::fastpath::shell::MAX_MEASURED_SUBMISSIONS;
     for sequence in 0..=pending_bound {
         telemetry.submitted(&format!("pending-{sequence}"));

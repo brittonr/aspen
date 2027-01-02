@@ -147,7 +147,7 @@ pub fn execute_wasm_actor_step(input: &WasmActorStepInput<'_>) -> Result<Option<
         export: &prepared.export,
         operation: &prepared.operation,
         hostcalls: &hostcalls,
-        fuel_limit: WASM_FUEL_LIMIT,
+        fuel_budget: WASM_FUEL_LIMIT,
         fuel_remaining,
         memory_limit_bytes: WASM_MEMORY_LIMIT_BYTES as u64,
         abi: abi_receipt,

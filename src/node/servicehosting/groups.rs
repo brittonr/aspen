@@ -165,6 +165,87 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
             .ok_or_else(|| super::invalid("unknown hosted member"))
     }
 
+    pub fn upgrade(&mut self, member: &str, admission_ref: &str, logical_tick: u64) -> crate::failures::Result<()> {
+        lifecycle::upgrade(self, member, admission_ref, logical_tick)
+    }
+
+    /// Reconcile an interrupted intent against actual persisted native state; never rerun it.
+    pub fn reconcile(&mut self, group_id: &str, logical_tick: u64) -> crate::failures::Result<()> {
+        lifecycle::reconcile(self, group_id, logical_tick)
+    }
+
+    pub(in crate::node_service_hosting) fn drive(
+        &mut self,
+        group_id: &str,
+        logical_tick: u64,
+    ) -> crate::failures::Result<()> {
+        lifecycle::drive(self, group_id, logical_tick)
+    }
+
+    pub fn status(&mut self, logical_tick: u64) -> crate::failures::Result<preserves::IOValue> {
+        report::status(self, logical_tick)
+    }
+
+    pub fn submit(
+        &mut self,
+        member: &str,
+        presentation: crate::system_extension::WorkPresentation,
+        payload: crate::system_extension::GuestCallbackValue,
+        logical_tick: u64,
+    ) -> crate::failures::Result<()> {
+        super::work::submit(self, member, presentation, payload, logical_tick)
+    }
+
+    pub fn readmit(
+        &mut self,
+        member: &str,
+        work_ref: &str,
+        logical_tick: u64,
+    ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
+        super::work::readmit(self, member, work_ref, logical_tick)
+    }
+
+    pub fn deliver(&mut self, input: &super::DeliveryInput) -> crate::failures::Result<super::RuntimeDelivery> {
+        super::work::deliver(self, input)
+    }
+
+    /// Explicitly migrate retained logical work; ordinary readmission never changes generation.
+    pub fn readmit_migrated(
+        &mut self,
+        member: &str,
+        input: &super::MigratedWorkInput,
+        logical_tick: u64,
+    ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
+        super::work::migration::readmit_migrated(self, member, input, logical_tick)
+    }
+
+    pub fn preview(
+        &self,
+        input: super::preview::Input<'_>,
+        logical_tick: u64,
+    ) -> crate::failures::Result<super::OperationRequest> {
+        super::preview::build(self, input, logical_tick)
+    }
+
+    pub(crate) fn request(
+        &self,
+        operation: &str,
+        subject: &str,
+        input_ref: &str,
+        logical_tick: u64,
+    ) -> crate::failures::Result<super::OperationRequest> {
+        super::preview::request(self, operation, subject, input_ref, logical_tick)
+    }
+
+    /// Observe the actual durable native record without opening another owner.
+    pub(crate) fn active_instance(
+        &self,
+        member: &str,
+        logical_tick: u64,
+    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord> {
+        super::preview::active_instance(self, member, logical_tick)
+    }
+
     pub(super) fn action(&self, member: &str, kind: super::RuntimeAction) -> crate::failures::Result<super::Action> {
         Ok(super::Action {
             member: member.to_string(),

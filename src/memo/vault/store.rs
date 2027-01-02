@@ -149,7 +149,7 @@ pub fn put(root: &Path, key_input: &KeyInput, value_input: &ValueInput) -> Resul
         (None, None) => OutputRef::None,
         (Some(output), Some(bytes)) if bytes.len() <= INLINE_OUTPUT_LIMIT => OutputRef::Inline {
             output_ref: canonical_hash(output)?,
-            length: bytes.len() as u64,
+            length_bytes: bytes.len() as u64,
         },
         (Some(output), Some(bytes)) => {
             let chunk =
@@ -157,7 +157,7 @@ pub fn put(root: &Path, key_input: &KeyInput, value_input: &ValueInput) -> Resul
             OutputRef::ContentRef {
                 manifest_ref: chunk.manifest_ref,
                 output_ref: canonical_hash(output)?,
-                length: bytes.len() as u64,
+                length_bytes: bytes.len() as u64,
             }
         }
         _ => {

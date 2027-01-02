@@ -14,8 +14,8 @@ fn ingress_config(session: &str) -> ReplicaIngressConfig {
     ReplicaIngressConfig {
         session_ref: super::tests::test_ref(session),
         accept_timeout: test_timeout(),
-        event_capacity: INGRESS_TEST_CAPACITY,
-        delivery_limit: INGRESS_TEST_DELIVERY_LIMIT,
+        event_cap: INGRESS_TEST_CAPACITY,
+        delivery_cap: INGRESS_TEST_DELIVERY_LIMIT,
         delivery_window: INGRESS_TEST_WINDOW,
     }
 }

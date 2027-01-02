@@ -6,7 +6,7 @@ const CHUNK_IROH_TICKET_SCHEMA: &str = "molten.chunk-store.iroh-ticket.v1";
 pub(super) struct IrohChunkBlob {
     pub(super) chunk_ref: String,
     pub(super) blob_ref: String,
-    pub(super) length: u64,
+    pub(super) length_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +33,7 @@ pub(super) fn iroh_ticket_value(
                     crate::codec::record("chunk-blob", vec![
                         crate::codec::string(&chunk.chunk_ref),
                         crate::codec::string(&chunk.blob_ref),
-                        crate::codec::u64_value(chunk.length),
+                        crate::codec::u64_value(chunk.length_bytes),
                     ])
                 })
                 .collect(),
@@ -61,10 +61,10 @@ pub(super) fn parse_iroh_ticket_value(value: &preserves::IOValue) -> crate::fail
         let chunk_blob = crate::blocks::tree::wire::fields::simple_record(chunk_value, "chunk-blob", 3)?;
         let chunk_ref = crate::blocks::tree::wire::fields::required_string(&chunk_blob[0], "chunk ref")?;
         let blob_ref = crate::blocks::tree::wire::fields::required_string(&chunk_blob[1], "blob ref")?;
-        let length = crate::blocks::tree::wire::fields::required_u64(&chunk_blob[2], "chunk blob length")?;
+        let length_bytes = crate::blocks::tree::wire::fields::required_u64(&chunk_blob[2], "chunk blob length")?;
         crate::blocks::tree::layout::filename_for_ref(&chunk_ref)?;
         crate::blocks::tree::layout::filename_for_ref(&blob_ref)?;
-        if length == 0 {
+        if length_bytes == 0 {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "Iroh chunk ticket maps {chunk_ref} to zero-length blob"
             )));
@@ -84,7 +84,7 @@ pub(super) fn parse_iroh_ticket_value(value: &preserves::IOValue) -> crate::fail
             IrohChunkBlob {
                 chunk_ref,
                 blob_ref,
-                length,
+                length_bytes,
             },
             crate::blocks::tree::limits::MAX_CHUNK_STORE_CHUNKS,
             "chunk store Iroh ticket chunks",

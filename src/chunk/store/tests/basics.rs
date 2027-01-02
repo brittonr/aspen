@@ -30,28 +30,28 @@ fn fixed_v1_chunking_has_stable_manifest_identity() {
     suppress_health_check = [hegel::HealthCheck::TooSlow]
 )]
 fn hegel_chunk_store_determinism_range_resumable_and_no_dangling(tc: hegel::TestCase) {
-    let chunk_size = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(16));
-    let bytes = tc.draw(hegel::generators::binary().min_size(chunk_size + 1).max_size(96));
+    let chunk_size_bytes = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(16));
+    let bytes = tc.draw(hegel::generators::binary().min_size(chunk_size_bytes + 1).max_size(96));
     let root = super::temp_dir("chunk-hegel-root");
     let duplicate_root = super::temp_dir("chunk-hegel-duplicate");
     let sync_dest = super::temp_dir("chunk-hegel-sync-dest");
 
-    let first = crate::blocks::put_bytes(&root, "artifact", &bytes, chunk_size as u64).expect("put first");
+    let first = crate::blocks::put_bytes(&root, "artifact", &bytes, chunk_size_bytes as u64).expect("put first");
     let duplicate =
-        crate::blocks::put_bytes(&duplicate_root, "artifact", &bytes, chunk_size as u64).expect("put duplicate");
+        crate::blocks::put_bytes(&duplicate_root, "artifact", &bytes, chunk_size_bytes as u64).expect("put duplicate");
     assert_eq!(first.manifest_ref, duplicate.manifest_ref);
     assert!(first.chunk_refs.len() >= 2);
     assert_eq!(crate::blocks::read_object(&root, &first.manifest_ref).expect("read full").bytes, bytes);
 
-    let offset = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(bytes.len()));
-    let max_len = bytes.len().saturating_sub(offset);
-    let length = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(max_len));
-    let range =
-        crate::blocks::range_read(&root, &first.manifest_ref, offset as u64, length as u64).expect("range read");
-    assert_eq!(range.bytes, bytes[offset..offset + length]);
-    let spanning =
-        crate::blocks::range_read(&root, &first.manifest_ref, (chunk_size - 1) as u64, 2).expect("boundary range");
-    assert_eq!(spanning.bytes, bytes[chunk_size - 1..chunk_size + 1]);
+    let offset_bytes = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(bytes.len()));
+    let max_len = bytes.len().saturating_sub(offset_bytes);
+    let length_bytes = tc.draw(hegel::generators::integers::<usize>().min_value(0).max_value(max_len));
+    let range = crate::blocks::range_read(&root, &first.manifest_ref, offset_bytes as u64, length_bytes as u64)
+        .expect("range read");
+    assert_eq!(range.bytes, bytes[offset_bytes..offset_bytes + length_bytes]);
+    let spanning = crate::blocks::range_read(&root, &first.manifest_ref, (chunk_size_bytes - 1) as u64, 2)
+        .expect("boundary range");
+    assert_eq!(spanning.bytes, bytes[chunk_size_bytes - 1..chunk_size_bytes + 1]);
 
     let sync = crate::blocks::sync_missing_chunks(&root, &sync_dest, &first.manifest_ref).expect("sync missing");
     assert_eq!(sync.missing_before.len(), first.chunk_refs.len());
@@ -156,15 +156,15 @@ fn manifest_parser_rejects_invalid_content_refs() {
     let root = super::temp_dir("chunk-invalid-refs");
     let put = crate::blocks::put_bytes(&root, "artifact", b"aaaabbbb", 4).expect("put");
     let manifest = crate::blocks::read_manifest(&root, &put.manifest_ref).expect("read manifest");
-    let chunk_size = usize::try_from(manifest.chunk_size).expect("test chunk size fits usize");
+    let chunk_size_bytes = usize::try_from(manifest.chunk_size_bytes).expect("test chunk size fits usize");
     let chunk_values = manifest
         .chunks
         .iter()
         .map(|chunk| {
             crate::blocks::tree::wire::encode::chunk_ref_value(
                 &chunk.chunk_ref,
-                chunk.length,
-                chunk_size,
+                chunk.length_bytes,
+                chunk_size_bytes,
                 &manifest.transforms,
             )
         })
@@ -192,8 +192,8 @@ fn manifest_parser_rejects_invalid_content_refs() {
     let mut invalid_chunk_values = chunk_values.clone();
     invalid_chunk_values[0] = crate::blocks::tree::wire::encode::chunk_ref_value(
         "blake3:not-hex",
-        manifest.chunks[0].length,
-        chunk_size,
+        manifest.chunks[0].length_bytes,
+        chunk_size_bytes,
         &manifest.transforms,
     );
     let malformed_chunk_manifest_value =
@@ -216,7 +216,7 @@ fn manifest_value_with(
     crate::blocks::tree::wire::encode::manifest_value(&crate::blocks::tree::wire::encode::ChunkManifestValueInput {
         object_kind: &manifest.object_kind,
         total_len: manifest.total_len,
-        chunk_size: manifest.chunk_size,
+        chunk_size_bytes: manifest.chunk_size_bytes,
         transforms: &manifest.transforms,
         metadata_ref,
         policy_refs,

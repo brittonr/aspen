@@ -7,79 +7,86 @@ pub mod preview;
 mod store;
 mod work;
 
-pub const MAX_HOST_GROUPS: usize = 32;
-pub const MAX_HOST_MEMBERS: usize = 64;
-pub const MAX_HOST_WORK: usize = 256;
-pub const MAX_HOST_WORK_MIGRATIONS: usize = 8;
-pub const MAX_HOST_PAYLOAD_BYTES: usize = 262_144;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OperationRequest {
-    pub operation: String,
-    pub subject: String,
-    pub logical_tick: u64,
-    pub state_ref: String,
-    pub input_ref: String,
+mod limits {
+    pub const MAX_HOST_GROUPS: usize = 32;
+    pub const MAX_HOST_MEMBERS: usize = 64;
+    pub const MAX_HOST_WORK: usize = 256;
+    pub const MAX_HOST_WORK_MIGRATIONS: usize = 8;
+    pub const MAX_HOST_PAYLOAD_BYTES: usize = 262_144;
 }
 
-/// Implementations must check current authority, not merely parse a reference.
-pub trait AuthorityPort {
-    fn admit(&mut self, request: &OperationRequest) -> crate::failures::Result<String>;
+mod ports {
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct OperationRequest {
+        pub operation: String,
+        pub subject: String,
+        pub logical_tick: u64,
+        pub state_ref: String,
+        pub input_ref: String,
+    }
+
+    /// Implementations must check current authority, not merely parse a reference.
+    pub trait AuthorityPort {
+        fn admit(&mut self, request: &OperationRequest) -> crate::failures::Result<String>;
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum RuntimeAction {
+        Start,
+        Stop,
+        Fence,
+        Restart,
+        Recover,
+        Drain,
+        Checkpoint,
+        Upgrade { admission_ref: String },
+    }
+
+    pub struct NativeEffectRouteInput<'a> {
+        pub instance: &'a crate::system_extension::GuestInstanceRecord,
+        pub callback: &'a crate::system_extension::CallbackReceipt,
+        pub group_id: Option<&'a str>,
+    }
+
+    pub trait NativeEffectRouter: crate::system_extension::FabricEffectPort + Send {
+        fn admit(&mut self, input: NativeEffectRouteInput<'_>) -> crate::failures::Result<()>;
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum NativeEffectDisposition {
+        NotRequested,
+        Unrouted,
+        Completed(Vec<String>),
+    }
+
+    pub struct RuntimeDelivery {
+        pub admission: crate::system_extension::GuestIngressAdmission,
+        pub dispatch: crate::system_extension::DispatchResult,
+        pub effects: NativeEffectDisposition,
+    }
+
+    pub trait RuntimePort {
+        fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
+        fn apply(
+            &mut self,
+            member: &str,
+            action: &RuntimeAction,
+            logical_tick: u64,
+        ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
+        fn deliver(
+            &mut self,
+            member: &str,
+            ingress: &crate::system_extension::GuestIngressEnvelope,
+            logical_tick: u64,
+        ) -> crate::failures::Result<RuntimeDelivery>;
+        fn migration(&mut self, member: &str, migration_ref: &str) -> crate::failures::Result<preserves::IOValue>;
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum RuntimeAction {
-    Start,
-    Stop,
-    Fence,
-    Restart,
-    Recover,
-    Drain,
-    Checkpoint,
-    Upgrade { admission_ref: String },
-}
-
-pub struct NativeEffectRouteInput<'a> {
-    pub instance: &'a crate::system_extension::GuestInstanceRecord,
-    pub callback: &'a crate::system_extension::CallbackReceipt,
-    pub group_id: Option<&'a str>,
-}
-
-pub trait NativeEffectRouter: crate::system_extension::FabricEffectPort + Send {
-    fn admit(&mut self, input: NativeEffectRouteInput<'_>) -> crate::failures::Result<()>;
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum NativeEffectDisposition {
-    NotRequested,
-    Unrouted,
-    Completed(Vec<String>),
-}
-
-pub struct RuntimeDelivery {
-    pub admission: crate::system_extension::GuestIngressAdmission,
-    pub dispatch: crate::system_extension::DispatchResult,
-    pub effects: NativeEffectDisposition,
-}
-
-pub trait RuntimePort {
-    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
-    fn apply(
-        &mut self,
-        member: &str,
-        action: &RuntimeAction,
-        logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::GuestInstanceRecord>;
-    fn deliver(
-        &mut self,
-        member: &str,
-        ingress: &crate::system_extension::GuestIngressEnvelope,
-        logical_tick: u64,
-    ) -> crate::failures::Result<RuntimeDelivery>;
-    fn migration(&mut self, member: &str, migration_ref: &str) -> crate::failures::Result<preserves::IOValue>;
-}
+pub use self::limits::*;
+pub use self::ports::*;
 
 pub struct Host<A, R> {
     store: store::Database,

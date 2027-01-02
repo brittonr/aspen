@@ -7,8 +7,8 @@ pub(crate) enum Top {
         store: std::path::PathBuf,
         #[arg(long, default_value = "artifact")]
         kind: String,
-        #[arg(long, default_value_t = molten::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE)]
-        chunk_size: u64,
+        #[arg(id = "chunk_size", long = "chunk-size", default_value_t = molten::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE)]
+        chunk_size_bytes: u64,
         #[arg(long)]
         manifest_out: Option<std::path::PathBuf>,
         #[arg(long)]
@@ -34,10 +34,10 @@ pub(crate) enum Top {
         manifest_ref: String,
         #[arg(long)]
         store: std::path::PathBuf,
-        #[arg(long)]
-        offset: u64,
-        #[arg(long)]
-        length: u64,
+        #[arg(id = "offset", long = "offset")]
+        offset_bytes: u64,
+        #[arg(id = "length", long = "length")]
+        length_bytes: u64,
         #[arg(long)]
         out: std::path::PathBuf,
         #[arg(long)]

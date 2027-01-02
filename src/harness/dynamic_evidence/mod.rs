@@ -39,47 +39,71 @@ pub mod preflight {
 #[cfg(test)]
 mod tests;
 
-pub use bundle::DynamicAssembled;
-pub use bundle::DynamicBundleDocument;
-pub use bundle::DynamicDigested;
-pub use bundle::DynamicInput;
-pub use bundle::DynamicReader;
-pub use bundle::DynamicRun;
-pub use bundle::assemble_dynamic_bundle;
-pub use bundle::verify_dynamic_evidence_bundle;
-pub use classes::ADMISSIBLE_DYNAMIC_RUN_KINDS;
-pub use classes::CROSS_HOST_FAMILIES;
-pub use classes::DYNAMIC_BUNDLE_INPUT_SCHEMA;
-pub use classes::DYNAMIC_BUNDLE_SCHEMA;
-pub use classes::DYNAMIC_CLASS_RUN_KINDS;
-pub use classes::DYNAMIC_DECLARATION_SCHEMA;
-pub use classes::DYNAMIC_EVIDENCE_CLASSES;
-pub use classes::DYNAMIC_PROFILE_VERSION;
-pub use classes::DynamicRunKind;
-pub use classes::NIXOS_VM_FAMILIES;
-pub use classes::admissible_dynamic_run_kinds;
-pub use declaration::DynamicEnvironmentDeclaration;
-pub use declaration::DynamicMember;
-pub use declaration::ExecutionRail;
-pub use declaration::parse_dynamic_declaration;
-pub use family_model::CapabilityFamilyId;
-pub use family_model::FamilyEvidenceArtifact;
-pub use family_model::FamilyEvidenceHeader;
-pub use family_model::FamilyEvidenceKind;
-pub use family_model::FamilyEvidencePayload;
-pub use family_model::FamilyRowStatus;
-pub use family_model::VerifiedFamilyRow;
-pub use issue::DynamicIssue;
-pub use preflight::ActorFailoverRun;
-pub use preflight::DirectPathStatus;
-pub use preflight::LatticePromotionGateInput;
-pub use preflight::LatticePromotionVerdict;
-pub use preflight::NatClass;
-pub use preflight::NetworkPreflightInput;
-pub use preflight::NetworkPreflightReport;
-pub use preflight::evaluate_lattice_promotion_gate;
-pub use preflight::evaluate_network_preflight;
-pub use preflight::judge_actor_failover;
-pub use producers::evaluate_capability_rows;
-pub use producers::verify_family_evidence;
-pub use producers::verify_family_evidence_json;
+mod facade {
+    mod bundle_exports {
+        pub use super::super::bundle::DynamicAssembled;
+        pub use super::super::bundle::DynamicBundleDocument;
+        pub use super::super::bundle::DynamicDigested;
+        pub use super::super::bundle::DynamicInput;
+        pub use super::super::bundle::DynamicReader;
+        pub use super::super::bundle::DynamicRun;
+        pub use super::super::bundle::assemble_dynamic_bundle;
+        pub use super::super::bundle::verify_dynamic_evidence_bundle;
+    }
+
+    mod classes_exports {
+        pub use super::super::classes::ADMISSIBLE_DYNAMIC_RUN_KINDS;
+        pub use super::super::classes::CROSS_HOST_FAMILIES;
+        pub use super::super::classes::DYNAMIC_BUNDLE_INPUT_SCHEMA;
+        pub use super::super::classes::DYNAMIC_BUNDLE_SCHEMA;
+        pub use super::super::classes::DYNAMIC_CLASS_RUN_KINDS;
+        pub use super::super::classes::DYNAMIC_DECLARATION_SCHEMA;
+        pub use super::super::classes::DYNAMIC_EVIDENCE_CLASSES;
+        pub use super::super::classes::DYNAMIC_PROFILE_VERSION;
+        pub use super::super::classes::DynamicRunKind;
+        pub use super::super::classes::NIXOS_VM_FAMILIES;
+        pub use super::super::classes::admissible_dynamic_run_kinds;
+    }
+
+    mod model_exports {
+        pub use super::super::declaration::DynamicEnvironmentDeclaration;
+        pub use super::super::declaration::DynamicMember;
+        pub use super::super::declaration::ExecutionRail;
+        pub use super::super::declaration::parse_dynamic_declaration;
+        pub use super::super::family_model::CapabilityFamilyId;
+        pub use super::super::family_model::FamilyEvidenceArtifact;
+        pub use super::super::family_model::FamilyEvidenceHeader;
+        pub use super::super::family_model::FamilyEvidenceKind;
+        pub use super::super::family_model::FamilyEvidencePayload;
+        pub use super::super::family_model::FamilyRowStatus;
+        pub use super::super::family_model::VerifiedFamilyRow;
+        pub use super::super::issue::DynamicIssue;
+    }
+
+    mod preflight_exports {
+        pub use super::super::preflight::ActorFailoverRun;
+        pub use super::super::preflight::DirectPathStatus;
+        pub use super::super::preflight::LatticePromotionGateInput;
+        pub use super::super::preflight::LatticePromotionVerdict;
+        pub use super::super::preflight::NatClass;
+        pub use super::super::preflight::NetworkPreflightInput;
+        pub use super::super::preflight::NetworkPreflightReport;
+        pub use super::super::preflight::evaluate_lattice_promotion_gate;
+        pub use super::super::preflight::evaluate_network_preflight;
+        pub use super::super::preflight::judge_actor_failover;
+    }
+
+    mod producers_exports {
+        pub use super::super::producers::evaluate_capability_rows;
+        pub use super::super::producers::verify_family_evidence;
+        pub use super::super::producers::verify_family_evidence_json;
+    }
+
+    pub use self::bundle_exports::*;
+    pub use self::classes_exports::*;
+    pub use self::model_exports::*;
+    pub use self::preflight_exports::*;
+    pub use self::producers_exports::*;
+}
+
+pub use self::facade::*;

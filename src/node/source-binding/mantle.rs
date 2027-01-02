@@ -28,70 +28,100 @@ pub(super) mod types;
 #[path = "mantle/validate.rs"]
 mod verify;
 
-pub use admission::TrustDigestInputs;
-pub use admission::generation_keyed_trust_filename;
-pub use admission::seal_mantle_trust_from_digests;
-pub use admission::seal_mantle_trust_paths;
-pub use anchors::validate_fleet_tcb_pins_bytes;
-pub use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
-pub use pkg::validate_npkg_v3_bytes;
-pub use signers::canonical_signing_message;
-pub use signers::generate_ed25519_seed;
-pub use signers::generate_ed25519_seed_with;
-pub use signers::install_captured_trusted_pubkeys_env;
-pub use signers::load_operator_trusted_ed25519_public_keys;
-pub use signers::load_operator_trusted_ed25519_public_keys_from_env_value;
-pub use signers::load_trusted_ed25519_public_keys_from_file;
-pub use signers::parse_ed25519_seed;
-pub use signers::parse_trusted_ed25519_public_keys_env;
-pub use signers::parse_trusted_ed25519_public_keys_json;
-pub use signers::random_staging_nonce;
-pub use signers::random_staging_nonce_with;
-pub use types::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
-pub use types::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
-pub use types::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
-pub use types::FLEET_TCB_PINS_FILE;
-pub use types::FLEET_TCB_PINS_SCHEMA;
-pub use types::FleetTcbBundlePin;
-pub use types::FleetTcbPinsManifest;
-pub use types::MANTLE_PRODUCER_PROFILE;
-pub use types::MANTLE_TRUST_SCHEMA;
-pub use types::MantleAdmissionNonClaims;
 pub(super) use types::MantleFs;
-pub use types::MantleTrust;
-pub use types::NFAT_HEADER_SIZE;
-pub use types::NFAT_MAX_SLICES;
-pub use types::NFAT_RECORD_SIZE;
-pub use types::NFAT_V1_MAGIC;
-pub use types::NLD1_DIGEST_DOMAIN;
-pub use types::NLD1_HEADER_PREFIX_BYTES;
-pub use types::NLD1_HEADER_SIZE;
-pub use types::NLD1_MAGIC;
-pub use types::NLD1_MIN_LEN;
-pub use types::NLD1_VERSION_V1;
-pub use types::NPKG_FLAG_ELF_DYN;
-pub use types::NPKG_FLAG_ELF_EXEC;
-pub use types::NPKG_FLAG_FAT_MULTI_ISA;
-pub use types::NPKG_FLAG_HAS_APPROVAL;
-pub use types::NPKG_FLAG_HAS_EXEC_TEXT;
-pub use types::NPKG_FLAG_HAS_PROOF_TABLE;
-pub use types::NPKG_FLAG_HAS_WITNESS;
-pub use types::NPKG_MAX_SYMBOLS;
-pub use types::NPKG_PAGE_SIZE;
-pub use types::NPKG_SYM_ISA_MAX;
-pub use types::NPKG_SYM_NAME_MAX;
-pub use types::NPKG_SYMTAB_ENTRY_SIZE;
-pub use types::NPKG_V3_EXT_HDR_DOMAIN;
-pub use types::NPKG_V3_HEADER_SIZE;
-pub use types::NPKG_V3_MAGIC;
-pub use types::NPKG_V3_VERIFICATION_DEPTH;
-pub use types::NPKG_VERSION_V3;
-pub use types::NPTB_ENTRY_SIZE;
-pub use types::NPTB_HEADER_SIZE;
-pub use types::NPTB_MAX_ENTRIES;
-pub use types::NPTB_V1_MAGIC;
-pub use types::NpkgV3Verification;
-pub use types::SOURCE_GATE_TRUST_FILE;
-pub use types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
-pub use types::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
-pub use types::TrustedSourceGatePubkeysFile;
+
+mod facade {
+    mod admission_ops {
+        pub use molten_authority_shell::noble_admit::SOURCE_GATE_TRUST_V2_FILE;
+
+        pub use super::super::admission::TrustDigestInputs;
+        pub use super::super::admission::generation_keyed_trust_filename;
+        pub use super::super::admission::seal_mantle_trust_from_digests;
+        pub use super::super::admission::seal_mantle_trust_paths;
+        pub use super::super::anchors::validate_fleet_tcb_pins_bytes;
+        pub use super::super::pkg::validate_npkg_v3_bytes;
+    }
+
+    mod signer_ops {
+        pub use super::super::signers::canonical_signing_message;
+        pub use super::super::signers::generate_ed25519_seed;
+        pub use super::super::signers::generate_ed25519_seed_with;
+        pub use super::super::signers::install_captured_trusted_pubkeys_env;
+        pub use super::super::signers::load_operator_trusted_ed25519_public_keys;
+        pub use super::super::signers::load_operator_trusted_ed25519_public_keys_from_env_value;
+        pub use super::super::signers::load_trusted_ed25519_public_keys_from_file;
+        pub use super::super::signers::parse_ed25519_seed;
+        pub use super::super::signers::parse_trusted_ed25519_public_keys_env;
+        pub use super::super::signers::parse_trusted_ed25519_public_keys_json;
+        pub use super::super::signers::random_staging_nonce;
+        pub use super::super::signers::random_staging_nonce_with;
+    }
+
+    mod trust_types {
+        pub use super::super::types::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
+        pub use super::super::types::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
+        pub use super::super::types::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
+        pub use super::super::types::FLEET_TCB_PINS_FILE;
+        pub use super::super::types::FLEET_TCB_PINS_SCHEMA;
+        pub use super::super::types::FleetTcbBundlePin;
+        pub use super::super::types::FleetTcbPinsManifest;
+        pub use super::super::types::MANTLE_PRODUCER_PROFILE;
+        pub use super::super::types::MANTLE_TRUST_SCHEMA;
+        pub use super::super::types::MantleAdmissionNonClaims;
+        pub use super::super::types::MantleTrust;
+        pub use super::super::types::NpkgV3Verification;
+    }
+
+    mod npkg_format {
+        pub use super::super::types::NFAT_HEADER_SIZE;
+        pub use super::super::types::NFAT_MAX_SLICES;
+        pub use super::super::types::NFAT_RECORD_SIZE;
+        pub use super::super::types::NFAT_V1_MAGIC;
+        pub use super::super::types::NLD1_DIGEST_DOMAIN;
+        pub use super::super::types::NLD1_HEADER_PREFIX_BYTES;
+        pub use super::super::types::NLD1_HEADER_SIZE;
+        pub use super::super::types::NLD1_MAGIC;
+        pub use super::super::types::NLD1_MIN_LEN;
+        pub use super::super::types::NLD1_VERSION_V1;
+        pub use super::super::types::NPKG_FLAG_ELF_DYN;
+        pub use super::super::types::NPKG_FLAG_ELF_EXEC;
+    }
+
+    mod npkg_flags {
+        pub use super::super::types::NPKG_FLAG_FAT_MULTI_ISA;
+        pub use super::super::types::NPKG_FLAG_HAS_APPROVAL;
+        pub use super::super::types::NPKG_FLAG_HAS_EXEC_TEXT;
+        pub use super::super::types::NPKG_FLAG_HAS_PROOF_TABLE;
+        pub use super::super::types::NPKG_FLAG_HAS_WITNESS;
+        pub use super::super::types::NPKG_MAX_SYMBOLS;
+        pub use super::super::types::NPKG_PAGE_SIZE;
+        pub use super::super::types::NPKG_SYM_ISA_MAX;
+        pub use super::super::types::NPKG_SYM_NAME_MAX;
+        pub use super::super::types::NPKG_SYMTAB_ENTRY_SIZE;
+        pub use super::super::types::NPKG_V3_EXT_HDR_DOMAIN;
+        pub use super::super::types::NPKG_V3_HEADER_SIZE;
+    }
+
+    mod npkg_proofs {
+        pub use super::super::types::NPKG_V3_MAGIC;
+        pub use super::super::types::NPKG_V3_VERIFICATION_DEPTH;
+        pub use super::super::types::NPKG_VERSION_V3;
+        pub use super::super::types::NPTB_ENTRY_SIZE;
+        pub use super::super::types::NPTB_HEADER_SIZE;
+        pub use super::super::types::NPTB_MAX_ENTRIES;
+        pub use super::super::types::NPTB_V1_MAGIC;
+        pub use super::super::types::SOURCE_GATE_TRUST_FILE;
+        pub use super::super::types::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
+        pub use super::super::types::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
+        pub use super::super::types::TrustedSourceGatePubkeysFile;
+    }
+
+    pub use self::admission_ops::*;
+    pub use self::npkg_flags::*;
+    pub use self::npkg_format::*;
+    pub use self::npkg_proofs::*;
+    pub use self::signer_ops::*;
+    pub use self::trust_types::*;
+}
+
+pub use self::facade::*;

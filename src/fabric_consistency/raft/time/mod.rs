@@ -100,7 +100,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
         abort(&mut self.heartbeat_handle);
     }
 
-    fn timer_evidence(&mut self, delay_ticks: u64, ordering_key: u64) -> crate::failures::Result<String> {
+    fn timer_evidence(&mut self, wait_ticks: u64, ordering_key: u64) -> crate::failures::Result<String> {
         let timer = crate::fabric_time::schedule_timer(
             &self.profile,
             self.generation,
@@ -113,7 +113,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
                     sequence: self.next_timer_sequence,
                 },
                 domain: crate::fabric_time::TimeDomain::Monotonic,
-                deadline_ticks: delay_ticks,
+                deadline_ticks: wait_ticks,
                 kind: crate::fabric_time::TimerKind::OneShot,
                 ordering_key,
                 coalescing: crate::fabric_time::TimerCoalescingPolicy::CoalesceLatest,

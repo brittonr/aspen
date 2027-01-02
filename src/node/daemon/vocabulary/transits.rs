@@ -82,88 +82,92 @@ pub struct ControlLiveSend {
     pub send_receipt_value: preserves::IOValue,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlLiveSendReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub from_peer: String,
-    pub to_node: String,
-    pub topic: String,
-    pub receiver_ticket_ref: String,
-    pub receiver_endpoint_id: String,
-    pub receiver_address_refs: Vec<String>,
-    pub envelope_ref: String,
-    pub transport_receipt_ref: Option<String>,
-    pub diagnostics: Vec<String>,
-    pub value: preserves::IOValue,
+mod dispatch_records {
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ControlLiveSendReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub from_peer: String,
+        pub to_node: String,
+        pub topic: String,
+        pub receiver_ticket_ref: String,
+        pub receiver_endpoint_id: String,
+        pub receiver_address_refs: Vec<String>,
+        pub envelope_ref: String,
+        pub transport_receipt_ref: Option<String>,
+        pub diagnostics: Vec<String>,
+        pub value: preserves::IOValue,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ControlLiveWorkflowReceipt {
+        pub receipt_ref: String,
+        pub receipt_value: preserves::IOValue,
+        pub decision: String,
+        pub diagnostics: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ControlLiveSendPreflight {
+        pub decision: String,
+        pub envelope_ref: String,
+        pub operation_ref: String,
+        pub receiver_ticket_ref: String,
+        pub topology_profile_ref: Option<String>,
+        pub transport_profile_ref: Option<String>,
+        pub effective_max_attempts: u64,
+        pub effective_join_timeout_ms: u64,
+        pub diagnostics: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ControlIngressReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub phase: String,
+        pub transport: String,
+        pub topic: String,
+        pub from_peer: String,
+        pub to_node: String,
+        pub sequence: u64,
+        pub envelope_ref: String,
+        pub operation_ref: String,
+        pub request_ref: String,
+        pub idempotency_receipt_ref: Option<String>,
+        pub queue_receipt_ref: Option<String>,
+        pub diagnostics: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ControlQueueReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub phase: String,
+        pub operation: String,
+        pub request_ref: String,
+        pub location_ref: String,
+        pub diagnostics: Vec<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ControlLiveServe {
+        pub listener_receipt_ref: String,
+        pub listener_receipt_value: preserves::IOValue,
+        pub service: super::super::super::vocabulary::outcomes::ControlServe,
+        pub transport_receipt_refs: Vec<String>,
+        pub neighbor_events: Vec<String>,
+        pub observed_events: u64,
+        pub bound_endpoint_id: String,
+        pub live_ticket_ref: Option<String>,
+        pub live_ticket_value: Option<preserves::IOValue>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ControlLiveServeLoopback {
+        pub envelope_ref: String,
+        pub publish_receipt_ref: String,
+        pub listener: ControlLiveServe,
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlLiveWorkflowReceipt {
-    pub receipt_ref: String,
-    pub receipt_value: preserves::IOValue,
-    pub decision: String,
-    pub diagnostics: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlLiveSendPreflight {
-    pub decision: String,
-    pub envelope_ref: String,
-    pub operation_ref: String,
-    pub receiver_ticket_ref: String,
-    pub topology_profile_ref: Option<String>,
-    pub transport_profile_ref: Option<String>,
-    pub effective_max_attempts: u64,
-    pub effective_join_timeout_ms: u64,
-    pub diagnostics: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlIngressReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub phase: String,
-    pub transport: String,
-    pub topic: String,
-    pub from_peer: String,
-    pub to_node: String,
-    pub sequence: u64,
-    pub envelope_ref: String,
-    pub operation_ref: String,
-    pub request_ref: String,
-    pub idempotency_receipt_ref: Option<String>,
-    pub queue_receipt_ref: Option<String>,
-    pub diagnostics: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlQueueReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub phase: String,
-    pub operation: String,
-    pub request_ref: String,
-    pub location_ref: String,
-    pub diagnostics: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlLiveServe {
-    pub listener_receipt_ref: String,
-    pub listener_receipt_value: preserves::IOValue,
-    pub service: super::super::vocabulary::outcomes::ControlServe,
-    pub transport_receipt_refs: Vec<String>,
-    pub neighbor_events: Vec<String>,
-    pub observed_events: u64,
-    pub bound_endpoint_id: String,
-    pub live_ticket_ref: Option<String>,
-    pub live_ticket_value: Option<preserves::IOValue>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlLiveServeLoopback {
-    pub envelope_ref: String,
-    pub publish_receipt_ref: String,
-    pub listener: ControlLiveServe,
-}
+pub use self::dispatch_records::*;

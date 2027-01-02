@@ -150,7 +150,7 @@ impl super::super::model::cluster::FastPathWorld {
         let is_leader = node.raft.role == molten_raft_core::model::ReplicaRole::Leader;
         let is_faultable = is_active && is_fault_step;
         let budget = &self.budget;
-        let is_timer_free = budget.election_timeouts > 0 || self.is_idle_and_leaderless();
+        let is_timer_free = budget.election_fires > 0 || self.is_idle_and_leaderless();
         let timer = molten_core::fabric_simulation::SchedulerChoiceKind::TimerFire;
         let storage = molten_core::fabric_simulation::SchedulerChoiceKind::StorageCompletion;
         let lifecycle = molten_core::fabric_simulation::SchedulerChoiceKind::ProcessLifecycle;

@@ -19,22 +19,30 @@ mod stages;
 #[cfg(test)]
 mod tests;
 
-pub use molten_catalog_upgrades_core::extension::*;
+mod reader_stage_a {
+    pub use molten_catalog_upgrades_core::extension::*;
 
-pub use self::readers::classify_plugin_reference_value;
-pub use self::readers::parse_plugin_capability_grant;
-pub use self::readers::parse_plugin_extension_compatibility_receipt;
-pub use self::readers::parse_plugin_extension_contract;
-pub use self::readers::parse_plugin_health_receipt;
-pub use self::readers::parse_plugin_hostcall_receipt;
-pub use self::readers::parse_plugin_install_receipt;
-pub use self::readers::parse_plugin_lifecycle_receipt;
-pub use self::readers::parse_plugin_manifest;
-pub use self::readers::parse_plugin_negotiation_receipt;
-pub use self::readers::parse_plugin_permission_receipt;
-pub use self::readers::parse_plugin_removal_receipt;
-pub use self::readers::parse_plugin_upgrade_receipt;
-pub use self::readers::plugin_summary;
+    pub use super::readers::classify_plugin_reference_value;
+    pub use super::readers::parse_plugin_capability_grant;
+    pub use super::readers::parse_plugin_extension_compatibility_receipt;
+    pub use super::readers::parse_plugin_extension_contract;
+    pub use super::readers::parse_plugin_health_receipt;
+    pub use super::readers::parse_plugin_hostcall_receipt;
+    pub use super::readers::parse_plugin_install_receipt;
+}
+
+mod reader_stage_b {
+    pub use super::reader_stage_a::*;
+    pub use super::readers::parse_plugin_lifecycle_receipt;
+    pub use super::readers::parse_plugin_manifest;
+    pub use super::readers::parse_plugin_negotiation_receipt;
+    pub use super::readers::parse_plugin_permission_receipt;
+    pub use super::readers::parse_plugin_removal_receipt;
+    pub use super::readers::parse_plugin_upgrade_receipt;
+    pub use super::readers::plugin_summary;
+}
+
+pub use self::reader_stage_b::*;
 pub use self::rehearsal::PluginFixtureRun;
 pub use self::rehearsal::minimal_plugin_fixture;
 pub use self::setup::install_plugin;

@@ -154,8 +154,8 @@ fn input(
         time,
         handler_ref: super::reference("collaboration-native-handler"),
         session_ref: super::reference(&format!("collaboration-native-session:{}", cohort.nodes[index])),
-        ingress_capacity: 64,
-        ingress_delivery_limit: 4096,
+        ingress_slots: 64,
+        ingress_delivery_cap: 4096,
         ingress_delivery_window_ms: 1000,
         timeout_ms: 30_000,
         genesis: Some(molten::collaboration_scope::native_runtime::Genesis {

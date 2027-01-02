@@ -54,7 +54,7 @@ pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::
             "job {label} must be formatted as <content-ref>@<size>@<format>[@<schema-ref>]"
         )));
     }
-    let size = parts[1]
+    let size_bytes = parts[1]
         .parse::<u64>()
         .map_err(|error| Failure::invalid_harness(format!("job {label} size is invalid: {error}")))?;
     let schema_ref = if parts.len() == 4 {
@@ -64,7 +64,7 @@ pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::
     };
     Ok(molten::workload::ArtifactContentRef {
         content_ref: parts[0].to_string(),
-        size_bytes: size,
+        size_bytes,
         format: parts[2].to_string(),
         schema_ref,
     })

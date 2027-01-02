@@ -2,30 +2,38 @@
 
 // pqc-interop-quarantine: molten-node-source-trust-v2-mantle Ed25519 verifying key parser interop
 
-pub(super) fn read_u16_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u16> {
-    let end = offset.checked_add(2).ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
-    let slice = bytes.get(offset..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
+pub(super) fn read_u16_le(bytes: &[u8], offset_bytes: usize, field: &str) -> crate::failures::Result<u16> {
+    let end = offset_bytes
+        .checked_add(2)
+        .ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset_bytes..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
     let arr: [u8; 2] = slice.try_into().map_err(|_| super::super::invalid(format!("{field} length mismatch")))?;
     Ok(u16::from_le_bytes(arr))
 }
 
-pub(super) fn read_u32_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u32> {
-    let end = offset.checked_add(4).ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
-    let slice = bytes.get(offset..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
+pub(super) fn read_u32_le(bytes: &[u8], offset_bytes: usize, field: &str) -> crate::failures::Result<u32> {
+    let end = offset_bytes
+        .checked_add(4)
+        .ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset_bytes..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
     let arr: [u8; 4] = slice.try_into().map_err(|_| super::super::invalid(format!("{field} length mismatch")))?;
     Ok(u32::from_le_bytes(arr))
 }
 
-pub(super) fn read_u64_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u64> {
-    let end = offset.checked_add(8).ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
-    let slice = bytes.get(offset..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
+pub(super) fn read_u64_le(bytes: &[u8], offset_bytes: usize, field: &str) -> crate::failures::Result<u64> {
+    let end = offset_bytes
+        .checked_add(8)
+        .ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset_bytes..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
     let arr: [u8; 8] = slice.try_into().map_err(|_| super::super::invalid(format!("{field} length mismatch")))?;
     Ok(u64::from_le_bytes(arr))
 }
 
-pub(super) fn read_bytes32(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<[u8; 32]> {
-    let end = offset.checked_add(32).ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
-    let slice = bytes.get(offset..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
+pub(super) fn read_bytes32(bytes: &[u8], offset_bytes: usize, field: &str) -> crate::failures::Result<[u8; 32]> {
+    let end = offset_bytes
+        .checked_add(32)
+        .ok_or_else(|| super::super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset_bytes..end).ok_or_else(|| super::super::invalid(format!("{field} truncated")))?;
     slice.try_into().map_err(|_| super::super::invalid(format!("{field} length mismatch")))
 }
 

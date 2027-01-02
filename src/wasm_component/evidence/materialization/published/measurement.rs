@@ -28,7 +28,7 @@ pub(super) struct Selection<'a> {
 pub(super) struct FileIdentity<'a> {
     pub(super) logical_path: &'a str,
     pub(super) digest: &'a str,
-    pub(super) size: u64,
+    pub(super) size_bytes: u64,
 }
 
 struct CapturedMembers {
@@ -72,7 +72,7 @@ fn copy_source_closure(
         .copy_source_closure(bundle, &destination)
         .map_err(|_| super::Denial::new("published Mantle source closure could not be privately copied"))?;
     let is_identity_match = observed.role == source.role && observed.digest_blake3 == source.digest;
-    let is_status_match = observed.size_bytes == source.size
+    let is_status_match = observed.size_bytes == source.size_bytes
         && observed.status == Some(mantle_wasm_consumer_verifier::ConsumerMemberStatus::Matched);
     if !is_identity_match || !is_status_match {
         return Err(super::Denial::new("published Mantle source closure copy differs from its declaration"));
@@ -97,7 +97,7 @@ fn capture_members(
         component_bytes: None,
         wit_bytes: None,
     };
-    for (&path, &(digest, size)) in declared {
+    for (&path, &(digest, size_bytes)) in declared {
         let is_selected = path == component_path || path == wit_path;
         let is_staged_source = source.is_some_and(|source| source.logical_path == path);
         // File-valued source closures may share a path with another role.
@@ -109,7 +109,7 @@ fn capture_members(
         let identity = FileIdentity {
             logical_path: path,
             digest,
-            size,
+            size_bytes,
         };
         let bytes = if is_staged_source {
             measure_member(staging, identity, is_selected, None)?
@@ -153,7 +153,7 @@ fn matched_observation(member: &super::RequiredMember) -> mantle_wasm_consumer_v
     mantle_wasm_consumer_verifier::ConsumerMemberObservation {
         role: member.role.to_string(),
         digest_blake3: member.digest.clone(),
-        size_bytes: member.size,
+        size_bytes: member.size_bytes,
         status: Some(mantle_wasm_consumer_verifier::ConsumerMemberStatus::Matched),
     }
 }
@@ -166,24 +166,25 @@ fn admit_members<'a>(
     let mut total = 0_u64;
     for member in members {
         relative_member(&member.logical_path)?;
-        if member.size > MAX_MEMBER_BYTES {
+        if member.size_bytes > MAX_MEMBER_BYTES {
             return Err(super::Denial::new("published Mantle member exceeds the byte bound"));
         }
         if (member.logical_path == selection.component_path
-            && member.size > selection.profile.resources.max_component_bytes)
-            || (member.logical_path == selection.wit_path && member.size > selection.profile.resources.max_wit_bytes)
+            && member.size_bytes > selection.profile.resources.max_component_bytes)
+            || (member.logical_path == selection.wit_path
+                && member.size_bytes > selection.profile.resources.max_wit_bytes)
         {
             return Err(super::Denial::new("published Mantle executable member exceeds the admitted profile bound"));
         }
-        if let Some((digest, size)) =
-            declared.insert(member.logical_path.as_str(), (member.digest.as_str(), member.size))
+        if let Some((digest, size_bytes)) =
+            declared.insert(member.logical_path.as_str(), (member.digest.as_str(), member.size_bytes))
         {
-            if digest != member.digest || size != member.size {
+            if digest != member.digest || size_bytes != member.size_bytes {
                 return Err(super::Denial::new("published Mantle member path has conflicting identities or lengths"));
             }
         } else {
             total = total
-                .checked_add(member.size)
+                .checked_add(member.size_bytes)
                 .filter(|total| *total <= MAX_TOTAL_BYTES)
                 .ok_or_else(|| super::Denial::new("published Mantle members exceed the aggregate byte bound"))?;
         }
@@ -213,7 +214,7 @@ pub(super) fn measure_member(
     let FileIdentity {
         logical_path,
         digest,
-        size,
+        size_bytes,
     } = member;
     let relative = relative_member(logical_path)?;
     let mut parts = relative.split('/').peekable();
@@ -227,7 +228,7 @@ pub(super) fn measure_member(
             let file = parent.open_with(part, &options).map_err(|_| {
                 super::Denial::new("published Mantle member is unavailable under the source capability")
             })?;
-            return measure_open_file(file, digest, size, is_captured, destination);
+            return measure_open_file(file, digest, size_bytes, is_captured, destination);
         }
         parent = parent
             .open_dir_nofollow(part)
@@ -239,32 +240,33 @@ pub(super) fn measure_member(
 fn measure_open_file(
     mut file: cap_std::fs::File,
     digest: &str,
-    size: u64,
+    size_bytes: u64,
     is_captured: bool,
     mut destination: Option<cap_std::fs::File>,
 ) -> super::Result<Vec<u8>> {
     let metadata =
         file.metadata().map_err(|_| super::Denial::new("published Mantle member metadata is unavailable"))?;
-    if !metadata.is_file() || metadata.len() != size {
+    if !metadata.is_file() || metadata.len() != size_bytes {
         return Err(super::Denial::new("published Mantle member is not a regular file of the declared length"));
     }
     let mut hash = blake3::Hasher::new();
-    let capacity = if is_captured {
-        usize::try_from(size).map_err(|_| super::Denial::new("published Mantle capture exceeds the host bound"))?
+    let capacity_bytes = if is_captured {
+        usize::try_from(size_bytes)
+            .map_err(|_| super::Denial::new("published Mantle capture exceeds the host bound"))?
     } else {
         0
     };
-    let mut bytes = Vec::with_capacity(capacity);
+    let mut bytes = Vec::with_capacity(capacity_bytes);
     let mut read = 0_u64;
     let mut buffer = [0_u8; READ_BUFFER_BYTES];
-    let mut bounded = std::io::Read::by_ref(&mut file).take(size.saturating_add(1));
+    let mut bounded = std::io::Read::by_ref(&mut file).take(size_bytes.saturating_add(1));
     loop {
         let count = bounded.read(&mut buffer).map_err(|_| super::Denial::new("published Mantle member read failed"))?;
         if count == 0 {
             break;
         }
         read = read.saturating_add(count as u64);
-        if read > size {
+        if read > size_bytes {
             return Err(super::Denial::new("published Mantle member grew beyond the declared length"));
         }
         hash.update(&buffer[..count]);
@@ -277,7 +279,7 @@ fn measure_open_file(
             bytes.extend_from_slice(&buffer[..count]);
         }
     }
-    if read != size || hash.finalize().to_hex().as_str() != digest {
+    if read != size_bytes || hash.finalize().to_hex().as_str() != digest {
         return Err(super::Denial::new("published Mantle member bytes differ from the declared identity"));
     }
     Ok(bytes)

@@ -142,8 +142,8 @@ impl IrohChannel {
         let pump = Pump::spawn_source(source, crate::fabric_consistency::raft::ReplicaIngressConfig {
             session_ref,
             accept_timeout: timeout,
-            event_capacity: INGRESS_CAPACITY,
-            delivery_limit: INGRESS_DELIVERY_LIMIT,
+            event_cap: INGRESS_CAPACITY,
+            delivery_cap: INGRESS_DELIVERY_LIMIT,
             delivery_window: INGRESS_DELIVERY_WINDOW,
         })?;
         let mut inner = wire.inner.borrow_mut();

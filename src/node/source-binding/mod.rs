@@ -34,75 +34,104 @@ mod tcbtests;
 #[path = "tests/tests.rs"]
 pub(super) mod tests;
 
-pub use attestation::VerificationEvidence;
-pub use attestation::VerificationInput;
-pub use attestation::verify_source_evidence;
-pub use crown::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
-pub use crown::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
-pub use crown::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
-pub use crown::FLEET_TCB_PINS_FILE;
-pub use crown::FLEET_TCB_PINS_SCHEMA;
-pub use crown::FleetTcbBundlePin;
-pub use crown::FleetTcbPinsManifest;
-pub use crown::MANTLE_PRODUCER_PROFILE;
-pub use crown::MANTLE_TRUST_SCHEMA;
-pub use crown::MantleAdmissionNonClaims;
-pub use crown::MantleTrust;
-pub use crown::NFAT_HEADER_SIZE;
-pub use crown::NFAT_MAX_SLICES;
-pub use crown::NFAT_RECORD_SIZE;
-pub use crown::NFAT_V1_MAGIC;
-pub use crown::NLD1_DIGEST_DOMAIN;
-pub use crown::NLD1_HEADER_PREFIX_BYTES;
-pub use crown::NLD1_HEADER_SIZE;
-pub use crown::NLD1_MAGIC;
-pub use crown::NLD1_MIN_LEN;
-pub use crown::NLD1_VERSION_V1;
-pub use crown::NPKG_FLAG_ELF_DYN;
-pub use crown::NPKG_FLAG_ELF_EXEC;
-pub use crown::NPKG_FLAG_FAT_MULTI_ISA;
-pub use crown::NPKG_FLAG_HAS_APPROVAL;
-pub use crown::NPKG_FLAG_HAS_EXEC_TEXT;
-pub use crown::NPKG_FLAG_HAS_PROOF_TABLE;
-pub use crown::NPKG_FLAG_HAS_WITNESS;
-pub use crown::NPKG_MAX_SYMBOLS;
-pub use crown::NPKG_PAGE_SIZE;
-pub use crown::NPKG_SYM_ISA_MAX;
-pub use crown::NPKG_SYM_NAME_MAX;
-pub use crown::NPKG_SYMTAB_ENTRY_SIZE;
-pub use crown::NPKG_V3_EXT_HDR_DOMAIN;
-pub use crown::NPKG_V3_HEADER_SIZE;
-pub use crown::NPKG_V3_MAGIC;
-pub use crown::NPKG_V3_VERIFICATION_DEPTH;
-pub use crown::NPKG_VERSION_V3;
-pub use crown::NPTB_ENTRY_SIZE;
-pub use crown::NPTB_HEADER_SIZE;
-pub use crown::NPTB_MAX_ENTRIES;
-pub use crown::NPTB_V1_MAGIC;
-pub use crown::NpkgV3Verification;
-pub use crown::SOURCE_GATE_TRUST_FILE;
-pub use crown::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
-pub use crown::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
-pub use crown::TrustDigestInputs;
-pub use crown::TrustedSourceGatePubkeysFile;
-pub use crown::canonical_signing_message;
-pub use crown::generate_ed25519_seed;
-pub use crown::generate_ed25519_seed_with;
-pub use crown::generation_keyed_trust_filename;
-pub use crown::install_captured_trusted_pubkeys_env;
-pub use crown::load_operator_trusted_ed25519_public_keys;
-pub use crown::load_operator_trusted_ed25519_public_keys_from_env_value;
-pub use crown::load_trusted_ed25519_public_keys_from_file;
-pub use crown::parse_ed25519_seed;
-pub use crown::parse_trusted_ed25519_public_keys_env;
-pub use crown::parse_trusted_ed25519_public_keys_json;
-pub use crown::random_staging_nonce;
-pub use crown::random_staging_nonce_with;
-pub use crown::seal_mantle_trust_from_digests;
-pub use crown::seal_mantle_trust_paths;
-pub use crown::validate_fleet_tcb_pins_bytes;
-pub use crown::validate_npkg_v3_bytes;
+mod crown_facade {
+    mod trust_items {
+        pub use super::super::attestation::VerificationEvidence;
+        pub use super::super::attestation::VerificationInput;
+        pub use super::super::attestation::verify_source_evidence;
+        pub use super::super::crown::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
+        pub use super::super::crown::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
+        pub use super::super::crown::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
+        pub use super::super::crown::FLEET_TCB_PINS_FILE;
+        pub use super::super::crown::FLEET_TCB_PINS_SCHEMA;
+        pub use super::super::crown::FleetTcbBundlePin;
+        pub use super::super::crown::FleetTcbPinsManifest;
+        pub use super::super::crown::MANTLE_PRODUCER_PROFILE;
+        pub use super::super::crown::MANTLE_TRUST_SCHEMA;
+    }
+
+    mod format_items {
+        pub use super::super::crown::MantleAdmissionNonClaims;
+        pub use super::super::crown::MantleTrust;
+        pub use super::super::crown::NFAT_HEADER_SIZE;
+        pub use super::super::crown::NFAT_MAX_SLICES;
+        pub use super::super::crown::NFAT_RECORD_SIZE;
+        pub use super::super::crown::NFAT_V1_MAGIC;
+        pub use super::super::crown::NLD1_DIGEST_DOMAIN;
+        pub use super::super::crown::NLD1_HEADER_PREFIX_BYTES;
+        pub use super::super::crown::NLD1_HEADER_SIZE;
+        pub use super::super::crown::NLD1_MAGIC;
+        pub use super::super::crown::NLD1_MIN_LEN;
+        pub use super::super::crown::NLD1_VERSION_V1;
+    }
+
+    mod npkg_flags {
+        pub use super::super::crown::NPKG_FLAG_ELF_DYN;
+        pub use super::super::crown::NPKG_FLAG_ELF_EXEC;
+        pub use super::super::crown::NPKG_FLAG_FAT_MULTI_ISA;
+        pub use super::super::crown::NPKG_FLAG_HAS_APPROVAL;
+        pub use super::super::crown::NPKG_FLAG_HAS_EXEC_TEXT;
+        pub use super::super::crown::NPKG_FLAG_HAS_PROOF_TABLE;
+        pub use super::super::crown::NPKG_FLAG_HAS_WITNESS;
+        pub use super::super::crown::NPKG_MAX_SYMBOLS;
+        pub use super::super::crown::NPKG_PAGE_SIZE;
+        pub use super::super::crown::NPKG_SYM_ISA_MAX;
+        pub use super::super::crown::NPKG_SYM_NAME_MAX;
+        pub use super::super::crown::NPKG_SYMTAB_ENTRY_SIZE;
+    }
+
+    mod npkg_proofs {
+        pub use super::super::crown::NPKG_V3_EXT_HDR_DOMAIN;
+        pub use super::super::crown::NPKG_V3_HEADER_SIZE;
+        pub use super::super::crown::NPKG_V3_MAGIC;
+        pub use super::super::crown::NPKG_V3_VERIFICATION_DEPTH;
+        pub use super::super::crown::NPKG_VERSION_V3;
+        pub use super::super::crown::NPTB_ENTRY_SIZE;
+        pub use super::super::crown::NPTB_HEADER_SIZE;
+        pub use super::super::crown::NPTB_MAX_ENTRIES;
+        pub use super::super::crown::NPTB_V1_MAGIC;
+        pub use super::super::crown::NpkgV3Verification;
+        pub use super::super::crown::SOURCE_GATE_TRUST_FILE;
+        pub use super::super::crown::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
+    }
+
+    mod signer_ops {
+        pub use super::super::crown::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
+        pub use super::super::crown::TrustDigestInputs;
+        pub use super::super::crown::TrustedSourceGatePubkeysFile;
+        pub use super::super::crown::canonical_signing_message;
+        pub use super::super::crown::generate_ed25519_seed;
+        pub use super::super::crown::generate_ed25519_seed_with;
+        pub use super::super::crown::generation_keyed_trust_filename;
+        pub use super::super::crown::install_captured_trusted_pubkeys_env;
+        pub use super::super::crown::load_operator_trusted_ed25519_public_keys;
+        pub use super::super::crown::load_operator_trusted_ed25519_public_keys_from_env_value;
+        pub use super::super::crown::load_trusted_ed25519_public_keys_from_file;
+        pub use super::super::crown::parse_ed25519_seed;
+    }
+
+    mod verify_ops {
+        pub use super::super::crown::parse_trusted_ed25519_public_keys_env;
+        pub use super::super::crown::parse_trusted_ed25519_public_keys_json;
+        pub use super::super::crown::random_staging_nonce;
+        pub use super::super::crown::random_staging_nonce_with;
+        pub use super::super::crown::seal_mantle_trust_from_digests;
+        pub use super::super::crown::seal_mantle_trust_paths;
+        pub use super::super::crown::validate_fleet_tcb_pins_bytes;
+        pub use super::super::crown::validate_npkg_v3_bytes;
+    }
+
+    pub use self::format_items::*;
+    pub use self::npkg_flags::*;
+    pub use self::npkg_proofs::*;
+    pub use self::signer_ops::*;
+    pub use self::trust_items::*;
+    pub use self::verify_ops::*;
+}
+
 pub(super) use nixadmit::*;
+
+pub use self::crown_facade::*;
 
 /// Evidence from actual source admission, not an activation or authority credential.
 pub struct GateValidation {

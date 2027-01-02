@@ -1,66 +1,66 @@
-impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super::Host<A, R> {
-    /// Explicitly migrate retained logical work; ordinary readmission never changes generation.
-    pub fn readmit_migrated(
-        &mut self,
-        member: &str,
-        input: &super::super::MigratedWorkInput,
-        logical_tick: u64,
-    ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
-        let group_id = self.member_group(member)?;
-        self.available_group(&group_id, logical_tick)?;
-        crate::system_extension::admit_callback_value(&input.payload, super::super::MAX_HOST_PAYLOAD_BYTES as u64)
-            .map_err(|error| super::super::invalid(format!("migrated work payload denied: {error:?}")))?;
-        let current = self
-            .state
-            .members
-            .get(member)
-            .ok_or_else(|| super::super::invalid("unknown migrated work member"))?;
-        let work = self
-            .state
-            .work
-            .get(&input.work_ref)
-            .ok_or_else(|| super::super::invalid("unknown migrated logical work"))?;
-        let is_adjacent_durable = work.member == member
-            && work.presentation.class == crate::system_extension::WorkClass::Durable
-            && work.presentation.generation.checked_add(1) == Some(current.lifecycle.generation);
-        let is_running_member =
-            current.is_accepting_ingress && current.lifecycle.phase == crate::system_extension::LifecyclePhase::Running;
-        let is_migratable =
-            !matches!(work.state, super::super::WorkState::Unknown | super::super::WorkState::Completed)
-                && work.migrations.len() < super::super::MAX_HOST_WORK_MIGRATIONS;
-        if !is_adjacent_durable || !is_running_member || !is_migratable {
-            return Err(super::super::invalid(
-                "logical work is not eligible for an adjacent admitted generation migration",
-            ));
-        }
-        let receipt = self.runtime.migration(member, &input.migration_ref)?;
-        validate_receipt(&receipt, current)?;
-        let input_ref = input_ref(input)?;
-        let admission_ref = self.admit("readmit-migrated", member, &input_ref, logical_tick)?;
-        let claim = super::claim_for(&self.state, member, &input.work_ref, &admission_ref)?;
-        let mut next = self.state.clone();
-        let work = next
-            .work
-            .get_mut(&input.work_ref)
-            .ok_or_else(|| super::super::invalid("migrated work disappeared"))?;
-        work.migrations.push(super::super::WorkMigration {
-            source: work.presentation.clone(),
-            source_payload_ref: work.payload.value_ref.clone(),
-            migration_ref: input.migration_ref.clone(),
-            admission_ref,
-        });
-        work.presentation.generation = claim.generation;
-        work.presentation.incarnation = claim.incarnation;
-        work.payload = input.payload.clone();
-        work.claim = Some(claim.clone());
-        work.state = super::super::WorkState::Claimed;
-        next.groups
-            .get_mut(&group_id)
-            .ok_or_else(|| super::super::invalid("unknown migrated work group"))?
-            .last_tick = logical_tick;
-        self.commit(next)?;
-        Ok(claim)
+/// Explicitly migrate retained logical work; ordinary readmission never changes generation.
+pub(in crate::node_service_hosting) fn readmit_migrated<
+    A: super::super::AuthorityPort,
+    R: super::super::RuntimePort,
+>(
+    host: &mut super::super::Host<A, R>,
+    member: &str,
+    input: &super::super::MigratedWorkInput,
+    logical_tick: u64,
+) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
+    let group_id = host.member_group(member)?;
+    host.available_group(&group_id, logical_tick)?;
+    crate::system_extension::admit_callback_value(&input.payload, super::super::MAX_HOST_PAYLOAD_BYTES as u64)
+        .map_err(|error| super::super::invalid(format!("migrated work payload denied: {error:?}")))?;
+    let current = host
+        .state
+        .members
+        .get(member)
+        .ok_or_else(|| super::super::invalid("unknown migrated work member"))?;
+    let work = host
+        .state
+        .work
+        .get(&input.work_ref)
+        .ok_or_else(|| super::super::invalid("unknown migrated logical work"))?;
+    let is_adjacent_durable = work.member == member
+        && work.presentation.class == crate::system_extension::WorkClass::Durable
+        && work.presentation.generation.checked_add(1) == Some(current.lifecycle.generation);
+    let is_running_member =
+        current.is_accepting_ingress && current.lifecycle.phase == crate::system_extension::LifecyclePhase::Running;
+    let is_migratable = !matches!(work.state, super::super::WorkState::Unknown | super::super::WorkState::Completed)
+        && work.migrations.len() < super::super::MAX_HOST_WORK_MIGRATIONS;
+    if !is_adjacent_durable || !is_running_member || !is_migratable {
+        return Err(super::super::invalid(
+            "logical work is not eligible for an adjacent admitted generation migration",
+        ));
     }
+    let receipt = host.runtime.migration(member, &input.migration_ref)?;
+    validate_receipt(&receipt, current)?;
+    let input_ref = input_ref(input)?;
+    let admission_ref = host.admit("readmit-migrated", member, &input_ref, logical_tick)?;
+    let claim = super::claim_for(&host.state, member, &input.work_ref, &admission_ref)?;
+    let mut next = host.state.clone();
+    let work = next
+        .work
+        .get_mut(&input.work_ref)
+        .ok_or_else(|| super::super::invalid("migrated work disappeared"))?;
+    work.migrations.push(super::super::WorkMigration {
+        source: work.presentation.clone(),
+        source_payload_ref: work.payload.value_ref.clone(),
+        migration_ref: input.migration_ref.clone(),
+        admission_ref,
+    });
+    work.presentation.generation = claim.generation;
+    work.presentation.incarnation = claim.incarnation;
+    work.payload = input.payload.clone();
+    work.claim = Some(claim.clone());
+    work.state = super::super::WorkState::Claimed;
+    next.groups
+        .get_mut(&group_id)
+        .ok_or_else(|| super::super::invalid("unknown migrated work group"))?
+        .last_tick = logical_tick;
+    host.commit(next)?;
+    Ok(claim)
 }
 
 fn validate_receipt(

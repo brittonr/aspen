@@ -2,48 +2,63 @@
 
 // pqc-interop-quarantine: molten-node-source-trust-v2-mantle Ed25519 signature schema interop
 
-pub const MANTLE_TRUST_SCHEMA: &str = "molten-node-source-trust-v2-mantle";
-pub const MANTLE_PRODUCER_PROFILE: &str = "mantle-zero-nix-fleet-tcb-v2";
-pub const FLEET_TCB_PINS_SCHEMA: &str = "noble-fleet-tcb-npkg-v3-manifest/v1";
-pub const FLEET_TCB_PINS_FILE: &str = "fleet-tcb-pins.json";
-pub const FLEET_TCB_MIN_DUAL_ISA_KERNELS: u64 = 32;
-pub const TRUSTED_SOURCE_GATE_PUBKEYS_ENV: &str = "MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS";
-pub const DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE: &str = "/etc/molten/trusted-source-gate-pubkeys.json";
-pub const TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA: &str = "molten-trusted-source-gate-pubkeys-v1";
-pub const DEV_CI_LMS_PUBKEY_BLAKE3_HEX: &str = "68b037bd70adb2f75b65676800f5b6b3623852fc8398415276368cce70f54ad8";
+mod policy_consts {
+    pub const MANTLE_TRUST_SCHEMA: &str = "molten-node-source-trust-v2-mantle";
+    pub const MANTLE_PRODUCER_PROFILE: &str = "mantle-zero-nix-fleet-tcb-v2";
+    pub const FLEET_TCB_PINS_SCHEMA: &str = "noble-fleet-tcb-npkg-v3-manifest/v1";
+    pub const FLEET_TCB_PINS_FILE: &str = "fleet-tcb-pins.json";
+    pub const FLEET_TCB_MIN_DUAL_ISA_KERNELS: u64 = 32;
+    pub const TRUSTED_SOURCE_GATE_PUBKEYS_ENV: &str = "MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS";
+    pub const DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE: &str = "/etc/molten/trusted-source-gate-pubkeys.json";
+    pub const TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA: &str = "molten-trusted-source-gate-pubkeys-v1";
+    pub const DEV_CI_LMS_PUBKEY_BLAKE3_HEX: &str = "68b037bd70adb2f75b65676800f5b6b3623852fc8398415276368cce70f54ad8";
+    pub const SOURCE_GATE_TRUST_FILE: &str = "source-gate-trust.json";
+}
 
-pub const NPKG_V3_HEADER_SIZE: usize = 576;
-pub const NPKG_V3_MAGIC: &[u8; 8] = b"NPKG\x03\x00\x00\x00";
-pub const NPKG_VERSION_V3: u32 = 3;
-pub const NPKG_FLAG_HAS_EXEC_TEXT: u32 = 1 << 0;
-pub const NPKG_FLAG_HAS_WITNESS: u32 = 1 << 1;
-pub const NPKG_FLAG_HAS_APPROVAL: u32 = 1 << 2;
-pub const NPKG_FLAG_ELF_EXEC: u32 = 1 << 3;
-pub const NPKG_FLAG_ELF_DYN: u32 = 1 << 4;
-pub const NPKG_FLAG_FAT_MULTI_ISA: u32 = 1 << 5;
-pub const NPKG_FLAG_HAS_PROOF_TABLE: u32 = 1 << 6;
-pub const NPKG_V3_VERIFICATION_DEPTH: u32 = 3;
-pub const NPKG_V3_EXT_HDR_DOMAIN: &[u8] = b"noble-npkg-v3-ext-hdr/v1\0";
-pub const NPKG_PAGE_SIZE: u64 = 4096;
-pub const NPKG_SYMTAB_ENTRY_SIZE: u32 = 128;
-pub const NPKG_SYM_NAME_MAX: usize = 64;
-pub const NPKG_SYM_ISA_MAX: usize = 48;
-pub const NPKG_MAX_SYMBOLS: u32 = 4096;
-pub const NFAT_V1_MAGIC: &[u8; 8] = b"NFAT\x01\x00\x00\x00";
-pub const NFAT_HEADER_SIZE: usize = 16;
-pub const NFAT_RECORD_SIZE: usize = 64;
-pub const NFAT_MAX_SLICES: u32 = 16;
-pub const NPTB_V1_MAGIC: &[u8; 8] = b"NPTB\x01\x00\x00\x00";
-pub const NPTB_HEADER_SIZE: usize = 16;
-pub const NPTB_ENTRY_SIZE: usize = 256;
-pub const NPTB_MAX_ENTRIES: u32 = 4096;
-pub const NLD1_MAGIC: &[u8; 4] = b"NLD1";
-pub const NLD1_VERSION_V1: u16 = 1;
-pub const NLD1_HEADER_PREFIX_BYTES: usize = 64;
-pub const NLD1_HEADER_SIZE: usize = 96;
-pub const NLD1_MIN_LEN: u64 = 96;
-pub const NLD1_DIGEST_DOMAIN: &[u8] = b"noble-lean-delta-export/v1\0";
-pub const SOURCE_GATE_TRUST_FILE: &str = "source-gate-trust.json";
+mod npkg_flags {
+    pub const NPKG_V3_HEADER_SIZE: usize = 576;
+    pub const NPKG_V3_MAGIC: &[u8; 8] = b"NPKG\x03\x00\x00\x00";
+    pub const NPKG_VERSION_V3: u32 = 3;
+    pub const NPKG_FLAG_HAS_EXEC_TEXT: u32 = 1 << 0;
+    pub const NPKG_FLAG_HAS_WITNESS: u32 = 1 << 1;
+    pub const NPKG_FLAG_HAS_APPROVAL: u32 = 1 << 2;
+    pub const NPKG_FLAG_ELF_EXEC: u32 = 1 << 3;
+    pub const NPKG_FLAG_ELF_DYN: u32 = 1 << 4;
+    pub const NPKG_FLAG_FAT_MULTI_ISA: u32 = 1 << 5;
+    pub const NPKG_FLAG_HAS_PROOF_TABLE: u32 = 1 << 6;
+    pub const NPKG_V3_VERIFICATION_DEPTH: u32 = 3;
+    pub const NPKG_V3_EXT_HDR_DOMAIN: &[u8] = b"noble-npkg-v3-ext-hdr/v1\0";
+}
+
+mod npkg_layout {
+    pub const NPKG_PAGE_SIZE: u64 = 4096;
+    pub const NPKG_SYMTAB_ENTRY_SIZE: u32 = 128;
+    pub const NPKG_SYM_NAME_MAX: usize = 64;
+    pub const NPKG_SYM_ISA_MAX: usize = 48;
+    pub const NPKG_MAX_SYMBOLS: u32 = 4096;
+    pub const NFAT_V1_MAGIC: &[u8; 8] = b"NFAT\x01\x00\x00\x00";
+    pub const NFAT_HEADER_SIZE: usize = 16;
+    pub const NFAT_RECORD_SIZE: usize = 64;
+    pub const NFAT_MAX_SLICES: u32 = 16;
+}
+
+mod nld_consts {
+    pub const NPTB_V1_MAGIC: &[u8; 8] = b"NPTB\x01\x00\x00\x00";
+    pub const NPTB_HEADER_SIZE: usize = 16;
+    pub const NPTB_ENTRY_SIZE: usize = 256;
+    pub const NPTB_MAX_ENTRIES: u32 = 4096;
+    pub const NLD1_MAGIC: &[u8; 4] = b"NLD1";
+    pub const NLD1_VERSION_V1: u16 = 1;
+    pub const NLD1_HEADER_PREFIX_BYTES: usize = 64;
+    pub const NLD1_HEADER_SIZE: usize = 96;
+    pub const NLD1_MIN_LEN: u64 = 96;
+    pub const NLD1_DIGEST_DOMAIN: &[u8] = b"noble-lean-delta-export/v1\0";
+}
+
+pub use self::nld_consts::*;
+pub use self::npkg_flags::*;
+pub use self::npkg_layout::*;
+pub use self::policy_consts::*;
 
 pub(super) const SOURCE_GATE_TRUST_MAX_BYTES: u64 = 16_384;
 pub(super) const FLEET_TCB_PINS_MAX_BYTES: u64 = 1_048_576;
@@ -126,7 +141,7 @@ impl MantleAdmissionNonClaims {
 }
 
 pub(super) struct NpkgV3ExtHeader {
-    pub(super) proof_table_offset: u64,
+    pub(super) proof_table_offset_bytes: u64,
     pub(super) proof_table_len: u64,
     pub(super) proof_entry_count: u32,
     pub(super) proof_table_blake3: [u8; 32],

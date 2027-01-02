@@ -8,9 +8,9 @@ impl molten_cells::CellChunkStore for BlocksCellChunkStore {
         chunk_root: &std::path::Path,
         object_kind: &str,
         bytes: &[u8],
-        chunk_size: u64,
+        chunk_size_bytes: u64,
     ) -> crate::failures::Result<molten_cells::CellChunkPut> {
-        let put = crate::blocks::put_bytes(chunk_root, object_kind, bytes, chunk_size)?;
+        let put = crate::blocks::put_bytes(chunk_root, object_kind, bytes, chunk_size_bytes)?;
         Ok(molten_cells::CellChunkPut {
             manifest_ref: put.manifest_ref,
             receipt_value: put.receipt_value,

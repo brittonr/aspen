@@ -4,9 +4,10 @@ pub(super) fn validate_nptb_and_nld1_entries(
     bytes: &[u8],
     ext: &super::super::types::NpkgV3ExtHeader,
 ) -> crate::failures::Result<usize> {
-    let table_start = usize::try_from(ext.proof_table_offset).map_err(|_| super::invalid("proof_table_offset cast"))?;
+    let table_start =
+        usize::try_from(ext.proof_table_offset_bytes).map_err(|_| super::invalid("proof_table_offset cast"))?;
     let table_end_u64 = ext
-        .proof_table_offset
+        .proof_table_offset_bytes
         .checked_add(ext.proof_table_len)
         .ok_or_else(|| super::invalid("proof_table end overflow"))?;
     let table_end = usize::try_from(table_end_u64).map_err(|_| super::invalid("proof_table_end cast"))?;
@@ -49,17 +50,17 @@ pub(super) fn validate_nptb_and_nld1_entries(
         usize::try_from(ext.proof_entry_count).map_err(|_| super::invalid("proof_entry_count cast overflow"))?;
     let mut nld1_ranges = Vec::with_capacity(entry_count_usize);
     for idx in 0..entry_count_usize {
-        let entry_offset = super::super::types::NPTB_HEADER_SIZE
+        let entry_offset_bytes = super::super::types::NPTB_HEADER_SIZE
             .checked_add(
                 idx.checked_mul(super::super::types::NPTB_ENTRY_SIZE)
                     .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?,
             )
             .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?;
-        let entry_end = entry_offset
+        let entry_end = entry_offset_bytes
             .checked_add(super::super::types::NPTB_ENTRY_SIZE)
             .ok_or_else(|| super::invalid("npkg v3 NPTB entry end overflow"))?;
         let entry = nptb_slice
-            .get(entry_offset..entry_end)
+            .get(entry_offset_bytes..entry_end)
             .ok_or_else(|| super::invalid("npkg v3 NPTB entry out of bounds"))?;
         let range = validate_single_nld1_entry(nptb_slice, entry, dir_end, ext.proof_table_len)?;
         nld1_ranges.push(range);

@@ -136,12 +136,12 @@ fn publish_verified_locators(
     store: &crate::blocks::PersistentBlobStore,
     endpoint_addr: iroh::EndpointAddr,
 ) -> crate::failures::Result<(Vec<ChunkLocator>, std::collections::BTreeSet<iroh_blobs::Hash>)> {
-    let manifest_chunk_size = usize::try_from(source_manifest.chunk_size)
+    let manifest_chunk_size_bytes = usize::try_from(source_manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh manifest chunk size does not fit usize"))?;
     let mut locators = Vec::with_capacity(source_manifest.chunks.len());
     let mut allowed_hashes = std::collections::BTreeSet::new();
     for (position, chunk) in source_manifest.chunks.iter().enumerate() {
-        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size)?;
+        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size_bytes)?;
         let outcome = store.put_verified(None, &bytes)?;
         allowed_hashes.insert(outcome.iroh_hash);
         locators.push(ChunkLocator {

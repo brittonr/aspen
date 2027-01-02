@@ -8,12 +8,12 @@ pub(in super::super) async fn publish_with_retries(
     envelope: &super::super::vocabulary::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<super::super::online::sending::SendRetryOutcome> {
     let effective_max_attempts = super::super::checks::tuning::effective_live_send_max_attempts(input);
-    let attempt_capacity = usize::try_from(effective_max_attempts).map_err(|_| {
+    let attempt_cap = usize::try_from(effective_max_attempts).map_err(|_| {
         crate::failures::Failure::invalid_harness("node control live send attempts exceed usize capacity")
     })?;
-    let mut retry_receipt_refs = Vec::with_capacity(attempt_capacity);
-    let mut retry_receipt_values = Vec::with_capacity(attempt_capacity);
-    let mut diagnostics = Vec::with_capacity(attempt_capacity);
+    let mut retry_receipt_refs = Vec::with_capacity(attempt_cap);
+    let mut retry_receipt_values = Vec::with_capacity(attempt_cap);
+    let mut diagnostics = Vec::with_capacity(attempt_cap);
     let mut published = None;
     for attempt in 1..=effective_max_attempts {
         match attempt_control_live_send(input, state_root, receiver_addr, envelope).await? {

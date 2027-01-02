@@ -67,12 +67,12 @@ pub(super) fn read_regular_file_bounded(spec: &BoundedReadSpec<'_>) -> crate::fa
         )));
     }
     let on_disk_len = validate_on_disk_len(metadata.len(), spec)?;
-    let capacity = usize::try_from(on_disk_len).map_err(|_| {
+    let capacity_bytes = usize::try_from(on_disk_len).map_err(|_| {
         crate::failures::Failure::invalid_harness(format!(
             "persistent blob {blob_ref} length {on_disk_len} does not fit usize"
         ))
     })?;
-    let mut bytes = Vec::with_capacity(capacity);
+    let mut bytes = Vec::with_capacity(capacity_bytes);
     let mut bounded = file.take(max_u64.saturating_add(1));
     bounded.read_to_end(&mut bytes).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("read persistent blob {blob_ref}: {error}"))

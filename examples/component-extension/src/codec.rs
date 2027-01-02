@@ -40,8 +40,8 @@ pub(super) fn skip(bytes: &[u8], position: &mut usize, depth: usize) -> Result<(
         match tag {
             0x80 | 0x81 => {}
             0x87 | 0xb0..=0xb3 => {
-                let size = length(bytes, position)?;
-                *position = position.checked_add(size).ok_or_else(fail)?;
+                let size_bytes = length(bytes, position)?;
+                *position = position.checked_add(size_bytes).ok_or_else(fail)?;
                 if *position > bytes.len() {
                     return Err(fail());
                 }
@@ -75,8 +75,8 @@ pub(super) fn read_atom<'a>(bytes: &'a [u8], position: &mut usize, tag: u8) -> R
         return Err(fail());
     }
     *position += 1;
-    let size = length(bytes, position)?;
-    let end = position.checked_add(size).ok_or_else(fail)?;
+    let size_bytes = length(bytes, position)?;
+    let end = position.checked_add(size_bytes).ok_or_else(fail)?;
     let value = bytes.get(*position..end).ok_or_else(fail)?;
     *position = end;
     Ok(value)
@@ -132,14 +132,14 @@ pub(super) fn admitted_value(
 
 pub fn write_atom(output: &mut alloc::vec::Vec<u8>, tag: u8, bytes: &[u8]) {
     output.push(tag);
-    let mut size = bytes.len();
+    let mut size_bytes = bytes.len();
     loop {
-        if size < 128 {
-            output.push(u8::try_from(size).unwrap_or_default());
+        if size_bytes < 128 {
+            output.push(u8::try_from(size_bytes).unwrap_or_default());
             break;
         }
-        output.push(u8::try_from(size & 127).unwrap_or_default() | 128);
-        size >>= 7;
+        output.push(u8::try_from(size_bytes & 127).unwrap_or_default() | 128);
+        size_bytes >>= 7;
     }
     output.extend_from_slice(bytes);
 }

@@ -154,71 +154,75 @@ pub struct BudgetEvidence {
     pub usage: BudgetUsage,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ActorDecl {
-    pub id: String,
-    pub kind: ActorKind,
-    pub executor: Option<ActorExecutorConfig>,
-}
+mod runtime_types {
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ActorDecl {
+        pub id: String,
+        pub kind: ActorKind,
+        pub executor: Option<ActorExecutorConfig>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum ActorExecutorConfig {
-    Steel(SteelExecutorConfig),
-    Wasm(WasmExecutorConfig),
-    Adapter(AdapterExecutorConfig),
-    RemoteProxy(RemoteProxyExecutorConfig),
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum ActorExecutorConfig {
+        Steel(SteelExecutorConfig),
+        Wasm(WasmExecutorConfig),
+        Adapter(AdapterExecutorConfig),
+        RemoteProxy(RemoteProxyExecutorConfig),
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SteelExecutorConfig {
-    pub source: String,
-    pub callable: String,
-    pub allowed_hostcalls: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SteelExecutorConfig {
+        pub source: String,
+        pub callable: String,
+        pub allowed_hostcalls: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WasmExecutorConfig {
-    pub module_hex: String,
-    pub wit: String,
-    pub allowed_hostcalls: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct WasmExecutorConfig {
+        pub module_hex: String,
+        pub wit: String,
+        pub allowed_hostcalls: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdapterExecutorConfig {
-    pub manifest: String,
-    pub abi: String,
-    pub allowed_hostcalls: Vec<String>,
-    pub transcript: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct AdapterExecutorConfig {
+        pub manifest: String,
+        pub abi: String,
+        pub allowed_hostcalls: Vec<String>,
+        pub transcript: String,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoteProxyExecutorConfig {
-    pub peer: String,
-    pub endpoint: String,
-    pub contract: String,
-    pub allowed_hostcalls: Vec<String>,
-    pub transcript: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RemoteProxyExecutorConfig {
+        pub peer: String,
+        pub endpoint: String,
+        pub contract: String,
+        pub allowed_hostcalls: Vec<String>,
+        pub transcript: String,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum ActorKind {
-    Native,
-    Steel,
-    Wasm,
-    Adapter,
-    RemoteProxy,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum ActorKind {
+        Native,
+        Steel,
+        Wasm,
+        Adapter,
+        RemoteProxy,
+    }
 
-impl ActorKind {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            ActorKind::Native => "native",
-            ActorKind::Steel => "steel",
-            ActorKind::Wasm => "wasm",
-            ActorKind::Adapter => "adapter",
-            ActorKind::RemoteProxy => "remote-proxy",
+    impl ActorKind {
+        pub fn as_str(&self) -> &'static str {
+            match self {
+                ActorKind::Native => "native",
+                ActorKind::Steel => "steel",
+                ActorKind::Wasm => "wasm",
+                ActorKind::Adapter => "adapter",
+                ActorKind::RemoteProxy => "remote-proxy",
+            }
         }
     }
 }
+
+pub use self::runtime_types::*;

@@ -157,9 +157,9 @@ fn validate_wasm_execution_resources(
 ) -> crate::failures::Result<()> {
     let fuel_value = crate::codec::value_to_iovalue(&receipt[6]);
     let fuel = super::super::model::fields::simple_record(&fuel_value, "fuel", 2)?;
-    let fuel_limit = super::super::model::fields::required_u64(&fuel[0], "Wasm execution fuel limit")?;
+    let fuel_budget = super::super::model::fields::required_u64(&fuel[0], "Wasm execution fuel limit")?;
     let fuel_remaining = super::super::model::fields::required_u64(&fuel[1], "Wasm execution fuel remaining")?;
-    if fuel_remaining > fuel_limit {
+    if fuel_remaining > fuel_budget {
         return Err(crate::failures::Failure::invalid_harness("Wasm execution remaining fuel exceeds limit"));
     }
     let memory_value = crate::codec::value_to_iovalue(&receipt[7]);

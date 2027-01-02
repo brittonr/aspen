@@ -179,7 +179,7 @@ pub struct ReplicaLedger {
     pub(super) group_binding_ref: String,
     pub(super) service_generation: u64,
     pub(super) node_id: String,
-    pub(super) capacity: usize,
+    pub(super) record_cap: usize,
     pub(super) next_sequence: u64,
     pub(super) records: Vec<ReplicaRecord>,
     pub(super) suppressed_heartbeat_count: u64,

@@ -52,7 +52,8 @@ pub struct TimeProfileDescriptorDto {
     pub kind: String,
     #[serde(deserialize_with = "super::bounded::texts")]
     pub supported_domains: Vec<String>,
-    pub max_duration_ticks: u64,
+    #[serde(rename = "max_duration_ticks")]
+    pub max_span_ticks: u64,
     pub max_uncertainty_ticks: u64,
     pub max_timers: u64,
     pub max_runnables: u64,
@@ -92,7 +93,7 @@ impl TimeProfileDescriptorDto {
                 ],
                 crate::fabric_time::TimeDomain::as_str,
             )?,
-            max_span_ticks: self.max_duration_ticks,
+            max_span_ticks: self.max_span_ticks,
             max_uncertainty_ticks: self.max_uncertainty_ticks,
             max_timers: self.max_timers,
             max_runnables: self.max_runnables,

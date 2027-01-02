@@ -67,7 +67,7 @@ impl super::Host {
         if let Some(response) = super::operation_response(&mut self.fail_stop, request, outcome) {
             return response;
         }
-        if let Err(error) = self.snapshot_if_due().await {
+        if let Err(error) = super::dispatch::snapshot_if_due(self).await {
             return super::super::super::super::protocol::uncertain(request, error.to_string());
         }
         self.wait(request, &request_ref, is_write).await
@@ -96,12 +96,12 @@ impl super::Host {
                 }
                 event = self.timers.recv() => {
                     let Some(event) = event else { return super::super::super::super::protocol::uncertain(request, "timer-closed".into()); };
-                    if let Err(error) = self.apply(event).await { return super::super::super::super::protocol::uncertain(request, error.to_string()); }
+                    if let Err(error) = super::dispatch::apply(self, event).await { return super::super::super::super::protocol::uncertain(request, error.to_string()); }
                     if let Some(response) = self.without_quorum(request, is_write) { return response; }
                 }
                 event = self.ingress.next() => {
                     match event {
-                        Ok(event) => if let Err(error) = self.apply(event.event).await { return super::super::super::super::protocol::uncertain(request, error.to_string()); },
+                        Ok(event) => if let Err(error) = super::dispatch::apply(self, event.event).await { return super::super::super::super::protocol::uncertain(request, error.to_string()); },
                         Err(error) => return super::super::super::super::protocol::uncertain(request, error.to_string()),
                     }
                     if let Some(response) = self.without_quorum(request, is_write) { return response; }

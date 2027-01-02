@@ -19,7 +19,7 @@ pub fn parse_manifest_value(
     let object_kind = crate::blocks::tree::wire::fields::record_string(&fields[1], "object-kind")?;
     let total_len = crate::blocks::tree::wire::fields::record_u64(&fields[2], "total-len")?;
     let chunker = crate::blocks::tree::wire::fields::record_string(&fields[3], "chunker")?;
-    let chunk_size = crate::blocks::tree::wire::fields::record_u64(&fields[4], "chunk-size")?;
+    let chunk_size_bytes = crate::blocks::tree::wire::fields::record_u64(&fields[4], "chunk-size")?;
     let (transforms, metadata_index) = if arity == 11 {
         (crate::blocks::tree::wire::policy::parse_transforms_field(&fields[5])?, 6)
     } else {
@@ -53,10 +53,10 @@ pub fn parse_manifest_value(
             "chunk manifest hash mismatch: got {manifest_ref}, expected {expected}"
         )));
     }
-    validate_chunker_shape(&chunker, chunk_size)?;
+    validate_chunker_shape(&chunker, chunk_size_bytes)?;
     crate::blocks::tree::wire::policy::validate_transform_shape(&transforms)?;
-    let chunks = refs_from_values(&chunk_values, chunk_size, &transforms)?;
-    crate::blocks::tree::wire::policy::validate_fixed_chunk_lengths(total_len, chunk_size, &chunks)?;
+    let chunks = refs_from_values(&chunk_values, chunk_size_bytes, &transforms)?;
+    crate::blocks::tree::wire::policy::validate_fixed_chunk_lengths(total_len, chunk_size_bytes, &chunks)?;
     ensure_distinct_commitments(&chunks)?;
     require_root(&chunks, &root_ref)?;
     Ok(crate::blocks::ChunkManifest {
@@ -64,7 +64,7 @@ pub fn parse_manifest_value(
         object_kind,
         total_len,
         chunker,
-        chunk_size,
+        chunk_size_bytes,
         transforms,
         metadata_ref,
         policy_refs,
@@ -118,11 +118,11 @@ fn require_root(chunks: &[crate::blocks::ChunkRef], root_ref: &str) -> crate::fa
     Ok(())
 }
 
-fn validate_chunker_shape(chunker: &str, chunk_size: u64) -> crate::failures::Result<()> {
+fn validate_chunker_shape(chunker: &str, chunk_size_bytes: u64) -> crate::failures::Result<()> {
     if chunker != crate::blocks::FIXED_V1_CHUNKER {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported chunker {chunker}")));
     }
-    if chunk_size == 0 {
+    if chunk_size_bytes == 0 {
         return Err(crate::failures::Failure::invalid_harness("chunk manifest chunk-size must be non-zero"));
     }
     Ok(())
@@ -130,12 +130,12 @@ fn validate_chunker_shape(chunker: &str, chunk_size: u64) -> crate::failures::Re
 
 fn refs_from_values(
     values: &[preserves::IOValue],
-    chunk_size: u64,
+    chunk_size_bytes: u64,
     transforms: &crate::blocks::ChunkTransforms,
 ) -> crate::failures::Result<Vec<crate::blocks::ChunkRef>> {
     let mut chunks = Vec::new();
     for value in values {
-        let chunk = parse_chunk_ref_value(value, chunk_size)?;
+        let chunk = parse_chunk_ref_value(value, chunk_size_bytes)?;
         if chunk.transforms != *transforms {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "chunk transform mismatch for {}: manifest transforms differ from chunk ref transforms",
@@ -178,7 +178,7 @@ fn ensure_distinct_commitments(chunks: &[crate::blocks::ChunkRef]) -> crate::fai
 
 pub fn parse_chunk_ref_value(
     value: &preserves::IOValue,
-    expected_chunk_size: u64,
+    expected_chunk_size_bytes: u64,
 ) -> crate::failures::Result<crate::blocks::ChunkRef> {
     let fields = crate::blocks::tree::wire::fields::simple_record_any(value, "chunk-ref-v1")?;
     let arity = crate::blocks::tree::wire::fields::record_arity(&fields);
@@ -189,7 +189,7 @@ pub fn parse_chunk_ref_value(
     }
     crate::blocks::tree::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_REF_SCHEMA, "chunk ref")?;
     let chunk_ref = crate::blocks::tree::wire::fields::record_string(&fields[1], "hash")?;
-    let length = crate::blocks::tree::wire::fields::record_u64(&fields[2], "length")?;
+    let length_bytes = crate::blocks::tree::wire::fields::record_u64(&fields[2], "length")?;
     let domain = crate::blocks::tree::wire::fields::record_string(&fields[3], "domain")?;
     let chunker = crate::blocks::tree::wire::fields::record_string(&fields[4], "chunker")?;
     let (transforms, location_index) = if arity == 8 {
@@ -208,23 +208,23 @@ pub fn parse_chunk_ref_value(
     if chunker != crate::blocks::FIXED_V1_CHUNKER {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported chunk ref chunker {chunker}")));
     }
-    let expected_chunk_size_usize =
-        crate::blocks::tree::limits::chunk_size_to_usize(expected_chunk_size, "expected chunk size")?;
-    let expected_domain = crate::blocks::tree::integrity::chunk_domain(expected_chunk_size_usize);
+    let expected_chunk_idx_bytes =
+        crate::blocks::tree::limits::chunk_size_to_usize(expected_chunk_size_bytes, "expected chunk size")?;
+    let expected_domain = crate::blocks::tree::integrity::chunk_domain(expected_chunk_idx_bytes);
     if domain != expected_domain {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk ref domain mismatch: got {domain}, expected {expected_domain}"
         )));
     }
-    if length == 0 || length > expected_chunk_size {
+    if length_bytes == 0 || length_bytes > expected_chunk_size_bytes {
         return Err(crate::failures::Failure::invalid_harness(format!(
-            "chunk ref length {length} outside fixed_v1 bounds 1..={expected_chunk_size}"
+            "chunk ref length {length_bytes} outside fixed_v1 bounds 1..={expected_chunk_size_bytes}"
         )));
     }
     crate::blocks::tree::wire::policy::validate_transform_shape(&transforms)?;
     Ok(crate::blocks::ChunkRef {
         chunk_ref,
-        length,
+        length_bytes,
         domain,
         chunker,
         transforms,

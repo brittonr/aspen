@@ -38,27 +38,33 @@ mod registry;
 pub(super) mod runner;
 mod transfer;
 
-pub use self::agent::couriers::*;
-pub use self::blobs::handlers::*;
+mod core_exports {
+    pub use super::agent::couriers::*;
+    pub use super::blobs::handlers::*;
+    pub use super::bridge::records::*;
+    pub use super::facade::delegation::*;
+    pub use super::facade::intake::*;
+    pub use super::facade::offload::*;
+    pub use super::facade::outcomes::*;
+    pub use super::facade::summaries::*;
+    pub use super::facade::topology::*;
+}
+mod pipeline_exports {
+    pub use super::gating::gatekeeping::*;
+    pub use super::inspect::estimates::*;
+    pub use super::launch::launches::*;
+    pub use super::registry::enrol::*;
+    pub use super::registry::lookup::*;
+    pub use super::runner::caching::*;
+    pub use super::runner::pipeline::*;
+    pub use super::transfer::carriage::*;
+    pub use super::transfer::landing::*;
+}
 use self::bridge::fields::*;
-pub use self::bridge::records::*;
-pub use self::facade::delegation::*;
-pub use self::facade::intake::*;
-pub use self::facade::offload::*;
-pub use self::facade::outcomes::*;
-pub use self::facade::summaries::*;
-pub use self::facade::topology::*;
-pub use self::gating::gatekeeping::*;
-pub use self::inspect::estimates::*;
+pub use self::core_exports::*;
 #[cfg(test)]
 use self::inspect::framing::*;
-pub use self::launch::launches::*;
-pub use self::registry::enrol::*;
-pub use self::registry::lookup::*;
-pub use self::runner::caching::*;
-pub use self::runner::pipeline::*;
-pub use self::transfer::carriage::*;
-pub use self::transfer::landing::*;
+pub use self::pipeline_exports::*;
 
 #[cfg(feature = "job-dag-construction")]
 #[path = "../authoring/construction.rs"]
@@ -76,19 +82,22 @@ mod selected_registry;
 #[path = "../selected/routing.rs"]
 mod steer;
 
-#[cfg(feature = "job-dag-construction")]
-pub use self::authoring_construction::*;
-pub use self::authoring_evaluate::lower_captured_nickel_job;
-pub use self::authoring_inputs::CapturedJobModule;
-pub use self::authoring_inputs::CapturedNickelJobInput;
-pub use self::authoring_inputs::JobGraphOrigin;
-pub use self::authoring_inputs::LoweredNickelJob;
-pub use self::selected_registry::SELECTED_SEQUENCE_PROFILE;
-pub use self::selected_registry::control_schema;
-pub use self::selected_registry::sequence_schema;
-pub use self::selected_registry::stage_dag_value;
-pub use self::selected_registry::stage_node_value;
-pub use self::selected_registry::stage_signature;
+mod authoring_exports {
+    #[cfg(feature = "job-dag-construction")]
+    pub use super::authoring_construction::*;
+    pub use super::authoring_evaluate::lower_captured_nickel_job;
+    pub use super::authoring_inputs::CapturedJobModule;
+    pub use super::authoring_inputs::CapturedNickelJobInput;
+    pub use super::authoring_inputs::JobGraphOrigin;
+    pub use super::authoring_inputs::LoweredNickelJob;
+    pub use super::selected_registry::SELECTED_SEQUENCE_PROFILE;
+    pub use super::selected_registry::control_schema;
+    pub use super::selected_registry::sequence_schema;
+    pub use super::selected_registry::stage_dag_value;
+    pub use super::selected_registry::stage_node_value;
+    pub use super::selected_registry::stage_signature;
+}
+pub use self::authoring_exports::*;
 
 #[cfg(test)]
 #[path = "../selected/tests.rs"]

@@ -8,9 +8,9 @@ impl molten_artifacts::ArtifactChunkStore for BlocksArtifactChunkStore {
         chunk_root: &crate::local_store::ChunkStoreRoot,
         object_kind: &str,
         bytes: &[u8],
-        chunk_size: u64,
+        chunk_size_bytes: u64,
     ) -> crate::failures::Result<molten_artifacts::ArtifactChunkPut> {
-        let put = crate::blocks::put_bytes_with_root(chunk_root, object_kind, bytes, chunk_size)?;
+        let put = crate::blocks::put_bytes_with_root(chunk_root, object_kind, bytes, chunk_size_bytes)?;
         Ok(molten_artifacts::ArtifactChunkPut {
             manifest_ref: put.manifest_ref,
             receipt_value: put.receipt_value,

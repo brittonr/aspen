@@ -31,81 +31,112 @@ mod wire;
 
 #[path = "../source-binding/mod.rs"]
 mod origin;
-pub use origin::AuthenticatedGate;
-pub use origin::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
-pub use origin::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
-pub use origin::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
-pub use origin::FLEET_TCB_PINS_FILE;
-pub use origin::FLEET_TCB_PINS_SCHEMA;
-pub use origin::FleetTcbBundlePin;
-pub use origin::FleetTcbPinsManifest;
-pub use origin::GateValidation;
-pub use origin::MANTLE_PRODUCER_PROFILE;
-pub use origin::MANTLE_TRUST_SCHEMA;
-pub use origin::MantleAdmissionNonClaims;
-pub use origin::MantleTrust;
-pub use origin::NFAT_HEADER_SIZE;
-pub use origin::NFAT_MAX_SLICES;
-pub use origin::NFAT_RECORD_SIZE;
-pub use origin::NFAT_V1_MAGIC;
-pub use origin::NLD1_DIGEST_DOMAIN;
-pub use origin::NLD1_HEADER_PREFIX_BYTES;
-pub use origin::NLD1_HEADER_SIZE;
-pub use origin::NLD1_MAGIC;
-pub use origin::NLD1_MIN_LEN;
-pub use origin::NLD1_VERSION_V1;
-pub use origin::NPKG_FLAG_ELF_DYN;
-pub use origin::NPKG_FLAG_ELF_EXEC;
-pub use origin::NPKG_FLAG_FAT_MULTI_ISA;
-pub use origin::NPKG_FLAG_HAS_APPROVAL;
-pub use origin::NPKG_FLAG_HAS_EXEC_TEXT;
-pub use origin::NPKG_FLAG_HAS_PROOF_TABLE;
-pub use origin::NPKG_FLAG_HAS_WITNESS;
-pub use origin::NPKG_MAX_SYMBOLS;
-pub use origin::NPKG_PAGE_SIZE;
-pub use origin::NPKG_SYM_ISA_MAX;
-pub use origin::NPKG_SYM_NAME_MAX;
-pub use origin::NPKG_SYMTAB_ENTRY_SIZE;
-pub use origin::NPKG_V3_EXT_HDR_DOMAIN;
-pub use origin::NPKG_V3_HEADER_SIZE;
-pub use origin::NPKG_V3_MAGIC;
-pub use origin::NPKG_V3_VERIFICATION_DEPTH;
-pub use origin::NPKG_VERSION_V3;
-pub use origin::NPTB_ENTRY_SIZE;
-pub use origin::NPTB_HEADER_SIZE;
-pub use origin::NPTB_MAX_ENTRIES;
-pub use origin::NPTB_V1_MAGIC;
-pub use origin::NpkgV3Verification;
-pub use origin::SOURCE_GATE_TRUST_FILE;
-pub use origin::SelectedNodeOutputValidation;
-pub use origin::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
-pub use origin::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
-pub use origin::TrustDigestInputs;
-pub use origin::TrustedSourceGatePubkeysFile;
-pub use origin::VerificationEvidence;
-pub use origin::VerificationInput;
-pub use origin::authenticated_gate_with_root;
-pub use origin::canonical_signing_message;
-pub use origin::gate_validation_with_root;
-pub use origin::generate_ed25519_seed;
-pub use origin::generate_ed25519_seed_with;
-pub use origin::generation_keyed_trust_filename;
-pub use origin::install_captured_trusted_pubkeys_env;
-pub use origin::load_operator_trusted_ed25519_public_keys;
-pub use origin::load_operator_trusted_ed25519_public_keys_from_env_value;
-pub use origin::load_trusted_ed25519_public_keys_from_file;
-pub use origin::parse_ed25519_seed;
-pub use origin::parse_trusted_ed25519_public_keys_env;
-pub use origin::parse_trusted_ed25519_public_keys_json;
-pub use origin::random_staging_nonce;
-pub use origin::random_staging_nonce_with;
-pub use origin::seal_mantle_trust_from_digests;
-pub use origin::seal_mantle_trust_paths;
-pub use origin::start_runtime_with_root;
-pub use origin::validate_fleet_tcb_pins_bytes;
-pub use origin::validate_npkg_v3_bytes;
-pub use origin::verify_selected_node_output_with_root;
-pub use origin::verify_source_evidence;
+
+mod origin_facade {
+    mod gate_items {
+        pub use super::super::origin::AuthenticatedGate;
+        pub use super::super::origin::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
+        pub use super::super::origin::DEV_CI_LMS_PUBKEY_BLAKE3_HEX;
+        pub use super::super::origin::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
+        pub use super::super::origin::FLEET_TCB_PINS_FILE;
+        pub use super::super::origin::FLEET_TCB_PINS_SCHEMA;
+        pub use super::super::origin::FleetTcbBundlePin;
+        pub use super::super::origin::FleetTcbPinsManifest;
+        pub use super::super::origin::GateValidation;
+        pub use super::super::origin::MANTLE_PRODUCER_PROFILE;
+        pub use super::super::origin::MANTLE_TRUST_SCHEMA;
+        pub use super::super::origin::MantleAdmissionNonClaims;
+    }
+
+    mod format_items {
+        pub use super::super::origin::MantleTrust;
+        pub use super::super::origin::NFAT_HEADER_SIZE;
+        pub use super::super::origin::NFAT_MAX_SLICES;
+        pub use super::super::origin::NFAT_RECORD_SIZE;
+        pub use super::super::origin::NFAT_V1_MAGIC;
+        pub use super::super::origin::NLD1_DIGEST_DOMAIN;
+        pub use super::super::origin::NLD1_HEADER_PREFIX_BYTES;
+        pub use super::super::origin::NLD1_HEADER_SIZE;
+        pub use super::super::origin::NLD1_MAGIC;
+        pub use super::super::origin::NLD1_MIN_LEN;
+        pub use super::super::origin::NLD1_VERSION_V1;
+        pub use super::super::origin::NPKG_FLAG_ELF_DYN;
+    }
+
+    mod npkg_flags {
+        pub use super::super::origin::NPKG_FLAG_ELF_EXEC;
+        pub use super::super::origin::NPKG_FLAG_FAT_MULTI_ISA;
+        pub use super::super::origin::NPKG_FLAG_HAS_APPROVAL;
+        pub use super::super::origin::NPKG_FLAG_HAS_EXEC_TEXT;
+        pub use super::super::origin::NPKG_FLAG_HAS_PROOF_TABLE;
+        pub use super::super::origin::NPKG_FLAG_HAS_WITNESS;
+        pub use super::super::origin::NPKG_MAX_SYMBOLS;
+        pub use super::super::origin::NPKG_PAGE_SIZE;
+        pub use super::super::origin::NPKG_SYM_ISA_MAX;
+        pub use super::super::origin::NPKG_SYM_NAME_MAX;
+        pub use super::super::origin::NPKG_SYMTAB_ENTRY_SIZE;
+        pub use super::super::origin::NPKG_V3_EXT_HDR_DOMAIN;
+    }
+
+    mod npkg_consts {
+        pub use super::super::origin::NPKG_V3_HEADER_SIZE;
+        pub use super::super::origin::NPKG_V3_MAGIC;
+        pub use super::super::origin::NPKG_V3_VERIFICATION_DEPTH;
+        pub use super::super::origin::NPKG_VERSION_V3;
+        pub use super::super::origin::NPTB_ENTRY_SIZE;
+        pub use super::super::origin::NPTB_HEADER_SIZE;
+        pub use super::super::origin::NPTB_MAX_ENTRIES;
+        pub use super::super::origin::NPTB_V1_MAGIC;
+        pub use super::super::origin::NpkgV3Verification;
+        pub use super::super::origin::SOURCE_GATE_TRUST_FILE;
+        pub use super::super::origin::SelectedNodeOutputValidation;
+        pub use super::super::origin::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
+    }
+
+    mod trust_items {
+        pub use super::super::origin::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
+        pub use super::super::origin::TrustDigestInputs;
+        pub use super::super::origin::TrustedSourceGatePubkeysFile;
+        pub use super::super::origin::VerificationEvidence;
+        pub use super::super::origin::VerificationInput;
+        pub use super::super::origin::authenticated_gate_with_root;
+        pub use super::super::origin::canonical_signing_message;
+        pub use super::super::origin::gate_validation_with_root;
+        pub use super::super::origin::generate_ed25519_seed;
+        pub use super::super::origin::generate_ed25519_seed_with;
+        pub use super::super::origin::generation_keyed_trust_filename;
+        pub use super::super::origin::install_captured_trusted_pubkeys_env;
+    }
+
+    mod key_ops {
+        pub use super::super::origin::load_operator_trusted_ed25519_public_keys;
+        pub use super::super::origin::load_operator_trusted_ed25519_public_keys_from_env_value;
+        pub use super::super::origin::load_trusted_ed25519_public_keys_from_file;
+        pub use super::super::origin::parse_ed25519_seed;
+        pub use super::super::origin::parse_trusted_ed25519_public_keys_env;
+        pub use super::super::origin::parse_trusted_ed25519_public_keys_json;
+        pub use super::super::origin::random_staging_nonce;
+        pub use super::super::origin::random_staging_nonce_with;
+        pub use super::super::origin::seal_mantle_trust_from_digests;
+        pub use super::super::origin::seal_mantle_trust_paths;
+        pub use super::super::origin::start_runtime_with_root;
+        pub use super::super::origin::validate_fleet_tcb_pins_bytes;
+    }
+
+    mod verify_ops {
+        pub use super::super::origin::validate_npkg_v3_bytes;
+        pub use super::super::origin::verify_selected_node_output_with_root;
+        pub use super::super::origin::verify_source_evidence;
+    }
+
+    pub use self::format_items::*;
+    pub use self::gate_items::*;
+    pub use self::key_ops::*;
+    pub use self::npkg_consts::*;
+    pub use self::npkg_flags::*;
+    pub use self::trust_items::*;
+    pub use self::verify_ops::*;
+}
 
 #[cfg(test)]
 #[path = "protocol/parity.rs"]
@@ -113,52 +144,77 @@ mod baseline;
 #[cfg(test)]
 mod tests;
 
-pub use self::access::entitlements::*;
-pub use self::access::importing::*;
-pub use self::access::issuance::*;
-pub use self::access::peering::*;
-pub use self::access::scoping::*;
-pub use self::checks::delivery::*;
-pub use self::checks::shaping::*;
-pub use self::checks::vetting::*;
-pub use self::flows::acking::*;
-pub use self::flows::applying::*;
-pub use self::flows::exporting::*;
-pub use self::flows::reconciling::*;
-pub use self::flows::verifying::*;
-pub use self::lifecycle::bootstrapping::*;
-pub use self::lifecycle::journal::*;
-pub use self::lifecycle::running::*;
-pub use self::lifecycle::stopping::*;
-pub use self::lifecycle::submission::*;
-pub use self::lifecycle::supervision::*;
-pub use self::listen::attach::*;
-pub use self::listen::chronicle::*;
-pub use self::listen::endpoints::parse_live_bind_address;
-pub use self::listen::endpoints::validate_live_bind_address;
-pub use self::listen::listening::*;
-pub use self::listen::mux::*;
-pub use self::online::attestation::*;
-pub use self::online::publishing::*;
-pub use self::online::receiving::*;
-pub use self::online::sending::*;
-pub use self::ops::serving::*;
-pub use self::ops::steady::*;
-pub use self::records::acknowledgements::*;
-pub use self::records::crashes::UncertainExternalEffectProjection;
-pub use self::records::inspection::*;
-pub use self::records::manifests::*;
-pub use self::records::receipts::*;
-pub use self::stamping::ingresses::*;
-pub use self::stamping::overview::*;
-pub use self::store::ambient::*;
-pub use self::vocabulary::artifacts::*;
-pub use self::vocabulary::bundling::*;
-pub use self::vocabulary::offers::*;
-pub use self::vocabulary::outcomes::*;
-pub use self::vocabulary::requests::*;
-pub use self::vocabulary::settings::*;
-pub use self::vocabulary::transits::*;
-pub use self::wire::handshake::*;
-pub use self::wire::intake::*;
-pub use self::wire::sequencing::*;
+mod api_facade {
+    mod access_checks {
+        pub use super::super::access::entitlements::*;
+        pub use super::super::access::importing::*;
+        pub use super::super::access::issuance::*;
+        pub use super::super::access::peering::*;
+        pub use super::super::access::scoping::*;
+        pub use super::super::checks::delivery::*;
+        pub use super::super::checks::shaping::*;
+        pub use super::super::checks::vetting::*;
+    }
+
+    mod flows_lifecycle {
+        pub use super::super::flows::acking::*;
+        pub use super::super::flows::applying::*;
+        pub use super::super::flows::exporting::*;
+        pub use super::super::flows::reconciling::*;
+        pub use super::super::flows::verifying::*;
+        pub use super::super::lifecycle::bootstrapping::*;
+        pub use super::super::lifecycle::journal::*;
+        pub use super::super::lifecycle::running::*;
+        pub use super::super::lifecycle::stopping::*;
+        pub use super::super::lifecycle::submission::*;
+        pub use super::super::lifecycle::supervision::*;
+    }
+
+    mod listen_online {
+        pub use super::super::listen::attach::*;
+        pub use super::super::listen::chronicle::*;
+        pub use super::super::listen::endpoints::parse_live_bind_address;
+        pub use super::super::listen::endpoints::validate_live_bind_address;
+        pub use super::super::listen::listening::*;
+        pub use super::super::listen::mux::*;
+        pub use super::super::online::attestation::*;
+        pub use super::super::online::publishing::*;
+        pub use super::super::online::receiving::*;
+        pub use super::super::online::sending::*;
+    }
+
+    mod ops_records {
+        pub use super::super::ops::serving::*;
+        pub use super::super::ops::steady::*;
+        pub use super::super::records::acknowledgements::*;
+        pub use super::super::records::crashes::UncertainExternalEffectProjection;
+        pub use super::super::records::inspection::*;
+        pub use super::super::records::manifests::*;
+        pub use super::super::records::receipts::*;
+        pub use super::super::stamping::ingresses::*;
+        pub use super::super::stamping::overview::*;
+        pub use super::super::store::ambient::*;
+    }
+
+    mod vocabulary_wire {
+        pub use super::super::vocabulary::artifacts::*;
+        pub use super::super::vocabulary::bundling::*;
+        pub use super::super::vocabulary::offers::*;
+        pub use super::super::vocabulary::outcomes::*;
+        pub use super::super::vocabulary::requests::*;
+        pub use super::super::vocabulary::settings::*;
+        pub use super::super::vocabulary::transits::*;
+        pub use super::super::wire::handshake::*;
+        pub use super::super::wire::intake::*;
+        pub use super::super::wire::sequencing::*;
+    }
+
+    pub use self::access_checks::*;
+    pub use self::flows_lifecycle::*;
+    pub use self::listen_online::*;
+    pub use self::ops_records::*;
+    pub use self::vocabulary_wire::*;
+}
+
+pub use self::api_facade::*;
+pub use self::origin_facade::*;

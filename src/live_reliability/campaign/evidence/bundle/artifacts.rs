@@ -24,7 +24,7 @@ impl<'a, 'r> Listed<'a, 'r> {
             .iter()
             .filter_map(|artifact| {
                 let inside = artifact.path.strip_prefix(run.run_id.as_str())?.strip_prefix('/')?;
-                Some((inside, artifact.blake3.as_str()))
+                Some((inside, artifact.digest_ref.as_str()))
             })
             .collect();
         Self {

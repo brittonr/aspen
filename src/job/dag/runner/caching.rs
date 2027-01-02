@@ -75,17 +75,17 @@ fn dependency_refs(
     stage_artifact_ref: &str,
     input_refs: Vec<String>,
 ) -> super::super::Result<Vec<String>> {
-    let dependency_capacity = FIXED_DEPENDENCY_REFS
+    let dependency_slots = FIXED_DEPENDENCY_REFS
         .saturating_add(input_refs.len())
         .saturating_add(node.stage_artifact_ref.iter().count())
         .saturating_add(node.effect_manifest_refs.len())
         .saturating_add(node.evidence_refs.len());
     super::super::bridge::fields::ensure_count_at_most(
-        dependency_capacity,
+        dependency_slots,
         super::super::bridge::fields::MAX_JOB_REFS,
         "job stage dependency refs",
     )?;
-    let mut refs = Vec::with_capacity(dependency_capacity);
+    let mut refs = Vec::with_capacity(dependency_slots);
     refs.push(dag.job_ref.clone());
     refs.push(request.request_ref.clone());
     refs.push(stage_artifact_ref.to_string());
@@ -118,18 +118,18 @@ fn assumption_refs(
     request: &super::super::JobOutputRequest,
     node: &super::super::JobNode,
 ) -> super::super::Result<Vec<String>> {
-    let assumption_capacity = dag
+    let assumption_slots = dag
         .schema_refs
         .len()
         .saturating_add(node.effect_manifest_refs.len())
         .saturating_add(request.seed_config_ref.iter().count())
         .saturating_add(1);
     super::super::bridge::fields::ensure_count_at_most(
-        assumption_capacity,
+        assumption_slots,
         super::super::bridge::fields::MAX_JOB_REFS,
         "job stage assumption refs",
     )?;
-    let mut assumptions = Vec::with_capacity(assumption_capacity);
+    let mut assumptions = Vec::with_capacity(assumption_slots);
     assumptions.extend(dag.schema_refs.iter().cloned());
     assumptions.extend(node.effect_manifest_refs.iter().cloned());
     assumptions.extend(request.seed_config_ref.iter().cloned());

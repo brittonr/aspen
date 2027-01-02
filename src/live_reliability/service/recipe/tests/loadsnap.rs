@@ -96,7 +96,7 @@ fn committed_snapshot(
 ) -> (crate::fabric_consistency::raft::ReplicaState, std::collections::BTreeMap<String, u64>) {
     let (mut leader, mut follower) = elected_pair(config, node_2, group);
     let mut committed = std::collections::BTreeMap::new();
-    let limit = config.replica.snapshot_threshold_entries;
+    let threshold = config.replica.snapshot_threshold_entries;
     for position in 1..=config.replica.snapshot_threshold_entries {
         let request_ref = super::reference(&format!("distinct-request-{position}"));
         let proposal = crate::fabric_consistency::raft::apply_replica_event(
@@ -124,7 +124,7 @@ fn committed_snapshot(
         .unwrap()
         .next;
         follower = append.next;
-        if committed.len() < limit {
+        if committed.len() < threshold {
             committed.insert(request_ref, leader.last_applied);
         } else {
             panic!("snapshot fixture exceeds the admitted request bound");

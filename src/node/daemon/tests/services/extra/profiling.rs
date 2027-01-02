@@ -185,12 +185,12 @@ fn live_profiles_preflight_denies_mismatched_caps_and_non_authority() {
         role: Some("control-live-send"),
     };
     let over_attempt_cap = super::super::super::vocabulary::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS + 1;
-    let over_timeout_cap = super::super::super::vocabulary::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS + 1;
+    let over_timeout_ms = super::super::super::vocabulary::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS + 1;
     let transport = super::super::super::vocabulary::offers::LiveTransportProfile {
         profile_ref: &transport_ref,
         max_attempts: over_attempt_cap,
-        join_timeout_ms: over_timeout_cap,
-        publish_timeout_ms: over_timeout_cap,
+        join_timeout_ms: over_timeout_ms,
+        publish_timeout_ms: over_timeout_ms,
         relay_preference: super::super::super::checks::shaping::LIVE_PROFILE_RELAY_AUTO,
     };
     let empty_refs: Vec<String> = Vec::new();

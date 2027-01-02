@@ -24,14 +24,18 @@ mod tests;
 
 pub use molten_core::collaboration_scope::*;
 
-pub use self::app::replay::*;
-pub use self::app::runtime::*;
-pub use self::app::store::*;
-pub use self::codec::canonical::*;
-pub use self::codec::command::*;
-pub use self::codec::decode::*;
-pub use self::codec::projection::*;
-pub use self::gating::authority::*;
-pub use self::gating::binding::*;
-pub use self::gating::manifest::*;
-pub use self::native::hook::*;
+mod facade {
+    pub use super::app::replay::*;
+    pub use super::app::runtime::*;
+    pub use super::app::store::*;
+    pub use super::codec::canonical::*;
+    pub use super::codec::command::*;
+    pub use super::codec::decode::*;
+    pub use super::codec::projection::*;
+    pub use super::gating::authority::*;
+    pub use super::gating::binding::*;
+    pub use super::gating::manifest::*;
+    pub use super::native::hook::*;
+}
+
+pub use self::facade::*;

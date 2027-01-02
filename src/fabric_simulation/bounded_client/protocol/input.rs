@@ -1,19 +1,23 @@
-pub const CLIENT_SCHEMA: &str = "molten.chaoscontrol-client.v1";
-pub const NATIVE_PROFILE: &str = "native-three-process-raft-v1";
-pub const CLIENT_PARTICIPANTS: [&str; 3] = ["node-a", "node-b", "node-c"];
-pub const MAX_RECOVERY_TICKS: u64 = 32;
-pub const CLIENT_EVENT_LOOP_LIMIT: usize = 1_200;
-pub const CLIENT_CHILD_TIMEOUT_SECONDS: u64 = 30;
-pub const CLIENT_INPUT_FILE: &str = "client-input.preserves";
-pub const APPLY_ONCE_PROPERTY: &str = "molten.client.apply-once.v1";
-pub const CLIENT_PHASES: [Command; 6] = [
-    Command::Start,
-    Command::CommitReadSnapshotPartition,
-    Command::Checkpoint,
-    Command::Crash,
-    Command::Reopen,
-    Command::FaultOffRecovery,
-];
+mod consts {
+    pub const CLIENT_SCHEMA: &str = "molten.chaoscontrol-client.v1";
+    pub const NATIVE_PROFILE: &str = "native-three-process-raft-v1";
+    pub const CLIENT_PARTICIPANTS: [&str; 3] = ["node-a", "node-b", "node-c"];
+    pub const MAX_RECOVERY_TICKS: u64 = 32;
+    pub const CLIENT_EVENT_LOOP_LIMIT: usize = 1_200;
+    pub const CLIENT_CHILD_TIMEOUT_SECONDS: u64 = 30;
+    pub const CLIENT_INPUT_FILE: &str = "client-input.preserves";
+    pub const APPLY_ONCE_PROPERTY: &str = "molten.client.apply-once.v1";
+    pub const CLIENT_PHASES: [super::Command; 6] = [
+        super::Command::Start,
+        super::Command::CommitReadSnapshotPartition,
+        super::Command::Checkpoint,
+        super::Command::Crash,
+        super::Command::Reopen,
+        super::Command::FaultOffRecovery,
+    ];
+}
+
+pub use self::consts::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[octet::sealed_enum]
@@ -174,15 +178,15 @@ impl Input {
 
     /// Reducing suffixes preserves every participant and prerequisite. The caller
     /// reruns candidates; agreement of stored outcomes is not a reduction oracle.
-    pub fn valid_prefix(&self, length: u32) -> crate::failures::Result<Self> {
+    pub fn valid_prefix(&self, step_count: u32) -> crate::failures::Result<Self> {
         self.validate()?;
-        let length = usize::try_from(length)
+        let step_count = usize::try_from(step_count)
             .map_err(|_| crate::failures::Failure::invalid_harness("invalid client prefix length"))?;
-        if length == 0 || length > self.steps.len() {
+        if step_count == 0 || step_count > self.steps.len() {
             return Err(crate::failures::Failure::invalid_harness("invalid client prefix length"));
         }
         let mut prefix = self.clone();
-        prefix.steps.truncate(length);
+        prefix.steps.truncate(step_count);
         prefix.validate()?;
         Ok(prefix)
     }
@@ -205,10 +209,10 @@ pub fn reduce_valid_prefix(
     if property != APPLY_ONCE_PROPERTY || !reproduces(input, property)? {
         return Err(crate::failures::Failure::invalid_harness("original client failure/property did not reproduce"));
     }
-    let max_length = u32::try_from(input.steps.len())
+    let max_steps = u32::try_from(input.steps.len())
         .map_err(|_| crate::failures::Failure::invalid_harness("client prefix length overflow"))?;
-    for length in 1..=max_length {
-        let prefix = input.valid_prefix(length)?;
+    for step_count in 1..=max_steps {
+        let prefix = input.valid_prefix(step_count)?;
         if reproduces(&prefix, property)? {
             return Ok(ReducedInput {
                 original: input.clone(),

@@ -92,9 +92,9 @@ fn reserve(host: std::net::Ipv4Addr, count: usize) -> std::io::Result<(Vec<u16>,
 fn next_start(count: usize) -> usize {
     let process = usize::try_from(std::process::id()).unwrap_or_default();
     let reservation = RESERVATIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let offset = process.wrapping_mul(START_STRIDE).checked_rem(count).unwrap_or_default();
+    let process_slot = process.wrapping_mul(START_STRIDE).checked_rem(count).unwrap_or_default();
     let lane = reservation.wrapping_mul(LANE).checked_rem(count).unwrap_or_default();
-    offset.wrapping_add(lane).checked_rem(count).unwrap_or_default()
+    process_slot.wrapping_add(lane).checked_rem(count).unwrap_or_default()
 }
 
 /// Claim `count` ports among `candidates` for `host`, scanning once around them from index `start`.

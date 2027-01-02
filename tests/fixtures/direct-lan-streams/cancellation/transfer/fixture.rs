@@ -63,12 +63,12 @@ impl Service {
 
     pub(super) async fn fill_protected_send_buffer(&self) -> crate::TestResult<Vec<u8>> {
         let socket = self.socket.as_ref().ok_or("protected socket already moved")?;
-        let limit = usize::try_from(crate::config::SATURATION_BYTES)?;
+        let max_bytes = usize::try_from(crate::config::SATURATION_BYTES)?;
         socket.writable().await?;
         let block = [0x5a_u8; 1];
         let mut queued = Vec::new();
         loop {
-            if queued.len() >= limit {
+            if queued.len() >= max_bytes {
                 return Err("protected socket did not reach finite backpressure bound".into());
             }
             match socket.try_write(&block) {

@@ -50,10 +50,10 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
             ));
         };
         self.entropy_stream = transition.next;
-        let delay = self
+        let election_ticks = self
             .election_min_ticks
             .checked_add(choice)
             .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft election delay overflow"))?;
-        Ok((delay, crate::fabric_time::entropy_event(&metadata)?.evidence_ref))
+        Ok((election_ticks, crate::fabric_time::entropy_event(&metadata)?.evidence_ref))
     }
 }

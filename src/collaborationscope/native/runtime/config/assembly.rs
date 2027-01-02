@@ -67,8 +67,8 @@ pub(super) fn ingress(
         crate::fabric_consistency::raft::ReplicaIngressConfig {
             session_ref: input.session_ref.clone(),
             accept_timeout: std::time::Duration::from_millis(input.transport.timeout_ms),
-            event_capacity: input.ingress_capacity,
-            delivery_limit: input.ingress_delivery_limit,
+            event_cap: input.ingress_slots,
+            delivery_cap: input.ingress_delivery_cap,
             delivery_window: std::time::Duration::from_millis(input.ingress_delivery_window_ms),
         },
     )

@@ -97,7 +97,7 @@ pub fn replay_run(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShrunkSchedule {
     pub schedule: Vec<String>,
-    pub original_length: usize,
+    pub original_steps: usize,
     pub reruns: u32,
     pub fingerprint: Vec<super::super::scheduler::invariant::FastPathOracle>,
 }
@@ -115,7 +115,7 @@ pub fn shrink_run(
     }
     let bound = rerun_bound.min(MAX_SHRINK_RERUNS);
     let mut schedule = run.schedule();
-    let original_length = schedule.len();
+    let original_steps = schedule.len();
     let mut reruns = 0_u32;
     let mut chunk = schedule.len().div_ceil(2).max(1);
     while chunk > 0 && reruns < bound {
@@ -138,7 +138,7 @@ pub fn shrink_run(
     }
     Ok(ShrunkSchedule {
         schedule,
-        original_length,
+        original_steps,
         reruns,
         fingerprint,
     })

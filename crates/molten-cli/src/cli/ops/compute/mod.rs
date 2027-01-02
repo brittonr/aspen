@@ -27,9 +27,9 @@ pub use self::format::render_offers_json;
 pub use self::format::render_offers_text;
 
 /// Maximum allowed reservation lease TTL via operator CLI (24 hours).
-pub const MAX_RESERVATION_TTL_SECS: u64 = 86_400;
+pub(crate) const MAX_RESERVATION_TTL_SECS: u64 = 86_400;
 /// Durable compute reservation ledger filename stored under `--state-root`.
-pub const COMPUTE_LEDGER_FILENAME: &str = "compute-reservations.json";
+pub(crate) const COMPUTE_LEDGER_FILENAME: &str = "compute-reservations.json";
 
 pub(crate) fn run(command: input::ComputeCommand) -> molten::failures::Result<()> {
     match command {

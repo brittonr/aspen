@@ -259,7 +259,7 @@ fn mechanisms(cohort: &Description) -> crate::failures::Result<super::MechanismI
         namespace_id: "registry".into(),
         registration_authority_ref: reference(cohort, "registration-capability")?,
         operation_deadline_ticks: 500,
-        max_duration_ticks: 100_000,
+        max_span_ticks: 100_000,
     })
 }
 

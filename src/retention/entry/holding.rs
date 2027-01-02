@@ -167,7 +167,7 @@ pub fn evaluate_with_root(
 }
 
 /// The rootless kernel request of an evaluation input.
-pub(in crate::custody) fn kernel_evaluation<'a, Root: ?Sized>(
+pub(crate) fn kernel_evaluation<'a, Root: ?Sized>(
     input: &EvaluationInput<'a, Root>,
 ) -> molten_retention_core::holds::judge::EvaluationInput<'a> {
     molten_retention_core::holds::judge::EvaluationInput {

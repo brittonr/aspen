@@ -24,7 +24,7 @@ pub const CURRENT_JSON_ENVELOPE_ENCODING: &str = "legacy-json-v1";
 pub const CURRENT_PRESERVES_TEXT_ENCODING: &str = "preserves-text-v1";
 
 /// Domain separator used when computing `contract_blake3` over the canonical payload JSON bytes.
-pub const CONTRACT_DIGEST_DOMAIN: &[u8] = b"aspen.molten-cli-contract.v1\0";
+pub(crate) const CONTRACT_DIGEST_DOMAIN: &[u8] = b"aspen.molten-cli-contract.v1\0";
 
 /// Top-level commands excluded from the production `molten` contract because they are internal test
 /// harnesses or optional Cargo-feature pilots.
@@ -33,50 +33,50 @@ const EXCLUDED_MOLTEN_TOP_COMMANDS: [&str; 2] = ["spacewasm", "test"];
 /// Locked `molten-cli` contract manifest serialized to `contracts/molten-cli-contract.v1.json`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct CommandContract {
-    pub schema: String,
-    pub contract_version: u32,
-    pub envelope_encoding: String,
-    pub hash_algorithm: String,
-    pub contract_blake3: String,
-    pub non_claims: Vec<String>,
-    pub payload: ContractPayload,
+pub(crate) struct CommandContract {
+    pub(crate) schema: String,
+    pub(crate) contract_version: u32,
+    pub(crate) envelope_encoding: String,
+    pub(crate) hash_algorithm: String,
+    pub(crate) contract_blake3: String,
+    pub(crate) non_claims: Vec<String>,
+    pub(crate) payload: ContractPayload,
 }
 
 /// Canonical payload hashed into `contract_blake3`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ContractPayload {
-    pub exit_codes: std::collections::BTreeMap<String, ExitCodeSpec>,
-    pub binaries: std::collections::BTreeMap<String, BinaryContract>,
-    pub surfaces: std::collections::BTreeMap<String, SurfaceContract>,
+pub(crate) struct ContractPayload {
+    pub(crate) exit_codes: std::collections::BTreeMap<String, ExitCodeSpec>,
+    pub(crate) binaries: std::collections::BTreeMap<String, BinaryContract>,
+    pub(crate) surfaces: std::collections::BTreeMap<String, SurfaceContract>,
 }
 
 /// Documented process exit code semantics.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ExitCodeSpec {
-    pub code: u8,
-    pub name: String,
-    pub description: String,
+pub(crate) struct ExitCodeSpec {
+    pub(crate) code: u8,
+    pub(crate) name: String,
+    pub(crate) description: String,
 }
 
 /// Introspected Clap command tree for one binary (`molten` or `aspen`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct BinaryContract {
-    pub binary: String,
-    pub top_level_count: usize,
-    pub subcommands: std::collections::BTreeMap<String, CommandSpec>,
+pub(crate) struct BinaryContract {
+    pub(crate) binary: String,
+    pub(crate) top_level_count: usize,
+    pub(crate) subcommands: std::collections::BTreeMap<String, CommandSpec>,
 }
 
 /// Introspected Clap command node (recursive).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct CommandSpec {
-    pub name: String,
-    pub args: std::collections::BTreeMap<String, ArgSpec>,
-    pub subcommands: std::collections::BTreeMap<String, CommandSpec>,
+pub(crate) struct CommandSpec {
+    pub(crate) name: String,
+    pub(crate) args: std::collections::BTreeMap<String, ArgSpec>,
+    pub(crate) subcommands: std::collections::BTreeMap<String, CommandSpec>,
 }
 
 fn empty_string_vec() -> Vec<String> {
@@ -86,42 +86,42 @@ fn empty_string_vec() -> Vec<String> {
 /// Introspected Clap flag or positional argument specification.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ArgSpec {
-    pub id: String,
+pub(crate) struct ArgSpec {
+    pub(crate) id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub long: Option<String>,
+    pub(crate) long: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub short: Option<String>,
+    pub(crate) short: Option<String>,
     #[serde(default = "empty_string_vec", skip_serializing_if = "Vec::is_empty")]
-    pub aliases: Vec<String>,
-    pub is_positional: bool,
-    pub is_required: bool,
-    pub action: String,
+    pub(crate) aliases: Vec<String>,
+    pub(crate) is_positional: bool,
+    pub(crate) is_required: bool,
+    pub(crate) action: String,
     #[serde(default = "empty_string_vec", skip_serializing_if = "Vec::is_empty")]
-    pub default_values: Vec<String>,
+    pub(crate) default_values: Vec<String>,
     #[serde(default = "empty_string_vec", skip_serializing_if = "Vec::is_empty")]
-    pub possible_values: Vec<String>,
+    pub(crate) possible_values: Vec<String>,
 }
 
 /// Operational surface binding CLI paths to live-derived JSON/Preserves envelope schemas.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SurfaceContract {
-    pub cli_roots: Vec<String>,
-    pub subcommands: Vec<String>,
-    pub envelope_encoding: String,
-    pub non_claims: Vec<String>,
-    pub envelope_schemas: std::collections::BTreeMap<String, EnvelopeSchemaSpec>,
+pub(crate) struct SurfaceContract {
+    pub(crate) cli_roots: Vec<String>,
+    pub(crate) subcommands: Vec<String>,
+    pub(crate) envelope_encoding: String,
+    pub(crate) non_claims: Vec<String>,
+    pub(crate) envelope_schemas: std::collections::BTreeMap<String, EnvelopeSchemaSpec>,
 }
 
 /// Schema contract for one JSON/Preserves operational envelope derived from real runtime types.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EnvelopeSchemaSpec {
-    pub schema_id: String,
-    pub format: String,
-    pub required_fields: Vec<String>,
-    pub trust_boundary: String,
+pub(crate) struct EnvelopeSchemaSpec {
+    pub(crate) schema_id: String,
+    pub(crate) format: String,
+    pub(crate) required_fields: Vec<String>,
+    pub(crate) trust_boundary: String,
 }
 
 /// Derive sorted top-level JSON object keys directly from a real serialized Rust value so any

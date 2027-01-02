@@ -15,16 +15,20 @@ mod scope;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub use export::production_policy_value;
-pub use pin::PIN_FILE;
-pub use pin::PersistedDecision;
-pub use pin::PinnedProductionAdmission;
-pub use pin::read_record;
-pub use scope::CohortMembership;
-pub use scope::DECLARATION_SCHEMA;
-pub use scope::DeclaredHost;
-pub use scope::EnvironmentDeclaration;
-pub use scope::parse_declaration;
+mod facade {
+    pub use super::export::production_policy_value;
+    pub use super::pin::PIN_FILE;
+    pub use super::pin::PersistedDecision;
+    pub use super::pin::PinnedProductionAdmission;
+    pub use super::pin::read_record;
+    pub use super::scope::CohortMembership;
+    pub use super::scope::DECLARATION_SCHEMA;
+    pub use super::scope::DeclaredHost;
+    pub use super::scope::EnvironmentDeclaration;
+    pub use super::scope::parse_declaration;
+}
+
+pub use self::facade::*;
 
 type Policy = molten_coordination_core::roster::ConsensusEngineProductionPolicy;
 

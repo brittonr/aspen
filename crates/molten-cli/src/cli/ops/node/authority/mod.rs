@@ -120,7 +120,7 @@ pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) ->
         state_root,
         max_restarts,
         restart_window_ticks,
-        heartbeat_timeout_ticks,
+        heartbeat_expiry_ticks,
         shutdown_drain_ticks,
         allow_stale_lock_recovery,
         policy_refs,
@@ -131,7 +131,7 @@ pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) ->
         molten::daemon_core::control_supervisor_policy_value(&molten::daemon_core::ControlSupervisorPolicyInput {
             max_restarts,
             restart_window_ticks,
-            heartbeat_timeout_ticks,
+            heartbeat_expiry_ticks,
             shutdown_drain_ticks,
             stale_lock_recovery: allow_stale_lock_recovery,
             policy_refs: &policy_refs,

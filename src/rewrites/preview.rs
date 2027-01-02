@@ -5,61 +5,66 @@ use super::*;
 
 pub const TOOL_VERSION: &str = "local-structured-rewrite-v1";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum RewritePattern {
-    Any,
-    ArtifactKind(String),
-    RecordLabel(String),
-    StringEquals(String),
-    StringContains(String),
-    SchemaShapeKind(String),
-    RefContains(String),
-}
+mod spec_types {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RewriteQueryInput {
-    pub artifact_kinds: Vec<String>,
-    pub root_refs: Vec<String>,
-    pub include_dependencies: bool,
-    pub pattern: RewritePattern,
-    pub policy_refs: Vec<String>,
-    pub capability_refs: Vec<String>,
-    pub hidden_refs: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum RewritePattern {
+        Any,
+        ArtifactKind(String),
+        RecordLabel(String),
+        StringEquals(String),
+        StringContains(String),
+        SchemaShapeKind(String),
+        RefContains(String),
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum RewriteReplacement {
-    StringValue { from: String, to: String },
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RewriteQueryInput {
+        pub artifact_kinds: Vec<String>,
+        pub root_refs: Vec<String>,
+        pub include_dependencies: bool,
+        pub pattern: RewritePattern,
+        pub policy_refs: Vec<String>,
+        pub capability_refs: Vec<String>,
+        pub hidden_refs: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RewritePlanInput {
-    pub query: RewriteQueryInput,
-    pub replacement: RewriteReplacement,
-    pub planner_ref: String,
-    pub policy_refs: Vec<String>,
-    pub capability_refs: Vec<String>,
-    pub transcript_refs: Vec<String>,
-    pub schema_migration_recipe_refs: Vec<String>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    #[octet::sealed_enum]
+    pub enum RewriteReplacement {
+        StringValue { from: String, to: String },
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RewriteBinding {
-    pub path: String,
-    pub value_ref: String,
-    pub preview: String,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RewritePlanInput {
+        pub query: RewriteQueryInput,
+        pub replacement: RewriteReplacement,
+        pub planner_ref: String,
+        pub policy_refs: Vec<String>,
+        pub capability_refs: Vec<String>,
+        pub transcript_refs: Vec<String>,
+        pub schema_migration_recipe_refs: Vec<String>,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RewriteMatch {
-    pub artifact_ref: String,
-    pub kind: String,
-    pub payload_ref: String,
-    pub bindings: Vec<RewriteBinding>,
-    pub value: IoValue,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RewriteBinding {
+        pub path: String,
+        pub value_ref: String,
+        pub preview: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RewriteMatch {
+        pub artifact_ref: String,
+        pub kind: String,
+        pub payload_ref: String,
+        pub bindings: Vec<RewriteBinding>,
+        pub value: IoValue,
+    }
 }
+pub use self::spec_types::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RewriteQuery {

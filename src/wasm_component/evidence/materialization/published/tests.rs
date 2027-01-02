@@ -21,7 +21,7 @@ fn measure_for_test(
         value["source_closure"] = serde_json::json!({
             "logical_path": source.logical_path,
             "digest_blake3": source.digest,
-            "size_bytes": source.size,
+            "size_bytes": source.size_bytes,
         });
     }
     let bytes = serde_json::to_vec(&value).expect("measurement fixture DTO");
@@ -46,7 +46,7 @@ fn member(role: &'static str, path: &str, bytes: &[u8]) -> RequiredMember {
         role,
         logical_path: path.to_string(),
         digest: blake3::hash(bytes).to_hex().to_string(),
-        size: bytes.len() as u64,
+        size_bytes: bytes.len() as u64,
     }
 }
 
@@ -94,7 +94,7 @@ fn every_role_is_measured_and_executable_snapshot_is_retained() {
             (
                 member.role,
                 member.digest.as_str(),
-                member.size,
+                member.size_bytes,
                 Some(mantle_wasm_consumer_verifier::ConsumerMemberStatus::Matched),
             )
         })
@@ -121,7 +121,7 @@ fn missing_or_drifted_non_executable_member_denies_the_whole_source() {
     assert!(measure_for_test(root.dir(), &members, "/component", "/wit", &profile).is_err());
     root.dir().write("package", b"package").expect("restore package");
     let mut conflict = member("stage-artifact", "/package", b"package");
-    conflict.size += 1;
+    conflict.size_bytes += 1;
     let mut conflicting = Vec::with_capacity(members.len() + 1);
     conflicting.extend(members);
     conflicting.push(conflict);
@@ -143,7 +143,7 @@ fn parent_and_leaf_symlinks_deny_even_matching_bytes() {
             measurement::FileIdentity {
                 logical_path,
                 digest: &digest,
-                size: 8,
+                size_bytes: 8,
             },
             true,
             None,

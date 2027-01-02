@@ -61,7 +61,7 @@ pub(super) fn validate_topology_record(
     };
 
     let nodes = parse_nodes(root)?;
-    let (algorithm_profile, quorum_size) = parse_consensus(root, nodes.len())?;
+    let (algorithm_profile, quorum_nodes) = parse_consensus(root, nodes.len())?;
 
     let consensus_cfg = molten::quorum::ClusterConsensusConfig {
         algorithm_profile: algorithm_profile.clone(),
@@ -83,7 +83,7 @@ pub(super) fn validate_topology_record(
         config_epoch,
         state_root,
         algorithm_profile,
-        quorum_size,
+        quorum_nodes,
         nodes,
         topology_digest_blake3,
     })
@@ -118,7 +118,7 @@ fn parse_consensus(
         }
         None => String::from(molten::quorum::CONSENSUS_PROFILE_RAFT),
     };
-    let quorum_size = match map.get("quorum_size") {
+    let quorum_nodes = match map.get("quorum_size") {
         Some(super::syntax::NclValue::Int(size)) => usize::try_from(*size).map_err(|_| {
             molten::failures::Failure::invalid_harness(format!(
                 "consensus.quorum_size ({size}) must be within 1..={node_count}"
@@ -129,12 +129,12 @@ fn parse_consensus(
         }
         None => node_count,
     };
-    if quorum_size == 0 || quorum_size > node_count {
+    if quorum_nodes == 0 || quorum_nodes > node_count {
         return Err(molten::failures::Failure::invalid_harness(format!(
-            "consensus.quorum_size ({quorum_size}) must be within 1..={node_count}"
+            "consensus.quorum_size ({quorum_nodes}) must be within 1..={node_count}"
         )));
     }
-    Ok((algorithm_profile, quorum_size))
+    Ok((algorithm_profile, quorum_nodes))
 }
 
 fn parse_nodes(

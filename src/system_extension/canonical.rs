@@ -7,18 +7,26 @@ pub(crate) mod events;
 pub(crate) mod inspect;
 pub(crate) mod receipts;
 
-pub use self::catalog::AdmittedManifest;
-pub use self::catalog::CallbackExecutionDecision;
-pub use self::catalog::CallbackReceipt;
-pub use self::catalog::LifecycleReceipt;
-pub use self::catalog::admit_manifest;
-pub use self::inspect::OperatorStatusReadback;
-pub use self::inspect::parse_operator_status_readback;
-pub use self::receipts::EffectCompletion;
-pub use self::receipts::MigrationOperation;
-pub use self::receipts::OperatorStatus;
-pub use self::receipts::OperatorStatusRecord;
-pub use self::receipts::PortEffectOutput;
-pub use self::receipts::ServiceReadiness;
-pub use self::receipts::StateMigrationReceipt;
-pub use self::receipts::service_readiness;
+mod catalog_exports {
+    pub use super::catalog::AdmittedManifest;
+    pub use super::catalog::CallbackExecutionDecision;
+    pub use super::catalog::CallbackReceipt;
+    pub use super::catalog::LifecycleReceipt;
+    pub use super::catalog::admit_manifest;
+    pub use super::inspect::OperatorStatusReadback;
+    pub use super::inspect::parse_operator_status_readback;
+}
+
+mod receipt_exports {
+    pub use super::receipts::EffectCompletion;
+    pub use super::receipts::MigrationOperation;
+    pub use super::receipts::OperatorStatus;
+    pub use super::receipts::OperatorStatusRecord;
+    pub use super::receipts::PortEffectOutput;
+    pub use super::receipts::ServiceReadiness;
+    pub use super::receipts::StateMigrationReceipt;
+    pub use super::receipts::service_readiness;
+}
+
+pub use self::catalog_exports::*;
+pub use self::receipt_exports::*;

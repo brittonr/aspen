@@ -9,7 +9,7 @@ pub fn control_supervisor_policy_value(
         "restart window ticks",
     )?;
     super::super::records::guards::validate_supervisor_policy_bounds(
-        input.heartbeat_timeout_ticks,
+        input.heartbeat_expiry_ticks,
         "heartbeat timeout ticks",
     )?;
     super::super::records::guards::validate_supervisor_policy_bounds(
@@ -25,7 +25,7 @@ pub fn control_supervisor_policy_value(
             input.restart_window_ticks.to_string(),
         )]),
         crate::codec::record("heartbeat-timeout-ticks", vec![crate::codec::string(
-            input.heartbeat_timeout_ticks.to_string(),
+            input.heartbeat_expiry_ticks.to_string(),
         )]),
         crate::codec::record("shutdown-drain-ticks", vec![crate::codec::string(
             input.shutdown_drain_ticks.to_string(),
@@ -82,13 +82,13 @@ pub fn parse_control_supervisor_policy(
         };
     let max_restarts = super::super::records::fields::record_u64_string(&fields[1], "max-restarts")?;
     let restart_window_ticks = super::super::records::fields::record_u64_string(&fields[2], "restart-window-ticks")?;
-    let heartbeat_timeout_ticks =
+    let heartbeat_expiry_ticks =
         super::super::records::fields::record_u64_string(&fields[3], "heartbeat-timeout-ticks")?;
     let shutdown_drain_ticks = super::super::records::fields::record_u64_string(&fields[4], "shutdown-drain-ticks")?;
     super::super::records::guards::validate_supervisor_policy_bounds(max_restarts, "max restarts")?;
     super::super::records::guards::validate_supervisor_policy_bounds(restart_window_ticks, "restart window ticks")?;
     super::super::records::guards::validate_supervisor_policy_bounds(
-        heartbeat_timeout_ticks,
+        heartbeat_expiry_ticks,
         "heartbeat timeout ticks",
     )?;
     super::super::records::guards::validate_supervisor_policy_bounds(shutdown_drain_ticks, "shutdown drain ticks")?;
@@ -96,7 +96,7 @@ pub fn parse_control_supervisor_policy(
         policy_ref: crate::codec::canonical_hash(value)?,
         max_restarts,
         restart_window_ticks,
-        heartbeat_timeout_ticks,
+        heartbeat_expiry_ticks,
         shutdown_drain_ticks,
         stale_lock_recovery: has_stale_lock_recovery,
         policy_refs: super::super::records::fields::record_ref_strings(&fields[6], "policy")?,

@@ -4,7 +4,7 @@
 pub(in crate::blocks) struct ChunkManifestValueInput<'a> {
     pub(in crate::blocks) object_kind: &'a str,
     pub(in crate::blocks) total_len: u64,
-    pub(in crate::blocks) chunk_size: u64,
+    pub(in crate::blocks) chunk_size_bytes: u64,
     pub(in crate::blocks) transforms: &'a crate::blocks::ChunkTransforms,
     pub(in crate::blocks) metadata_ref: &'a str,
     pub(in crate::blocks) policy_refs: &'a [String],
@@ -19,7 +19,7 @@ pub(in crate::blocks) fn manifest_value(input: &ChunkManifestValueInput<'_>) -> 
         crate::codec::record("object-kind", vec![crate::codec::string(input.object_kind)]),
         crate::codec::record("total-len", vec![crate::codec::u64_value(input.total_len)]),
         crate::codec::record("chunker", vec![crate::codec::string(crate::blocks::FIXED_V1_CHUNKER)]),
-        crate::codec::record("chunk-size", vec![crate::codec::u64_value(input.chunk_size)]),
+        crate::codec::record("chunk-size", vec![crate::codec::u64_value(input.chunk_size_bytes)]),
         crate::codec::record("transforms", vec![transforms_value(input.transforms)]),
         crate::codec::record("metadata-ref", vec![crate::codec::string(input.metadata_ref)]),
         crate::codec::record("policy-refs", vec![crate::codec::sequence(
@@ -35,16 +35,16 @@ pub(in crate::blocks) fn manifest_value(input: &ChunkManifestValueInput<'_>) -> 
 
 pub(in crate::blocks) fn chunk_ref_value(
     chunk_ref: &str,
-    length: u64,
-    chunk_size: usize,
+    length_bytes: u64,
+    chunk_size_bytes: usize,
     transforms: &crate::blocks::ChunkTransforms,
 ) -> preserves::IOValue {
     crate::codec::record("chunk-ref-v1", vec![
         crate::codec::string(crate::codec::CHUNK_REF_SCHEMA),
         crate::codec::record("hash", vec![crate::codec::string(chunk_ref)]),
-        crate::codec::record("length", vec![crate::codec::u64_value(length)]),
+        crate::codec::record("length", vec![crate::codec::u64_value(length_bytes)]),
         crate::codec::record("domain", vec![crate::codec::string(crate::blocks::tree::integrity::chunk_domain(
-            chunk_size,
+            chunk_size_bytes,
         ))]),
         crate::codec::record("chunker", vec![crate::codec::string(crate::blocks::FIXED_V1_CHUNKER)]),
         crate::codec::record("transforms", vec![transforms_value(transforms)]),
@@ -85,7 +85,7 @@ pub(in crate::blocks) fn chunk_root_ref(chunks: &[crate::blocks::ChunkRef]) -> c
                 .map(|chunk| {
                     crate::codec::record("chunk", vec![
                         crate::codec::string(&chunk.chunk_ref),
-                        crate::codec::u64_value(chunk.length),
+                        crate::codec::u64_value(chunk.length_bytes),
                     ])
                 })
                 .collect(),

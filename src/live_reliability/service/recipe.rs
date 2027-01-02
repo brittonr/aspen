@@ -32,7 +32,8 @@ pub struct MechanismInput {
     pub namespace_id: String,
     pub registration_authority_ref: String,
     pub operation_deadline_ticks: u64,
-    pub max_duration_ticks: u64,
+    #[serde(rename = "max_duration_ticks")]
+    pub max_span_ticks: u64,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -108,7 +109,7 @@ pub fn materialize(input: Input) -> crate::failures::Result<Output> {
         registration_authority_ref: input.mechanisms.registration_authority_ref.clone(),
         value_schema_ref: input.registry.command_schema_ref.clone(),
         operation_deadline_ticks: input.mechanisms.operation_deadline_ticks,
-        max_duration_ticks: input.mechanisms.max_duration_ticks,
+        max_span_ticks: input.mechanisms.max_span_ticks,
     })?;
     let endpoints = network::endpoints(&input, &mechanisms)?;
     let materialized = input

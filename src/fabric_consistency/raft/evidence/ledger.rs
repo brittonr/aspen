@@ -4,8 +4,8 @@ impl ReplicaLedger {
         Self::with_capacity(plan, MAX_REPLICA_EVIDENCE_RECORDS)
     }
 
-    pub(in super::super) fn with_capacity(plan: &ReplicaStartPlan, capacity: usize) -> crate::failures::Result<Self> {
-        if capacity == 0 || capacity > MAX_REPLICA_EVIDENCE_RECORDS {
+    pub(in super::super) fn with_capacity(plan: &ReplicaStartPlan, record_cap: usize) -> crate::failures::Result<Self> {
+        if record_cap == 0 || record_cap > MAX_REPLICA_EVIDENCE_RECORDS {
             return Err(crate::failures::Failure::invalid_harness(
                 "live Raft evidence capacity is outside its static bound",
             ));
@@ -15,9 +15,9 @@ impl ReplicaLedger {
             group_binding_ref: plan.state.profile.group_binding_ref.clone(),
             service_generation: plan.state.profile.service_generation,
             node_id: plan.state.node_id.clone(),
-            capacity,
+            record_cap,
             next_sequence: 1,
-            records: Vec::with_capacity(capacity),
+            records: Vec::with_capacity(record_cap),
             suppressed_heartbeat_count: 0,
             saturated: false,
             diagnostic: None,
@@ -197,7 +197,7 @@ impl ReplicaLedger {
         quorum: Option<ValidatedReplicaQuorum>,
     ) -> crate::failures::Result<()> {
         crate::codec::validate_content_ref(&source_ref)?;
-        if self.records.len() == self.capacity {
+        if self.records.len() == self.record_cap {
             self.saturated = true;
             return Ok(());
         }

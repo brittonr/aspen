@@ -19,8 +19,8 @@ async fn listener_pump_drops_an_undecodable_frame_and_delivers_the_next_one() {
     let mut pump = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: input.session_ref.clone(),
         accept_timeout: timeout,
-        event_capacity: INGRESS_TEST_CAPACITY,
-        delivery_limit: INGRESS_TEST_DELIVERY_LIMIT,
+        event_cap: INGRESS_TEST_CAPACITY,
+        delivery_cap: INGRESS_TEST_DELIVERY_LIMIT,
         delivery_window: INGRESS_TEST_WINDOW,
     })
     .expect("pump");

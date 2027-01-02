@@ -135,10 +135,10 @@ where
         if self.phase == OverseerPhase::Stopped {
             return;
         }
-        let timeout = super::super::telemetry::clock::ticks(self.policy.drain_timeout);
+        let drain_ticks = super::super::telemetry::clock::ticks(self.policy.drain_timeout);
         self.service.begin_drain();
         self.phase = OverseerPhase::Draining {
-            deadline_tick: self.service.telemetry.tick().saturating_add(timeout),
+            deadline_tick: self.service.telemetry.tick().saturating_add(drain_ticks),
         };
     }
 

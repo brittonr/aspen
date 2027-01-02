@@ -4,26 +4,34 @@ use molten::system_extension::*;
 
 use super::templates::*;
 
-pub const HASH_A: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-pub const HASH_B: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-pub const HASH_C: &str = "blake3:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
-pub const HASH_D: &str = "blake3:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
-pub const HASH_E: &str = "blake3:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
-pub const HASH_F: &str = "blake3:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
-pub const EFFECT_PORT_ID: &str = "molten.fixture.native.effect";
-pub const EFFECT_PORT_VERSION: &str = "v1";
-pub const EFFECT_OPERATION: &str = "fixture-effect";
-/// The fixture's effect schema identities: BLAKE3 content refs of its schema labels.
-pub fn effect_input_schema() -> String {
-    molten::codec::content_ref_from_bytes(b"molten.fixture.native.effect-input.v1")
+mod hashes {
+    pub const HASH_A: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    pub const HASH_B: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    pub const HASH_C: &str = "blake3:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+    pub const HASH_D: &str = "blake3:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+    pub const HASH_E: &str = "blake3:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    pub const HASH_F: &str = "blake3:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 }
 
-pub fn effect_output_schema() -> String {
-    molten::codec::content_ref_from_bytes(b"molten.fixture.native.effect-output.v1")
+mod constants {
+    pub const EFFECT_PORT_ID: &str = "molten.fixture.native.effect";
+    pub const EFFECT_PORT_VERSION: &str = "v1";
+    pub const EFFECT_OPERATION: &str = "fixture-effect";
+    /// The fixture's effect schema identities: BLAKE3 content refs of its schema labels.
+    pub fn effect_input_schema() -> String {
+        molten::codec::content_ref_from_bytes(b"molten.fixture.native.effect-input.v1")
+    }
+
+    pub fn effect_output_schema() -> String {
+        molten::codec::content_ref_from_bytes(b"molten.fixture.native.effect-output.v1")
+    }
+    pub const EFFECT_OUTPUT_BYTES: &[u8] = b"fixture-native-effect-output-v2";
+    pub const GENERATION: u64 = 1;
+    pub const MAX_VALUE_BYTES: u64 = 262_144;
 }
-pub const EFFECT_OUTPUT_BYTES: &[u8] = b"fixture-native-effect-output-v2";
-pub const GENERATION: u64 = 1;
-pub const MAX_VALUE_BYTES: u64 = 262_144;
+
+pub use self::constants::*;
+pub use self::hashes::*;
 const REQUEST_PAYLOAD: &[u8] = b"fixture-ingress-request-v2";
 pub(super) const CALLBACK_LIMIT: u64 = 1_048_576;
 pub(super) const DIAGNOSTIC_LIMIT: u64 = 1_048_576;

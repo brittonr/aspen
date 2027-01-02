@@ -137,9 +137,9 @@ fn signed_chain_receipts_can_be_link_payloads_without_changing_subject_hashes() 
 
 #[hegel::test(test_cases = 16)]
 fn hegel_chain_segment_append_no_gap_fork_and_anchor_properties(tc: TestCase) {
-    let length = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(5));
+    let link_count = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(5));
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_000_000));
-    let labels = (0..length).map(|index| format!("hegel-{salt}-payload-{index}")).collect::<Vec<_>>();
+    let labels = (0..link_count).map(|index| format!("hegel-{salt}-payload-{index}")).collect::<Vec<_>>();
     let chain = ChainScope::new("evidence-ledger", format!("hegel-node-{salt}"), "epoch-1");
 
     let deterministic_first = deterministic_link_refs(&chain, &labels, salt);
@@ -148,7 +148,7 @@ fn hegel_chain_segment_append_no_gap_fork_and_anchor_properties(tc: TestCase) {
 
     let root = temp_dir("chain-hegel-linear");
     let linear = append_linear_chain(&root, &chain, &labels);
-    assert_eq!(linear.len(), length);
+    assert_eq!(linear.len(), link_count);
     let linear_head = linear.last().expect("non-empty linear chain");
     let no_gap = verify_chain_segment(&root, &chain, Some(&linear[0].link_ref), Some(&linear_head.link_ref))
         .expect("verify generated no-gap chain");

@@ -221,16 +221,16 @@ pub(super) fn simulated_chunk_observation<'a>(
     let bytes = chunks.get(&descriptor.chunk_ref).ok_or_else(|| {
         crate::failures::Failure::invalid_harness(format!("simulation lacks chunk {}", descriptor.chunk_ref))
     })?;
-    let manifest_chunk_size = usize::try_from(manifest.chunk_size_bytes)
+    let manifest_chunk_size_bytes = usize::try_from(manifest.chunk_size_bytes)
         .map_err(|_| crate::failures::Failure::invalid_harness("simulation chunk size does not fit usize"))?;
-    let mut observed_ref = crate::blocks::hash_chunk(bytes, manifest_chunk_size);
-    let mut observed_length = u64::try_from(bytes.len())
+    let mut observed_ref = crate::blocks::hash_chunk(bytes, manifest_chunk_size_bytes);
+    let mut observed_length_bytes = u64::try_from(bytes.len())
         .map_err(|_| crate::failures::Failure::invalid_harness("simulation chunk length does not fit u64"))?;
     if fault == Some(Fault::CorruptAt(descriptor.position)) {
         observed_ref = crate::codec::content_ref_from_bytes(b"deterministic-corruption");
     }
     if fault == Some(Fault::TruncateAt(descriptor.position)) {
-        observed_length = observed_length.saturating_sub(1);
+        observed_length_bytes = observed_length_bytes.saturating_sub(1);
     }
     let sequence = next_sequence(state)?;
     Ok((bytes, ContentChunkObservation {
@@ -240,7 +240,7 @@ pub(super) fn simulated_chunk_observation<'a>(
         chunk_ref: descriptor.chunk_ref.clone(),
         position: descriptor.position,
         observed_content_ref: observed_ref,
-        observed_length_bytes: observed_length,
+        observed_length_bytes,
     }))
 }
 

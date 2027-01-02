@@ -10,12 +10,12 @@ pub(crate) enum Command {
         services: Vec<String>,
         #[arg(long)]
         control_group_ref: Option<String>,
-        #[arg(long, default_value_t = molten::orchestration::DEFAULT_COORDINATION_QUEUE_CAPACITY)]
-        queue_capacity: u64,
-        #[arg(long, default_value_t = molten::orchestration::DEFAULT_COORDINATION_SEMAPHORE_CAPACITY)]
-        semaphore_capacity: u64,
-        #[arg(long, default_value_t = molten::orchestration::DEFAULT_COORDINATION_RATE_LIMIT)]
-        rate_limit: u64,
+        #[arg(id = "queue_capacity", long = "queue-capacity", default_value_t = molten::orchestration::DEFAULT_COORDINATION_QUEUE_CAPACITY)]
+        max_queue_items: u64,
+        #[arg(id = "semaphore_capacity", long = "semaphore-capacity", default_value_t = molten::orchestration::DEFAULT_COORDINATION_SEMAPHORE_CAPACITY)]
+        max_semaphore_holders: u64,
+        #[arg(id = "rate_limit", long = "rate-limit", default_value_t = molten::orchestration::DEFAULT_COORDINATION_RATE_LIMIT)]
+        max_rate_acquisitions: u64,
         #[arg(long, default_value_t = molten::orchestration::DEFAULT_COORDINATION_BARRIER_PARTIES)]
         barrier_parties: u64,
         #[arg(long = "policy-ref")]

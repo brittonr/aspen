@@ -128,10 +128,10 @@ fn reference_report_stays_within_the_witness_bound() {
     let mut reference = evidence.report.clone();
     reference["reference_status"] = serde_json::json!("not_run_by_the_reference_checker");
     with_reference(&mut expected, &mut evidence, reference.clone());
-    let size = serde_json::to_vec(&reference).expect("reference bytes").len();
-    expected.max_witness_bytes = size;
+    let reference_bytes = serde_json::to_vec(&reference).expect("reference bytes").len();
+    expected.max_witness_bytes = reference_bytes;
     assert_eq!(super::super::import(&expected, &evidence).expect("reference at the bound").status, "bounded-valid");
-    expected.max_witness_bytes = size - 1;
+    expected.max_witness_bytes = reference_bytes - 1;
     assert_eq!(issue(&expected, &evidence), Some(super::super::Issue::Witness));
 }
 
@@ -185,8 +185,8 @@ fn checker_byte_cap_is_the_profile_byte_cap() {
 #[test]
 fn nickel_profile_contract_states_the_rust_admission_caps() {
     let start = CONTRACTS.find("let RegisterProfile").expect("RegisterProfile contract");
-    let length = CONTRACTS[start..].find(")] in").expect("end of the RegisterProfile contract");
-    let register_profile = &CONTRACTS[start..start + length];
+    let span_bytes = CONTRACTS[start..].find(")] in").expect("end of the RegisterProfile contract");
+    let register_profile = &CONTRACTS[start..start + span_bytes];
     for line in [
         format!("max_events | Bounded {MAX_EVIDENCE_EVENTS},"),
         format!("max_bytes | Bounded {MAX_EVIDENCE_BYTES},"),

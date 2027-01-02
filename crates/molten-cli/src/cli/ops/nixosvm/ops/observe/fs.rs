@@ -18,9 +18,9 @@ pub(in super::super) fn read_observed_member(root: &cap_std::fs::Dir, path: &str
     if before.len() > molten::node_state::MAX_NODE_STATE_FILE_BYTES {
         return Err(molten::failures::Failure::invalid_harness("observed member byte bound exceeded"));
     }
-    let capacity = usize::try_from(before.len().saturating_add(1))
+    let capacity_bytes = usize::try_from(before.len().saturating_add(1))
         .map_err(|_| molten::failures::Failure::invalid_harness("observed member size overflow"))?;
-    let mut bytes = Vec::with_capacity(capacity);
+    let mut bytes = Vec::with_capacity(capacity_bytes);
     (&mut file)
         .take(before.len().saturating_add(1))
         .read_to_end(&mut bytes)

@@ -99,9 +99,9 @@ fn decode_step(command: &preserves::Value<preserves::IOValue>) -> crate::failure
 }
 
 pub fn reduced_value(reduction: &ReducedInput) -> crate::failures::Result<preserves::IOValue> {
-    let length = u32::try_from(reduction.prefix.steps.len())
+    let step_count = u32::try_from(reduction.prefix.steps.len())
         .map_err(|_| crate::failures::Failure::invalid_harness("invalid client prefix length"))?;
-    if reduction.prefix != reduction.original.valid_prefix(length)? {
+    if reduction.prefix != reduction.original.valid_prefix(step_count)? {
         return Err(crate::failures::Failure::invalid_harness("reduction changed more than a valid suffix"));
     }
     Ok(crate::codec::record("molten-client-valid-prefix-v1", vec![

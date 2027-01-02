@@ -237,8 +237,8 @@ fn target_closure_state(
         Err(error) => return Ok((false, Vec::new(), vec![format!("target closure computation failed: {error}")])),
     };
     let closure_refs = closure.closure_refs;
-    let diagnostic_capacity = closure.missing_refs.len().saturating_add(closure_refs.len());
-    let mut diagnostics = Vec::with_capacity(diagnostic_capacity);
+    let diagnostic_slots = closure.missing_refs.len().saturating_add(closure_refs.len());
+    let mut diagnostics = Vec::with_capacity(diagnostic_slots);
     diagnostics.extend(closure.missing_refs.iter().map(|missing| format!("target closure missing {missing}")));
     diagnostics.extend(
         closure_refs

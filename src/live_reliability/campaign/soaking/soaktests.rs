@@ -144,7 +144,7 @@ fn complete_soak_reports_coverage_maxima_and_limits() {
     let aspen3 = &report.hosts[1];
     assert_eq!((aspen3.samples, aspen3.span_ms, aspen3.largest_gap_ms), (11, 10_000, 1_000));
     assert_eq!((aspen3.max_fds, aspen3.max_memory_peak, aspen3.max_tasks), (400, 209_715_200, 12));
-    assert_eq!((aspen3.memory_max, aspen3.tasks_max, aspen3.limit_nofile), (1 << 30, 512, 65_536));
+    assert_eq!((aspen3.memory_max, aspen3.tasks_max, aspen3.nofile_cap), (1 << 30, 512, 65_536));
     assert_eq!(report.hosts[0].max_fds, 100);
     assert!(serde_json::to_value(&report).is_ok());
 }

@@ -2,7 +2,7 @@ use super::*;
 
 impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
     /// Pump frames from `source` until cancellation or a listener failure. Deliveries draw from a
-    /// budget of `delivery_limit` per `delivery_window`; a spent budget stops polling until the
+    /// budget of `delivery_cap` per `delivery_window`; a spent budget stops polling until the
     /// window ends and then refills. A rejected connection (failed or stalled handshake, session
     /// failure, undecodable payload, or unauthenticated sender) is dropped, counted and logged; it
     /// never ends ingress, so one stalled or hostile peer cannot stop delivery from the others. A
@@ -11,7 +11,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
     // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
     pub fn spawn_source(source: S, config: ReplicaIngressConfig) -> crate::failures::Result<Self> {
         validate_ingress_config(&config)?;
-        let (event_sender, events) = tokio::sync::mpsc::channel(config.event_capacity);
+        let (event_sender, events) = tokio::sync::mpsc::channel(config.event_cap);
         let (cancel, mut cancellation) = tokio::sync::oneshot::channel();
         let dropped_frames = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let dropped = std::sync::Arc::clone(&dropped_frames);
@@ -21,7 +21,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
         let abandoned = std::sync::Arc::clone(&abandoned_sessions);
         let task = tokio::spawn(async move {
             let mut source = source;
-            let mut budget = config.delivery_limit;
+            let mut budget = config.delivery_cap;
             let mut window = tokio::time::interval(config.delivery_window);
             window.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             // The first tick establishes the window without spending an interval.
@@ -31,7 +31,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
                     tokio::select! {
                         _ = &mut cancellation => return Ok(source),
                         _ = window.tick() => {
-                            budget = config.delivery_limit;
+                            budget = config.delivery_cap;
                             continue;
                         }
                     }
@@ -53,7 +53,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
                         }
                         // A pending read or queue admission may have crossed the refill boundary.
                         if std::future::poll_fn(|cx| std::task::Poll::Ready(window.poll_tick(cx).is_ready())).await {
-                            budget = config.delivery_limit;
+                            budget = config.delivery_cap;
                         }
                         budget = budget.saturating_sub(1);
                     }
@@ -187,12 +187,12 @@ pub(in super::super) fn validate_ingress_config(config: &ReplicaIngressConfig) -
     if config.accept_timeout.is_zero() {
         return Err(crate::failures::Failure::invalid_harness("live Raft ingress timeout must be positive"));
     }
-    if config.event_capacity == 0 || config.event_capacity > MAX_REPLICA_INGRESS_EVENTS {
+    if config.event_cap == 0 || config.event_cap > MAX_REPLICA_INGRESS_EVENTS {
         return Err(crate::failures::Failure::invalid_harness(
             "live Raft ingress capacity is outside its static bound",
         ));
     }
-    if config.delivery_limit == 0 || config.delivery_limit > MAX_REPLICA_INGRESS_DELIVERIES {
+    if config.delivery_cap == 0 || config.delivery_cap > MAX_REPLICA_INGRESS_DELIVERIES {
         return Err(crate::failures::Failure::invalid_harness(
             "live Raft ingress delivery limit is outside its static bound",
         ));

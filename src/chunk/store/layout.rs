@@ -184,7 +184,7 @@ pub(super) fn needs_chunk_copy(
     if !root.root().try_exists(&path)? {
         return Ok(true);
     }
-    Ok(root.root().regular_file_len(&path)?.is_some_and(|len| len < chunk.length))
+    Ok(root.root().regular_file_len(&path)?.is_some_and(|len| len < chunk.length_bytes))
 }
 
 fn torn_repair_receipt_value(write: &ImmutableWrite<'_>, torn_len: u64) -> preserves::IOValue {

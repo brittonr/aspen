@@ -25,17 +25,7 @@ pub(in super::super) fn verify_signed_receipt_with_keyring_policy(
     crate::proofs::verify_signed_receipt_with_keyring_policy(value, policy)
 }
 
-pub const RELEASE_EVIDENCE_SIGNING_PURPOSE: &str = "release-evidence";
-pub const RELEASE_PROMOTION_SIGNING_PURPOSE: &str = "release-promotion";
-pub const RELEASE_WORKFLOW_STAGE_DOGFOOD: &str = "dogfood";
-pub const RELEASE_WORKFLOW_STAGE_BUNDLE_EXPORT: &str = "bundle-export";
-pub const RELEASE_WORKFLOW_STAGE_BUNDLE_VERIFY: &str = "bundle-verify";
-pub const RELEASE_WORKFLOW_STAGE_SIGNED_MEMBERS: &str = "signed-members";
-pub const RELEASE_WORKFLOW_STAGE_PROMOTION: &str = "promotion";
-pub const RELEASE_WORKFLOW_STAGE_SIGNED_PROMOTION: &str = "signed-promotion";
-pub const RELEASE_WORKFLOW_STAGE_SUMMARY: &str = "summary";
-pub const RELEASE_WORKFLOW_STAGE_ARCHIVE_EXPORT: &str = "archive-export";
-pub const RELEASE_WORKFLOW_STAGE_ARCHIVE_VERIFY: &str = "archive-verify";
+pub use super::constants::*;
 
 pub(in super::super) const RELEASE_WORKFLOW_STAGE_COUNT: usize = 9;
 pub(in super::super) const RELEASE_WORKFLOW_STAGES: [&str; RELEASE_WORKFLOW_STAGE_COUNT] = [
@@ -64,8 +54,6 @@ const _: () = assert!(RELEASE_WORKFLOW_STAGE_COUNT > 0);
 const _: () = assert!(RELEASE_EVIDENCE_BOUNDARY_GATE_COUNT > 0);
 
 pub(in super::super) const LOCAL_NODE_WORKFLOW_ID: &str = "dogfood:local-node";
-/// Dogfood outputs bind an unqualified fixture source gate, never authenticated Octet evidence.
-pub const UNQUALIFIED_FIXTURE_SOURCE_GATE_CHECK: &str = "unqualified-fixture-source-gate";
 pub(in super::super) const DOGFOOD_HARNESS_SUITE: &str = r#"<harness-suite-v1 "molten.harness.suite.v1" "dogfood-repro" 3
   <budget-v1 "molten.harness.budget.v1" <limits 32 8 128 65536>>
   <actor-registry-v1 "molten.harness.actor-registry.v1" [
@@ -178,120 +166,125 @@ pub struct NixDogfoodEvidence {
     pub value: IoValue,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NixDogfoodVerifyInput<'a> {
-    pub output_path: &'a Path,
-    pub evidence_value: &'a IoValue,
-}
+mod verification_types {
+    use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NixDogfoodVerifyReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub evidence_ref: String,
-    pub output_path_ref: String,
-    pub report_ref: String,
-    pub release_gate_ref: String,
-    pub replay_verify_ref: String,
-    pub replay_index_ref: String,
-    pub diagnostics: Vec<String>,
-    pub checks: Vec<(String, String)>,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct NixDogfoodVerifyInput<'a> {
+        pub output_path: &'a Path,
+        pub evidence_value: &'a IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleaseEvidenceBundleInput<'a> {
-    pub output_path: &'a Path,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct NixDogfoodVerifyReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub evidence_ref: String,
+        pub output_path_ref: String,
+        pub report_ref: String,
+        pub release_gate_ref: String,
+        pub replay_verify_ref: String,
+        pub replay_index_ref: String,
+        pub diagnostics: Vec<String>,
+        pub checks: Vec<(String, String)>,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleaseEvidenceBundle {
-    pub bundle_ref: String,
-    pub schema_ref: String,
-    pub output_path: String,
-    pub output_path_ref: String,
-    pub report_ref: String,
-    pub release_gate_ref: String,
-    pub replay_verify_ref: String,
-    pub replay_index_ref: String,
-    pub nix_evidence_ref: String,
-    pub nix_verify_ref: String,
-    pub summary_ref: String,
-    pub nextest_marker_ref: String,
-    pub nextest_check_path: String,
-    pub member_refs: Vec<(String, String)>,
-    pub checks: Vec<(String, String)>,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReleaseEvidenceBundleInput<'a> {
+        pub output_path: &'a Path,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleaseEvidenceBundleVerifyInput<'a> {
-    pub output_path: &'a Path,
-    pub bundle_value: &'a IoValue,
-    pub signed_member_values: &'a [IoValue],
-    pub signed_purpose: &'a str,
-    pub signed_trust_root: &'a str,
-    pub signed_key: &'a str,
-    pub signed_keys: &'a [SignedReceiptKey],
-    pub signed_key_revocations: &'a [SignedReceiptKeyRevocation],
-    pub signed_key_ref: Option<&'a str>,
-    pub signed_key_id: Option<&'a str>,
-    pub signed_signer: Option<&'a str>,
-    pub is_signed_members_required: bool,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReleaseEvidenceBundle {
+        pub bundle_ref: String,
+        pub schema_ref: String,
+        pub output_path: String,
+        pub output_path_ref: String,
+        pub report_ref: String,
+        pub release_gate_ref: String,
+        pub replay_verify_ref: String,
+        pub replay_index_ref: String,
+        pub nix_evidence_ref: String,
+        pub nix_verify_ref: String,
+        pub summary_ref: String,
+        pub nextest_marker_ref: String,
+        pub nextest_check_path: String,
+        pub member_refs: Vec<(String, String)>,
+        pub checks: Vec<(String, String)>,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleaseEvidenceBundleVerifyReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub bundle_ref: String,
-    pub output_path_ref: String,
-    pub report_ref: String,
-    pub release_gate_ref: String,
-    pub replay_verify_ref: String,
-    pub replay_index_ref: String,
-    pub nix_evidence_ref: String,
-    pub nix_verify_ref: String,
-    pub diagnostics: Vec<String>,
-    pub checks: Vec<(String, String)>,
-    pub value: IoValue,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReleaseEvidenceBundleVerifyInput<'a> {
+        pub output_path: &'a Path,
+        pub bundle_value: &'a IoValue,
+        pub signed_member_values: &'a [IoValue],
+        pub signed_purpose: &'a str,
+        pub signed_trust_root: &'a str,
+        pub signed_key: &'a str,
+        pub signed_keys: &'a [SignedReceiptKey],
+        pub signed_key_revocations: &'a [SignedReceiptKeyRevocation],
+        pub signed_key_ref: Option<&'a str>,
+        pub signed_key_id: Option<&'a str>,
+        pub signed_signer: Option<&'a str>,
+        pub is_signed_members_required: bool,
+    }
 
-#[derive(Debug, Clone)]
-pub struct ReleasePromotionGateInput<'a> {
-    pub output_path: &'a Path,
-    pub bundle_verify_value: &'a IoValue,
-    pub source_evidence: &'a str,
-    /// Text Preserves `octet-gate-receipt-v1` bytes; validated for the `release-promotion`
-    /// consumer.
-    pub octet_gate_receipt: &'a [u8],
-    /// The exact Octet object corpus JSON the gate receipt binds; its sources are re-read from the
-    /// candidate to recompute the receipt's source fingerprint.
-    pub octet_object_corpus: &'a [u8],
-    /// Text Preserves `release-cairn-validation-v1` binding of a strict `cairn validate` run.
-    pub cairn_validation_receipt: &'a [u8],
-    /// The candidate source both receipts must bind.
-    pub candidate: ReleasePromotionCandidate<'a>,
-    pub signed_keys: &'a [SignedReceiptKey],
-    pub signed_key_revocations: &'a [SignedReceiptKeyRevocation],
-    pub signed_trust_root: &'a str,
-    pub signed_signer: Option<&'a str>,
-    pub signed_key_ref: Option<&'a str>,
-    pub signed_key_id: Option<&'a str>,
-}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReleaseEvidenceBundleVerifyReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub bundle_ref: String,
+        pub output_path_ref: String,
+        pub report_ref: String,
+        pub release_gate_ref: String,
+        pub replay_verify_ref: String,
+        pub replay_index_ref: String,
+        pub nix_evidence_ref: String,
+        pub nix_verify_ref: String,
+        pub diagnostics: Vec<String>,
+        pub checks: Vec<(String, String)>,
+        pub value: IoValue,
+    }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleasePromotionGateReceipt {
-    pub receipt_ref: String,
-    pub decision: String,
-    pub bundle_verify_ref: String,
-    pub bundle_ref: String,
-    pub output_path_ref: String,
-    pub selected_key_ref: String,
-    pub source_ref: String,
-    pub octet_ref: String,
-    pub cairn_ref: String,
-    pub diagnostics: Vec<String>,
-    pub checks: Vec<(String, String)>,
-    pub value: IoValue,
+    #[derive(Debug, Clone)]
+    pub struct ReleasePromotionGateInput<'a> {
+        pub output_path: &'a Path,
+        pub bundle_verify_value: &'a IoValue,
+        pub source_evidence: &'a str,
+        /// Text Preserves `octet-gate-receipt-v1` bytes; validated for the `release-promotion`
+        /// consumer.
+        pub octet_gate_receipt: &'a [u8],
+        /// The exact Octet object corpus JSON the gate receipt binds; its sources are re-read from
+        /// the candidate to recompute the receipt's source fingerprint.
+        pub octet_object_corpus: &'a [u8],
+        /// Text Preserves `release-cairn-validation-v1` binding of a strict `cairn validate` run.
+        pub cairn_validation_receipt: &'a [u8],
+        /// The candidate source both receipts must bind.
+        pub candidate: ReleasePromotionCandidate<'a>,
+        pub signed_keys: &'a [SignedReceiptKey],
+        pub signed_key_revocations: &'a [SignedReceiptKeyRevocation],
+        pub signed_trust_root: &'a str,
+        pub signed_signer: Option<&'a str>,
+        pub signed_key_ref: Option<&'a str>,
+        pub signed_key_id: Option<&'a str>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct ReleasePromotionGateReceipt {
+        pub receipt_ref: String,
+        pub decision: String,
+        pub bundle_verify_ref: String,
+        pub bundle_ref: String,
+        pub output_path_ref: String,
+        pub selected_key_ref: String,
+        pub source_ref: String,
+        pub octet_ref: String,
+        pub cairn_ref: String,
+        pub diagnostics: Vec<String>,
+        pub checks: Vec<(String, String)>,
+        pub value: IoValue,
+    }
 }
+pub use self::verification_types::*;

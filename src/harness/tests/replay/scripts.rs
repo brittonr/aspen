@@ -191,8 +191,8 @@ fn report_tampered_actor_registry_fails_validation() {
     let run = run_suite_value(&suite).expect("run suite");
     let report_text = to_text(&run.report_value).expect("render report");
     let registry_start = report_text.rfind("<actor-registry-v1").expect("report actor registry");
-    let native_offset = report_text[registry_start..].find("\"native\"").expect("native actor kind");
-    let start = registry_start + native_offset;
+    let native_offset_bytes = report_text[registry_start..].find("\"native\"").expect("native actor kind");
+    let start = registry_start + native_offset_bytes;
     let tampered_text = format!("{}\"steel\"{}", &report_text[..start], &report_text[start + "\"native\"".len()..]);
     let tampered_report = parse_text(&tampered_text).expect("parse tampered report");
     let error = validate_report_value(&tampered_report).expect_err("tampered actor registry should fail");

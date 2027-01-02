@@ -81,11 +81,11 @@ impl<'a> PolicyPort<'a> {
             crate::mesh::transfer::import::Gate::Capability => self.capability(subject),
             crate::mesh::transfer::import::Gate::Provenance => self.provenance(subject),
             crate::mesh::transfer::import::Gate::Resource => {
-                let length = u64::try_from(crate::codec::canonical_bytes(subject.artifact)?.len())
+                let length_bytes = u64::try_from(crate::codec::canonical_bytes(subject.artifact)?.len())
                     .map_err(|_| invalid("local import size overflow"))?;
                 self.remaining_bytes = self
                     .remaining_bytes
-                    .checked_sub(length)
+                    .checked_sub(length_bytes)
                     .ok_or_else(|| invalid("local import resource reservation exhausted"))?;
                 Ok(self.policy.resource_profile_ref.clone())
             }
