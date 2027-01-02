@@ -1,5 +1,5 @@
 # Pure Nushell step runner for `workflows/shift-left-gate.ncl`.
-# Subcommands: preflight | octet-guard | octet-seams | vein-drift | lattice-lint | nostd-ratchet | verdict
+# Subcommands: preflight | octet-guard | octet-seams | vein-drift | lattice-lint | nostd-ratchet | plan-lock-sync | pure-core-guard | shell-guard | workspace-crates-guard | root-src-guard | no-cheat-guard | verdict
 
 def repo_root [] {
     $env.CURRENT_FILE | path dirname | path dirname | path dirname
@@ -447,6 +447,74 @@ def "main root-src-guard" [] {
     }
 }
 
+def "main no-cheat-guard" [] {
+    let root = (repo_root)
+    let rg_bin = (resolve_bin "rg")
+    if ($rg_bin | is-empty) {
+        { arm: "no_cheat_guard", passed: false, reason: "rg binary not found" } | to json -r | print
+        exit 1
+    }
+    cd $root
+
+    # 1. Zero tigerstyle:: allow/expect suppressions across Rust sources.
+    let ts_res = (^$rg_bin -n --glob '*.rs' 'tigerstyle::' crates src tests examples | complete)
+    let ts_hits = (
+        $ts_res.stdout
+        | lines
+        | where {|l| not ($l | is-empty) }
+    )
+
+    # 2. Zero tautological assertions (assert!(true), debug_assert!(!false), assert_eq!(x, x), etc.).
+    let taut_bool_res = (
+        ^$rg_bin -n --glob '*.rs' '(debug_)?assert!\(\s*(true|!false|1\s*==\s*1|0\s*==\s*0)\s*(,|\))' crates src tests examples
+        | complete
+    )
+    let taut_eq_res = (
+        ^$rg_bin -n -P --glob '*.rs' '(debug_)?assert_eq!\(\s*([a-zA-Z_][a-zA-Z0-9_.]*)\s*,\s*\2\s*(,|\))' crates src tests examples
+        | complete
+    )
+    let taut_hits = (
+        ($taut_bool_res.stdout | lines)
+        | append ($taut_eq_res.stdout | lines)
+        | where {|l| not ($l | is-empty) }
+    )
+
+    # 3. dylint.toml integrity: empty disabled_lints, deny nominal_domain_mode, no extra tables or loosened thresholds.
+    let dylint_path = ($root | path join "dylint.toml")
+    let dylint_doc = (open $dylint_path)
+    let top_keys = ($dylint_doc | columns | sort)
+    let octet_tbl = ($dylint_doc | get -o octet | default {})
+    let octet_keys = ($octet_tbl | columns | sort)
+    let allowed_octet_keys = ["core_source_scopes", "disabled_lints", "nominal_domain_mode"]
+    let extra_octet_keys = ($octet_keys | where {|k| not ($k in $allowed_octet_keys) })
+    let disabled_lints = ($octet_tbl | get -o disabled_lints | default ["MISSING"])
+    let nominal_mode = ($octet_tbl | get -o nominal_domain_mode | default "")
+
+    let dylint_ok = (
+        ($top_keys == ["octet"])
+        and ($extra_octet_keys | is-empty)
+        and (($disabled_lints | length) == 0)
+        and ($nominal_mode == "deny")
+    )
+    let ok = (($ts_hits | is-empty) and ($taut_hits | is-empty) and $dylint_ok)
+    {
+        arm: "no_cheat_guard"
+        passed: $ok
+        tigerstyle_suppression_count: ($ts_hits | length)
+        tigerstyle_suppressions: ($ts_hits | first 10)
+        tautological_assertion_count: ($taut_hits | length)
+        tautological_assertions: ($taut_hits | first 10)
+        dylint_toml_ok: $dylint_ok
+        dylint_top_keys: $top_keys
+        dylint_extra_octet_keys: $extra_octet_keys
+        dylint_disabled_lints_count: ($disabled_lints | length)
+        dylint_nominal_domain_mode: $nominal_mode
+    } | to json -r | print
+    if not $ok {
+        exit 1
+    }
+}
+
 def "main verdict" [] {
     let raw = ($in | default "" | str trim)
     let has_pass = ($raw | str contains "\"passed\":true") or ($raw | str contains "\"passed\": true")
@@ -459,5 +527,5 @@ def "main verdict" [] {
 }
 
 def main [] {
-    print "usage: shift-left-gate.nu <preflight|octet-guard|octet-seams|vein-drift|lattice-lint|nostd-ratchet|plan-lock-sync|pure-core-guard|shell-guard|workspace-crates-guard|root-src-guard|verdict>"
+    print "usage: shift-left-gate.nu <preflight|octet-guard|octet-seams|vein-drift|lattice-lint|nostd-ratchet|plan-lock-sync|pure-core-guard|shell-guard|workspace-crates-guard|root-src-guard|no-cheat-guard|verdict>"
 }

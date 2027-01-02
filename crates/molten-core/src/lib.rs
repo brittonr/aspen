@@ -28,14 +28,14 @@ extern crate alloc;
     reason = "rustc's unused-import analysis does not count type names resolved through the prelude"
 )]
 pub(crate) mod no_std_prelude {
-    pub(crate) use alloc::borrow::ToOwned;
-    pub(crate) use alloc::boxed::Box;
-    pub(crate) use alloc::format;
-    pub(crate) use alloc::string::String;
-    pub(crate) use alloc::string::ToString;
-    pub(crate) use alloc::vec;
-    pub(crate) use alloc::vec::Vec;
-    pub(crate) use core::prelude::rust_2024::*;
+    pub use alloc::borrow::ToOwned;
+    pub use alloc::boxed::Box;
+    pub use alloc::format;
+    pub use alloc::string::String;
+    pub use alloc::string::ToString;
+    pub use alloc::vec;
+    pub use alloc::vec::Vec;
+    pub use core::prelude::rust_2024::*;
 }
 
 #[cfg(not(any(feature = "std", test)))]

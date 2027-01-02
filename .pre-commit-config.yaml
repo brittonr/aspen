@@ -116,9 +116,18 @@ repos:
           - pre-commit
           - pre-push
 
+      - id: octet-no-cheat-guard
+        name: shift-left zero-cheating octet guard (0 suppressions, 0 tautologies, strict dylint.toml)
+        entry: nu workflows/scripts/shift-left-gate.nu no-cheat-guard
+        language: system
+        pass_filenames: false
+        stages:
+          - pre-commit
+          - pre-push
+
       - id: cargo-octet-check
-        name: cargo octet check (full workspace)
-        entry: nix develop --no-write-lock-file --command sh -c 'mkdir -p target/tmp && TMPDIR="$PWD/target/tmp" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" cargo octet check --artifact-dir target/octet-precommit'
+        name: cargo octet check (full workspace, 77/77 deny-all)
+        entry: nix develop --no-write-lock-file --command sh -c 'set -eu; OCTET_SRC=$(nix eval --offline --raw --impure --expr "(builtins.getFlake \"path:$PWD\").inputs.octet-toolchain.outPath" 2>/dev/null || nix eval --raw --impure --expr "(builtins.getFlake \"path:$PWD\").inputs.octet-toolchain.outPath"); rm -rf target/octet-precommit && mkdir -p target/tmp target/octet-precommit; TMPDIR="$PWD/target/tmp" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" OCTET_PRECOMMIT_USE_INSTALLED=true sh "$OCTET_SRC/hooks/octet-deny-all.sh" --artifact-dir target/octet-precommit'
         language: system
         pass_filenames: false
         stages:
