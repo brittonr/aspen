@@ -236,7 +236,8 @@ pub(super) fn local_handshake() -> PackedValue {
             exp,
         )
     });
-    handshake_value(&HandshakeValueInput {
+    assert_eq!(offers.len(), 3);
+    let value = handshake_value(&HandshakeValueInput {
         node_id: "local",
         identity_ref: &ref_for("identity-local"),
         endpoint_id: "iroh:local",
@@ -248,7 +249,9 @@ pub(super) fn local_handshake() -> PackedValue {
         policy_refs: &[ref_for("local-policy")],
         receipt_refs: &[ref_for("local-receipt")],
     })
-    .expect("local handshake")
+    .expect("local handshake");
+    assert!(value.symbol_record_fields("peer-handshake-v1", 9).is_some());
+    value
 }
 
 pub(super) fn remote_handshake(features: &FeatureVector) -> PackedValue {
@@ -264,7 +267,8 @@ pub(super) fn remote_handshake(features: &FeatureVector) -> PackedValue {
             capability,
         })
     });
-    handshake_value(&HandshakeValueInput {
+    assert_eq!(joins.len(), 3);
+    let value = handshake_value(&HandshakeValueInput {
         node_id: "remote",
         identity_ref: &ref_for("identity-remote"),
         endpoint_id: "iroh:remote",
@@ -283,5 +287,7 @@ pub(super) fn remote_handshake(features: &FeatureVector) -> PackedValue {
         policy_refs: &[],
         receipt_refs: &[ref_for("remote-receipt")],
     })
-    .expect("remote handshake")
+    .expect("remote handshake");
+    assert!(value.symbol_record_fields("peer-handshake-v1", 9).is_some());
+    value
 }

@@ -21,6 +21,8 @@ impl super::Database<'_> {
         }
         let plan = admit(&write, &input, admission, observed)?;
         persist(&write, &input, plan)?;
+        debug_assert_eq!(input.claim.claim_ref, input.stage.staged.transition.claim_ref);
+        debug_assert_eq!(input.claim.bytes, input.stage.claim_bytes);
         Ok(match write.commit() {
             Ok(()) => molten_world_head::TipMutationOutcome::Applied,
             Err(_) => molten_world_head::TipMutationOutcome::Uncertain,
@@ -55,6 +57,8 @@ fn repeated(
     }
     let receipt_ref = molten_preserves_shell::content_ref_from_bytes(bytes.value());
     let transitions = write.open_table(super::TRANSITIONS).map_err(super::failure)?;
+    debug_assert!(is_stage_match && is_decisions_match && is_highest_match);
+    debug_assert!(!receipt_ref.is_empty());
     Ok(
         if redb::ReadableTable::get(&transitions, receipt_ref.as_str())
             .map_err(super::failure)?
@@ -93,6 +97,8 @@ fn admit(
     {
         return Err(super::failure("witness policy or local generation changed before publication"));
     }
+    debug_assert!(fresh.authentication_passed);
+    debug_assert_eq!(fresh.authority.authority_ref.as_str(), input.stage.authority_ref);
     molten_core::world_witness::plan_finalization(&molten_core::world_witness::FinalizationInput {
         staged: input.stage.staged.clone(),
         durable_stage: Some(input.stage.staged.clone()),
@@ -159,5 +165,7 @@ fn persist(
         .map_err(super::failure)?
         .insert(input.stage.operation_ref.as_str(), receipt_bytes.as_slice())
         .map_err(super::failure)?;
+    debug_assert!(!after.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(())
 }

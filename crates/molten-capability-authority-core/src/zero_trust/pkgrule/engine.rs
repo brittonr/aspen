@@ -112,6 +112,9 @@ pub fn admit_decision_gate_npkg_v3_bundle(
 
     let value =
         build_admission_receipt_value(bundle, &verified_theorems, replay.replay_elapsed_us, is_within_target_budget);
+    let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
+    debug_assert!(replay.replay_elapsed_us <= molten_core::fabric_transport::hybrid_pq::MAX_NLD1_REPLAY_BUDGET_US);
+    debug_assert!(!receipt_ref.is_empty());
     let receipt = DecisionGateProofAdmissionReceipt {
         schema: alloc::string::String::from(DECISION_GATE_PROOF_ADMISSION_SCHEMA),
         bundle_digest_ref: bundle.bundle_digest_ref.clone(),
@@ -121,7 +124,7 @@ pub fn admit_decision_gate_npkg_v3_bundle(
         replay_elapsed_us: replay.replay_elapsed_us,
         within_target_budget: is_within_target_budget,
         non_claims: NPKG_V3_DECISION_GATE_NON_CLAIMS.to_vec(),
-        receipt_ref: molten_preserves_core::build::canonical_hash(&value),
+        receipt_ref,
         value,
     };
 
@@ -146,6 +149,8 @@ fn build_admission_receipt_value(
         .iter()
         .map(|nc| molten_preserves_core::build::string(nc.as_str()))
         .collect();
+    debug_assert!(!bundle.bundle_digest_ref.is_empty());
+    debug_assert!(!verified_theorems.is_empty());
     molten_preserves_core::build::record("npkg-v3-decision-gate-admission-receipt-v1", alloc::vec![
         molten_preserves_core::build::string(DECISION_GATE_PROOF_ADMISSION_SCHEMA),
         molten_preserves_core::build::record("bundle-digest-ref", alloc::vec![molten_preserves_core::build::string(
@@ -267,5 +272,7 @@ fn validate_bundle_metadata_and_proof_integrity(
             return Err(NpkgGateError::MissingRequiredLeanTheorem(required_theorem));
         }
     }
+    debug_assert!(!bundle.proof_bytes.is_empty());
+    debug_assert_eq!(bundle.schema, molten_core::fabric_transport::hybrid_pq::NPKG_V3_BUNDLE_SCHEMA);
     Ok(())
 }

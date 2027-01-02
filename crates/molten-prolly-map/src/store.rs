@@ -70,6 +70,7 @@ impl ProllyBlockStorePort for LocalTreeBlockBackend {
             .database
             .begin_write()
             .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
+        let mut staged = 0_usize;
         {
             let mut table = write
                 .open_table(PROLLY_BLOCKS_TABLE)
@@ -88,11 +89,15 @@ impl ProllyBlockStorePort for LocalTreeBlockBackend {
                 table
                     .insert(block.node_ref.as_str(), block.bytes.as_slice())
                     .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
+                staged = staged.saturating_add(1);
             }
         }
         write
             .commit()
-            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Commit, error))
+            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Commit, error))?;
+        debug_assert_eq!(staged, blocks.len());
+        debug_assert!(blocks.iter().all(|block| !block.node_ref.as_str().is_empty()));
+        Ok(())
     }
 
     fn read_root(&self, map_id: &str) -> StorageBoundaryResult<Option<PublishedTreeRoot>> {
@@ -140,60 +145,49 @@ impl ProllyBlockStorePort for LocalTreeBlockBackend {
         }
         let bytes = encode_head(next)?;
         {
-            let mut table = write
-                .open_table(PROLLY_HEADS_TABLE)
-                .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error))?;
-            table
-                .insert(map_id, bytes.as_slice())
-                .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error))?;
-            let mut meta = write
-                .open_table(PROLLY_META_TABLE)
-                .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error))?;
+            let mut table = write.open_table(PROLLY_HEADS_TABLE).map_err(pub_write_err)?;
+            table.insert(map_id, bytes.as_slice()).map_err(pub_write_err)?;
+            let mut meta = write.open_table(PROLLY_META_TABLE).map_err(pub_write_err)?;
             let generation = meta
                 .get(PROLLY_RETENTION_GENERATION_KEY)
                 .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Read, error))?
                 .map(|value| value.value())
                 .unwrap_or(0)
                 .saturating_add(1);
-            meta.insert(PROLLY_RETENTION_GENERATION_KEY, generation)
-                .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error))?;
+            meta.insert(PROLLY_RETENTION_GENERATION_KEY, generation).map_err(pub_write_err)?;
         }
         write
             .commit()
             .map_err(|error| redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Commit, error))?;
+        debug_assert!(!map_id.is_empty());
+        debug_assert!(bytes.len() <= MAX_HEAD_BYTES);
         Ok(PublicationObservation::Applied)
     }
 }
 
 fn initialize(database: &redb::Database) -> StorageBoundaryResult<()> {
-    let write = database
-        .begin_write()
-        .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
+    let write = database.begin_write().map_err(staging_write_err)?;
     {
-        let _blocks = write
-            .open_table(PROLLY_BLOCKS_TABLE)
-            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
-        let _heads = write
-            .open_table(PROLLY_HEADS_TABLE)
-            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
-        let _pins = write
-            .open_table(PROLLY_PINS_TABLE)
-            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
-        let mut meta = write
-            .open_table(PROLLY_META_TABLE)
-            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
-        if meta
-            .get(PROLLY_RETENTION_GENERATION_KEY)
-            .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Read, error))?
-            .is_none()
-        {
-            meta.insert(PROLLY_RETENTION_GENERATION_KEY, 0)
-                .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error))?;
+        for table in [PROLLY_BLOCKS_TABLE, PROLLY_HEADS_TABLE, PROLLY_PINS_TABLE] {
+            let _opened = write.open_table(table).map_err(staging_write_err)?;
+        }
+        let mut meta = write.open_table(PROLLY_META_TABLE).map_err(staging_write_err)?;
+        let read_err = |error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Read, error);
+        if meta.get(PROLLY_RETENTION_GENERATION_KEY).map_err(read_err)?.is_none() {
+            meta.insert(PROLLY_RETENTION_GENERATION_KEY, 0).map_err(staging_write_err)?;
         }
     }
     write
         .commit()
         .map_err(|error| redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Commit, error))
+}
+
+fn pub_write_err(error: impl std::fmt::Display) -> StorageBoundaryError {
+    redb_error(MerklePortPhase::Publication, MerklePortFailureKind::Write, error)
+}
+
+fn staging_write_err(error: impl std::fmt::Display) -> StorageBoundaryError {
+    redb_error(MerklePortPhase::Staging, MerklePortFailureKind::Write, error)
 }
 
 pub(super) fn encode_head(head: &PublishedTreeRoot) -> StorageBoundaryResult<Vec<u8>> {
@@ -246,6 +240,8 @@ pub(super) fn decode_head(bytes: &[u8]) -> StorageBoundaryResult<PublishedTreeRo
     let entry_count = fields[HEAD_ENTRY_COUNT_INDEX].parse::<u32>().map_err(|error| {
         StorageBoundaryError::new("prolly-head-count", error.to_string(), crate::OutcomeCertainty::Definite)
     })?;
+    debug_assert!(bytes.len() <= MAX_HEAD_BYTES);
+    debug_assert_eq!(fields.len(), HEAD_FIELD_COUNT);
     Ok(PublishedTreeRoot {
         root: MerkleRoot {
             schema: fields[HEAD_SCHEMA_INDEX].to_string(),

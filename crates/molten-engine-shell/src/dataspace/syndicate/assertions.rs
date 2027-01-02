@@ -34,6 +34,8 @@ impl ReferenceHarness {
         if !self.holds_assertion(actor, value) {
             self.assertions.change(assertion, super::spec::SYNDICATE_BAG_INSERT_DELTA);
         }
+        debug_assert!(self.holds_assertion(actor, value));
+        debug_assert!(!events.is_empty());
         Ok(events)
     }
 
@@ -64,6 +66,8 @@ impl ReferenceHarness {
             }));
         }
         self.assertions.change_clamped(assertion, super::spec::SYNDICATE_BAG_RETRACT_DELTA);
+        debug_assert!(!self.holds_assertion(actor, value));
+        debug_assert!(!events.is_empty());
         Ok(events)
     }
 

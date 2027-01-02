@@ -70,6 +70,8 @@ impl CommitRecord {
             message: &message,
             git_oid: git_oid.as_deref(),
         });
+        debug_assert!(!author.is_empty());
+        debug_assert!(!commit_digest.as_str().is_empty());
         Ok(Self {
             parents,
             tree_digest,
@@ -102,6 +104,8 @@ impl CommitRecord {
                 actual,
             });
         }
+        debug_assert_eq!(actual, self.commit_digest);
+        debug_assert!(!self.author.is_empty());
         Ok(())
     }
 }
@@ -141,6 +145,8 @@ fn validate_commit_fields(fields: CommitFields<'_>) -> Result<(), super::ModelEr
     if let Some(oid) = git_oid {
         super::validate_git_oid(oid)?;
     }
+    debug_assert!(!author.is_empty() && author.len() <= super::MAX_AUTHOR_BYTES);
+    debug_assert!(message.len() <= super::MAX_MESSAGE_BYTES);
     Ok(())
 }
 
@@ -169,5 +175,8 @@ pub fn compute_commit_digest(input: &RevisionDigestInput<'_>) -> super::ContentD
             hasher.update(&[0u8]);
         }
     }
-    super::ContentDigest::from_validated_hex(hasher.finalize().to_hex().as_str().to_string())
+    let digest = super::ContentDigest::from_validated_hex(hasher.finalize().to_hex().as_str().to_string());
+    debug_assert_eq!(digest.as_str().len(), 64);
+    debug_assert!(!input.tree_digest.as_str().is_empty());
+    digest
 }

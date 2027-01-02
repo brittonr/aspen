@@ -28,6 +28,8 @@ pub fn workflow_receipt_value(input: WorkflowReceiptInput<'_>) -> Result<PackedV
     validate_refs(input.evidence_refs, "job receipt evidence ref")?;
     let mut checks = input.checks.to_vec();
     checks.push(("canonical-receipt", "pass"));
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(record("job-dag-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_DAG_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -56,6 +58,8 @@ pub fn parse_workflow_receipt(value: &PackedValue) -> Result<WorkflowReceipt> {
     )?;
     let checks = parse_checks(&fields[13])?;
     require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("job dag receipt"))?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(JOB_RECEIPT_ARITY));
+    debug_assert!(!checks.is_empty());
     Ok(WorkflowReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,

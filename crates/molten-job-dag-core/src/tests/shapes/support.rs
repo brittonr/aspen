@@ -115,32 +115,31 @@ pub(super) fn source_config() -> Packed {
 
 /// `source -> map -> filter -> out` with one policy ref on the graph.
 pub(super) fn chain_value() -> Packed {
-    let nodes = vec![
-        node(
-            NodeSpec {
-                id: "source",
-                kind: "source",
-            },
-            source_config(),
-        ),
-        node(NodeSpec { id: "map", kind: "map" }, op("identity")),
-        node(
-            NodeSpec {
-                id: "filter",
-                kind: "filter",
-            },
-            op("keep-all"),
-        ),
-        node(
-            NodeSpec {
-                id: "out",
-                kind: "materialize",
-            },
-            record("materialize", vec![string("inline")]),
-        ),
-    ];
     workflow_value_fixture(
-        nodes,
+        vec![
+            node(
+                NodeSpec {
+                    id: "source",
+                    kind: "source",
+                },
+                source_config(),
+            ),
+            node(NodeSpec { id: "map", kind: "map" }, op("identity")),
+            node(
+                NodeSpec {
+                    id: "filter",
+                    kind: "filter",
+                },
+                op("keep-all"),
+            ),
+            node(
+                NodeSpec {
+                    id: "out",
+                    kind: "materialize",
+                },
+                record("materialize", vec![string("inline")]),
+            ),
+        ],
         vec![
             edge(EdgeSpec {
                 from: "source",

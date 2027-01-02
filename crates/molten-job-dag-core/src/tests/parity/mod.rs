@@ -67,6 +67,8 @@ impl DependencyOracle for KahnOracle {
                 }
             }
         }
+        debug_assert!(u64::try_from(order.len()).ok() <= Some(node_count));
+        debug_assert!(ready.is_empty());
         (u64::try_from(order.len()).ok() == Some(node_count)).then_some(order)
     }
 

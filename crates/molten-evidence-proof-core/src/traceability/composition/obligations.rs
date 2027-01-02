@@ -32,6 +32,8 @@ pub fn build_aggregate_manifest(input: &AggregateInput) -> Result<AggregateManif
     let mut obligations = input.obligations.clone();
     obligations.sort_by(|left, right| left.id.cmp(&right.id));
     let value = aggregate_manifest_value(input, &obligations, decision, &diagnostics)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert_eq!(obligations.len(), input.obligations.len());
     Ok(AggregateManifest {
         decision: decision.to_owned(),
         manifest_id: input.manifest_id.clone(),
@@ -90,6 +92,8 @@ pub fn coverage_from_aggregate_manifest<V>(
             }
         }
     }
+    debug_assert_eq!(manifest.decision, "pass");
+    debug_assert!(manifest.diagnostics.is_empty());
     Ok(coverage.into_values().collect())
 }
 
@@ -142,6 +146,8 @@ fn aggregate_diagnostics(input: &AggregateInput) -> Result<Vec<String>> {
             sink.push(format!("missing-child:{required}"))?;
         }
     }
+    debug_assert!(diagnostics.len() <= max_diagnostics);
+    debug_assert!(ids.len() <= input.obligations.len());
     Ok(diagnostics)
 }
 
@@ -170,7 +176,6 @@ fn aggregate_manifest_value(
     decision: &str,
     diagnostics: &[String],
 ) -> Result<molten_preserves_core::model::PackedValue> {
-    let obligation_values = obligations.iter().map(obligation_value).collect::<Result<Vec<_>>>()?;
     Ok(molten_preserves_core::build::record("aggregate-proof-manifest-v1", vec![
         molten_preserves_core::build::string(AGGREGATE_PROOF_MANIFEST_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),
@@ -182,7 +187,7 @@ fn aggregate_manifest_value(
             &input.required_obligation_ids,
         )?)]),
         molten_preserves_core::build::record("obligations", vec![molten_preserves_core::build::sequence(
-            obligation_values,
+            obligations.iter().map(obligation_value).collect::<Result<Vec<_>>>()?,
         )]),
         molten_preserves_core::build::record("diagnostics", vec![molten_preserves_core::build::sequence(
             string_values(diagnostics)?,

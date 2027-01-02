@@ -30,7 +30,7 @@ pub(super) fn test_state(request: &RolloutRequest) -> TestState {
 
 pub(super) fn rollout_request() -> RolloutRequest {
     let policy_ref = WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
-    RolloutRequest {
+    let request = RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
         branch_id: TipBranchId::new("release").expect("branch"),
         branch_class: TipBranchClass::Candidate,
@@ -51,7 +51,10 @@ pub(super) fn rollout_request() -> RolloutRequest {
             intent("retain", RolloutIntentReleaseClass::Retain),
         ],
         bounds: RolloutBounds::standard(),
-    }
+    };
+    debug_assert!(request.authority.admitted);
+    debug_assert_eq!(request.intents.len(), 2);
+    request
 }
 
 pub(super) fn dispatch_facts() -> RolloutSendFacts {
@@ -237,6 +240,7 @@ fn seed_head(store: &mut LocalRolloutLedger, request: &RolloutRequest) {
         issue_codes: &[],
     })
     .expect("seed receipt");
+    debug_assert!(!receipt.bytes.is_empty());
     let outcome = store
         .head_store_mut()
         .apply_transition(&plan, &receipt, |_observed| {

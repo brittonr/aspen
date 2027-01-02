@@ -63,6 +63,8 @@ impl super::LocalPersonalInstance {
             session_nonce,
         })?;
 
+        debug_assert_eq!(peer_uid, self.owner_uid);
+        debug_assert!(expires_at_tick > issued_at_tick);
         Ok(super::SessionUcanDelegation {
             token_ref,
             trust_root_ref: self.trust_root_ref.clone(),
@@ -123,6 +125,8 @@ impl super::LocalPersonalInstance {
                 "session UCAN token verification failed",
             ));
         }
+        debug_assert_eq!(expected, delegation.token_ref);
+        debug_assert_eq!(peer_uid, self.owner_uid);
         Ok(())
     }
 
@@ -154,6 +158,8 @@ impl super::LocalPersonalInstance {
         }
         let handoff_ref =
             molten_core::protocol_oracle::domain_ref(super::types::UPGRADE_HANDOFF_DOMAIN, payload.as_bytes());
+        debug_assert!(!handoff_ref.is_empty());
+        debug_assert!(molten_core::protocol_oracle::is_content_ref(cluster_trust_ref));
         Ok(super::ClusterUpgradeHandoff {
             handoff_ref,
             node_id: self.node_id.clone(),

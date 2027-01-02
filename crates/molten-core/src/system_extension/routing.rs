@@ -90,6 +90,8 @@ pub fn plan_callback_dispatch(
     }
     let sequence = invocation_sequence.checked_add(1).ok_or_else(|| vec![DispatchIssue::SequenceOverflow])?;
     let deadline_tick = event.deadline_tick.ok_or_else(|| vec![DispatchIssue::MissingDeadline])?;
+    debug_assert_eq!(event.generation, state.generation);
+    debug_assert!(deadline_tick >= event.logical_tick);
     Ok(CallbackDispatchPlan {
         decision: super::AdmissionDecision::Schedule,
         invocation: Some(CallbackInvocation {
@@ -158,6 +160,8 @@ fn validate_callback_event(
     if event.cancellation_requested {
         issues.push(DispatchIssue::CancellationRequested);
     }
+    debug_assert!(event.generation == state.generation || !issues.is_empty());
+    debug_assert!(!event.cancellation_requested || !issues.is_empty());
     issues
 }
 

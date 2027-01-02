@@ -56,6 +56,8 @@ fn step(
     Result<molten_core::system_extension::ResourceUsage, Vec<molten_core::system_extension::ResourceIssue>>,
     Option<Ledger>,
 ) {
+    debug_assert_eq!(ledger(usage), model);
+    debug_assert!(kind < OPERATION_KINDS);
     let within = |next: Option<u64>, maximum: u64| next.filter(|count| *count <= maximum);
     match kind {
         0 => (

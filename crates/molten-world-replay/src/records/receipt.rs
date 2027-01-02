@@ -45,6 +45,8 @@ pub fn canonicalize_playback_attestation(
         },
         value,
     )?;
+    debug_assert_eq!(receipt.schema, WORLD_REPLAY_RECEIPT_SCHEMA);
+    debug_assert!(receipt.receipt_ref.starts_with("blake3:"));
     Ok((receipt, record))
 }
 
@@ -76,6 +78,8 @@ pub fn canonicalize_playback_import_attestation(
         },
         value,
     )?;
+    debug_assert_eq!(receipt.schema, WORLD_REPLAY_IMPORT_RECEIPT_SCHEMA);
+    debug_assert!(!receipt.branch_moved && !receipt.runtime_activated && !receipt.authority_granted);
     Ok((receipt, record))
 }
 
@@ -104,6 +108,15 @@ fn playback_attestation_value(receipt: &PlaybackReceipt, include_ref: bool) -> p
         field("release-authorized", boolean(false)),
         non_claims_value(&receipt.non_claims),
     ]);
+    debug_assert_eq!(
+        values.len(),
+        if include_ref {
+            WORLD_REPLAY_RECEIPT_FIELD_CAPACITY
+        } else {
+            WORLD_REPLAY_RECEIPT_FIELD_CAPACITY - 1
+        }
+    );
+    debug_assert!(!receipt.schema.is_empty());
     record(super::WORLD_REPLAY_RECEIPT_RECORD, values)
 }
 
@@ -112,10 +125,6 @@ fn playback_attestation_value(receipt: &PlaybackReceipt, include_ref: bool) -> p
 /// and non-claims.
 // r[impl molten.world_replay_boundary.claims]
 fn boundary_value(boundary: &PlaybackEdgeSummary) -> preserves::IOValue {
-    let horizon = match boundary.horizon {
-        Some((step, position)) => sequence(vec![number(step), number(position)]),
-        None => sequence(Vec::new()),
-    };
     field(
         "observation-boundary",
         record("replay-observation-boundary", vec![
@@ -125,7 +134,10 @@ fn boundary_value(boundary: &PlaybackEdgeSummary) -> preserves::IOValue {
             field("simulated-sources", number(u64::from(boundary.simulated_sources))),
             field("recorded-sources", number(u64::from(boundary.recorded_sources))),
             field("recorded-observations", number(u64::from(boundary.recorded_observations))),
-            field("horizon", horizon),
+            field("horizon", match boundary.horizon {
+                Some((step, position)) => sequence(vec![number(step), number(position)]),
+                None => sequence(Vec::new()),
+            }),
             field("adapter-cohort-ref", string(&boundary.adapter_cohort_ref)),
             field("runtime-cohort-ref", optional_ref(boundary.runtime_cohort_ref.as_deref())),
             field("sealed-effects", number(u64::from(boundary.sealed_effects))),

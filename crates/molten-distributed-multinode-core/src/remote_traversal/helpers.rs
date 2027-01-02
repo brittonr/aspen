@@ -47,6 +47,8 @@ pub(super) fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>)
         diagnostics,
         replayable,
     } = input;
+    debug_assert!(!descriptor_ref.is_empty());
+    debug_assert!(!local_inventory_ref.is_empty());
     molten_preserves_shell::record("remote-sync-traversal-plan-receipt-v1", vec![
         molten_preserves_shell::string(TRAVERSAL_PLAN_RECEIPT_SCHEMA),
         molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(decision)]),
@@ -134,6 +136,8 @@ pub(super) fn traversal_descriptor_diagnostics(
     }
     validate_traversal_refs(&descriptor.policy_refs, "traversal policy ref")?;
     validate_traversal_refs(&descriptor.evidence_refs, "traversal evidence ref")?;
+    debug_assert!(!descriptor.root_refs.is_empty() || !diagnostics.is_empty());
+    debug_assert!(descriptor.order == TRAVERSAL_ORDER_LEXICOGRAPHIC || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 

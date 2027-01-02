@@ -59,6 +59,8 @@ fn self_peer_policy() -> (u32, String, molten_core::fabric_transport::LocalPeerA
         requires_pidfd_verification: true,
         enforcement_mode: molten_core::fabric_transport::LocalTransportEnforcementMode::Enforce,
     };
+    assert!(pid > 0);
+    assert!(!unit.is_empty());
     (self_uid, unit, policy)
 }
 

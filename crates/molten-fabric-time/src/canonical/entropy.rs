@@ -44,6 +44,8 @@ pub fn entropy_event_capability_ref(event: &Event) -> molten_node_host::error::R
     let details = named_field_value(&fields[DETAILS_FIELD_INDEX], "details")?;
     let capability_ref = event_detail_string(&details, "capability-ref")?;
     molten_preserves_shell::validate_content_ref(&capability_ref)?;
+    debug_assert_eq!(schema, super::FABRIC_ENTROPY_EVENT_SCHEMA);
+    debug_assert!(!capability_ref.is_empty());
     Ok(capability_ref)
 }
 

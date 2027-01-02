@@ -22,6 +22,8 @@ pub fn validate_stack_evidence_envelope(
         }
     }
     if issues.is_empty() {
+        debug_assert!(envelope.members.len() >= REQUIRED_ROLE_COUNT);
+        debug_assert!(REQUIRED_ROLES.iter().all(|role| !matching_role_members(envelope.members, *role).is_empty()));
         Ok(StackEvidenceSummary {
             member_count: envelope.members.len(),
             required_roles_present: true,
@@ -66,9 +68,12 @@ pub fn validate_valence_stack_adapter(
         return Err(issues);
     }
 
+    let mapped_rows = mapped_valence_rows(envelope, rows);
+    debug_assert_eq!(mapped_rows.len(), REQUIRED_ROLE_COUNT);
+    debug_assert!(envelope.members.len() >= REQUIRED_ROLE_COUNT);
     Ok(ValenceStackAdapterReport {
         member_count: envelope.members.len(),
-        mapped_rows: mapped_valence_rows(envelope, rows),
+        mapped_rows,
         supported_claim: VALENCE_ADAPTER_SUPPORTED_CLAIM,
     })
 }
@@ -105,7 +110,8 @@ fn validate_member(member: &StackEvidenceMember<'_>, issues: &mut impl VecSink<S
     }
 }
 
-fn validate_valence_row(row: &ValenceStackAdapterRow<'_>, issues: &mut impl VecSink<ValenceStackAdapterIssue>) {
+fn validate_valence_row(row: &ValenceStackAdapterRow<'_>, issues: &mut Vec<ValenceStackAdapterIssue>) {
+    let before = issues.len();
     if row.molten_schema != STACK_MEMBER_SCHEMA {
         issues.push_item(ValenceStackAdapterIssue::MoltenSchemaMismatch(row.molten_role));
     }
@@ -124,6 +130,8 @@ fn validate_valence_row(row: &ValenceStackAdapterRow<'_>, issues: &mut impl VecS
     if row.required_non_claim.contains(OVERBROAD_AUTHORITY_CLAIM) {
         issues.push_item(ValenceStackAdapterIssue::ValenceAuthorityOverclaim(row.molten_role));
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || row.molten_schema == STACK_MEMBER_SCHEMA);
 }
 
 fn validate_member_against_valence_row(

@@ -41,6 +41,8 @@ pub fn control_apply_report_value(
     crate::refcheck::validate_refs(input.receipt_refs, "coordination apply report receipt ref")?;
     crate::refcheck::validate_refs(input.assertion_refs, "coordination apply report assertion ref")?;
     crate::refcheck::validate_refs(input.evidence_refs, "coordination apply report evidence ref")?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.manifest_ref.is_empty());
     Ok(molten_preserves_core::build::record("coordination-apply-report-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_APPLY_REPORT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(input.decision)]),
@@ -82,6 +84,8 @@ pub fn parse_control_apply_report(
         "control-plane-apply-batch",
         crate::refcheck::FieldLabel("coordination apply report"),
     )?;
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(!decision.is_empty());
     Ok(ControlApplyReport {
         report_ref: crate::values::canonical_hash(value),
         decision,

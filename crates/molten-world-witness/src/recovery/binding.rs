@@ -78,6 +78,8 @@ pub fn prepare(stage: &crate::lifecycle::durable::Stage) -> molten_node_host::er
         desired,
     )
     .map_err(core_error)?;
+    debug_assert_eq!(stage.staged.operation_id, stage.operation_ref);
+    debug_assert_eq!(plan.operations().len(), 1);
     Ok(Transaction {
         operation,
         reservation,

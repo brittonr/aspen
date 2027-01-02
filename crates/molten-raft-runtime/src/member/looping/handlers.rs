@@ -9,6 +9,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         if self.is_halted() {
             return;
         }
+        debug_assert!(self.election_deadline_ticks > 0);
         if self.replica.role == molten_raft_core::model::ReplicaRole::Leader {
             self.heartbeat_ticks_elapsed = self.heartbeat_ticks_elapsed.saturating_add(1);
             if self.heartbeat_ticks_elapsed >= crate::member::HEARTBEAT_TICKS {
@@ -36,12 +37,14 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         if self.transfer_cooldown_ticks > 0 {
             self.transfer_cooldown_ticks = self.transfer_cooldown_ticks.saturating_sub(1);
         }
+        debug_assert!(self.heartbeat_ticks_elapsed < crate::member::HEARTBEAT_TICKS);
     }
 
     pub(super) fn maybe_transfer_to_preferred(&mut self) {
         let Some(preferred) = self.config.preferred_leader.clone() else {
             return;
         };
+        debug_assert!(!preferred.is_empty());
         if preferred == self.replica.node_id || !self.leader_ready() {
             self.non_preferred_leader_ticks = 0;
             return;
@@ -57,6 +60,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         {
             return;
         }
+        debug_assert_ne!(preferred, self.replica.node_id);
         if self.on_transfer_request(preferred).is_ok() {
             self.transfer_cooldown_ticks = crate::member::TRANSFER_COOLDOWN_TICKS;
         }
@@ -73,6 +77,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
                 leader_hint: self.replica.leader_id.clone(),
             });
         }
+        debug_assert_eq!(self.replica.role, molten_raft_core::model::ReplicaRole::Leader);
         let transition = molten_raft_core::transition::apply_replica_event(
             &self.replica,
             molten_raft_core::model::ReplicaEvent::TransferLeadership { target_id },
@@ -97,6 +102,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
                 break;
             }
         }
+        debug_assert_eq!(self.replica.last_applied, self.verified_last_applied);
         Ok(())
     }
 
@@ -104,6 +110,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         if self.is_halted() {
             return;
         }
+        debug_assert!(!frame.envelope.from.is_empty());
         if frame.sender_seeded {
             self.peers_known_seeded.insert(frame.envelope.from.clone());
         }
@@ -130,6 +137,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
             envelope: frame.envelope,
         });
         self.pending_snapshot_bytes = None;
+        debug_assert!(self.pending_snapshot_bytes.is_none());
         let is_transitioned_to_candidate = before_role == molten_raft_core::model::ReplicaRole::Follower
             && self.replica.role == molten_raft_core::model::ReplicaRole::Candidate;
         if is_timeout_now && is_transitioned_to_candidate && self.replica.current_term > before_term {
@@ -160,6 +168,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         if frame_term < self.replica.current_term {
             return true;
         }
+        debug_assert!(frame_term >= self.replica.current_term);
         if let Err(err) = self.state_machine.install_snapshot(
             molten_raft_core::model::LogPosition {
                 index: seed.snapshot_index,
@@ -183,6 +192,7 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         self.seeded = true;
         self.snapshots_installed = self.snapshots_installed.saturating_add(1);
         self.has_genesis_seed = true;
+        debug_assert!(self.seeded && self.has_genesis_seed);
         true
     }
 }

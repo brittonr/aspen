@@ -65,6 +65,8 @@ pub(crate) fn export_report(
         crate::app::shared::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
         return Err(error);
     }
+    debug_assert!(!out.as_os_str().is_empty(), "repro bundle output path must be non-empty");
+    debug_assert!(out.exists(), "repro bundle output directory must exist after export");
     println!("repro bundle written to {}", out.display());
     Ok(())
 }
@@ -104,6 +106,8 @@ pub(crate) fn export_failure(
         crate::app::shared::io::write_optional_artifact_failure(failure_out, "export", &error, failure_value)?;
         return Err(error);
     }
+    debug_assert!(!out.as_os_str().is_empty(), "failure repro output path must be non-empty");
+    debug_assert!(out.exists(), "failure repro output directory must exist after export");
     println!("failure repro bundle written to {}", out.display());
     Ok(())
 }

@@ -42,6 +42,8 @@ fn check_record_readers(built: &Built, label: &'static str, arity: u64) {
 
 fn check_field_readers(built: &Built, maximum: u64) {
     let value = super::Value::from(built.rail.clone());
+    assert_eq!(value.is_record(), matches!(built.kernel, PackedValue::Record(_)));
+    assert_eq!(value.is_sequence(), matches!(built.kernel, PackedValue::Sequence(_)));
     agree(
         super::required_string_field(&value, FIELD),
         molten_preserves_core::view::required_string_field(&built.kernel, FIELD),

@@ -16,6 +16,7 @@ use crate::prelude::*;
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn candidate_labels(value: &PackedValue) -> Labels {
     if let Ok(explain) = parse_candidate_explain(value) {
+        debug_assert!(!explain.object_ref.is_empty());
         let labels = vec![
             "retention:explain".to_string(),
             "retention-candidate:explain".to_string(),
@@ -39,6 +40,7 @@ pub fn candidate_labels(value: &PackedValue) -> Labels {
     let Ok(bundle) = parse_candidate_bundle(value) else {
         return Ok(None);
     };
+    debug_assert!(!bundle.object_ref.is_empty());
     let labels = vec![
         "retention:bundle".to_string(),
         "retention-candidate:bundle".to_string(),
@@ -61,6 +63,7 @@ pub fn candidate_labels(value: &PackedValue) -> Labels {
 /// Retention candidate bundle profiles and verifications, receipts, and tombstones.
 pub fn retention_tail_labels(value: &PackedValue) -> Labels {
     if let Ok(profile) = parse_candidate_bundle_profile(value) {
+        debug_assert!(!profile.bundle_ref.is_empty());
         return Ok(Some(vec![
             "retention:bundle-profile".to_string(),
             "retention-candidate:bundle-profile".to_string(),
@@ -71,6 +74,7 @@ pub fn retention_tail_labels(value: &PackedValue) -> Labels {
         ]));
     }
     if let Ok(verify) = parse_candidate_bundle_verify(value) {
+        debug_assert!(!verify.bundle_ref.is_empty());
         let labels = vec![
             "retention:bundle-verify".to_string(),
             "retention-candidate:bundle-verify".to_string(),

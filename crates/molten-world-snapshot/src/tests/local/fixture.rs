@@ -56,6 +56,8 @@ impl Harness {
             current,
             image,
         };
+        debug_assert!(fixture.current.allowed);
+        debug_assert!(!fixture.destination_ref.is_empty());
         fixture.admit(&fixture.current, &fixture.signer);
         fixture
     }
@@ -147,6 +149,7 @@ fn build_harness_image() -> LogicalRuntimeImage {
         .expect("checked effect sequence")
         .expect("unresolved request");
     history.push(unresolved.to_value());
+    debug_assert!(!history.is_empty());
     LogicalRuntimeImage {
         snapshot: runtime.snapshot(),
         history,

@@ -44,6 +44,8 @@ fn replica_role_lifecycle_and_quorum(
         }
         molten_raft_core::model::ReplicaRole::Candidate => false,
     };
+    debug_assert!(!role.is_empty() && !lifecycle.is_empty());
+    debug_assert!(replica.role != molten_raft_core::model::ReplicaRole::Candidate || !has_quorum);
     (role, lifecycle, last_log_index, has_quorum)
 }
 
@@ -57,6 +59,8 @@ pub(super) fn build_telemetry(input: &TelemetryInput<'_>) -> super::NodeTelemetr
         && has_quorum
         && replica.quorum_confirmed_term == Some(replica.current_term)
         && active_fence.is_some();
+    debug_assert!(active_fence.is_none_or(|f| f.term == replica.current_term));
+    debug_assert!(!is_leader_ready || replica.role == molten_raft_core::model::ReplicaRole::Leader);
 
     super::NodeTelemetry {
         node_id: replica.node_id.clone(),

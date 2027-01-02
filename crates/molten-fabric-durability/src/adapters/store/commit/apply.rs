@@ -32,6 +32,8 @@ pub(super) fn commit_batch(
             None => None,
         };
         adapter.state = folded.working_state;
+        debug_assert!(adapter.state.durable_log.len() >= folded.prior_log_len);
+        debug_assert_eq!(adapter.state.durable_log.len().saturating_sub(folded.prior_log_len), committed_log_records);
         return Ok(GroupCommitReceipt {
             committed_log_records,
             committed_ordered_mutations: folded.ordered_mutations,
@@ -89,6 +91,8 @@ fn fold_group_batch(
     } else {
         None
     };
+    debug_assert!(working_state.durable_log.len() >= prior_log_len);
+    debug_assert_eq!(snapshot_ref.is_some(), batch.snapshot.is_some());
     Ok(FoldedGroupBatch {
         working_state,
         last_transition,
@@ -107,7 +111,13 @@ fn publish_batch_snapshot(
     };
     let (observation, failure) =
         publish_snapshot_payload(&adapter.root, &adapter.publication, &snapshot_req.content_ref, bytes)?;
-    match snapshot_metadata_decision(observation) {
+    let decision = snapshot_metadata_decision(observation);
+    debug_assert!(!snapshot_req.content_ref.is_empty());
+    debug_assert_eq!(
+        matches!(decision, SnapshotMetadataDecision::Abandon),
+        observation == SnapshotPublicationObservation::NotCommitted
+    );
+    match decision {
         SnapshotMetadataDecision::CommitMetadata => Ok(()),
         SnapshotMetadataDecision::VerifyExistingThenCommit => {
             if !snapshot_payload_matches(&adapter.root, &snapshot_req.content_ref) {

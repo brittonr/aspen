@@ -230,6 +230,8 @@ fn cleanup_targets(owned_state: &OwnedState) -> Result<Vec<CleanupTarget>> {
             })
         })
         .collect();
+    debug_assert!(targets.len() <= total);
+    debug_assert!(total <= MAX_SUPERVISION_ITEMS);
     Ok(targets.into_iter().collect())
 }
 

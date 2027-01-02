@@ -53,6 +53,8 @@ pub fn verify_offline_step(
             ),
         ));
     }
+    debug_assert_eq!(environment.live_adapter_count, 0);
+    debug_assert_eq!(environment.authority_grant_count, 0);
     match first_divergence(expected, observed) {
         None => Ok(()),
         Some(diff) => Err(crate::fabric::Denial::new(
@@ -112,5 +114,7 @@ fn first_divergence(
             actual: alloc::format!("{:?}", observed.outcome),
         });
     }
+    debug_assert_eq!(expected.fence, observed.fence);
+    debug_assert_eq!(expected.sequence, observed.sequence);
     None
 }

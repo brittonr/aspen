@@ -58,6 +58,8 @@ pub fn parse_plugin_capability_grant(value: &PackedValue) -> Result<PluginCapabi
         )?;
     }
     admit(&input_of(&grant))?;
+    debug_assert!(!grant.grant_ref.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(grant)
 }
 
@@ -74,6 +76,8 @@ fn read_fields(value: &PackedValue, fields: &[PackedValue]) -> Result<PluginCapa
     let (revocation_refs, revoked) = revocation(&fields[10])?;
     let replay_class = pick::tagged_text(&fields[11], "replay")?;
     let grant_ref = canonical_hash(value);
+    debug_assert!(!grant_ref.is_empty());
+    debug_assert!(!operation.is_empty());
     Ok(PluginCapabilityGrant {
         typed_ref: CapabilityGrantRef::new(grant_ref.clone()),
         grant_ref,
@@ -101,7 +105,6 @@ fn read_fields(value: &PackedValue, fields: &[PackedValue]) -> Result<PluginCapa
 }
 
 fn input_of(grant: &PluginCapabilityGrant) -> PluginCapabilityGrantInput<'_> {
-    let attenuation = &grant.attenuation;
     PluginCapabilityGrantInput {
         plugin_ref: &grant.plugin_ref,
         plugin_id: &grant.plugin_id,
@@ -119,12 +122,12 @@ fn input_of(grant: &PluginCapabilityGrant) -> PluginCapabilityGrantInput<'_> {
         issuer_ref: &grant.issuer_ref,
         proof_refs: &grant.proof_refs,
         attenuation: PluginCapabilityGrantAttenuationInput {
-            delegated_scope: &attenuation.delegated_scope,
-            current_delegation_depth: attenuation.current_delegation_depth,
-            max_delegation_depth: attenuation.max_delegation_depth,
-            budget_refs: &attenuation.budget_refs,
-            valid_from_turn: attenuation.valid_from_turn,
-            valid_until_turn: attenuation.valid_until_turn,
+            delegated_scope: &grant.attenuation.delegated_scope,
+            current_delegation_depth: grant.attenuation.current_delegation_depth,
+            max_delegation_depth: grant.attenuation.max_delegation_depth,
+            budget_refs: &grant.attenuation.budget_refs,
+            valid_from_turn: grant.attenuation.valid_from_turn,
+            valid_until_turn: grant.attenuation.valid_until_turn,
         },
         revocation_refs: &grant.revocation_refs,
         revoked: grant.revoked,

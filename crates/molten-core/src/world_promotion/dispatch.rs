@@ -24,6 +24,8 @@ pub fn plan_rollout_send(
         transactional_reconciliation_core::ReservationObservation::Durable(shared.initial_attempt),
     )
     .map_err(tx_error)?;
+    debug_assert_eq!(&expected_attempt, attempt_ref);
+    debug_assert_eq!(facts.observed_generation, reservation.generation);
     Ok(RolloutSendPlan {
         reservation_ref: reservation.reservation_ref.clone(),
         attempt_ref: attempt_ref.clone(),
@@ -76,6 +78,8 @@ pub fn plan_rollout_retry(
         transactional_reconciliation_core::DuplicateRiskAcknowledgement::Accepted,
     )
     .map_err(tx_error)?;
+    debug_assert_ne!(previous.attempt_ref, next_attempt_ref);
+    debug_assert_eq!(duplicate_risk, DuplicateRiskAck::Accepted);
     Ok(RolloutRetryPlan {
         reservation_ref: reservation.reservation_ref.clone(),
         previous_attempt_ref: previous.attempt_ref.clone(),
@@ -107,6 +111,8 @@ pub fn classify_attempt_observation(
             (RolloutReleaseState::Conflict, Some(reference), RolloutAttemptOutcome::Unknown)
         }
     };
+    debug_assert!(state != RolloutReleaseState::Observed || observation_ref.is_some());
+    debug_assert!(outcome == RolloutAttemptOutcome::Unknown || state == RolloutReleaseState::Observed);
     RolloutAttemptRecord {
         reservation_ref: dispatch.reservation_ref.clone(),
         attempt_ref: dispatch.attempt_ref.clone(),
@@ -159,6 +165,8 @@ pub fn abandon_uncertain_attempt(
     attempt.external_completion_proven = false;
     let mut abandoned_reservation = reservation.clone();
     abandoned_reservation.state = RolloutReleaseState::Abandoned;
+    debug_assert_eq!(attempt.state, RolloutReleaseState::Abandoned);
+    debug_assert_eq!(abandoned_reservation.state, RolloutReleaseState::Abandoned);
     Ok(RolloutAbandonment {
         attempt,
         reservation: abandoned_reservation,
@@ -215,6 +223,8 @@ fn validate_send(
         issues.push(RolloutIssue::DispatchAdapterMismatch);
     }
     if issues.is_empty() {
+        debug_assert!(is_known);
+        debug_assert_eq!(facts.observed_generation, reservation.generation);
         Ok(())
     } else {
         issues.sort();

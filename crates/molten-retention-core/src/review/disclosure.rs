@@ -188,6 +188,8 @@ pub fn candidate_bundle_profile_value(
     crate::guard::validate_refs(input.marker_refs, "retention bundle profile marker ref")?;
     crate::guard::validate_diagnostics(input.diagnostics, NOTES_LABEL)?;
     let schema_id = molten_preserves_core::schema::RETENTION_CANDIDATE_BUNDLE_PROFILE_SCHEMA;
+    debug_assert!(!input.bundle_ref.is_empty());
+    debug_assert!(!input.decision.is_empty());
     Ok(molten_preserves_core::build::record("retention-candidate-bundle-profile-v1", vec![
         molten_preserves_core::build::string(schema_id),
         tagged_text(molten_preserves_core::view::FieldLabel("profile"), input.profile.as_str()),
@@ -249,6 +251,8 @@ pub fn parse_candidate_bundle_profile(value: &PackedValue) -> crate::failure::Re
     ] {
         require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate bundle profile"))?;
     }
+    debug_assert_eq!(loss_classification, parsed_profile.loss_classification());
+    debug_assert!(!bundle_ref.is_empty());
     Ok(CandidateBundleProfile {
         profile_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

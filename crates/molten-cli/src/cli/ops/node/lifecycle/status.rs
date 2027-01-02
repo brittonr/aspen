@@ -70,6 +70,8 @@ pub(super) fn serve_live(
         served.service.processed_request_refs.len(),
         if served.service.has_stopped { "yes" } else { "no" }
     );
+    debug_assert!(!served.listener_receipt_ref.is_empty());
+    debug_assert!(!served.bound_endpoint_id.is_empty());
     Ok(())
 }
 
@@ -127,6 +129,8 @@ pub(crate) fn status(input: super::super::command::base::Status) -> molten::fail
         "node status {} health={} control_receipt={}",
         status.status, status.health_ref, status.control_receipt_ref
     );
+    debug_assert!(!status.health_ref.is_empty());
+    debug_assert!(!status.control_receipt_ref.is_empty());
     Ok(())
 }
 
@@ -175,6 +179,8 @@ fn publish_status_open_denial(input: &StatusOpenDenialInput<'_>) -> molten::fail
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(|| molten::failures::Failure::invalid_harness("attempt output needs a UTF-8 leaf"))?;
     let output = molten::node_state::DirectoryRoot::open_existing(&parent)?;
+    debug_assert!(!parent.starts_with(&root));
+    debug_assert!(!executable_ref.is_empty());
     output.write_new(&molten::node_state::RelativePath::parse(name)?, molten::codec::to_text(&value)?.as_bytes())
 }
 
@@ -208,6 +214,8 @@ pub(crate) fn control_history(input: super::super::command::base::History) -> mo
             processed.request_ref, processed.decision, processed.receipt_ref
         );
     }
+    debug_assert!(input.state_root.exists());
+    debug_assert!(history.processed.iter().all(|item| !item.receipt_ref.is_empty()));
     Ok(())
 }
 
@@ -229,6 +237,8 @@ pub(crate) fn stop(input: super::super::command::base::Stop) -> molten::failures
         &stop.control_receipt_value,
     )?;
     println!("node stop shutdown={} control_receipt={}", stop.shutdown_ref, stop.control_receipt_ref);
+    debug_assert!(!stop.shutdown_ref.is_empty());
+    debug_assert!(!stop.control_receipt_ref.is_empty());
     Ok(())
 }
 

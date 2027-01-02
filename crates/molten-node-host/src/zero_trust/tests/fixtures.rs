@@ -148,13 +148,14 @@ pub(super) fn connected_ebpf_stream() -> crate::observability::LinuxObservationS
         state: crate::observability::EbpfStreamState::Connected { generation: 1 },
         ..
     }));
+    assert_eq!(stream.ingested_projections(), 1);
     stream
 }
 
 fn sample_containment_request(
     now_secs: u64,
 ) -> molten_capability_authority_core::zero_trust::AutoContainmentPolicyRequest {
-    let pins = molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST
+    let pins: Vec<_> = molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST
         .iter()
         .map(|entry| molten_capability_authority_core::zero_trust::PinnedRescueDigestBinding {
             rescue_id: entry.rescue_id.to_owned(),
@@ -165,6 +166,8 @@ fn sample_containment_request(
             binary_digest_ref: super::REF_D.to_owned(),
         })
         .collect();
+    assert_eq!(pins.len(), molten_capability_authority_core::zero_trust::PROTECTED_RESCUE_ALLOWLIST.len());
+    assert!(!pins.is_empty());
     let token = molten_capability_authority_core::credential::tokens::GrantToken {
         token_kind: String::from("authority-token"),
         issuer_ref: super::REF_A.to_owned(),
@@ -245,5 +248,7 @@ pub(super) fn mint_canonical_containment_witness(
         now_secs,
     )
     .expect("canonical containment policy authority witness");
+    assert!(!witness.witness_ref().is_empty());
+    assert_eq!(witness.policy_ref(), super::REF_A);
     witness
 }

@@ -51,6 +51,8 @@ pub fn plugin_contract_value(input: &PluginContractInput<'_>) -> Result<PackedVa
     rule::non_empty_references(input.policy_refs, "plugin extension policy refs")?;
     rule::non_empty_references(input.supply_chain_refs, "plugin extension supply-chain refs")?;
     let hostcalls = descriptors.iter().map(descriptor_value).collect::<Result<Vec<_>>>()?;
+    debug_assert_eq!(hostcalls.len(), descriptors.len());
+    debug_assert!(!hostcalls.is_empty());
     Ok(record("plugin-extension-contract-v1", vec![
         string(PLUGIN_EXTENSION_CONTRACT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("extension-id"), input.extension_id),
@@ -85,6 +87,8 @@ fn descriptor_value(input: &PluginHostcallDescriptorInput<'_>) -> Result<PackedV
     rule::non_empty_references(input.effect_manifest_refs, "plugin extension effect manifest refs")?;
     rule::replay_class(input.replay_class)?;
     rule::references(input.error_class_refs, "plugin extension error class refs")?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.authority_refs.is_empty());
     Ok(record("hostcall-descriptor", vec![
         tagged_text(molten_preserves_core::view::FieldLabel("operation"), input.operation),
         tagged_text(molten_preserves_core::view::FieldLabel("descriptor"), input.descriptor_ref),

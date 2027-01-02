@@ -44,6 +44,8 @@ pub fn admit_remote_execution(input: RemoteExecutionAdmissionInput) -> Result<Re
     validate_refs(&input.evidence_refs, "remote execution admission evidence ref")?;
     let diagnostics = remote_execution_admission_diagnostics(&request, &plan, &input)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert_eq!(diagnostics.is_empty(), decision == "pass");
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     let value = remote_execution_admission_receipt_value(&RemoteExecutionAdmissionValueInput {
         decision,
         request_ref: &request.request_ref,
@@ -85,6 +87,8 @@ pub fn parse_remote_execution_admission_receipt(value: &PackedValue) -> Result<R
         "receiver-closure-complete",
         molten_preserves_core::view::FieldLabel("remote execution admission receipt"),
     )?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(RECEIPT_ARITY));
+    debug_assert!(!checks.is_empty());
     Ok(RemoteExecutionAdmissionReceipt {
         receipt_ref: canonical_hash(value),
         decision: record_string(&fields[1], "decision")?,
@@ -121,6 +125,8 @@ fn remote_execution_admission_receipt_value(input: &RemoteExecutionAdmissionValu
     )?;
     validate_refs(input.evidence_refs, "remote execution admission evidence ref")?;
     let refs = remote_execution_admission_refs(input)?;
+    debug_assert!(!refs.is_empty());
+    debug_assert!(!input.execution_id.is_empty());
     Ok(record("remote-execution-admission-receipt-v1", vec![
         string(REMOTE_EXECUTION_ADMISSION_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -165,12 +171,8 @@ fn remote_execution_admission_diagnostics(
 ) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if plan.root_artifact_ref != request.root_artifact_ref {
-        push_bounded(
-            &mut diagnostics,
-            remote_execution_static_diagnostic("closure plan root does not match request"),
-            MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-            DIAGNOSTICS_LABEL,
-        )?;
+        let msg = remote_execution_static_diagnostic("closure plan root does not match request");
+        push_bounded(&mut diagnostics, msg, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
     }
     extend_cloned_bounded(&mut diagnostics, &plan.diagnostics, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
     for batch in [
@@ -180,6 +182,8 @@ fn remote_execution_admission_diagnostics(
     ] {
         extend_cloned_bounded(&mut diagnostics, &batch, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
     }
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
+    debug_assert!(diagnostics.len() >= plan.diagnostics.len());
     Ok(diagnostics)
 }
 
@@ -190,41 +194,25 @@ fn remote_execution_fetch_diagnostics(
     let mut diagnostics = Vec::new();
     for missing_ref in &plan.missing_refs {
         if !input.fetched_refs.contains(missing_ref) {
-            push_bounded(
-                &mut diagnostics,
-                remote_execution_diagnostic(
-                    molten_preserves_core::view::FieldLabel("missing dependency was not fetched"),
-                    missing_ref,
-                ),
-                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-                DIAGNOSTICS_LABEL,
-            )?;
+            let label = molten_preserves_core::view::FieldLabel("missing dependency was not fetched");
+            let msg = remote_execution_diagnostic(label, missing_ref);
+            push_bounded(&mut diagnostics, msg, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
         }
     }
     for fetched_ref in &input.fetched_refs {
         if !plan.selected_fetch_refs.contains(fetched_ref) {
-            push_bounded(
-                &mut diagnostics,
-                remote_execution_diagnostic(
-                    molten_preserves_core::view::FieldLabel("fetched ref was not receiver-selected"),
-                    fetched_ref,
-                ),
-                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-                DIAGNOSTICS_LABEL,
-            )?;
+            let label = molten_preserves_core::view::FieldLabel("fetched ref was not receiver-selected");
+            let msg = remote_execution_diagnostic(label, fetched_ref);
+            push_bounded(&mut diagnostics, msg, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
         }
         if !input.verified_artifact_refs.contains(fetched_ref) {
-            push_bounded(
-                &mut diagnostics,
-                remote_execution_diagnostic(
-                    molten_preserves_core::view::FieldLabel("fetched ref lacks hash verification"),
-                    fetched_ref,
-                ),
-                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-                DIAGNOSTICS_LABEL,
-            )?;
+            let label = molten_preserves_core::view::FieldLabel("fetched ref lacks hash verification");
+            let msg = remote_execution_diagnostic(label, fetched_ref);
+            push_bounded(&mut diagnostics, msg, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
         }
     }
+    debug_assert!(!plan.root_artifact_ref.is_empty());
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     Ok(diagnostics)
 }
 
@@ -235,30 +223,20 @@ fn remote_execution_binding_diagnostics(
     let mut diagnostics = Vec::new();
     for capability_ref in &request.capability_refs {
         if !input.admitted_capability_refs.contains(capability_ref) {
-            push_bounded(
-                &mut diagnostics,
-                remote_execution_diagnostic(
-                    molten_preserves_core::view::FieldLabel("missing admitted capability"),
-                    capability_ref,
-                ),
-                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-                DIAGNOSTICS_LABEL,
-            )?;
+            let label = molten_preserves_core::view::FieldLabel("missing admitted capability");
+            let msg = remote_execution_diagnostic(label, capability_ref);
+            push_bounded(&mut diagnostics, msg, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
         }
     }
     for policy_ref in &request.policy_refs {
         if !input.local_policy_refs.contains(policy_ref) {
-            push_bounded(
-                &mut diagnostics,
-                remote_execution_diagnostic(
-                    molten_preserves_core::view::FieldLabel("local policy did not admit policy ref"),
-                    policy_ref,
-                ),
-                MAX_REMOTE_EXECUTION_DIAGNOSTICS,
-                DIAGNOSTICS_LABEL,
-            )?;
+            let label = molten_preserves_core::view::FieldLabel("local policy did not admit policy ref");
+            let msg = remote_execution_diagnostic(label, policy_ref);
+            push_bounded(&mut diagnostics, msg, MAX_REMOTE_EXECUTION_DIAGNOSTICS, DIAGNOSTICS_LABEL)?;
         }
     }
+    debug_assert!(!request.request_ref.is_empty());
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     Ok(diagnostics)
 }
 

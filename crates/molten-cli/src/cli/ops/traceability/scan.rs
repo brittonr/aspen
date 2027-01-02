@@ -49,6 +49,8 @@ pub(super) fn run_workspace_check(input: ScanInput) -> Outcome<()> {
         manifest.summary.compatibility_only.len()
     );
     if manifest.decision == "pass" {
+        debug_assert!(!manifest.manifest_ref.is_empty());
+        debug_assert_eq!(manifest.decision, "pass");
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -76,6 +78,8 @@ pub(super) fn run_verification_run(input: VerificationRunCommandInput) -> Outcom
         "verification-run receipt={} decision={} requirement={} kind={}",
         receipt.receipt_ref, receipt.decision, receipt.requirement_id, receipt.coverage_kind
     );
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(!receipt.requirement_id.is_empty());
     Ok(())
 }
 
@@ -97,6 +101,8 @@ pub(super) fn run_ci_run_receipt(input: CiRunReceiptCommandInput) -> Outcome<()>
     })?;
     write_optional_preserves(input.out.as_ref(), &receipt.value)?;
     eprintln!("ci-test-run receipt={} decision={}", receipt.receipt_ref, receipt.decision);
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(!receipt.decision.is_empty());
     Ok(())
 }
 
@@ -112,6 +118,8 @@ pub(super) fn run_nextest_profile_matrix(input: NextestProfileMatrixCommandInput
     write_optional_text(input.summary_out.as_ref(), &render_nextest_profile_matrix_summary(&matrix))?;
     eprintln!("nextest-profile-matrix ref={} decision={}", matrix.matrix_ref, matrix.decision);
     if matrix.decision == "pass" {
+        debug_assert!(!matrix.matrix_ref.is_empty());
+        debug_assert_eq!(matrix.decision, "pass");
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -231,6 +239,8 @@ fn nextest_profile_nested_field<'a>(
     profile_id: &str,
     key: NestedKey<'_>,
 ) -> Outcome<Option<&'a toml::Value>> {
+    debug_assert!(!profile_id.is_empty());
+    debug_assert!(!key.table.is_empty() && !key.field.is_empty());
     let mut current_profile = profile_id;
     for _depth in 0..MAX_NEXTEST_PROFILE_INHERITANCE_DEPTH {
         let Some(table) = nextest_profile_table(config, current_profile) else {

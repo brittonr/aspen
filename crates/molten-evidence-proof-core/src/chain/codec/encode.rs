@@ -6,16 +6,6 @@ use super::*;
 use crate::prelude::*;
 
 pub fn chain_link_value(input: &ChainLinkInput) -> molten_preserves_core::model::PackedValue {
-    let context_refs = input
-        .context_refs
-        .iter()
-        .map(|context| {
-            molten_preserves_core::build::record("ref", vec![
-                molten_preserves_core::build::string(&context.label),
-                molten_preserves_core::build::string(&context.artifact_ref),
-            ])
-        })
-        .collect();
     molten_preserves_core::build::record("chain-link-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::EVIDENCE_CHAIN_LINK_SCHEMA),
         chain_record(&input.chain),
@@ -34,7 +24,18 @@ pub fn chain_link_value(input: &ChainLinkInput) -> molten_preserves_core::model:
                 &input.payload.schema,
             )]),
         ]),
-        molten_preserves_core::build::record("context", vec![molten_preserves_core::build::sequence(context_refs)]),
+        molten_preserves_core::build::record("context", vec![molten_preserves_core::build::sequence(
+            input
+                .context_refs
+                .iter()
+                .map(|context| {
+                    molten_preserves_core::build::record("ref", vec![
+                        molten_preserves_core::build::string(&context.label),
+                        molten_preserves_core::build::string(&context.artifact_ref),
+                    ])
+                })
+                .collect(),
+        )]),
         producer_record(&input.producer),
         molten_preserves_core::build::record("trellis", vec![
             molten_preserves_core::build::record("predicate", vec![molten_preserves_core::build::string(
@@ -61,19 +62,6 @@ pub fn chain_append_receipt_value(
     head_before: Option<&str>,
     predicate_receipt_ref: &str,
 ) -> molten_preserves_core::model::PackedValue {
-    let validity = if head_before.is_some() {
-        "append-valid"
-    } else {
-        "genesis-valid"
-    };
-    let checks = [
-        "canonical-link-ref",
-        "payload-ref-available",
-        "immutable-ledger-artifact",
-        "head-advance",
-        "no-unexpected-fork",
-        validity,
-    ];
     molten_preserves_core::build::record("chain-append-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::EVIDENCE_CHAIN_APPEND_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string("pass")]),
@@ -89,9 +77,18 @@ pub fn chain_append_receipt_value(
         molten_preserves_core::build::record("predicates", vec![molten_preserves_core::build::refs_sequence(&[
             predicate_receipt_ref,
         ])]),
-        molten_preserves_core::build::record("checks", vec![molten_preserves_core::build::sequence(
-            checks.iter().map(|name| check_value(&ChainCheck::pass(*name))).collect(),
-        )]),
+        checks_record(&[
+            ChainCheck::pass("canonical-link-ref"),
+            ChainCheck::pass("payload-ref-available"),
+            ChainCheck::pass("immutable-ledger-artifact"),
+            ChainCheck::pass("head-advance"),
+            ChainCheck::pass("no-unexpected-fork"),
+            ChainCheck::pass(if head_before.is_some() {
+                "append-valid"
+            } else {
+                "genesis-valid"
+            }),
+        ]),
     ])
 }
 
@@ -165,53 +162,55 @@ pub fn chain_verify_receipt_value(
 pub fn chain_verify_receipt_value_with_policy(
     input: &ChainVerifyReceiptPolicyValueInput<'_>,
 ) -> molten_preserves_core::model::PackedValue {
-    let receipt = input.receipt;
-    let diagnostics = receipt.diagnostics;
-    let checks = [
-        ChainCheck::new(
-            "no-gap-segment",
-            inspection::diagnose::check_decision(diagnostics, inspection::diagnose::GAP_KINDS),
-        ),
-        ChainCheck::new("no-fork-policy", inspection::diagnose::fork_decision(diagnostics, input.fork_policy)),
-        ChainCheck::new(
-            "payload-availability",
-            inspection::diagnose::check_decision(diagnostics, &["missing-payload"]),
-        ),
-        ChainCheck::new(
-            "anchor-descent",
-            inspection::diagnose::check_decision(diagnostics, inspection::diagnose::ANCHOR_KINDS),
-        ),
-        ChainCheck::new(
-            "expected-head",
-            inspection::diagnose::check_decision(diagnostics, inspection::diagnose::HEAD_KINDS),
-        ),
-    ];
     molten_preserves_core::build::record("chain-verify-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA),
-        molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(receipt.decision)]),
-        chain_record(receipt.chain),
+        molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(
+            input.receipt.decision,
+        )]),
+        chain_record(input.receipt.chain),
         molten_preserves_core::build::record("anchor", vec![molten_preserves_core::build::optional_ref_value(
-            receipt.anchor_ref,
+            input.receipt.anchor_ref,
         )]),
         molten_preserves_core::build::record("expected-head", vec![molten_preserves_core::build::optional_ref_value(
-            receipt.expected_head,
+            input.receipt.expected_head,
         )]),
         molten_preserves_core::build::record("discovered-heads", vec![molten_preserves_core::build::refs_sequence(
-            receipt.discovered_heads,
+            input.receipt.discovered_heads,
         )]),
         molten_preserves_core::build::record("verified-links", vec![molten_preserves_core::build::refs_sequence(
-            receipt.verified_links,
+            input.receipt.verified_links,
         )]),
         molten_preserves_core::build::record("payloads", vec![molten_preserves_core::build::refs_sequence(
-            receipt.payload_refs,
+            input.receipt.payload_refs,
         )]),
         molten_preserves_core::build::record("predicates", vec![molten_preserves_core::build::refs_sequence(
             input.predicate_receipt_refs,
         )]),
         molten_preserves_core::build::record("diagnostics", vec![molten_preserves_core::build::sequence(
-            diagnostics.iter().map(diagnostic_value).collect(),
+            input.receipt.diagnostics.iter().map(diagnostic_value).collect(),
         )]),
-        checks_record(&checks),
+        checks_record(&[
+            ChainCheck::new(
+                "no-gap-segment",
+                inspection::diagnose::check_decision(input.receipt.diagnostics, inspection::diagnose::GAP_KINDS),
+            ),
+            ChainCheck::new(
+                "no-fork-policy",
+                inspection::diagnose::fork_decision(input.receipt.diagnostics, input.fork_policy),
+            ),
+            ChainCheck::new(
+                "payload-availability",
+                inspection::diagnose::check_decision(input.receipt.diagnostics, &["missing-payload"]),
+            ),
+            ChainCheck::new(
+                "anchor-descent",
+                inspection::diagnose::check_decision(input.receipt.diagnostics, inspection::diagnose::ANCHOR_KINDS),
+            ),
+            ChainCheck::new(
+                "expected-head",
+                inspection::diagnose::check_decision(input.receipt.diagnostics, inspection::diagnose::HEAD_KINDS),
+            ),
+        ]),
     ])
 }
 

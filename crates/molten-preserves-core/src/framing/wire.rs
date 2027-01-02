@@ -128,6 +128,8 @@ impl VeinEnvelope {
         ]);
         let canonical_bytes = crate::writer::encode_canonical(&envelope_value);
         let envelope_digest = super::checksum::CanonicalBlake3Hex::of_bytes(&canonical_bytes);
+        debug_assert!(!canonical_bytes.is_empty());
+        debug_assert!(!scope.schema_id.trim().is_empty());
 
         Ok(Self {
             schema_id: alloc::string::String::from(scope.schema_id),
@@ -176,6 +178,8 @@ impl VeinEnvelope {
         }
 
         let envelope_digest = super::checksum::CanonicalBlake3Hex::of_bytes(bytes);
+        debug_assert_eq!(format, KAMACITE_PRESERVES_FORMAT_V2);
+        debug_assert!(claimed_digest.ct_eq(&expected_digest));
         Ok(Self {
             schema_id: alloc::string::String::from(schema_id),
             domain_tag: alloc::string::String::from(domain_tag),

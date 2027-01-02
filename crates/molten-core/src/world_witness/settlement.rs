@@ -35,6 +35,8 @@ pub fn reconcile(input: &ReconciliationInput) -> ReconciliationDecision {
     if binding_is_invalid(input) {
         return ReconciliationDecision::ManualReview;
     }
+    debug_assert_eq!(input.finalization.currentness.operation_id, staged.operation_id);
+    debug_assert_eq!(input.operation.idempotency_identity(), input.reservation.operation_identity());
     let publication = transactional_reconciliation_core::classify_publication(
         &input.publication_intent,
         input.publication_observation,
@@ -72,26 +74,30 @@ pub fn reconcile(input: &ReconciliationInput) -> ReconciliationDecision {
 }
 
 fn binding_is_invalid(input: &ReconciliationInput) -> bool {
-    let staged = &input.finalization.staged;
-    operation_identity_bytes(&staged.operation_id).as_ref() != Some(input.operation.input().as_bytes())
-        || operation_identity_bytes(staged.transition.claim_ref.as_str()).as_ref()
+    operation_identity_bytes(&input.finalization.staged.operation_id).as_ref()
+        != Some(input.operation.input().as_bytes())
+        || operation_identity_bytes(input.finalization.staged.transition.claim_ref.as_str()).as_ref()
             != Some(input.operation.subject().as_bytes())
         || input.operation.idempotency_identity() != input.reservation.operation_identity()
         || input.operation.generation()
-            != transactional_reconciliation_core::Generation::observed(staged.transition.after.generation)
+            != transactional_reconciliation_core::Generation::observed(
+                input.finalization.staged.transition.after.generation,
+            )
         || input.reservation.plan_identity() != input.publication_intent.plan_identity()
         || input.publication_intent.expected_revision()
             != transactional_reconciliation_core::Revision::observed(
-                staged.transition.before.as_ref().map_or(0, |state| state.generation),
+                input.finalization.staged.transition.before.as_ref().map_or(0, |state| state.generation),
             )
         || input.publication_intent.successor_revision()
-            != transactional_reconciliation_core::Revision::observed(staged.transition.after.generation)
-        || operation_identity_bytes(staged.transition.after.head.as_str()).as_ref()
+            != transactional_reconciliation_core::Revision::observed(
+                input.finalization.staged.transition.after.generation,
+            )
+        || operation_identity_bytes(input.finalization.staged.transition.after.head.as_str()).as_ref()
             != Some(input.publication_intent.successor_content_identity().as_bytes())
-        || input.finalization.currentness.subject != super::planning::subject(staged)
-        || input.finalization.currentness.operation_id != staged.operation_id
-        || input.finalization.currentness.selected_profile != staged.selected_profile
-        || input.finalization.currentness.retained != staged.retained
+        || input.finalization.currentness.subject != super::planning::subject(&input.finalization.staged)
+        || input.finalization.currentness.operation_id != input.finalization.staged.operation_id
+        || input.finalization.currentness.selected_profile != input.finalization.staged.selected_profile
+        || input.finalization.currentness.retained != input.finalization.staged.retained
 }
 
 fn operation_identity_bytes(value: &str) -> Option<[u8; 32]> {

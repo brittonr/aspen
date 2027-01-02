@@ -38,6 +38,8 @@ pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::failures::Result<Loc
         &refs,
     )?;
     let receipt_ref = molten::codec::canonical_hash(&receipt_value)?;
+    debug_assert!(!report_ref.is_empty(), "coordination report_ref must be non-empty");
+    debug_assert!(!receipt_ref.is_empty(), "schedule receipt_ref must be non-empty");
     write_outputs(&input, input.evidence_values.as_slice(), &report_value, &receipt_value)?;
     if let Some(ledger_root) = input.input.ledger_root {
         molten::journal::import_artifact(ledger_root, &report_value)?;
@@ -73,6 +75,8 @@ fn receipt_value(
     let worker_receipt_ref = input.worker.map(|worker| worker.receipt_ref.as_str());
     let result_ref = input.worker.map(|worker| worker.result.result_ref.as_str());
     let token_ref = input.lease.and_then(|lease| lease.token.as_ref()).map(|token| token.token_ref.as_str());
+    debug_assert!(!outcome.decision.is_empty(), "receipt outcome decision must be non-empty");
+    debug_assert!(!outcome.report_ref.is_empty(), "receipt outcome report_ref must be non-empty");
     molten::workload::job_worker_schedule_receipt_value(molten::workload::WorkerScheduleReceiptValueInput {
         operation: "worker-schedule-local",
         decision: outcome.decision,
@@ -121,6 +125,8 @@ fn write_outputs(
         &molten::codec::to_text(receipt_value)?,
     )?;
     let coordination_out = input.input.out.join("coordination");
+    debug_assert!(!evidence_values.is_empty(), "coordination evidence_values must include manifest");
+    debug_assert!(input.input.out.join("schedule-receipt.preserves").exists(), "schedule receipt must exist");
     std::fs::create_dir_all(&coordination_out).map_err(molten::failures::Failure::from)?;
     crate::app::shared::io::write_file(
         &coordination_out.join("manifest.preserves"),
@@ -142,40 +148,26 @@ fn write_optional_receipts(
     input: &FinalizeInput<'_>,
     coordination_out: &std::path::Path,
 ) -> molten::failures::Result<()> {
-    if let Some(result) = input.enqueue {
-        crate::app::shared::io::write_file(
-            &coordination_out.join("enqueue-receipt.preserves"),
-            &crate::app::shared::io::packed_text(&result.receipt.value)?,
-        )?;
-    }
-    if let Some(result) = input.enqueue_duplicate {
-        crate::app::shared::io::write_file(
-            &coordination_out.join("enqueue-duplicate-receipt.preserves"),
-            &crate::app::shared::io::packed_text(&result.receipt.value)?,
-        )?;
-    }
-    if let Some(result) = input.dequeue {
-        crate::app::shared::io::write_file(
-            &coordination_out.join("dequeue-receipt.preserves"),
-            &crate::app::shared::io::packed_text(&result.receipt.value)?,
-        )?;
-    }
-    if let Some(result) = input.lease {
-        crate::app::shared::io::write_file(
-            &coordination_out.join("lease-receipt.preserves"),
-            &crate::app::shared::io::packed_text(&result.receipt.value)?,
-        )?;
-        if let Some(token) = &result.token {
+    debug_assert!(!coordination_out.as_os_str().is_empty(), "coordination_out path must be non-empty");
+    debug_assert!(coordination_out.exists(), "coordination_out directory must exist before writing receipts");
+    for (filename, result) in [
+        ("enqueue-receipt.preserves", input.enqueue),
+        ("enqueue-duplicate-receipt.preserves", input.enqueue_duplicate),
+        ("dequeue-receipt.preserves", input.dequeue),
+        ("lease-receipt.preserves", input.lease),
+        ("release-receipt.preserves", input.release),
+    ] {
+        if let Some(result) = result {
             crate::app::shared::io::write_file(
-                &coordination_out.join("fencing-token.preserves"),
-                &crate::app::shared::io::packed_text(&token.value)?,
+                &coordination_out.join(filename),
+                &crate::app::shared::io::packed_text(&result.receipt.value)?,
             )?;
         }
     }
-    if let Some(result) = input.release {
+    if let Some(token) = input.lease.and_then(|result| result.token.as_ref()) {
         crate::app::shared::io::write_file(
-            &coordination_out.join("release-receipt.preserves"),
-            &crate::app::shared::io::packed_text(&result.receipt.value)?,
+            &coordination_out.join("fencing-token.preserves"),
+            &crate::app::shared::io::packed_text(&token.value)?,
         )?;
     }
     Ok(())

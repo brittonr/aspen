@@ -90,6 +90,8 @@ fn validate_request(
             maximum: profile.max_entropy_total_bytes,
         });
     }
+    debug_assert!(request_bytes > 0 && request_bytes <= profile.max_entropy_request_bytes);
+    debug_assert!(total <= profile.max_entropy_total_bytes);
     Ok(())
 }
 
@@ -113,6 +115,8 @@ fn finish_entropy_transition(
             })?)
         }
     };
+    debug_assert_eq!(next.position_bytes, state.position_bytes.saturating_add(request_bytes));
+    debug_assert_eq!(next.deterministic_state, deterministic_state);
     Ok(super::EntropyTransition {
         next,
         value,

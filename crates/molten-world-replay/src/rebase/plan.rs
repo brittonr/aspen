@@ -41,6 +41,8 @@ impl RuleRecutSchedule {
             replay_required_count,
         })?;
 
+        debug_assert_eq!(early_cutoff_count.saturating_add(replay_required_count), decisions.len());
+        debug_assert_eq!(plan_digest.len(), super::BLAKE3_HEX_LEN);
         Ok(Self {
             old_policy_tree_hash,
             new_policy_tree_hash,
@@ -103,6 +105,8 @@ impl RuleRecutSchedule {
                 actual: recomputed,
             });
         }
+        debug_assert_eq!(cutoff_count, self.early_cutoff_count);
+        debug_assert_eq!(self.plan_digest, recomputed);
         Ok(())
     }
 }
@@ -155,6 +159,8 @@ fn verify_decisions(
             }
         }
     }
+    debug_assert_eq!(cutoff_count.saturating_add(replay_count), decisions.len());
+    debug_assert!(decisions.is_empty() || previous_vat.is_some());
     Ok((cutoff_count, replay_count))
 }
 
@@ -184,6 +190,8 @@ fn index_baselines<'a>(
             });
         }
     }
+    debug_assert_eq!(map.len(), baselines.len());
+    debug_assert!(map.len() <= super::MAX_REBASE_VATS);
     Ok(map)
 }
 
@@ -216,6 +224,8 @@ fn index_target_surfaces<'a>(
             });
         }
     }
+    debug_assert_eq!(map.len(), target_surfaces.len());
+    debug_assert!(map.len() <= super::MAX_REBASE_VATS);
     Ok(map)
 }
 
@@ -256,5 +266,7 @@ fn build_decisions(
             }
         }
     }
+    debug_assert_eq!(early_cutoff_count.saturating_add(replay_required_count), decisions.len());
+    debug_assert!(decisions.windows(2).all(|pair| pair[0].vat_id() < pair[1].vat_id()));
     (decisions, early_cutoff_count, replay_required_count)
 }

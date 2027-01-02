@@ -109,6 +109,8 @@ impl super::machine::DynamicMembershipState {
             .rounds
             .on_config_changed(self.active_config.config_epoch, self.active_config.config_ref.clone());
         self.last_cancelled_rounds = cancelled.clone();
+        debug_assert!(self.last_config_log_index >= self.snapshot_boundary.last_included_index);
+        debug_assert!(self.active_config.config_epoch >= self.committed_config.config_epoch);
         Ok(cancelled)
     }
 
@@ -158,6 +160,8 @@ impl super::machine::DynamicMembershipState {
             .rounds
             .on_config_changed(self.active_config.config_epoch, self.active_config.config_ref.clone());
         self.last_cancelled_rounds = cancelled.clone();
+        debug_assert_eq!(self.active_config.config_epoch, self.committed_config.config_epoch);
+        debug_assert!(self.pending.is_none());
         Ok(cancelled)
     }
 
@@ -187,6 +191,8 @@ impl super::machine::DynamicMembershipState {
             .rounds
             .on_config_changed(self.active_config.config_epoch, self.active_config.config_ref.clone());
         self.last_cancelled_rounds = cancelled.clone();
+        debug_assert!(self.last_config_log_index >= self.snapshot_boundary.last_included_index);
+        debug_assert!(self.active_config.config_epoch >= self.committed_config.config_epoch);
         Ok(cancelled)
     }
 

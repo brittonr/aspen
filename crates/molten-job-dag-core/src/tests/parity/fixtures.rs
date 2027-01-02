@@ -98,10 +98,6 @@ pub(super) fn nodes() -> Nodes {
 /// `source -> map(wrap tagged) -> filter(match-record wrapped) -> out(materialize inline)` with
 /// graph-level schema, policy and evidence refs.
 pub(super) fn workflow_v1_value(nodes: &Nodes) -> Packed {
-    let edges = [("source", "map"), ("map", "filter"), ("filter", "out")]
-        .into_iter()
-        .map(|(from_node, to_node)| stream(EdgeEndpoints { from_node, to_node }))
-        .collect();
     workflow_value(WorkflowValueInput {
         nodes: vec![
             nodes.source.clone(),
@@ -109,7 +105,10 @@ pub(super) fn workflow_v1_value(nodes: &Nodes) -> Packed {
             nodes.filter.clone(),
             nodes.materialize.clone(),
         ],
-        edges,
+        edges: [("source", "map"), ("map", "filter"), ("filter", "out")]
+            .into_iter()
+            .map(|(from_node, to_node)| stream(EdgeEndpoints { from_node, to_node }))
+            .collect(),
         output_roots: &ids(&["out"]),
         schema_refs: &[r("parity-dag-schema")],
         effect_manifest_refs: &[],
@@ -218,6 +217,8 @@ pub(super) fn flow() -> Flow {
     })
     .expect("execution request value");
     let execution = parse_execution_request_value(&execution_value).expect("execution request");
+    assert_eq!(execution.job_ref, dag.job_ref);
+    assert_eq!(execution.admission_ref, admission.receipt_ref);
     Flow {
         dag,
         sync_value,
@@ -266,5 +267,7 @@ pub(super) fn submission() -> (Packed, BlobRefSubmission) {
     })
     .expect("submission value");
     let parsed = parse_blob_ref_submission_value(&value).expect("submission");
+    assert_eq!(parsed.job_id, "parity-job");
+    assert_eq!(parsed.inputs.len(), 1);
     (value, parsed)
 }

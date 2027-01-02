@@ -44,6 +44,8 @@ pub(super) fn install(command: super::Command) -> molten::failures::Result<()> {
             label: &kind,
         })?],
     })?;
+    debug_assert!(!install.artifact_ref.is_empty(), "installed artifact ref must be non-empty");
+    debug_assert!(!install.artifact.kind.is_empty(), "installed artifact kind must be non-empty");
     if let Some(path) = artifact_out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&install.artifact.value)?)?;
     }
@@ -112,6 +114,8 @@ pub(super) fn name_set(command: super::Command) -> molten::failures::Result<()> 
         policy_refs: &policy_refs,
         evidence_refs: &evidence_refs,
     })?;
+    debug_assert!(!pointer.pointer_ref.is_empty(), "name pointer ref must be non-empty");
+    debug_assert_eq!(pointer.artifact_ref, artifact_ref, "name pointer must target requested artifact");
     let receipt = molten::objects::read_receipt(&registry, &pointer.receipt_ref)?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &receipt.value)?;
     println!(
@@ -154,6 +158,11 @@ pub(super) fn closure(command: super::Command) -> molten::failures::Result<()> {
         return dispatch_mismatch("closure");
     };
     let closure = molten::objects::dependency_closure(&registry, &[artifact_ref])?;
+    debug_assert!(!closure.closure_hash.is_empty(), "closure hash must be non-empty");
+    debug_assert!(
+        !closure.closure_refs.is_empty() || !closure.missing_refs.is_empty(),
+        "closure must report resolved or missing refs"
+    );
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &closure.receipt_value)?;
     for reference in &closure.closure_refs {
         println!("{reference}");

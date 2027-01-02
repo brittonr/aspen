@@ -61,6 +61,8 @@ pub fn validate_dispatch_rule(policy: &DispatchRule) -> Result<(), Vec<DispatchE
     if policy.non_claims != required_dispatch_non_claims() {
         issues.push(DispatchError::InvalidPolicy);
     }
+    debug_assert!(issues.len() <= MAX_VALIDATION_ISSUES);
+    debug_assert!(!issues.is_empty() || policy.visibility_lease_ticks > 0);
     finish_validation(issues)
 }
 
@@ -93,6 +95,8 @@ pub fn validate_dispatch_manifest(
     if validate_dispatch_rule(policy).is_err() {
         issues.push(DispatchError::InvalidPolicy);
     }
+    debug_assert!(issues.len() <= MAX_VALIDATION_ISSUES);
+    debug_assert!(!issues.is_empty() || manifest.service_generation > 0);
     finish_validation(issues)
 }
 
@@ -154,6 +158,8 @@ pub fn validate_dispatch_request(
     }
     request::validate_required_refs(request, manifest, policy, &mut issues);
     request::validate_operation(&request.operation, state, policy, &mut issues);
+    debug_assert!(issues.len() <= MAX_VALIDATION_ISSUES);
+    debug_assert!(!issues.is_empty() || request.queue_id == state.queue_id);
     finish_validation(issues)
 }
 

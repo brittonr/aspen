@@ -37,6 +37,8 @@ impl super::PortableActorSnapshotV1 {
             write_len_str(&mut out, key)?;
         }
         write_len_str(&mut out, &self.snapshot_digest)?;
+        debug_assert!(out.starts_with(SNAPSHOT_WIRE_MAGIC));
+        debug_assert!(out.len() > self.linear_memory.len());
         Ok(out)
     }
 
@@ -77,6 +79,8 @@ impl super::PortableActorSnapshotV1 {
             snapshot_digest,
         };
         snapshot.verify(None, max_memory_pages)?;
+        debug_assert!(cursor.is_eof());
+        debug_assert_eq!(snapshot.schema, super::PORTABLE_SNAPSHOT_SCHEMA_V1);
         Ok(snapshot)
     }
 }
@@ -105,6 +109,8 @@ fn decode_linear_memory(
         )));
     }
     let linear_memory = cursor.read_slice(declared_mem_len)?.to_vec();
+    debug_assert_eq!(linear_memory.len(), expected_mem_len);
+    debug_assert!(linear_memory_pages > 0 && linear_memory_pages <= capped_pages);
     Ok((linear_memory_pages, linear_memory))
 }
 
@@ -144,6 +150,8 @@ fn decode_globals(cursor: &mut WireCursor<'_>) -> Result<Vec<super::CanonicalGlo
             value,
         });
     }
+    debug_assert_eq!(globals_canonical.len(), globals_len);
+    debug_assert!(globals_canonical.len() <= super::MAX_PORTABLE_GLOBALS);
     Ok(globals_canonical)
 }
 
@@ -171,6 +179,8 @@ fn decode_idempotency_keys(
         prev_key = Some(key.clone());
         idempotency_keys.insert(key);
     }
+    debug_assert_eq!(idempotency_keys.len(), keys_len);
+    debug_assert!(idempotency_keys.len() <= super::MAX_PORTABLE_IDEMPOTENCY_KEYS);
     Ok(idempotency_keys)
 }
 

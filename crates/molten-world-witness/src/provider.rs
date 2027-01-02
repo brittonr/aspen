@@ -127,6 +127,8 @@ impl<T: Transport, P: Ports> Index<T, P> {
         let reservation = self.reservation(claim, id, revision);
         let after = self.exchange(&request, revision, Some(&reservation))?;
         self.require_reserved(&reservation, &after)?;
+        debug_assert_eq!(reservation.revision, expected_revision.saturating_add(1));
+        debug_assert_eq!(after.snapshot.highest.as_ref(), Some(&reservation.claim));
         Ok(reservation)
     }
 
@@ -209,6 +211,8 @@ impl<T: Transport, P: Ports> Index<T, P> {
                     detail,
                     reservation: reservation.cloned().map(Box::new),
                 })?;
+        debug_assert!(snapshot.revision >= minimum_revision);
+        debug_assert_eq!(reply.reply.namespace, request.request.namespace);
         Ok(Observation {
             snapshot,
             reply,

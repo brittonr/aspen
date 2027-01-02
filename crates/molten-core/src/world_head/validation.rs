@@ -40,6 +40,8 @@ pub fn plan_tip_transition(request: &super::TipPlanRequest) -> super::TipDecisio
         generation: request.claim.successor_generation,
         policy_ref: request.claim.policy_ref.clone(),
     };
+    debug_assert!(issues.is_empty());
+    debug_assert_eq!(after.head, request.claim.successor_head);
 
     if request.claim.purpose == super::TipPurpose::Create {
         return super::TipDecision::Admitted(super::TipTransitionPlan {
@@ -85,6 +87,8 @@ fn plan_advance_transition(
     if mutation.after.generation != request.claim.successor_generation {
         return super::TipDecision::Denied(vec![super::TipError::SkippedGeneration]);
     }
+    debug_assert_eq!(mutation.after.generation, request.claim.successor_generation);
+    debug_assert_eq!(after.branch_id, current.branch_id);
     super::TipDecision::Admitted(super::TipTransitionPlan {
         claim_ref: request.claim_ref.clone(),
         before: Some(current.clone()),

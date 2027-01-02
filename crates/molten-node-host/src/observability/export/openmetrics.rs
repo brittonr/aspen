@@ -65,6 +65,8 @@ pub(super) fn render_openmetrics_body(
             max: crate::observability::MAX_PROMETHEUS_EXPOSITION_BYTES,
         });
     }
+    debug_assert!(out.ends_with("# EOF\n"));
+    debug_assert!(out.len() <= crate::observability::MAX_PROMETHEUS_EXPOSITION_BYTES);
     Ok(out)
 }
 
@@ -94,5 +96,7 @@ fn format_labeled_sample(metric_name: &str, labels: &[(String, String)], value: 
     out.push(' ');
     out.push_str(&value.to_string());
     out.push('\n');
+    debug_assert!(out.starts_with(metric_name));
+    debug_assert!(out.ends_with('\n'));
     out
 }

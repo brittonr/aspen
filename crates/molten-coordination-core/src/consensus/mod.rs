@@ -83,6 +83,8 @@ impl ReplicatedControlState {
 
         self.last_applied_index = position.log_index;
         self.last_applied_term = position.term;
+        debug_assert_eq!(self.last_applied_index, position.log_index);
+        debug_assert_eq!(self.last_applied_term, position.term);
         Ok(outcome)
     }
 

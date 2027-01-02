@@ -64,7 +64,10 @@ fn seed_admission(store: &mut MemoryStore, seed: &Seed<'_>, kind: &str, remote_r
         diagnostics: &[],
     })
     .expect("admission value");
-    store.insert(Directory::Admissions, &value)
+    let inserted = store.insert(Directory::Admissions, &value);
+    debug_assert!(inserted.starts_with("blake3:"));
+    debug_assert!(!kind.is_empty());
+    inserted
 }
 
 fn local_fixture(label: &str) -> Fixture {
@@ -89,6 +92,8 @@ fn local_fixture(label: &str) -> Fixture {
         is_reference_index_complete: true,
         ..DestructiveEvidence::default()
     };
+    debug_assert!(evidence.is_reference_index_complete);
+    debug_assert!(!evidence.policy_refs.is_empty());
     Fixture {
         store,
         object_ref,
@@ -133,6 +138,8 @@ fn remote_fixture(label: &str) -> Fixture {
     fixture.evidence.remote_refs = vec![remote_ref];
     fixture.evidence.remote_gc_refs = vec![remote_gc];
     fixture.evidence.remote_clearance_refs = vec![clearance_ref];
+    debug_assert!(!fixture.evidence.remote_refs.is_empty());
+    debug_assert!(!fixture.evidence.remote_clearance_refs.is_empty());
     fixture
 }
 

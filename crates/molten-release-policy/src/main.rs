@@ -40,6 +40,7 @@ where I: Iterator<Item = std::ffi::OsString> {
     };
     let report = molten_core::release_dependency::validate_release_dependencies(&input);
     let report_blake3 = blake3::hash(report.canonical_material.as_bytes()).to_hex().to_string();
+    debug_assert_eq!(report_blake3.len(), 64);
     if report.is_valid() {
         println!(
             "release-dependency-profile decision=pass rows={} archives={} report_blake3={report_blake3}",
@@ -48,6 +49,7 @@ where I: Iterator<Item = std::ffi::OsString> {
         );
         return Ok(());
     }
+    debug_assert!(!report.is_valid());
     let diagnostics = report
         .diagnostics
         .iter()
@@ -89,6 +91,8 @@ fn parse_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) -> Resul
             other => return Err(format!("unknown argument: {other}")),
         }
     }
+    debug_assert!(arguments.next().is_none());
+    debug_assert!(evidence_sources.keys().all(|key| !key.is_empty()));
     Ok(Arguments {
         root,
         profile,

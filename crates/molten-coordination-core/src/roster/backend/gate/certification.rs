@@ -18,6 +18,8 @@ pub fn consensus_engine_conformance_receipt(
     )?;
     let decision = super::pass_or_deny(diagnostics.is_empty());
     let value = consensus_engine_conformance_receipt_value(input, decision, &diagnostics);
+    debug_assert_eq!(diagnostics.is_empty(), decision == super::ENGINE_DECISION_PASS);
+    debug_assert!(diagnostics.len() <= crate::roster::MAX_RAFT_DIAGNOSTICS);
     Ok(super::types::ConsensusEngineConformanceReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(&value),
         decision: decision.to_owned(),
@@ -51,7 +53,10 @@ fn validate_conformance_input(
     crate::roster::screening::validate_refs(
         &input.normalized_receipt_refs,
         "consensus conformance normalized receipt ref",
-    )
+    )?;
+    debug_assert!(!input.fixture_id.is_empty());
+    debug_assert!(!input.profile_version.is_empty());
+    Ok(())
 }
 
 fn conformance_diagnostics(input: &super::types::ConsensusEngineConformanceInput) -> Vec<String> {

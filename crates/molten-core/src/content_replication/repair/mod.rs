@@ -145,6 +145,8 @@ pub fn plan_closure(input: &ClosureInput) -> Result<ClosurePlan, super::Issue> {
             "repair-does-not-establish-current-placement".to_string(),
         ],
     };
+    debug_assert_eq!(plan.repaired_objects.len().saturating_add(plan.unrecoverable_objects.len()), required.len());
+    debug_assert_eq!(plan.completeness.is_complete(), plan.unrecoverable_objects.is_empty());
     Ok(plan)
 }
 
@@ -206,5 +208,7 @@ fn validate_input(input: &ClosureInput) -> Vec<super::Issue> {
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || (!input.required_objects.is_empty() && input.max_transfers > 0));
     issues
 }

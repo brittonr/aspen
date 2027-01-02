@@ -65,6 +65,8 @@ pub fn admit_source_gate_trust_for_host_and_binary(
             admitted.claims.molten_bin_blake3.as_hex()
         )));
     }
+    debug_assert_eq!(admitted.claims.host, expected_host);
+    debug_assert!(admitted.claims.molten_bin_blake3.ct_eq(&expected_bin));
     Ok(admitted)
 }
 

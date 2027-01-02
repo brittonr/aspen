@@ -53,7 +53,7 @@ pub(super) fn payload_closure_value(payload: &chaoscontrol_snapshot_descriptor::
         Some(manifest) => molten_preserves_shell::record("some", vec![content_identity_value(manifest)]),
         None => molten_preserves_shell::record("none", Vec::new()),
     };
-    let members = members
+    let members: Vec<_> = members
         .iter()
         .map(|member| {
             let chaoscontrol_snapshot_descriptor::ClosureMember { order, role, content } = member;
@@ -68,6 +68,8 @@ pub(super) fn payload_closure_value(payload: &chaoscontrol_snapshot_descriptor::
             ])
         })
         .collect();
+    debug_assert_eq!(members.len(), payload.members.len());
+    debug_assert!(!kind.is_empty());
     molten_preserves_shell::record("payload-closure", vec![
         molten_preserves_shell::string(kind),
         content_identity_value(logical_payload),

@@ -21,6 +21,8 @@ pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Re
         evidence_refs: &args.evidence_refs,
     })?;
     let submission = molten::workload::parse_job_ref_submission_value(&value)?;
+    debug_assert!(!submission.submission_ref.is_empty(), "job submission_ref must be non-empty");
+    debug_assert_eq!(submission.job_id, args.job_id, "parsed submission must preserve job_id");
     super::fmt::emit_job_analysis(&value, args.out.as_ref())?;
     eprintln!(
         "job ref-submit ok job={} submission={} inputs={}",
@@ -38,6 +40,8 @@ pub(crate) fn execute(args: super::command::refs::Execute) -> molten::failures::
         submission_value: &submission_value,
         ledger_root: args.ledger.as_deref(),
     })?;
+    debug_assert!(!executed.decision.is_empty(), "job ref-execute decision must be non-empty");
+    debug_assert!(!executed.receipt_ref.is_empty(), "job ref-execute receipt_ref must be non-empty");
     crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job ref receipt", &executed.receipt_value)?;
     eprintln!(
         "job ref-execute {} job={} receipt={} output={}",

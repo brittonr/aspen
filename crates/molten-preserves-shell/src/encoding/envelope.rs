@@ -78,8 +78,11 @@ pub fn bounded_keyed_canonical_record(
     let mut hasher = blake3::Hasher::new_derive_key(scope.context);
     hash_length_prefixed_be_str(&mut hasher, scope.kind, FieldLabel("canonical record kind"))?;
     hash_length_prefixed_be_bytes(&mut hasher, &bytes, "canonical record bytes")?;
+    let record_ref = content_ref_from_blake3_hash(hasher.finalize());
+    debug_assert!(max_bytes.is_none_or(|bound| u64::try_from(bytes.len()).is_ok_and(|len| len <= bound)));
+    debug_assert!(!record_ref.is_empty());
     Ok(CanonicalRecord {
-        record_ref: content_ref_from_blake3_hash(hasher.finalize()),
+        record_ref,
         value,
         bytes,
     })

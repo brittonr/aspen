@@ -24,6 +24,8 @@ pub(super) fn run_fixture(out: std::path::PathBuf) -> molten::failures::Result<(
     }
     crate::app::shared::io::write_indexed_packed_values(&out, "evidence", &run.evidence_values)?;
     let report = molten::codec::iovalue_from_packed(&run.value)?;
+    debug_assert!(!run.report_ref.is_empty(), "secrets fixture report ref must be non-empty");
+    debug_assert!(out.join("report.preserves").exists(), "secrets fixture report.preserves must exist");
     crate::app::shared::io::write_file(&out.join("summary.txt"), &molten::vault::fixture_report_summary(&report)?)?;
     println!("secrets fixture ok report={} out={}", run.report_ref, out.display());
     Ok(())

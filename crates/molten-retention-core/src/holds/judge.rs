@@ -77,6 +77,8 @@ pub fn evaluate<S: crate::port::Store + ?Sized>(store: &S, input: &EvaluationInp
         policy_refs: input.policy_refs,
         evidence_refs: input.evidence_refs,
     })?;
+    debug_assert!(is_pass && is_destructive_action(input.action));
+    debug_assert_eq!(tombstone.receipt_ref, receipt.receipt_ref);
     Ok(Evaluation {
         receipt,
         index,
@@ -114,6 +116,8 @@ pub fn evaluation_diagnostics(
             push_note(&mut diagnostics, note, "retention diagnostics")?;
         }
     }
+    debug_assert!(diagnostics.len() <= notes.len());
+    debug_assert!(input.is_reference_index_complete || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 

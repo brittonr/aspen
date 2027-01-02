@@ -65,6 +65,8 @@ pub fn execution_receipt_value<V>(input: ExecutionReceiptValueInput<'_, V>) -> R
     let refs = execution_bound_refs(&input);
     let mut checks = input.checks.to_vec();
     checks.push(("canonical-receipt", "pass"));
+    debug_assert!(refs.len() >= 5);
+    debug_assert!(!checks.is_empty());
     Ok(record("job-execution-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_EXECUTION_RECEIPT_SCHEMA),
         record("operation", vec![string("execute-loopback")]),
@@ -106,6 +108,8 @@ pub fn missing_admission_execution_receipt_value(
     refs.extend(request.capability_refs.iter().cloned());
     refs.extend(request.resource_refs.iter().cloned());
     let no_refs: [&str; 0] = [];
+    debug_assert!(refs.len() >= 4);
+    debug_assert!(!sync_ref.is_empty());
     record("job-execution-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_EXECUTION_RECEIPT_SCHEMA),
         record("operation", vec![string("execute-loopback")]),
@@ -168,6 +172,8 @@ pub fn check_receipt_bindings<R, A>(
             )
         }),
     ];
+    debug_assert_eq!(entries.len(), 4);
+    debug_assert!(!request.admission_ref.is_empty());
     for (check, diagnostic) in entries {
         checks.push_item(check);
         if let Some(diagnostic) = diagnostic {
@@ -198,6 +204,8 @@ pub fn check_admission_readiness<V>(
             format!("job execution resource verdict is {}", admission.resource_verdict)
         }),
     ];
+    debug_assert_eq!(entries.len(), 3);
+    debug_assert!(!admission.receipt_ref.is_empty());
     for (check, diagnostic) in entries {
         checks.push_item(check);
         if let Some(diagnostic) = diagnostic {

@@ -93,6 +93,8 @@ pub fn validate_quarantined_successor(
     };
     issues.extend(validate_fencing_profile(&authority.fencing_profile));
     authority_fence_issues(successor, &authority, &mut issues);
+    debug_assert!(!issues.is_empty() || predecessor.state == AssignmentState::Quarantined);
+    debug_assert!(!issues.is_empty() || evidence.reconciliation.is_some());
     issues
 }
 
@@ -129,5 +131,7 @@ fn validate_successor_binding(
             actual: successor.fencing_token,
         });
     }
+    debug_assert!(!issues.is_empty() || successor.assignment_epoch > predecessor.assignment_epoch);
+    debug_assert!(!issues.is_empty() || successor.fencing_token > predecessor.fencing_token);
     issues
 }

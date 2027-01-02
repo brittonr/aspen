@@ -85,6 +85,8 @@ pub fn derive(profile: &super::super::AdmittedTimeProfile, generation: u64) -> R
         concurrency_slots: profile.max_scheduler_concurrency,
         total_slots,
     });
+    debug_assert!(total_slots >= physical_runnable_slots);
+    debug_assert!(generation > 0);
     Ok(Plan {
         profile_ref: profile.profile_ref.clone(),
         generation,
@@ -180,7 +182,7 @@ pub struct Observation {
 // r[impl molten.fabric_time.scheduler_capacity.observation]
 pub fn observe(state: &UseState) -> Observation {
     let observation_ref = identity::observation(state);
-    Observation {
+    let observation = Observation {
         plan_ref: state.plan_ref.clone(),
         profile_ref: state.profile_ref.clone(),
         generation: state.generation,
@@ -198,7 +200,10 @@ pub fn observe(state: &UseState) -> Observation {
             "does-not-prove-host-memory-stability",
             "does-not-prove-whole-runtime-zero-allocation",
         ],
-    }
+    };
+    debug_assert_eq!(observation.plan_ref, state.plan_ref);
+    debug_assert_eq!(observation.non_claims.len(), 5);
+    observation
 }
 
 #[cfg(test)]

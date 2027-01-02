@@ -20,28 +20,31 @@ pub enum PortableGlobalValue {
 impl PortableGlobalValue {
     fn encode_le(self) -> ([u8; 9], usize) {
         let mut buf = [0u8; 9];
-        match self {
+        let len = match self {
             Self::I32(v) => {
                 buf[0] = 1;
                 buf[1..5].copy_from_slice(&v.to_le_bytes());
-                (buf, 5)
+                5
             }
             Self::I64(v) => {
                 buf[0] = 2;
                 buf[1..9].copy_from_slice(&v.to_le_bytes());
-                (buf, 9)
+                9
             }
             Self::F32Bits(bits) => {
                 buf[0] = 3;
                 buf[1..5].copy_from_slice(&bits.to_le_bytes());
-                (buf, 5)
+                5
             }
             Self::F64Bits(bits) => {
                 buf[0] = 4;
                 buf[1..9].copy_from_slice(&bits.to_le_bytes());
-                (buf, 9)
+                9
             }
-        }
+        };
+        debug_assert!(matches!(buf[0], 1..=4));
+        debug_assert!(len == 5 || len == 9);
+        (buf, len)
     }
 }
 
@@ -133,6 +136,8 @@ impl PortableActorSnapshotV1 {
         };
         snap.snapshot_digest = snap.compute_digest();
         snap.verify(&snap.actor_id, None, Some(source_arch))?;
+        debug_assert_eq!(snap.linear_memory.len(), expected_len);
+        debug_assert!(super::digest::is_valid_blake3_ref(&snap.snapshot_digest));
         Ok(snap)
     }
 
@@ -159,7 +164,10 @@ impl PortableActorSnapshotV1 {
         for key in &self.idempotency_keys {
             super::digest::hash_len_prefixed(&mut hasher, key.as_bytes());
         }
-        format!("blake3:{}", hasher.finalize().to_hex())
+        let digest = format!("blake3:{}", hasher.finalize().to_hex());
+        debug_assert!(super::digest::is_valid_blake3_ref(&digest));
+        debug_assert!(!self.schema.is_empty());
+        digest
     }
 
     /// Verifies snapshot schema, actor identity, architecture, module parity, linear memory
@@ -219,6 +227,8 @@ impl PortableActorSnapshotV1 {
                 actual: self.module_blake3.clone(),
             });
         }
+        debug_assert_eq!(self.schema, PORTABLE_SNAPSHOT_SCHEMA_V1);
+        debug_assert_eq!(self.actor_id, expected_actor_id);
         Ok(())
     }
 
@@ -267,6 +277,8 @@ impl PortableActorSnapshotV1 {
                 format!("snapshot_digest mismatch: expected {}, observed {observed_digest}", self.snapshot_digest),
             ));
         }
+        debug_assert_eq!(observed_mem_digest, self.linear_memory_blake3);
+        debug_assert_eq!(observed_digest, self.snapshot_digest);
         Ok(())
     }
 }

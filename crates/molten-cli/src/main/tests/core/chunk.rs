@@ -32,6 +32,8 @@ fn create_chunk_manifest(dir: &Path) -> ChunkFixture {
     .expect("chunk put");
     let manifest_value = read_preserves_file(&manifest).expect("read manifest");
     let manifest_ref = molten::codec::canonical_hash(&manifest_value).expect("manifest ref");
+    assert!(manifest.exists());
+    assert!(!manifest_ref.is_empty());
     run(Top::Verify {
         manifest_ref: manifest_ref.clone(),
         store: store.clone(),
@@ -102,13 +104,16 @@ fn exchange_chunks_locally(dir: &Path, fixture: &ChunkFixture) {
         receipt_out: Some(dir.join("iroh-fetch-receipt.preserves")),
     })
     .expect("chunk iroh fetch");
+    let iroh_out = dir.join("iroh-full.bin");
     run(Top::Read {
         manifest_ref: fixture.manifest_ref.clone(),
         store: iroh_dest,
-        out: dir.join("iroh-full.bin"),
+        out: iroh_out.clone(),
         receipt_out: None,
     })
     .expect("read iroh-fetched chunk store");
+    assert!(iroh_out.exists());
+    assert_eq!(fs::read(&iroh_out).expect("read iroh full"), b"aaaabbbbcccc");
 }
 
 fn inspect_chunk_index(dir: &Path, fixture: &ChunkFixture) {
@@ -130,6 +135,7 @@ fn inspect_chunk_index(dir: &Path, fixture: &ChunkFixture) {
         .into_iter()
         .next()
         .expect("receipt ref");
+    assert!(!receipt_ref.is_empty());
     run(Top::ReceiptShow {
         receipt_ref,
         store: fixture.store.clone(),
@@ -166,4 +172,6 @@ fn pin_and_collect_chunks(dir: &Path, fixture: ChunkFixture) {
         receipt_out: Some(dir.join("gc-receipt.preserves")),
     })
     .expect("chunk gc");
+    assert!(dir.join("pin-receipt.preserves").exists());
+    assert!(dir.join("gc-receipt.preserves").exists());
 }

@@ -53,6 +53,8 @@ pub fn evaluate_upgrade_no_mutation_boundary(
         codec::push(&mut diagnostics, diagnostic, MAX_UPGRADE_DIAGNOSTICS, "upgrade no-mutation diagnostics")?;
     }
     let check_status = if is_denial { pass_fail(is_preserved) } else { "pass" };
+    debug_assert!(!is_denial || is_preserved || !diagnostics.is_empty());
+    debug_assert!(input.decision == "pass" || input.decision == "deny");
     Ok(UpgradeMutationBoundaryDecision {
         diagnostics,
         checks: vec![("no-mutation-on-deny", check_status)],
@@ -94,5 +96,7 @@ where
         codec::push(&mut outcome.diagnostics, diagnostic, MAX_UPGRADE_DIAGNOSTICS, label)?;
     }
     outcome.checks.extend(boundary.checks);
+    debug_assert_eq!(outcome.decision, "deny");
+    debug_assert!(!after_state_ref.is_empty());
     Ok(())
 }

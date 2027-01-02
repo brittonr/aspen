@@ -47,6 +47,8 @@ pub(super) fn scenario_fixture_diagnostics(
     if !topology_profiles.iter().any(|profile| profile.id == fixture.topology_profile_id) {
         push_diagnostic(&mut diagnostics, "fixture-topology-profile-missing".to_string())?;
     }
+    debug_assert!(!execution_profiles.is_empty() || !diagnostics.is_empty());
+    debug_assert!(!topology_profiles.is_empty() || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -165,6 +167,8 @@ pub(super) fn build_local_multiprocess_executable_run_inner(
         diagnostics: &run.diagnostics,
     })?;
     let executable_ref = canonical_hash(&value)?;
+    debug_assert!(!executable_ref.is_empty());
+    debug_assert!(!plan.plan_ref.is_empty());
     Ok(LocalMultiprocessExecutableRunReceipt {
         decision: run.decision,
         diagnostics: run.diagnostics,
@@ -173,4 +177,71 @@ pub(super) fn build_local_multiprocess_executable_run_inner(
         executable_ref,
         value,
     })
+}
+
+pub(super) fn subscriber_peer_profile() -> TopologyProfile {
+    TopologyProfile {
+        id: PROFILE_SUBSCRIBER_PEER.to_string(),
+        roles: vec![
+            role(RoleSpec {
+                node_id: "voter",
+                role: ROLE_VOTER,
+                membership: MEMBERSHIP_VOTER,
+            }),
+            role(RoleSpec {
+                node_id: "subscriber",
+                role: ROLE_SUBSCRIBER,
+                membership: MEMBERSHIP_SUBSCRIBER,
+            }),
+        ],
+        allowed_links: vec![link(LinkSpec {
+            from: "voter",
+            to: "subscriber",
+            topic: "observation",
+        })],
+        evidence_scope: "non-voting subscriber observation evidence".to_string(),
+        required_receipt_kinds: vec!["observe".to_string(), "membership-denial".to_string()],
+        caveats: vec!["subscriber evidence cannot satisfy voter membership".to_string()],
+    }
+}
+
+pub(super) fn scenario_fixture_value(fixture: &ScenarioFixture) -> Result<IoValue> {
+    crate::ensure_count_at_most(
+        fixture.expected_artifact_kinds.len(),
+        crate::MaxCount(MAX_MULTINODE_ITEMS),
+        "fixture artifacts",
+    )?;
+    crate::ensure_count_at_most(fixture.receipt_refs.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "fixture receipts")?;
+    crate::ensure_count_at_most(fixture.variance_refs.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "fixture variance")?;
+    crate::ensure_count_at_most(
+        fixture.diagnostic_log_refs.len(),
+        crate::MaxCount(MAX_MULTINODE_ITEMS),
+        "fixture logs",
+    )?;
+    debug_assert!(fixture.receipt_refs.len() <= MAX_MULTINODE_ITEMS);
+    debug_assert!(fixture.diagnostic_log_refs.len() <= MAX_MULTINODE_ITEMS);
+    Ok(record("multinode-scenario-fixture-v1", vec![
+        string(MULTINODE_SCENARIO_FIXTURE_SCHEMA),
+        record("id", vec![string(&fixture.scenario_id)]),
+        record("purpose", vec![string(&fixture.purpose)]),
+        record("evidence-scope", vec![string(&fixture.evidence_scope)]),
+        record("topology-profile", vec![string(&fixture.topology_profile_id)]),
+        record("execution-profile", vec![string(&fixture.execution_profile_id)]),
+        record("command", vec![string(&fixture.command_surface)]),
+        record("artifact-kinds", vec![strings_sequence(&fixture.expected_artifact_kinds)]),
+        record("topology", vec![string(&fixture.topology_ref)]),
+        record("seed", vec![string(&fixture.seed_ref)]),
+        record("fault-plan", vec![string(&fixture.fault_plan_ref)]),
+        record("receipts", vec![refs_sequence(&fixture.receipt_refs)]),
+        record("variance", vec![refs_sequence(&fixture.variance_refs)]),
+        record("diagnostic-logs", vec![refs_sequence(&fixture.diagnostic_log_refs)]),
+        record("unavailable-policy", vec![string(&fixture.unavailable_policy)]),
+        record("unsupported-claims-pass", vec![bool_value(fixture.unsupported_claims_pass)]),
+        record("caveats", vec![strings_sequence(&fixture.caveats)]),
+        checks_value(&[
+            ("fixture-declarative", PASS_DECISION),
+            ("ambient-runtime-state-excluded", PASS_DECISION),
+            ("logs-diagnostic-only", PASS_DECISION),
+        ]),
+    ]))
 }

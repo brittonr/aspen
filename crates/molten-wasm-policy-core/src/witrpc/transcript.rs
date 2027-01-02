@@ -23,6 +23,8 @@ pub fn canonical_value(record: &super::model::TranscriptRecord) -> molten_preser
             ])
         }
     };
+    debug_assert!(!record.schema_id.is_empty());
+    debug_assert!(!record.profile_id.is_empty());
     molten_preserves_core::build::record("fabric-wit-rpc-transcript-v1", alloc::vec![
         molten_preserves_core::build::string(&record.schema_id),
         molten_preserves_core::build::string(&record.profile_id),
@@ -78,6 +80,8 @@ pub fn validate_replay(check: &ReplayCheck<'_>) -> core::result::Result<(), supe
             ),
         ));
     }
+    debug_assert_eq!(computed_ref, check.expected_transcript_ref);
+    debug_assert_eq!(check.recorded.sequence, check.expected_sequence);
     validate_plan_agreement(check.expected_plan, check.recorded)?;
     validate_response_and_non_claims(check.expected_plan, check.recorded)
 }
@@ -117,6 +121,8 @@ pub fn validate_telemetry_attributes(
             ));
         }
     }
+    debug_assert!(is_within_count);
+    debug_assert!(!expected_receipt_ref.is_empty());
     Ok(())
 }
 
@@ -145,6 +151,8 @@ fn validate_plan_agreement(
             "recorded transcript diverges from admitted plan bindings",
         ));
     }
+    debug_assert_eq!(recorded.plan_ref, plan.plan_ref);
+    debug_assert_eq!(recorded.call_shape, super::model::CallShape::DeclaredUnary);
     Ok(())
 }
 
@@ -190,6 +198,8 @@ fn validate_response_and_non_claims(
             "transcript non_claims do not match reviewed non-claim set",
         ));
     }
+    debug_assert!(has_non_claims);
+    debug_assert_eq!(recorded.non_claims.len(), super::NON_CLAIMS.len());
     Ok(())
 }
 

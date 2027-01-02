@@ -96,6 +96,8 @@ fn validate_simulation_input(input: &super::ConsensusSimulationInput) -> crate::
     )?;
     crate::roster::screening::validate_read_consistency_mode(&input.requested_read_consistency)?;
     if SCENARIOS.contains(&input.scenario.as_str()) {
+        debug_assert!(!input.scenario.is_empty());
+        debug_assert!(!input.algorithm_profile.is_empty());
         return Ok(());
     }
     Err(crate::roster::screening::unsupported(
@@ -132,6 +134,8 @@ fn simulation_diagnostics(input: &super::ConsensusSimulationInput) -> crate::ros
         }
         _ => vec!["unsupported consensus simulation scenario".to_owned()],
     };
+    debug_assert!(quorum > 0);
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     Ok(diagnostics)
 }
 
@@ -188,6 +192,8 @@ fn consensus_simulation_receipt_value(
     } else {
         "diagnostic"
     };
+    debug_assert!(!decision.is_empty());
+    debug_assert_eq!(usize::try_from(connected_replicas).ok(), Some(input.connected_replicas));
     Ok(molten_preserves_core::build::record("consensus-simulation-receipt-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_SIMULATION_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),

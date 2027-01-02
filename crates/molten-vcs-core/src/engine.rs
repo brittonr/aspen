@@ -115,6 +115,8 @@ impl RepositoryStateMachine {
         self.last_applied_index = log_index;
         self.last_applied_term = term;
         let state_digest = self.state_digest();
+        debug_assert_eq!(self.last_applied_index, log_index);
+        debug_assert_eq!(self.last_applied_term, term);
         Ok(ApplyReceipt {
             log_index,
             term,

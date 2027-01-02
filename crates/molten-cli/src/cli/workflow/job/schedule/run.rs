@@ -62,6 +62,8 @@ fn prepare<'a>(input: LocalInput<'a>) -> Result<State<'a>> {
     let receipt_refs = Items::new(super::super::COORDINATION_CLI_BATCH_REF_LIMIT, "job worker schedule receipts");
     let assertion_refs = Items::new(super::super::COORDINATION_CLI_BATCH_REF_LIMIT, "job worker schedule assertions");
     evidence_values.push(manifest_value)?;
+    debug_assert!(!request_ref.is_empty(), "parsed worker request_ref must be non-empty");
+    debug_assert!(!manifest_ref.is_empty(), "coordination manifest_ref must be non-empty");
     Ok(State {
         input,
         request,
@@ -93,6 +95,8 @@ fn enqueue_pair(state: &mut State<'_>) -> Result<EnqueueResults> {
     push_result(&enqueue, &mut state.evidence_values, &mut state.receipt_refs, &mut state.assertion_refs)?;
     let enqueue_duplicate = molten::orchestration::apply_coordination_request(&mut state.runtime, &enqueue_request)?;
     push_result(&enqueue_duplicate, &mut state.evidence_values, &mut state.receipt_refs, &mut state.assertion_refs)?;
+    debug_assert!(!enqueue.receipt.receipt_ref.is_empty(), "enqueue receipt_ref must be non-empty");
+    debug_assert!(!enqueue_duplicate.receipt.receipt_ref.is_empty(), "duplicate enqueue receipt_ref must be non-empty");
     Ok(EnqueueResults {
         enqueue,
         enqueue_duplicate,
@@ -163,44 +167,22 @@ fn maybe_execute(state: &mut State<'_>, steps: &mut Outcome) -> Result<()> {
 }
 
 fn finish(state: State<'_>, enqueue: EnqueueResults, steps: Outcome) -> Result<LocalResult> {
-    let State {
-        input,
-        request,
-        lease_key,
-        manifest_ref,
-        runtime,
-        evidence_values,
-        receipt_refs,
-        assertion_refs,
-        ..
-    } = state;
-    let EnqueueResults {
-        enqueue,
-        enqueue_duplicate,
-    } = enqueue;
-    let Outcome {
-        dequeue,
-        lease,
-        release,
-        worker,
-        diagnostics,
-    } = steps;
     output::finalize(FinalizeInput {
-        input,
-        request: &request,
-        manifest_ref: &manifest_ref,
-        runtime: &runtime,
-        evidence_values,
-        receipt_refs,
-        assertion_refs,
-        enqueue: Some(&enqueue),
-        enqueue_duplicate: Some(&enqueue_duplicate),
-        dequeue: dequeue.as_ref(),
-        lease: lease.as_ref(),
-        release: release.as_ref(),
-        worker: worker.as_ref(),
-        diagnostics,
-        lease_key: &lease_key,
+        input: state.input,
+        request: &state.request,
+        manifest_ref: &state.manifest_ref,
+        runtime: &state.runtime,
+        evidence_values: state.evidence_values,
+        receipt_refs: state.receipt_refs,
+        assertion_refs: state.assertion_refs,
+        enqueue: Some(&enqueue.enqueue),
+        enqueue_duplicate: Some(&enqueue.enqueue_duplicate),
+        dequeue: steps.dequeue.as_ref(),
+        lease: steps.lease.as_ref(),
+        release: steps.release.as_ref(),
+        worker: steps.worker.as_ref(),
+        diagnostics: steps.diagnostics,
+        lease_key: &state.lease_key,
     })
 }
 

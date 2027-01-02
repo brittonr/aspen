@@ -1,14 +1,10 @@
 //! Shared host sysfs snapshot fixtures for discovery unit tests.
-
 use super::super::*;
-
 pub(super) const GIB: u64 = 1024 * 1024 * 1024;
-
 pub(super) struct MeminfoGib {
     pub(super) total_gib: u64,
     pub(super) avail_gib: u64,
 }
-
 pub(super) fn meminfo_gb(mem: MeminfoGib) -> String {
     format!(
         "MemTotal:       {} kB\nMemFree:        {} kB\nMemAvailable:   {} kB\n",
@@ -17,7 +13,6 @@ pub(super) fn meminfo_gb(mem: MeminfoGib) -> String {
         mem.avail_gib * 1024 * 1024,
     )
 }
-
 pub(super) fn britton_desktop_snapshot() -> HostSysfsSnapshot {
     HostSysfsSnapshot {
         host_id: String::from("britton-desktop"),
@@ -108,6 +103,8 @@ pub(super) fn mac_pro_snapshot() -> HostSysfsSnapshot {
             midr_el1: None,
         });
     }
+    assert_eq!(cpu_entries.len(), 24);
+    assert_eq!(cpu_entries[0].cluster_id, Some(0));
     HostSysfsSnapshot {
         host_id: String::from("britton-mac-pro"),
         architecture: String::from("aarch64-linux"),

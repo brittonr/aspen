@@ -164,6 +164,8 @@ fn explore_conservation(initial: &ReservationState_, commands: &[ConservationCom
             next_command: 0,
         });
     }
+    debug_assert!(trace.is_empty());
+    debug_assert!(explored >= 1);
     explored
 }
 

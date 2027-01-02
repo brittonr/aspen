@@ -28,6 +28,8 @@ impl CommittedTail {
             },
             "committed-tail",
         );
+        assert_eq!(tail.index, COMMITTED_TAIL_INDEX);
+        assert_eq!(tail.term, RECOVERY_TERM);
         Self {
             local: vec![
                 entry(
@@ -251,7 +253,10 @@ fn committed_log_plan(
             is_complete: true,
         }),
     ]);
-    (recovering_plan(log, peers), snapshot)
+    let plan = recovering_plan(log, peers);
+    assert_eq!(snapshot.last_included_index, SNAPSHOT_INDEX);
+    assert_eq!(snapshot.last_included_term, RECOVERY_TERM);
+    (plan, snapshot)
 }
 
 /// The boundary and index 2 are rewritten from C's verified copies in term order, the snapshot

@@ -148,5 +148,7 @@ pub fn validate_fleet_tcb_pins(pins: &FleetTcbPins) -> Result<(), DomainTypeErro
             pattern: "required_strict_seal_bits",
         });
     }
+    debug_assert_eq!(pins.schema, FleetTcbPins::SCHEMA_VERSION);
+    debug_assert!(pins.rescue_guard_policy.contains(REQUIRED_STRICT_RESCUE_BITS));
     Ok(())
 }

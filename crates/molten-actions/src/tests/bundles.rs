@@ -34,6 +34,8 @@ fn seed() -> Seed {
     })
     .expect("binding");
     let binding_ref = molten_preserves_shell::canonical_hash(&binding).expect("binding ref");
+    assert!(!binding_ref.is_empty());
+    assert_eq!(resource_refs.len(), 1);
     Seed {
         scope,
         policy_ref,
@@ -170,6 +172,8 @@ fn material_for(case: &Case) -> Material {
     })
     .expect("handler binding");
     let binding_ref = molten_preserves_shell::canonical_hash(&binding).expect("binding ref");
+    assert!(!binding_ref.is_empty());
+    assert_eq!(operations.len(), case.operations.len());
     Material {
         scope,
         policy_ref,

@@ -46,7 +46,10 @@ pub fn identify_dispatch_policy(policy: &DispatchRule) -> String {
     for non_claim in &policy.non_claims {
         framed.field("non-claim").text(non_claim);
     }
-    framed.finish()
+    let digest = framed.finish();
+    debug_assert!(!digest.is_empty());
+    debug_assert!(digest.starts_with("blake3:"));
+    digest
 }
 
 #[must_use]
@@ -94,7 +97,10 @@ pub fn identify_dispatch_request(request: &DispatchCall) -> String {
     for reference in &request.evidence_refs {
         framed.field("evidence-ref").text(reference);
     }
-    hash_operation(framed, &request.operation).finish()
+    let digest = hash_operation(framed, &request.operation).finish();
+    debug_assert!(!digest.is_empty());
+    debug_assert!(digest.starts_with("blake3:"));
+    digest
 }
 
 #[must_use]
@@ -153,7 +159,10 @@ pub fn identify_dispatch_state(state: &DispatchLedger) -> String {
         framed.optional_text("operation-item-ref", operation.item_ref.as_deref());
         framed.optional_text("operation-token-ref", operation.token_ref.as_deref());
     }
-    framed.finish()
+    let digest = framed.finish();
+    debug_assert!(!digest.is_empty());
+    debug_assert!(digest.starts_with("blake3:"));
+    digest
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -200,6 +209,7 @@ fn hash_operation(
     mut framed: crate::shared::FramedHasher,
     operation: &DispatchOperation,
 ) -> crate::shared::FramedHasher {
+    debug_assert!(!operation.kind().is_empty());
     framed.field("operation-kind").text(operation.kind());
     match operation {
         DispatchOperation::Enqueue {
@@ -226,6 +236,12 @@ fn hash_operation(
             framed.number("through-tick", *through_tick);
         }
     }
+    debug_assert!(!matches!(
+        operation,
+        DispatchOperation::Acknowledge { .. }
+            | DispatchOperation::ExtendLease { .. }
+            | DispatchOperation::ExpireLease { .. }
+    ));
     framed
 }
 

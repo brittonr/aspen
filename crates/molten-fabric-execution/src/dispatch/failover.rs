@@ -37,21 +37,16 @@ impl super::broker::ClusterActorRouter {
         request: ActorHandoverRequest<'_>,
         replay_handler: &mut H,
     ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
-        let ActorHandoverRequest {
-            actor_id,
-            target_node,
-            now_tick,
-        } = request;
-        self.ensure_not_quarantined(actor_id)?;
-        self.require_healthy_node(target_node)?;
-        let current = self.require_lease(actor_id)?.clone();
+        self.ensure_not_quarantined(request.actor_id)?;
+        self.require_healthy_node(request.target_node)?;
+        let current = self.require_lease(request.actor_id)?.clone();
         let is_owner_draining = self.nodes.get(&current.owner_node) == Some(&super::types::ClusterNodeState::Draining);
-        if !is_owner_draining && !current.is_expired_at(now_tick) {
+        if !is_owner_draining && !current.is_expired_at(request.now_tick) {
             return Err(super::fault::ClusterRouterError::LeaseNotExpired {
-                actor_id: actor_id.to_string(),
+                actor_id: request.actor_id.to_string(),
                 current_owner: current.owner_node,
                 expires_at_tick: current.expires_at_tick,
-                now_tick,
+                now_tick: request.now_tick,
             });
         }
         let new_epoch =
@@ -59,15 +54,17 @@ impl super::broker::ClusterActorRouter {
                 .placement_epoch
                 .checked_add(1)
                 .ok_or_else(|| super::fault::ClusterRouterError::EpochOverflow {
-                    actor_id: actor_id.to_string(),
+                    actor_id: request.actor_id.to_string(),
                 })?;
+        debug_assert!(new_epoch > current.placement_epoch);
+        debug_assert!(is_owner_draining || current.is_expired_at(request.now_tick));
         self.transfer_ownership_at_epoch(
             TransferOwnershipPlan {
-                actor_id,
+                actor_id: request.actor_id,
                 current: &current,
-                target_node,
+                target_node: request.target_node,
                 new_epoch,
-                now_tick,
+                now_tick: request.now_tick,
             },
             replay_handler,
         )
@@ -80,23 +77,17 @@ impl super::broker::ClusterActorRouter {
         request: DrainFailbackRequest<'_>,
         replay_handler: &mut H,
     ) -> Result<super::types::FailoverReceipt, super::fault::ClusterRouterError> {
-        let DrainFailbackRequest {
-            actor_id,
-            source_node,
-            target_node,
-            now_tick,
-        } = request;
-        self.ensure_not_quarantined(actor_id)?;
-        if source_node == target_node {
-            return Err(super::fault::ClusterRouterError::SameSourceAndTargetNode(source_node.to_string()));
+        self.ensure_not_quarantined(request.actor_id)?;
+        if request.source_node == request.target_node {
+            return Err(super::fault::ClusterRouterError::SameSourceAndTargetNode(request.source_node.to_string()));
         }
-        self.require_healthy_node(source_node)?;
-        self.require_healthy_node(target_node)?;
-        let current = self.require_lease(actor_id)?.clone();
-        if current.owner_node != source_node {
+        self.require_healthy_node(request.source_node)?;
+        self.require_healthy_node(request.target_node)?;
+        let current = self.require_lease(request.actor_id)?.clone();
+        if current.owner_node != request.source_node {
             return Err(super::fault::ClusterRouterError::NotLeaseOwner {
-                actor_id: actor_id.to_string(),
-                presented_node: source_node.to_string(),
+                actor_id: request.actor_id.to_string(),
+                presented_node: request.source_node.to_string(),
                 actual_owner: current.owner_node,
             });
         }
@@ -105,20 +96,22 @@ impl super::broker::ClusterActorRouter {
                 .placement_epoch
                 .checked_add(1)
                 .ok_or_else(|| super::fault::ClusterRouterError::EpochOverflow {
-                    actor_id: actor_id.to_string(),
+                    actor_id: request.actor_id.to_string(),
                 })?;
-        self.set_node_state(source_node, super::types::ClusterNodeState::Draining)?;
+        debug_assert_ne!(request.source_node, request.target_node);
+        debug_assert!(new_epoch > current.placement_epoch);
+        self.set_node_state(request.source_node, super::types::ClusterNodeState::Draining)?;
         let result = self.transfer_ownership_at_epoch(
             TransferOwnershipPlan {
-                actor_id,
+                actor_id: request.actor_id,
                 current: &current,
-                target_node,
+                target_node: request.target_node,
                 new_epoch,
-                now_tick,
+                now_tick: request.now_tick,
             },
             replay_handler,
         );
-        self.set_node_state(source_node, super::types::ClusterNodeState::Healthy)?;
+        self.set_node_state(request.source_node, super::types::ClusterNodeState::Healthy)?;
         result
     }
 
@@ -166,6 +159,8 @@ impl super::broker::ClusterActorRouter {
             lease_span_ticks: self.lease_span_ticks,
         });
         self.leases.insert(actor_id.to_string(), lease.clone());
+        debug_assert_eq!(lease.placement_epoch, plan.new_epoch);
+        debug_assert_eq!(verified_state_ref, snapshot.state_ref);
         Ok(super::types::FailoverReceipt {
             actor_id: actor_id.to_string(),
             previous_owner: plan.current.owner_node.clone(),
@@ -241,6 +236,8 @@ impl super::broker::ClusterActorRouter {
                 }
             }
         }
+        debug_assert!(replayed <= log.len());
+        debug_assert!(!plan.actor_id.is_empty());
         Ok(replayed)
     }
 
@@ -264,6 +261,8 @@ impl super::broker::ClusterActorRouter {
         let seq_bytes = snapshot.last_seq.to_le_bytes();
         let actor_bytes = plan.actor_id.as_bytes();
         let fallback = |domain, extra: &[u8]| super::digest::domain_ref(domain, &[actor_bytes, extra]);
+        debug_assert_ne!(verified_state_ref, snapshot.state_ref);
+        debug_assert!(replayed <= log.len());
         Err(self.record_quarantine_capsule(super::digest::QuarantineCapsuleInput {
             actor_id: plan.actor_id,
             node_id: plan.target_node,

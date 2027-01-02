@@ -27,6 +27,8 @@ pub(super) fn transition_value(input: TransitionValueInput<'_>) -> Result<Packed
         diagnostics,
     } = input;
     let label = molten_preserves_core::view::FieldLabel;
+    debug_assert!(matches!(decision, DECISION_PASS | DECISION_DENY));
+    debug_assert!(!state.state_ref.is_empty());
     Ok(record("node-control-service-fsm-transition-v1", vec![
         string(SERVICE_FSM_SCHEMA),
         field_string(label("decision"), decision),

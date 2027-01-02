@@ -106,7 +106,9 @@ impl Group {
             self.nodes[node] = transition.next.clone();
             self.send(transition);
         }
+        assert!(node < self.nodes.len());
         self.trace.push(outcome);
+        assert_eq!(self.inputs.len(), self.trace.len());
     }
 
     fn proposal(&mut self) -> ReplicaEvent {

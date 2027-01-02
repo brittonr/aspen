@@ -39,6 +39,8 @@ pub fn create_sample_git_repo(dir: &std::path::Path) -> Result<(String, String),
         &cob_oid,
     ])?;
 
+    debug_assert_ne!(first_oid, head_oid);
+    debug_assert!(!cob_oid.is_empty());
     Ok((first_oid, head_oid))
 }
 

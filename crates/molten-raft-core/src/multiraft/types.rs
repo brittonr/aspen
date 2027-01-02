@@ -164,6 +164,8 @@ impl GroupEntry {
             .as_ref()
             .or(self.state.dynamic_membership.as_ref())
             .map_or_else(|| self.state.membership.membership_ref.clone(), |dynamic| dynamic.config_ref().to_owned());
+        debug_assert_eq!(self.group_id, self.routing_key.group_id);
+        debug_assert!(!config_ref.is_empty());
         GroupSummary {
             group_id: self.group_id,
             routing_key: self.routing_key,

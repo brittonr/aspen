@@ -234,6 +234,8 @@ impl SecretCatalog {
             crate::identity::validate_actor(&rev.actor)?;
             crate::identity::validate_reason(&rev.reason)?;
         }
+        debug_assert!((self.entries.len() as u64) <= crate::policy::MAX_SECRETS);
+        debug_assert!((self.audit.len() as u64) <= crate::policy::MAX_AUDIT_EVENTS);
         Ok(())
     }
 

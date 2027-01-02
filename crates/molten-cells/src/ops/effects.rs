@@ -1,5 +1,15 @@
 use super::*;
 
+pub(super) const ENTRY_REF_REQUIRED_CHECKS: [&str; 7] = [
+    "typed-durable-ref",
+    "schema-identity-binding",
+    "producer-artifact-binding",
+    "retention-binding",
+    "provenance-binding",
+    "decoder-artifact-admission",
+    "handle-not-authority",
+];
+
 pub(super) struct ScopeParts {
     pub(super) manifest: String,
     pub(super) run: String,
@@ -34,6 +44,8 @@ pub(super) fn effect_evidence(input: EffectEvidenceInput<'_>) -> Result<EffectEv
     if validation.handler_binding_ref != handler_binding_ref || validation.handle_ref != handle_ref {
         return Err(Failure::invalid_harness("typed storage handle validation ref mismatch"));
     }
+    debug_assert_eq!(validation.handler_binding_ref, handler_binding_ref);
+    debug_assert_eq!(validation.handle_ref, handle_ref);
     Ok(EffectEvidence {
         manifest_ref: parts.manifest,
         handler_binding_ref,
@@ -70,6 +82,8 @@ pub(super) fn scope_parts(input: &EffectEvidenceInput<'_>) -> Result<ScopeParts>
     };
     let mut evidence = vec![manifest.clone()];
     evidence.extend(input.admission.evidence_refs.clone());
+    debug_assert!(!manifest.is_empty());
+    debug_assert!(!evidence.is_empty());
     Ok(ScopeParts {
         manifest,
         run,

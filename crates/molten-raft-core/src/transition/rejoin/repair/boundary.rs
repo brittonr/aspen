@@ -91,6 +91,8 @@ pub(super) fn install_snapshot(
     if transition.next.member_role.applies_state_machine() {
         transition.effects.push(ReplicaEffect::RestoreApplicationSnapshot { snapshot });
     }
+    debug_assert_eq!(transition.next.commit_index, transition.next.last_applied);
+    debug_assert!(transition.next.snapshot.is_some());
     Ok(())
 }
 
@@ -122,6 +124,8 @@ fn check_snapshot_evidence(state: &ReplicaState, snapshot: &ReplicaSnapshot) -> 
             term: entry.term,
         });
     }
+    debug_assert!(!snapshot.snapshot_ref.is_empty());
+    debug_assert!(snapshot.last_included_index > INITIAL_COMMIT_INDEX);
     Ok(())
 }
 
@@ -143,6 +147,8 @@ fn contradicts_snapshot(state: &ReplicaState, snapshot: &ReplicaSnapshot, entry:
         .iter()
         .find(|(_, index)| **index == entry.index)
         .map(|(request, _)| request);
+    debug_assert!(entry.index > floor);
+    debug_assert!(entry.index <= snapshot.last_included_index);
     recorded_index.is_some_and(|index| *index != entry.index)
         || recorded_request.is_some_and(|request| *request != entry.request_ref)
 }
@@ -225,6 +231,8 @@ fn rewrite_mismatched_log(
     }
     let entries =
         rewrite_from.map_or_else(Vec::new, |index| repaired.into_iter().filter(|entry| entry.index >= index).collect());
+    debug_assert!(rewrite_from.is_none_or(|index| index > state.commit_index));
+    debug_assert!(rewrite_from.is_some() || entries.is_empty());
     Ok(MismatchedLog::Repaired { rewrite_from, entries })
 }
 

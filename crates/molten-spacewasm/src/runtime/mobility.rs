@@ -65,6 +65,8 @@ impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
         };
         snapshot.snapshot_digest = snapshot.compute_digest();
         snapshot.verify(Some(&self.module_blake3), self.limits.max_memory_pages)?;
+        debug_assert_eq!(snapshot.linear_memory_pages, pages);
+        debug_assert!(!snapshot.snapshot_digest.is_empty());
         Ok(snapshot)
     }
 
@@ -96,6 +98,8 @@ impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
         host.restore_globals(snapshot)?;
         host.committed_seq = snapshot.committed_seq;
         host.idempotency_keys = snapshot.idempotency_keys.clone();
+        debug_assert_eq!(host.module_blake3, module_blake3);
+        debug_assert_eq!(host.committed_seq, snapshot.committed_seq);
         Ok(host)
     }
 
@@ -130,6 +134,8 @@ impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
             )));
         }
         target_mem.copy_from_slice(&snapshot.linear_memory);
+        debug_assert_eq!(target_mem.len(), snapshot.linear_memory.len());
+        debug_assert!(current_pages <= snapshot.linear_memory_pages);
         Ok(())
     }
 
@@ -182,6 +188,8 @@ impl<B: EffectBackend + 'static> super::WasmtimeEffectHost<B> {
                 });
             }
         }
+        debug_assert_eq!(is_target_mutable, entry.mutable);
+        debug_assert!(!entry.name.is_empty());
         Ok(())
     }
 }

@@ -104,6 +104,8 @@ fn tier_admission() -> crate::fabric::ExtensionTierAdmission {
 fn admitted_manifest() -> AdmittedSystemExtensionManifest {
     let registry = crate::fabric::build_fabric_port_registry(&[descriptor()]).expect("valid fixture registry");
     let tier = tier_admission();
+    debug_assert!(!registry.descriptors().is_empty());
+    debug_assert_eq!(tier.tier, crate::fabric::ExtensionTier::SystemExtension);
     admit_system_extension_manifest(
         &SystemExtensionManifestInput {
             schema: SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),

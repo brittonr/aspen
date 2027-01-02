@@ -72,6 +72,8 @@ pub fn run_suite(
             "world benchmark receipt publication substituted the canonical record ref",
         ));
     }
+    debug_assert_eq!(published_receipt_ref, receipt_record.record_ref);
+    debug_assert!(!receipt_record.bytes.is_empty());
     Ok(SuiteRunOutcome {
         plan,
         plan_record,

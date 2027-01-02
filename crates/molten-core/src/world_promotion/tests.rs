@@ -165,7 +165,6 @@ fn failed_observation_has_failed_outcome_and_is_not_acknowledgeable() {
 }
 
 fn rollout_request() -> RolloutRequest {
-    let policy_ref = crate::world_head::WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
     RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
         branch_id: crate::world_head::TipBranchId::new("release").expect("branch"),
@@ -173,10 +172,10 @@ fn rollout_request() -> RolloutRequest {
         expected_head: commit("active"),
         candidate_head: commit("candidate"),
         expected_generation: CURRENT_GENERATION,
-        policy_ref: policy_ref.clone(),
+        policy_ref: crate::world_head::WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref"),
         authority: RolloutAuthorityObservation {
             authority_ref: WorldPromotionAuthorityRef::new(reference("promotion-authority")).expect("authority ref"),
-            policy_ref,
+            policy_ref: crate::world_head::WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref"),
             observed_generation: CURRENT_GENERATION,
             admitted: true,
         },

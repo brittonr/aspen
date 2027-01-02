@@ -50,6 +50,8 @@ pub(super) fn measure_embedded_logical_group() -> molten_node_host::error::Resul
         ]))?;
     let cohort_ref = molten_core::world_commit::SnapshotCohortRef::new(cohort_ref)
         .map_err(|e| super::invalid(format!("cohort: {e:?}")))?;
+    debug_assert_eq!(facts.len(), LOGICAL_COHORT_FACTS.len());
+    debug_assert!(measured <= 2_147_483_648);
     Ok(CheckpointCohort { cohort_ref, facts })
 }
 

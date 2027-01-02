@@ -39,6 +39,8 @@ pub(super) fn write(
         .map_err(molten::failures::Failure::from)?;
     let encoder = molten::materialization::write_archive(encoder, &policy, &payloads)?;
     encoder.finish().map_err(molten::failures::Failure::from)?;
+    debug_assert_eq!(payloads.len(), manifest.member_refs.len().saturating_add(1));
+    debug_assert!(archive_path.exists());
     Ok(())
 }
 
@@ -69,6 +71,8 @@ pub(super) fn read(path: &std::path::Path) -> molten::failures::Result<Read> {
         }
     }
     member_refs.sort_by(|left, right| left.0.cmp(&right.0));
+    debug_assert!(member_refs.windows(2).all(|w| w[0].0 <= w[1].0));
+    debug_assert!(!is_manifest_invalid || manifest_value.is_none());
     Ok(Read {
         manifest_value,
         member_refs,

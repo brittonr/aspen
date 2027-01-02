@@ -79,6 +79,8 @@ pub fn plan_checkpoint_resume(request: ResumePlanRequest<'_>) -> Result<Canonica
             &format!("canonical restore plan hash failed: {err}"),
         ))
     })?;
+    debug_assert_eq!(verified_mantle_blobs, request.commit.mantle_blob_refs);
+    debug_assert!(!plan_ref.is_empty());
     Ok(CanonicalResumePlan {
         commit_ref: request.commit.commit_ref.as_str().to_string(),
         world_commit_plan,
@@ -126,5 +128,7 @@ fn verify_resume_witnesses<'a>(
             "continuity snapshot restore schema witness commit_ref or profile_ref mismatch",
         )));
     }
+    debug_assert!(authority_witness.is_valid_at(request.now_tick));
+    debug_assert_eq!(authority_witness.commit_ref(), schema_witness.commit_ref());
     Ok((authority_witness, schema_witness))
 }

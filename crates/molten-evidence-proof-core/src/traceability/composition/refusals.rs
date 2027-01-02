@@ -26,6 +26,8 @@ pub fn build_deny_path_matrix(input: &DenyPathMatrixInput) -> Result<DenyPathMat
     diagnostics.sort();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = deny_path_matrix_value(input, decision, &diagnostics)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(input.cases.len() <= MAX_COVERAGE_ITEMS);
     Ok(DenyPathMatrix {
         decision: decision.to_owned(),
         gate: input.gate.clone(),
@@ -67,6 +69,8 @@ fn deny_path_diagnostics(input: &DenyPathMatrixInput) -> Result<Vec<String>> {
             sink.push(format!("missing-deny-class:{required}"))?;
         }
     }
+    debug_assert!(diagnostics.len() <= max_diagnostics);
+    debug_assert!(classes.len() <= input.cases.len());
     Ok(diagnostics)
 }
 

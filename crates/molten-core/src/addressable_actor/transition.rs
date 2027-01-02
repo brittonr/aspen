@@ -55,6 +55,8 @@ pub fn plan_entity_step(profile: &EntitySpec, state: &EntityLedger, request: &En
             return preserve_issue(state, &refs, decision, issue);
         }
     };
+    debug_assert!(!state.applied_operations.contains_key(&request.operation_id));
+    debug_assert!(state.applied_operations.len() < MAX_ACTOR_OPERATIONS);
     support::finish_applied(support::FinishInput {
         state,
         request,
@@ -101,6 +103,8 @@ fn currentness_issue(state: &EntityLedger, request: &EntityCall) -> Option<Entit
     {
         return Some(EntityError::AdmissionDenied);
     }
+    debug_assert_eq!(request.actor_key_ref, state.actor_key_ref);
+    debug_assert!(request.admission.all_current());
     None
 }
 

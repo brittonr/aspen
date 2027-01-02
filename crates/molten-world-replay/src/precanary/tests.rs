@@ -15,7 +15,7 @@ fn shadow_runtime() -> ShadowRuntimeSpec {
 
 fn five_node_cohort() -> (Vec<RecordedNodeTrace>, Vec<ShadowNodePlaybackObservation>) {
     let nodes = ["aspen1", "aspen2", "aspen3", "aspen4", "aspen5"];
-    let traces = nodes
+    let traces: Vec<_> = nodes
         .iter()
         .enumerate()
         .map(|(i, node)| RecordedNodeTrace {
@@ -29,7 +29,7 @@ fn five_node_cohort() -> (Vec<RecordedNodeTrace>, Vec<ShadowNodePlaybackObservat
         })
         .collect();
 
-    let observations = nodes
+    let observations: Vec<_> = nodes
         .iter()
         .enumerate()
         .map(|(i, node)| ShadowNodePlaybackObservation {
@@ -45,6 +45,8 @@ fn five_node_cohort() -> (Vec<RecordedNodeTrace>, Vec<ShadowNodePlaybackObservat
         })
         .collect();
 
+    assert_eq!(traces.len(), 5);
+    assert_eq!(observations.len(), 5);
     (traces, observations)
 }
 

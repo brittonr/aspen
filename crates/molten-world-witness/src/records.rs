@@ -72,6 +72,8 @@ fn parse_highest_value(
     if quorum.len() != quorum_rows.len() || !quorum_rows.windows(2).all(|pair| pair[0] < pair[1]) {
         return Err(wire::invalid("noncanonical witness quorum"));
     }
+    debug_assert_eq!(quorum.len(), quorum_rows.len());
+    debug_assert!(!claim_ref.as_str().is_empty());
     Ok(molten_core::world_witness::HighestWitnessState {
         subject: molten_core::world_witness::WitnessSubject {
             branch_id,

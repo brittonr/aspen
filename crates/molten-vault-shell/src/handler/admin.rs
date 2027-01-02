@@ -31,6 +31,8 @@ impl super::SecretAuthorityService {
         };
         let reason = parsed.reason.as_deref().unwrap_or("operator revoked");
         let effective_actor = actor.unwrap_or(self.default_actor.as_str());
+        debug_assert!(!effective_actor.is_empty());
+        debug_assert!(!reason.is_empty());
         match self.store.revoke_machine(molten_vault_core::RevokeMachineInput {
             machine: &parsed.machine,
             actor: effective_actor,
@@ -62,6 +64,8 @@ impl super::SecretAuthorityService {
             }
         };
         let effective_actor = actor.unwrap_or(self.default_actor.as_str());
+        debug_assert!(!effective_actor.is_empty());
+        debug_assert!(actor.is_none() || effective_actor == actor.unwrap_or_default());
         match self.store.restore_machine(molten_vault_core::RestoreMachineInput {
             machine: &parsed.machine,
             actor: effective_actor,

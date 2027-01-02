@@ -22,16 +22,6 @@ fn state_ref() -> StateRef {
 }
 
 fn owned_scope(kind: ScopeKind, owner: &SubjectRef, scope_ref: &ScopeRef) -> CollaborationScope {
-    let member = Membership {
-        reference: MembershipRef::new(reference("member")).expect("member"),
-        subject: owner.clone(),
-        role: MembershipRole::Owner,
-        abilities: [Ability::Read, Ability::Use, Ability::Share].into_iter().collect(),
-        start_epoch: 1,
-        expires_at: None,
-        decision: DecisionRef::new(reference("member-decision")).expect("decision"),
-        operation: operation("create"),
-    };
     CollaborationScope {
         reference: scope_ref.clone(),
         kind,
@@ -40,7 +30,18 @@ fn owned_scope(kind: ScopeKind, owner: &SubjectRef, scope_ref: &ScopeRef) -> Col
         membership_epoch: 1,
         policy: policy("scope-policy"),
         organization_floor: Some(policy("floor")),
-        members: [(owner.clone(), member)].into_iter().collect(),
+        members: [(owner.clone(), Membership {
+            reference: MembershipRef::new(reference("member")).expect("member"),
+            subject: owner.clone(),
+            role: MembershipRole::Owner,
+            abilities: [Ability::Read, Ability::Use, Ability::Share].into_iter().collect(),
+            start_epoch: 1,
+            expires_at: None,
+            decision: DecisionRef::new(reference("member-decision")).expect("decision"),
+            operation: operation("create"),
+        })]
+        .into_iter()
+        .collect(),
     }
 }
 
@@ -96,7 +97,7 @@ fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) 
         operations: alloc::collections::BTreeMap::new(),
         currentness,
     };
-    let decisions = required_policies(&state, &request)
+    let decisions: Vec<_> = required_policies(&state, &request)
         .expect("policies")
         .into_iter()
         .map(|policy| AuthorityDecision {
@@ -111,6 +112,8 @@ fn fixture(kind: ScopeKind) -> (State, AudienceRequest, Vec<AuthorityDecision>) 
             is_allowed: true,
         })
         .collect();
+    debug_assert!(validate_state(&state).is_ok());
+    debug_assert!(!decisions.is_empty());
     (state, request, decisions)
 }
 

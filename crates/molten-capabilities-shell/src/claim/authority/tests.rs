@@ -39,6 +39,7 @@ fn sample(selector_ref: String) -> Statement {
 }
 
 fn admitted_capability(selector_ref: &str) -> crate::CapabilityAdmissionReceipt {
+    assert!(!selector_ref.is_empty());
     let token = crate::GrantToken {
         token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
@@ -67,6 +68,7 @@ fn admitted_capability(selector_ref: &str) -> crate::CapabilityAdmissionReceipt 
         revocation_refs: Vec::new(),
         evidence_refs: refs("proofset-evidence"),
     };
+    assert_eq!(proofset.tokens[0].resource_ref, selector_ref);
     let request = capability_request(RequestInput {
         holder_ref: &local_ref("holder"),
         session_ref: &local_ref("session"),
@@ -85,9 +87,12 @@ fn admission_input() -> AdmissionInput {
     let selector = selector();
     let selector_ref = molten_preserves_shell::canonical_hash(&subject_selector_value(&selector).expect("selector"))
         .expect("selector ref");
+    let claim = sample(selector_ref.clone());
+    assert!(!selector_ref.is_empty());
+    assert_eq!(claim.subject_selector_ref, selector_ref);
     AdmissionInput {
         selector,
-        claim: sample(selector_ref.clone()),
+        claim,
         at_tick: 1,
         capability_admission: Some(admitted_capability(&selector_ref)),
         ucan_verification_refs: refs("ucan"),

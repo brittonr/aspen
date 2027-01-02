@@ -52,6 +52,8 @@ pub fn classify_perf_extraction(
     } else {
         PerfExtractionDisposition::RetainCurrent
     };
+    debug_assert!(!accepted.is_empty());
+    debug_assert!(credible.len() <= by_consumer.len());
     Ok(PerfExtractionVerdict {
         schema: WORLD_BENCHMARK_EXTRACTION_SCHEMA.to_string(),
         disposition,

@@ -58,6 +58,8 @@ pub fn recover<T: super::provider::Transport, P: super::provider::Ports>(
     };
     let currentness = currentness(provider, &request, &reservation, &observation)?;
     let receipt = store.operation_receipt(&request.stage.operation_ref)?;
+    debug_assert!(is_stored_stage_match && is_claim_and_policy_match);
+    debug_assert!(currentness.observation.is_some());
     classification::classify(
         request,
         classification::Facts {
@@ -118,5 +120,7 @@ pub(crate) fn currentness<T: super::provider::Transport, P: super::provider::Por
             })
             .map_err(super::store::failure)?,
     );
+    debug_assert_eq!(input.operation_id, request.stage.operation_ref);
+    debug_assert!(input.observation.is_some());
     Ok(input)
 }

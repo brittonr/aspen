@@ -119,6 +119,8 @@ impl IrohPeerMesh {
         let max_conns = usize::try_from(self.config.max_ingress_connections.get()).unwrap_or(1);
         let max_ops = usize::try_from(self.config.max_ingress_inflight_ops.get()).unwrap_or(1);
         let max_per_peer = usize::try_from(self.config.max_per_peer_inflight_ops).unwrap_or(1);
+        debug_assert!(max_conns > 0);
+        debug_assert!(max_ops > 0);
         let conn_semaphore = std::sync::Arc::new(tokio::sync::Semaphore::new(max_conns));
         let counters = std::sync::Arc::new(Counters::default());
         let received_requests = std::sync::Arc::new(tokio::sync::Mutex::new(Vec::new()));

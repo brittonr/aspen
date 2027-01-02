@@ -25,6 +25,8 @@ pub fn worker_request_value(input: WorkerRequestValueInput<'_>) -> Result<Packed
     validate_refs(input.peer_bootstrap_refs, "job worker peer bootstrap ref")?;
     validate_refs(input.node_identity_refs, "job worker node identity ref")?;
     validate_refs(input.evidence_refs, "job worker evidence ref")?;
+    debug_assert!(!input.target_peer.is_empty());
+    debug_assert!(!input.stage_ids.is_empty());
     Ok(record("job-worker-request-v1", vec![
         string(molten_preserves_core::schema::JOB_WORKER_REQUEST_SCHEMA),
         record("job", vec![string(input.job_ref)]),
@@ -77,6 +79,8 @@ pub fn parse_worker_request_value(
     )?;
     require_check(&checks, "target-state-only", molten_preserves_core::view::FieldLabel("job worker request"))?;
     require_check(&checks, "no-mobile-closures", molten_preserves_core::view::FieldLabel("job worker request"))?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(WORKER_REQUEST_ARITY));
+    debug_assert!(!checks.is_empty());
     Ok(WorkerRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,

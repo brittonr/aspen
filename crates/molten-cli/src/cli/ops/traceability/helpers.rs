@@ -37,6 +37,8 @@ pub(super) fn collect_specs_under(
             pending.push(entry.path());
         }
     }
+    debug_assert!(pending.is_empty());
+    debug_assert!(!path.as_os_str().is_empty());
     Ok(())
 }
 
@@ -45,6 +47,7 @@ pub(super) fn parse_coverage_inputs(
     coverage_items: Vec<String>,
     exemption_items: Vec<String>,
 ) -> Outcome<Vec<molten::trace_core::CoverageInput>> {
+    let max_entries = coverage_items.len().saturating_add(exemption_items.len());
     let mut coverage = std::collections::BTreeMap::<String, molten::trace_core::CoverageInput>::new();
     for item in coverage_items {
         let fields = split_fields(&item, COVERAGE_FIELDS, FieldLabel("coverage"))?;
@@ -78,6 +81,8 @@ pub(super) fn parse_coverage_inputs(
             evidence: fields[2].clone(),
         });
     }
+    debug_assert!(coverage.values().all(|item| !item.requirement_id.is_empty()));
+    debug_assert!(coverage.len() <= max_entries);
     Ok(coverage.into_values().collect())
 }
 

@@ -63,6 +63,8 @@ pub fn evaluate_restart_decision(input: &RestartDecisionInput) -> Result<Restart
     if !has_liveness_failure && input.prior_restart_attempts > 0 {
         return Ok(denied_restart(input, "restart requested without liveness probe evidence".to_string()));
     }
+    debug_assert!(input.current_generation > 0);
+    debug_assert!(input.prior_restart_attempts < profile.max_attempts);
     Ok(RestartDecision {
         decision: "pass".to_string(),
         attempt_number: input.prior_restart_attempts.saturating_add(1),

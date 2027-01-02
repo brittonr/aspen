@@ -132,6 +132,8 @@ pub(super) fn denial_receipt_value(input: DenialReceiptValueInput<'_>) -> IoValu
     };
     let mut details = input.details;
     details.push(record("reason", vec![string(input.reason)]));
+    debug_assert!(!effect.handle_ref.is_empty());
+    debug_assert!(!details.is_empty());
     receipt_value(ReceiptValueInput {
         operation: input.operation,
         decision: "deny",

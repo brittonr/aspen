@@ -63,6 +63,8 @@ fn build_atomic_fixture(descriptor: &DurableNamespaceDescriptor) -> AtomicBatchF
         commit_index: 1,
         fencing_token: (3u64 << 32) | 1,
     };
+    assert_eq!(appends.len(), 2);
+    assert_eq!(snapshot_req.content_ref, blake3_ref(&snap_bytes));
     AtomicBatchFixture {
         appends,
         ordered_batch,
@@ -125,6 +127,7 @@ fn assert_fail_closed_rejections(adapter: &mut RedbDurableStateAdapter, fixture:
             .is_err(),
         "tampered snapshot bytes must fail closed"
     );
+    assert_eq!(adapter.read_hard_state().expect("hard state unchanged"), Some(fixture.hard_t3.clone()));
 }
 
 #[test]

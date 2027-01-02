@@ -10,53 +10,46 @@ pub(super) struct ProposalInput {
 }
 
 pub(super) fn handle_proposal(state: &ReplicaState, input: ProposalInput) -> crate::denial::Result<ReplicaTransition> {
-    let ProposalInput {
-        request_ref,
-        command_ref,
-        command_schema_ref,
-    } = input;
     validation::ensure_running(state)?;
-    validation::validate_content_ref(&request_ref, crate::denial::refs::FieldLabel("Raft proposal request ref"))?;
-    validation::validate_content_ref(&command_ref, crate::denial::refs::FieldLabel("Raft proposal command ref"))?;
+    validation::validate_content_ref(&input.request_ref, crate::denial::refs::FieldLabel("Raft proposal request ref"))?;
+    validation::validate_content_ref(&input.command_ref, crate::denial::refs::FieldLabel("Raft proposal command ref"))?;
     validation::validate_content_ref(
-        &command_schema_ref,
+        &input.command_schema_ref,
         crate::denial::refs::FieldLabel("Raft proposal command schema ref"),
     )?;
     if !matches!(state.rejoin, ReplicaRejoin::Voter) {
-        return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
+        return proposal_outcome(state, input.request_ref, ProposalDisposition::Denied, None);
     }
     // The reserved no-op refs belong to the leader's election entry; a client may not forge one.
     if uses_reserved_noop_ref(ProposalRefs {
-        request_ref: &request_ref,
-        command_ref: &command_ref,
-        command_schema_ref: &command_schema_ref,
+        request_ref: &input.request_ref,
+        command_ref: &input.command_ref,
+        command_schema_ref: &input.command_schema_ref,
     }) {
-        return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
+        return proposal_outcome(state, input.request_ref, ProposalDisposition::Denied, None);
     }
     // r[impl molten.consensus.bounded_request_dedup]
     // Committed duplicates are recognized only through the deterministic request window; an older
     // committed entry still present in the local log does not count, so the decision never depends on
     // when this replica last snapshotted.
-    if let Some(committed_index) = state.completed_requests.get(&request_ref).copied() {
-        return proposal_outcome(state, request_ref, ProposalDisposition::Committed, Some(committed_index));
+    if let Some(committed_index) = state.completed_requests.get(&input.request_ref).copied() {
+        return proposal_outcome(state, input.request_ref, ProposalDisposition::Committed, Some(committed_index));
     }
-    if state.log.iter().any(|entry| entry.index > state.commit_index && entry.request_ref == request_ref) {
-        return proposal_outcome(state, request_ref, ProposalDisposition::Retryable, None);
+    if state.log.iter().any(|e| e.index > state.commit_index && e.request_ref == input.request_ref) {
+        return proposal_outcome(state, input.request_ref, ProposalDisposition::Retryable, None);
     }
     if state.role != ReplicaRole::Leader {
-        return proposal_outcome(state, request_ref, ProposalDisposition::Retryable, None);
+        return proposal_outcome(state, input.request_ref, ProposalDisposition::Retryable, None);
     }
     // A cut-off leader still appends: the consensus fast path assigns a command its log position
     // before proposing it, so a refused proposal would hand that position to a later command. The
     // reliability host refuses writes at a cut-off leader before proposing instead.
     if state.log.len() >= state.profile.max_log_entries {
-        return proposal_outcome(state, request_ref, ProposalDisposition::Denied, None);
+        return proposal_outcome(state, input.request_ref, ProposalDisposition::Denied, None);
     }
-    append_proposal(state, ProposalInput {
-        request_ref,
-        command_ref,
-        command_schema_ref,
-    })
+    debug_assert_eq!(state.role, ReplicaRole::Leader);
+    debug_assert!(state.log.len() < state.profile.max_log_entries);
+    append_proposal(state, input)
 }
 
 pub(super) fn handle_read(
@@ -69,6 +62,8 @@ pub(super) fn handle_read(
     if !matches!(state.rejoin, ReplicaRejoin::Voter) {
         return read_outcome(state, request_ref, mode, ReadDisposition::Denied);
     }
+    debug_assert_eq!(state.lifecycle, ReplicaLifecycle::Running);
+    debug_assert!(!request_ref.is_empty());
     match mode {
         ReadMode::LocalStale => read_outcome(state, request_ref, mode, ReadDisposition::Local),
         ReadMode::Lease => read_outcome(state, request_ref, mode, ReadDisposition::Retryable),
@@ -132,6 +127,8 @@ fn begin_linearizable_read(state: &ReplicaState, request_ref: String) -> crate::
     }
     let effects = support::peers(&next).into_iter().map(|peer| read_probe(&next, peer, &pending)).collect();
     next.pending_reads.insert(request_ref, pending);
+    debug_assert_eq!(next.role, ReplicaRole::Leader);
+    debug_assert!(next.pending_reads.len() <= MAX_PENDING_REPLICA_READS);
     finish(next, effects)
 }
 
@@ -224,6 +221,8 @@ pub(super) fn handle_create_snapshot(
     snapshot.snapshot_ref = support::snapshot_ref(&snapshot, identity)?;
     next.log.retain(|entry| entry.index > snapshot.last_included_index);
     next.snapshot = Some(snapshot.clone());
+    debug_assert!(!snapshot.snapshot_ref.is_empty());
+    debug_assert_eq!(snapshot.last_included_index, state.last_applied);
     finish(next, vec![ReplicaEffect::PersistSnapshot {
         snapshot,
         is_suffix_retained: true,
@@ -293,5 +292,7 @@ fn append_proposal(state: &ReplicaState, input: ProposalInput) -> crate::denial:
         ReplicaEffect::FlushLog { through_index: index },
     ];
     effects.extend(support::append_effects_for_all(&next)?);
+    debug_assert_eq!(next.log.last().map(|item| item.index), Some(index));
+    debug_assert!(effects.len() >= 2);
     finish(next, effects)
 }

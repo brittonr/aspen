@@ -49,6 +49,8 @@ pub fn set_release_channel_with_root_and_chunk_store(
         ],
     })?;
     store_receipt(root, &receipt_value)?;
+    debug_assert_eq!(artifact.kind, RELEASE_SNAPSHOT_ARTIFACT_KIND);
+    debug_assert_eq!(pointer.artifact_ref, input.snapshot_ref);
     Ok(ReleaseChannelUpdate {
         pointer,
         receipt_ref: canonical_hash(&receipt_value)?,
@@ -80,6 +82,8 @@ pub fn release_channel_admission_receipt(
             ("resource-bound", pass_fail(!input.resource_refs.is_empty())),
         ],
     })?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!refs.is_empty());
     Ok(ReleaseChannelAdmissionReceipt {
         receipt_ref: canonical_hash(&receipt_value)?,
         decision: decision.to_string(),

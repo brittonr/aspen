@@ -99,6 +99,8 @@ fn rising_tide_receipt_from_packed(
     })?;
     let provenance_class: super::RisingTideProvenanceClass = req_str(&fields[6], "provenance_class")?.parse()?;
     let status: super::RisingTideStatus = req_str(&fields[7], "status")?.parse()?;
+    debug_assert_eq!(fields.len(), 17);
+    debug_assert!(!provenance_class.as_str().is_empty());
     Ok(super::RisingTideReceipt {
         schema: req_str(&fields[0], "schema")?,
         repo: req_str(&fields[1], "repo")?,

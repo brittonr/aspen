@@ -38,6 +38,8 @@ pub(super) fn apply_transaction(
             ReferenceTransitionDecision::Applied
         }
     };
+    debug_assert!(decision != ReferenceTransitionDecision::Conflict || next.version == state.version);
+    debug_assert!(!super::REQUIRED_SIMULATION_PORT_CLASSES.is_empty());
     let next_state = ReferenceServiceState::TransactionalKeyValue(next);
     Ok(reference_transition(next_state, decision, super::REQUIRED_SIMULATION_PORT_CLASSES.to_vec(), vec![
         "transaction-version-monotonic",
@@ -99,6 +101,8 @@ pub(super) fn apply_log(
             ReferenceTransitionDecision::Applied
         }
     };
+    debug_assert_eq!(decision, ReferenceTransitionDecision::Applied);
+    debug_assert!(next.entries.iter().all(|entry| entry.sequence >= next.retained_from));
     let next_state = ReferenceServiceState::ReplicatedLog(next);
     Ok(reference_transition(next_state, decision, super::REQUIRED_SIMULATION_PORT_CLASSES.to_vec(), vec![
         "log-offsets-contiguous",

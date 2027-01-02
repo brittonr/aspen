@@ -98,6 +98,8 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                     );
                 }
                 let response_ref = crate::refs::content_ref(&encoded_response);
+                debug_assert!(response_bytes <= self.budget.max_payload_bytes);
+                debug_assert!(!response_ref.is_empty());
                 self.record_receipt(ctx, Some(response_ref), fuel_cost, super::EffectAuditOutcome::Allowed);
                 Ok(response)
             }
@@ -137,6 +139,8 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 },
             ));
         }
+        debug_assert!(self.allowlist.allows(capability));
+        debug_assert!(ctx.payload_bytes <= self.budget.max_payload_bytes);
         self.check_turn_limits(ctx.payload_bytes)
     }
 
@@ -182,6 +186,8 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 remaining: fuel_remaining,
             }));
         }
+        debug_assert!(next_effects <= self.budget.max_effects_per_turn);
+        debug_assert!(next_fuel_spent <= self.budget.max_fuel);
         Ok((next_effects, fuel_cost, next_fuel_spent))
     }
 
@@ -270,6 +276,8 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             receipt_ref: alloc::string::String::new(),
         };
         receipt.receipt_ref = molten_preserves_core::build::canonical_hash(&receipt.canonical_body());
+        debug_assert!(!receipt.receipt_ref.is_empty());
+        debug_assert_eq!(receipt.turn, self.turn);
         self.receipts.push(receipt);
     }
 }

@@ -78,8 +78,11 @@ fn canonical_request_digest(
     for intent in intents {
         hash_intent(&mut hasher, intent)?;
     }
-    super::WorldPromotionRequestRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
-        .map_err(|error| vec![super::RolloutIssue::TransactionalMapping(format!("{error:?}"))])
+    let digest = super::WorldPromotionRequestRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
+        .map_err(|error| vec![super::RolloutIssue::TransactionalMapping(format!("{error:?}"))])?;
+    debug_assert!(digest.as_str().starts_with("blake3:"));
+    debug_assert_eq!(digest.as_str().len(), 71);
+    Ok(digest)
 }
 
 fn hash_intent(

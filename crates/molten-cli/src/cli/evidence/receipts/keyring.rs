@@ -41,6 +41,8 @@ pub(crate) fn load(ledger: &std::path::Path) -> molten::failures::Result<Set> {
             _ => {}
         }
     }
+    debug_assert!(keys.len() <= ENTRY_LIMIT, "loaded signed receipt keys must stay within ENTRY_LIMIT");
+    debug_assert!(revocations.len() <= ENTRY_LIMIT, "loaded key revocations must stay within ENTRY_LIMIT");
     Ok(Set { keys, revocations })
 }
 

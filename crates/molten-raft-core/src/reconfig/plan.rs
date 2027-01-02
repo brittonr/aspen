@@ -197,6 +197,8 @@ impl super::machine::DynamicMembershipState {
                 });
             }
         }
+        debug_assert!(plan.len() >= 2);
+        debug_assert!(plan.len() <= 3);
         Ok(plan)
     }
 

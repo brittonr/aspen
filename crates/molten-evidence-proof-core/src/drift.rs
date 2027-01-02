@@ -93,6 +93,8 @@ pub fn validate_comparison_parts(parts: &ComparisonParts<'_>) -> Result<()> {
             molten_preserves_core::view::FieldLabel("drift diagnostic kind"),
         )?;
     }
+    debug_assert!(parts.normalized_fields.len() <= MAX_DRIFT_FIELDS);
+    debug_assert!(parts.diagnostics.len() <= MAX_DRIFT_FIELDS);
     Ok(())
 }
 

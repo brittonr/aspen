@@ -104,5 +104,7 @@ pub(super) fn scan_dir_bounded(
             }));
         }
     }
+    debug_assert!(stack.is_empty());
+    debug_assert!(*files_scanned <= usize_to_u64(MAX_SCAN_RUST_FILES));
     Ok(())
 }

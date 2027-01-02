@@ -41,6 +41,8 @@ pub(super) fn compare_case(case: &ChaosCase, observation: Option<&ChaosOperation
     validate_conservative_observation(case, &observation, &mut diagnostics);
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert!(diagnostics.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!is_observation_missing || !diagnostics.is_empty());
     ChaosConformanceResult {
         case_id: case.case_id.clone(),
         mutation: case.mutation,
@@ -63,6 +65,7 @@ fn validate_conservative_observation(
     observation: &ChaosOperationSighting,
     diagnostics: &mut Vec<ChaosError>,
 ) {
+    let initial_len = diagnostics.len();
     let is_complete = observation.owner_decision == RecoveryClass::AlreadyComplete;
     if is_complete
         && (observation.read_back.status != DurableReadBackStatus::Applied
@@ -101,6 +104,8 @@ fn validate_conservative_observation(
     if observation.cleanup_authorized && !is_cleanup_facts_complete {
         diagnostics.push(ChaosError::UnsafeCleanupAuthority(case.case_id.clone()));
     }
+    debug_assert!(diagnostics.len() >= initial_len);
+    debug_assert!(!observation.cleanup_authorized || is_cleanup_facts_complete || diagnostics.len() > initial_len);
 }
 
 fn missing_observation(case: &ChaosCase) -> ChaosOperationSighting {

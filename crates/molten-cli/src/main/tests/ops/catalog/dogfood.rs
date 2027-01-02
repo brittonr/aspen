@@ -44,6 +44,7 @@ fn run_dogfood_local_node(dir: &Path) -> DogfoodFixture {
     let report_value = read_preserves_file(&report).expect("read dogfood report");
     let parsed = molten::pilot::parse_dogfood_report(&report_value).expect("parse dogfood report");
     assert_eq!(parsed.decision, "pass");
+    assert!(!parsed.report_ref.is_empty());
     assert_dogfood_evidence_files(&release_gate, &replay_verify, &replay_index);
     DogfoodFixture {
         dir: dir.to_path_buf(),
@@ -137,6 +138,7 @@ fn export_nix_dogfood(fixture: &DogfoodFixture) -> NixDogfoodFixture {
     let value = read_preserves_file(&verify).expect("read nix verify");
     let parsed = molten::pilot::parse_nix_dogfood_verify_receipt(&value).expect("parse nix verify");
     assert_eq!(parsed.decision, "pass");
+    assert!(evidence.exists());
     NixDogfoodFixture { evidence, verify }
 }
 

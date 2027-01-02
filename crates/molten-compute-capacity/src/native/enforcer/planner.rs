@@ -59,6 +59,8 @@ impl super::LiveHostActuator {
         let quota_cores = u64::from(self.config.cpu_quota_cores.max(1));
         let cpu_max_us = quota_cores.saturating_mul(super::CGROUP_PERIOD_US);
         let cgroup_cpu_max = Some(format!("{cpu_max_us} {}", super::CGROUP_PERIOD_US));
+        debug_assert_eq!(seen_pools.len(), allocation.claims.len());
+        debug_assert!(cpu_max_us >= super::CGROUP_PERIOD_US);
 
         Ok(super::types::ReservationIsolationPlan {
             allocation_id: allocation.id.clone(),
@@ -102,6 +104,8 @@ impl super::LiveHostActuator {
         {
             return Err(super::refused(format!("cgroup leaf {cgroup_name} collides with another active reservation")));
         }
+        debug_assert!(allocation.valid_until > self.config.current_epoch);
+        debug_assert!(!cgroup_name.is_empty());
         Ok(cgroup_name)
     }
 
@@ -152,6 +156,8 @@ impl super::LiveHostActuator {
             acc.memory_max = Some(next_mem);
         }
         self.record_accelerator_visibility(quota, acc);
+        debug_assert!(claim.quantity > 0);
+        debug_assert!(projected <= quota.total);
         Ok(())
     }
 
@@ -192,11 +198,15 @@ impl super::LiveHostActuator {
             }
             exclusive_locks.insert(dev_path.clone());
         }
+        debug_assert!(quota.is_exclusive);
+        debug_assert!(exclusive_locks.contains(pool_id));
         Ok(())
     }
 
     fn record_accelerator_visibility(&self, quota: &super::types::PoolQuota, acc: &mut IsolationAccumulator) {
         let idx = quota.device_index.unwrap_or(0);
+        debug_assert!(quota.total > 0);
+        debug_assert_eq!(idx, quota.device_index.unwrap_or(0));
         match quota.accelerator_kind {
             Some(crate::live_probe::AcceleratorKind::AmdRocmVulkanGpu) => {
                 acc.hip_devices.insert(idx);
@@ -278,5 +288,7 @@ fn sanitize_cgroup_leaf(allocation_id: &str) -> Result<String, crate::ports::Bac
     }
     leaf.push('-');
     leaf.push_str(&hex_suffix);
+    debug_assert!(leaf.starts_with("aspen-"));
+    debug_assert!(hex_suffix.len() <= 16);
     Ok(leaf)
 }

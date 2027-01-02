@@ -38,6 +38,8 @@ pub fn build_verification_run_receipt(input: &VerificationRunInput) -> Result<Ve
         "deny"
     };
     let value = verification_run_receipt_value(input, decision, &diagnostics)?;
+    debug_assert!(matches!(decision, "pass" | "deny"));
+    debug_assert!(input.artifact_refs.len() <= MAX_RECEIPT_REFS);
     Ok(VerificationRunReceipt {
         decision: decision.to_owned(),
         requirement_id: input.requirement_id.clone(),
@@ -97,6 +99,8 @@ pub fn parse_verification_run_receipt(
         value: value.clone(),
     };
     validate_receipt_decision(&receipt)?;
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(receipt.argv.len() <= MAX_RECEIPT_ARGS);
     Ok(receipt)
 }
 
@@ -191,6 +195,8 @@ fn validate_receipt_decision(receipt: &VerificationRunReceipt) -> Result<()> {
         "deny"
     };
     if receipt.decision == expected {
+        debug_assert_eq!(receipt.decision, expected);
+        debug_assert!(matches!(expected, "pass" | "deny"));
         Ok(())
     } else {
         Err(KernelError::invalid(format!(

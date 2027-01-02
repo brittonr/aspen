@@ -96,6 +96,8 @@ impl CapturedPlaybackObservations {
         if !is_bound {
             return Err("recorded observation belongs to another request");
         }
+        debug_assert_eq!(*next_key, key);
+        debug_assert_eq!(slot.source_id, demand.source_id);
         Ok(key)
     }
 

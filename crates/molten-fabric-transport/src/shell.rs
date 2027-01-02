@@ -110,6 +110,8 @@ impl<A: TransportCommandShell> RegisteredChannelEffectPort<A> {
         // r[impl molten.runtime_spine.admission_and_capability_hardening]
         self.consumed_requests.insert(effect.request_ref.clone());
         let transition = self.adapter.execute_command(&command)?;
+        debug_assert_eq!(effect.generation.get(), command.generation());
+        debug_assert!(self.consumed_requests.contains(&effect.request_ref));
         Ok((command, transition))
     }
     // r[impl molten.fabric_transport.port_contract]

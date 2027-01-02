@@ -32,6 +32,8 @@ pub fn worker_schedule_receipt_value(input: WorkerScheduleReceiptValueInput<'_>)
     ensure_count_at_most(input.diagnostics.len(), MAX_JOB_REFS, "job worker schedule diagnostics")?;
     let refs = collected_refs(&input)?;
     let checks = checked_pairs(&input);
+    debug_assert!(refs.len() >= 3);
+    debug_assert!(checks.len() >= 4);
     Ok(record("job-worker-schedule-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_WORKER_SCHEDULE_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),

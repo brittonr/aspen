@@ -108,6 +108,8 @@ fn sign_request(handle: &OpaqueKeyHandle) -> SignRequest {
 
 fn verification_request(profile: &CryptoAdapterProfile, handle: &OpaqueKeyHandle) -> VerificationRequest {
     let expected_domain = domain(handle.purpose, &handle.public_key_ref);
+    debug_assert_eq!(expected_domain.purpose, handle.purpose);
+    debug_assert_eq!(expected_domain.signer_public_ref, handle.public_key_ref);
     VerificationRequest {
         operation_id: "verify-operation".to_string(),
         profile_ref: profile.profile_ref.clone(),

@@ -69,6 +69,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 return Ok(ReleaseOutcome::Uncertain(backend_uncertain(&allocation, Phase::BackendRelease, error)));
             }
         };
+        debug_assert_eq!(allocation.consumer_id, owner.consumer_id);
+        debug_assert_eq!(allocation.owner_generation, owner.owner_generation);
         self.reconcile_release_from(&pending.state, owner, &evidence)
     }
 
@@ -99,6 +101,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 return Ok(ReleaseOutcome::Uncertain(backend_uncertain(allocation, Phase::BackendRelease, error)));
             }
         };
+        debug_assert_eq!(allocation.consumer_id, owner.consumer_id);
+        debug_assert_eq!(allocation.owner_generation, owner.owner_generation);
         self.reconcile_release_from(&state, owner, &evidence)
     }
 
@@ -156,6 +160,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 port_error: None,
             }));
         };
+        debug_assert!(outcome.issue.is_none());
+        debug_assert_eq!(allocation.id, owner.allocation_id);
         Ok(ReleaseOutcome::Released(allocation.clone()))
     }
 
@@ -197,6 +203,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 port_error: Some(error),
             }));
         }
+        debug_assert!(outcome.issue.is_none());
+        debug_assert!(outcome.state.allocations.contains_key(&owner.allocation_id));
         Ok(ReserveOutcome::Reserved(outcome.state.allocations[&owner.allocation_id].clone()))
     }
 
@@ -230,6 +238,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
             return Ok(Err(issue));
         }
         self.store.compare_and_store(&current, &outcome.state)?;
+        debug_assert!(outcome.issue.is_none());
+        debug_assert!(outcome.state.allocations.contains_key(&owner.allocation_id));
         Ok(Ok(EventOutcome {
             allocation: outcome.state.allocations[&owner.allocation_id].clone(),
             effects: outcome.effects,

@@ -90,6 +90,8 @@ pub fn parse_mcp_request(value: &PackedValue) -> Result<Request> {
     require_check(&checks, "read-only-surface", molten_preserves_core::view::FieldLabel("catalog MCP request"))?;
     let args = record_args(&fields[2])?;
     let visibility = visibility_from_args(&args)?;
+    debug_assert!(!checks.is_empty());
+    debug_assert!(args.len() <= MAX_ARGS);
     Ok(Request {
         request_ref: canonical_hash(value),
         tool: record_string(&fields[1], "tool")?,
@@ -116,6 +118,8 @@ pub fn parse_mcp_receipt(value: &PackedValue) -> Result<Receipt> {
     )?;
     let checks = parse_checks(&fields[8], MCP)?;
     require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("catalog MCP receipt"))?;
+    debug_assert!(!checks.is_empty());
+    debug_assert_eq!(fields.len(), 9);
     Ok(Receipt {
         receipt_ref: canonical_hash(value),
         tool: record_string(&fields[1], "tool")?,

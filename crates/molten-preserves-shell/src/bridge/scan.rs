@@ -39,28 +39,35 @@ impl molten_preserves_core::inspect::TraversalNode for IoNode {
     // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
     fn children(&self, budget: u64) -> Vec<(molten_preserves_core::inspect::PathSegment, Self)> {
         let value = &self.0;
-        if value.is_record() {
+        let result = if value.is_record() {
             let label = std::iter::once((molten_preserves_core::inspect::PathSegment::Label, io_node(value.label())));
             let fields = indexed(value.iter(), molten_preserves_core::inspect::PathSegment::Field);
-            return molten_preserves_core::inspect::within_budget(label.chain(fields), budget);
-        }
-        if value.is_sequence() || value.is_set() {
+            molten_preserves_core::inspect::within_budget(label.chain(fields), budget)
+        } else if value.is_sequence() || value.is_set() {
             let items = indexed(value.iter(), molten_preserves_core::inspect::PathSegment::Item);
-            return molten_preserves_core::inspect::within_budget(items, budget);
-        }
-        if value.is_dictionary() {
+            molten_preserves_core::inspect::within_budget(items, budget)
+        } else if value.is_dictionary() {
             let entries = value.entries().zip(0_u64..).flat_map(|((key, item), index)| {
                 [
                     (molten_preserves_core::inspect::PathSegment::EntryKey(index), io_node(key)),
                     (molten_preserves_core::inspect::PathSegment::EntryValue(index), io_node(item)),
                 ]
             });
-            return molten_preserves_core::inspect::within_budget(entries, budget);
-        }
-        let embedded = value
-            .as_embedded()
-            .map(|inner| (molten_preserves_core::inspect::PathSegment::Embedded, IoNode(inner.into_owned())));
-        molten_preserves_core::inspect::within_budget(embedded.into_iter(), budget)
+            molten_preserves_core::inspect::within_budget(entries, budget)
+        } else {
+            let embedded = value
+                .as_embedded()
+                .map(|inner| (molten_preserves_core::inspect::PathSegment::Embedded, IoNode(inner.into_owned())));
+            molten_preserves_core::inspect::within_budget(embedded.into_iter(), budget)
+        };
+        debug_assert!(u64::try_from(result.len()).is_ok_and(|len| len <= budget));
+        debug_assert!(
+            value.is_record()
+                || !result
+                    .iter()
+                    .any(|(segment, _)| matches!(segment, molten_preserves_core::inspect::PathSegment::Label))
+        );
+        result
     }
 }
 

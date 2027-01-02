@@ -43,6 +43,8 @@ pub fn validate_domain_artifact(input: &DomainArtifactInput<'_>) -> Result<Domai
     if !crate::shared::is_canonical_blake3_ref(input.artifact_ref) {
         return Err(CodecIssue::MalformedArtifactRef(input.artifact_ref.to_string()));
     }
+    debug_assert_eq!(input.schema, input.expected_schema);
+    debug_assert!(crate::shared::is_canonical_blake3_ref(input.artifact_ref));
     Ok(DomainArtifactSummary {
         domain: input.domain.to_string(),
         label: input.label.to_string(),

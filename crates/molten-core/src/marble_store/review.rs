@@ -136,6 +136,8 @@ pub fn validate_spike_decision(decision: &SpikeDecision) -> Vec<SpikeDecisionIss
             .filter(|non_claim| !decision.non_claims.iter().any(|stated| stated == *non_claim))
             .map(|non_claim| SpikeDecisionIssue::MissingNonClaim((*non_claim).to_owned())),
     );
+    debug_assert!(decision.claim_verb != ClaimVerb::Proves || issues.contains(&SpikeDecisionIssue::Overclaim));
+    debug_assert!(values.len() <= decision.measurements.len());
     issues.into_iter().collect()
 }
 

@@ -34,6 +34,8 @@ fn print_schedule_set_output(
     schedule: molten::rising_tide::RisingTideSchedule,
     as_json: bool,
 ) -> molten::failures::Result<()> {
+    debug_assert!(!schedule.schedule_id.is_empty(), "schedule_id must be non-empty");
+    debug_assert!(schedule.generation_fence > 0, "schedule generation_fence must be positive");
     if as_json {
         let output = super::input::ScheduleSetOutput {
             path: schedule_path.display().to_string(),
@@ -57,11 +59,11 @@ fn print_schedule_set_output(
 
 pub(super) fn run_schedule_set(args: super::input::ScheduleSetArgs) -> molten::failures::Result<()> {
     crate::app::shared::safefs::validate_clean_state_root(&args.state_root)?;
-    validate_schedule_id_filename(&args.schedule_id)?;
+    super::io::validate_schedule_id_filename(&args.schedule_id)?;
     let sched_dir = super::io::validate_rising_tide_subdir(&args.state_root, super::input::SCHEDULES_SUBDIR)?;
     std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
     super::io::validate_rising_tide_subdir(&args.state_root, super::input::SCHEDULES_SUBDIR)?;
-    let _lock = acquire_schedule_lock(&sched_dir)?;
+    let _lock = super::io::acquire_schedule_lock(&sched_dir)?;
 
     let schedule_path = sched_dir.join(format!("{}.json", args.schedule_id));
     let (generation_fence, last_claimed_by, last_receipt_blake3) =
@@ -91,6 +93,8 @@ pub(super) fn run_schedule_set(args: super::input::ScheduleSetArgs) -> molten::f
         .map_err(|error| crate::app::shared::safefs::invalid(format!("serialize schedule: {error}")))?;
     rendered_file.push('\n');
     crate::app::shared::safefs::write_atomic(&schedule_path, rendered_file.as_bytes())?;
+    debug_assert!(schedule_path.exists(), "schedule file must exist after atomic write");
+    debug_assert!(schedule.generation_fence > 0, "persisted schedule fence must be positive");
     print_schedule_set_output(&schedule_path, schedule, args.json)
 }
 
@@ -109,7 +113,7 @@ fn persist_claimed_schedules(
                     schedule.schedule_id
                 ))
             })?;
-        validate_schedule_id_filename(&claimed.schedule_id)?;
+        super::io::validate_schedule_id_filename(&claimed.schedule_id)?;
         let schedule_path = sched_dir.join(format!("{}.json", claimed.schedule_id));
         let mut rendered = serde_json::to_string_pretty(&claimed)
             .map_err(|error| crate::app::shared::safefs::invalid(format!("serialize claimed schedule: {error}")))?;
@@ -117,6 +121,11 @@ fn persist_claimed_schedules(
         crate::app::shared::safefs::write_atomic(&schedule_path, rendered.as_bytes())?;
         claimed_schedules.push(claimed);
     }
+    debug_assert_eq!(claimed_schedules.len(), due.len(), "claimed schedule count must match due count");
+    debug_assert!(
+        claimed_schedules.iter().all(|s| s.generation_fence > 0),
+        "claimed schedules must have positive fence"
+    );
     Ok(claimed_schedules)
 }
 
@@ -131,6 +140,8 @@ fn print_schedule_due_output(
     output: super::input::ScheduleDueOutput,
     format: OutputFormat,
 ) -> molten::failures::Result<()> {
+    debug_assert!(!output.evaluation.host.is_empty(), "schedule-due host must be non-empty");
+    debug_assert!(!output.evaluation.arch.is_empty(), "schedule-due arch must be non-empty");
     match format {
         OutputFormat::Json => {
             let rendered = serde_json::to_string_pretty(&output).map_err(|error| {
@@ -193,12 +204,12 @@ pub(super) fn run_schedule_due(args: super::input::ScheduleDueArgs) -> molten::f
     let _lock = if args.claim {
         std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
         super::io::validate_rising_tide_subdir(&args.state_root, super::input::SCHEDULES_SUBDIR)?;
-        Some(acquire_schedule_lock(&sched_dir)?)
+        Some(super::io::acquire_schedule_lock(&sched_dir)?)
     } else {
         None
     };
 
-    let schedules = load_schedules(&sched_dir)?;
+    let schedules = super::io::load_schedules(&sched_dir)?;
     let mut evaluation = molten::rising_tide::evaluate_due_schedules(&schedules, &host_caps, now_unix_secs);
     if args.claim && !evaluation.due.is_empty() {
         evaluation.due = persist_claimed_schedules(&sched_dir, &evaluation.due, &host_caps, now_unix_secs)?;
@@ -207,6 +218,8 @@ pub(super) fn run_schedule_due(args: super::input::ScheduleDueArgs) -> molten::f
         claimed: args.claim,
         evaluation,
     };
+    debug_assert_eq!(output.claimed, args.claim, "output claimed flag must match request");
+    debug_assert_eq!(output.evaluation.now_unix_secs, now_unix_secs, "evaluation time must match now_unix_secs");
     let output_format = if args.json {
         OutputFormat::Json
     } else {
@@ -218,80 +231,4 @@ pub(super) fn run_schedule_due(args: super::input::ScheduleDueArgs) -> molten::f
 #[cfg(test)]
 pub(super) fn schedules_dir(state_root: &std::path::Path) -> std::path::PathBuf {
     state_root.join(super::input::RISING_TIDE_DIR).join(super::input::SCHEDULES_SUBDIR)
-}
-
-fn load_schedules(dir: &std::path::Path) -> molten::failures::Result<Vec<molten::rising_tide::RisingTideSchedule>> {
-    match std::fs::symlink_metadata(dir) {
-        Ok(meta) => {
-            if meta.file_type().is_symlink() || !meta.is_dir() {
-                return Err(crate::app::shared::safefs::invalid(format!(
-                    "schedules directory `{}` must be a regular directory",
-                    dir.display()
-                )));
-            }
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(molten::failures::Failure::from(error)),
-    }
-    let mut paths = super::io::list_json_files(dir)?;
-    paths.sort();
-    let mut schedules = Vec::with_capacity(paths.len());
-    let mut seen_ids = std::collections::BTreeSet::new();
-    for path in paths {
-        let stem = path.file_stem().and_then(|s| s.to_str()).ok_or_else(|| {
-            crate::app::shared::safefs::invalid(format!("non-UTF-8 schedule filename: {}", path.display()))
-        })?;
-        let schedule: molten::rising_tide::RisingTideSchedule = super::io::read_bounded_json(&path)?;
-        if schedule.schedule_id != stem {
-            return Err(crate::app::shared::safefs::invalid(format!(
-                "schedule file `{stem}.json` schedule_id `{}` does not match filename stem",
-                schedule.schedule_id
-            )));
-        }
-        if !seen_ids.insert(schedule.schedule_id.clone()) {
-            return Err(crate::app::shared::safefs::invalid(format!(
-                "duplicate schedule_id `{}` in schedules directory",
-                schedule.schedule_id
-            )));
-        }
-        schedules.push(schedule);
-    }
-    Ok(schedules)
-}
-
-fn acquire_schedule_lock(sched_dir: &std::path::Path) -> molten::failures::Result<std::fs::File> {
-    let lock_path = sched_dir.join(super::input::CLAIM_LOCK_FILE);
-    let owned_fd = rustix::fs::open(
-        &lock_path,
-        rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::NOFOLLOW,
-        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-    )
-    .map_err(|error| {
-        crate::app::shared::safefs::invalid(format!("open schedule lock {}: {error}", lock_path.display()))
-    })?;
-    let file = std::fs::File::from(owned_fd);
-    let meta = file.metadata().map_err(molten::failures::Failure::from)?;
-    if !meta.is_file() {
-        return Err(crate::app::shared::safefs::invalid(format!(
-            "schedule lock `{}` must be a regular file",
-            lock_path.display()
-        )));
-    }
-    rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive).map_err(|error| {
-        crate::app::shared::safefs::invalid(format!("acquire schedule lock {}: {error}", lock_path.display()))
-    })?;
-    Ok(file)
-}
-
-fn validate_schedule_id_filename(schedule_id: &str) -> molten::failures::Result<()> {
-    let has_path_hazard = schedule_id == "." || schedule_id == ".." || schedule_id.starts_with('.');
-    let has_valid_chars = !schedule_id.is_empty()
-        && !schedule_id.contains("..")
-        && schedule_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'));
-    if has_path_hazard || !has_valid_chars {
-        return Err(crate::app::shared::safefs::invalid(format!(
-            "invalid schedule_id `{schedule_id}`: must contain only [A-Za-z0-9._-] without leading dot or path traversal"
-        )));
-    }
-    Ok(())
 }

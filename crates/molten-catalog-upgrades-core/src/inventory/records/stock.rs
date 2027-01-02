@@ -46,6 +46,12 @@ fn count(value: usize, label: &str) -> Result<PackedValue> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn chunk_store_status_value(input: &ChunkStoreStatusInput<'_>) -> Result<PackedValue> {
     validate_refs(input.manifest_refs, "chunk catalog manifest ref")?;
+    let ratio_bps = dedup_ratio_bps(DedupCounts {
+        total_chunk_refs: input.total_chunk_refs,
+        dedup_hits: input.dedup_hits,
+    })?;
+    debug_assert!(input.manifest_refs.iter().all(|reference| !reference.is_empty()));
+    debug_assert!(input.total_chunk_refs > 0 || ratio_bps == 0);
     Ok(record("chunk-store-catalog-v1", vec![
         string("molten.catalog.chunk-store.v1"),
         record("manifests", vec![
@@ -64,10 +70,7 @@ pub fn chunk_store_status_value(input: &ChunkStoreStatusInput<'_>) -> Result<Pac
         ]),
         record("dedup", vec![
             count(input.dedup_hits, "chunk catalog dedup hits")?,
-            u64_value(dedup_ratio_bps(DedupCounts {
-                total_chunk_refs: input.total_chunk_refs,
-                dedup_hits: input.dedup_hits,
-            })?),
+            u64_value(ratio_bps),
         ]),
         record("classifications", vec![sequence(vec![
             string("chunk-store:status"),
@@ -84,6 +87,8 @@ pub fn chunk_manifest_value(input: &ChunkManifestInput<'_>) -> Result<PackedValu
     validate_ref(input.root_ref, molten_preserves_core::view::FieldLabel("chunk catalog root ref"))?;
     validate_refs(input.visible_chunks, "chunk catalog chunk ref")?;
     let availability = availability(input);
+    debug_assert!(!input.manifest_ref.is_empty());
+    debug_assert!(!availability.is_empty());
     Ok(record("chunk-manifest-catalog-v1", vec![
         string("molten.catalog.chunk-manifest.v1"),
         record("manifest", vec![

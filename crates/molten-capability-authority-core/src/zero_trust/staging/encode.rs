@@ -43,6 +43,9 @@ pub(super) fn build_transition_receipt(input: TransitionReceiptInput<'_>) -> Rol
             molten_preserves_core::build::u64_value(transitioned_at_secs)
         ]),
     ]);
+    let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
+    debug_assert_ne!(from_phase, to_phase);
+    debug_assert!(!receipt_ref.is_empty());
     RolloutTransitionReceipt {
         schema: alloc::string::String::from(ROLLOUT_TRANSITION_RECEIPT_SCHEMA),
         cohort_id: policy.cohort_id.clone(),
@@ -53,7 +56,7 @@ pub(super) fn build_transition_receipt(input: TransitionReceiptInput<'_>) -> Rol
         waiver_or_rollback_witness_ref,
         break_glass_drill_witness_ref,
         transitioned_at_secs,
-        receipt_ref: molten_preserves_core::build::canonical_hash(&value),
+        receipt_ref,
         value,
     }
 }

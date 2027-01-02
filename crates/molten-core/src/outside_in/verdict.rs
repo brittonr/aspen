@@ -119,6 +119,10 @@ fn history_outcome(declaration: &ScenarioDeclaration, observed: &ObservedHistory
         return ScenarioOutcome::Failure(mismatch);
     }
     let reasons = divergence_reasons(observed, final_history);
+    debug_assert!(!observed.attempts.is_empty());
+    debug_assert!(
+        u64::try_from(observed.attempts.len()).is_ok_and(|n| n <= u64::from(declaration.budgets.max_client_operations))
+    );
     if reasons.is_empty() {
         ScenarioOutcome::Agreement
     } else {
@@ -217,6 +221,8 @@ fn expected_mismatch(declaration: &ScenarioDeclaration, history: &ReceiverHistor
     if let Some(unexpected) = processed.keys().find(|request| !expected.contains(*request)) {
         return Some(HistoryMismatch::UnexpectedProcessed((*unexpected).to_string()));
     }
+    debug_assert!(expected.iter().all(|request| processed.get(request) == Some(&true)));
+    debug_assert_eq!(processed.len(), expected.len());
     history
         .pending_requests
         .iter()
@@ -246,7 +252,10 @@ fn divergence_reasons(observed: &ObservedHistory, history: &ReceiverHistory) -> 
             reasons.insert(DivergenceReason::DuplicateSuppressed);
         }
     }
-    reasons.into_iter().collect()
+    let list: Vec<_> = reasons.into_iter().collect();
+    debug_assert!(list.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(list.len() <= 3);
+    list
 }
 
 fn processed_set(history: &ReceiverHistory) -> alloc::collections::BTreeSet<&str> {

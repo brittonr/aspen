@@ -114,6 +114,8 @@ impl GroupRedbStore {
         write
             .commit()
             .map_err(|err| crate::member::NodeError::Storage(format!("commit group init: {err}")))?;
+        debug_assert!(!prefix.is_empty());
+        debug_assert!(meta_table.starts_with(&prefix) && log_table.starts_with(&prefix));
         Ok(GroupNamespaceStore {
             routing_key,
             db: std::sync::Arc::clone(&self.db),

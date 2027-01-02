@@ -47,6 +47,8 @@ pub(super) fn index_graph<V>(nodes: &[StageNode<V>], edges: &[StageEdge]) -> Res
         push_bounded(&mut mapped_edges, (from, to), MAX_JOB_EDGES, "trellis edges")?;
     }
     mapped_edges.sort();
+    debug_assert_eq!(node_index.len(), node_ids.len());
+    debug_assert_eq!(mapped_edges.len(), edges.len());
     Ok(GraphIndex {
         node_ids,
         node_index,
@@ -114,5 +116,7 @@ pub(super) fn dependency_index_map(mapping: &GraphIndex) -> Result<alloc::collec
         deps.sort_unstable();
         deps.dedup();
     }
+    debug_assert_eq!(dependency_indices.len(), mapping.node_ids.len());
+    debug_assert_eq!(mapping.node_index.len(), mapping.node_ids.len());
     Ok(dependency_indices)
 }

@@ -143,11 +143,15 @@ pub fn verify_hybrid_pq_signatures(
 
     verifier.verify_hybrid_pq_signatures(admitted_bundle, input)?;
 
+    let ml_dsa_87_sig_digest_ref = compute_npkg_v3_blake3_ref(input.ml_dsa_87_signature);
+    let lms_hss_sig_digest_ref = compute_npkg_v3_blake3_ref(input.lms_hss_signature);
+    debug_assert_eq!(ml_dsa_len, ML_DSA_87_SIGNATURE_BYTES);
+    debug_assert!(crate::shared::is_canonical_blake3_ref(&ml_dsa_87_sig_digest_ref));
     Ok(VerifiedHybridPqSignatures {
         ml_dsa_87_signature_bytes: ml_dsa_len,
         lms_hss_signature_bytes: lms_len,
-        ml_dsa_87_sig_digest_ref: compute_npkg_v3_blake3_ref(input.ml_dsa_87_signature),
-        lms_hss_sig_digest_ref: compute_npkg_v3_blake3_ref(input.lms_hss_signature),
+        ml_dsa_87_sig_digest_ref,
+        lms_hss_sig_digest_ref,
         transcript_ref: input.transcript_ref.to_string(),
         bundle_proof_ref: input.bundle_proof_ref.to_string(),
         _private: (),

@@ -26,6 +26,8 @@ pub(super) fn introspect_binary(
         let (sub_name, spec) = introspect_named_subcommand(sub)?;
         subcommands.insert(sub_name, spec);
     }
+    debug_assert!(!binary.is_empty());
+    debug_assert!(subcommands.len() <= MAX_CONTRACT_SUBCOMMANDS);
     Ok(super::BinaryContract {
         binary: String::from(binary),
         top_level_count: subcommands.len(),
@@ -67,6 +69,8 @@ fn introspect_single_arg(arg: &clap::Arg) -> molten::failures::Result<(String, s
         .map(|value| String::from(value.get_name()))
         .collect();
     let action = String::from(arg_action_name(arg.get_action())?);
+    debug_assert!(!id.is_empty());
+    debug_assert!(!key.is_empty());
     Ok((key, super::ArgSpec {
         id: String::from(id),
         long: arg.get_long().map(String::from),
@@ -153,6 +157,8 @@ impl<'a> CommandIntrospector<'a> {
                 depth: depth.saturating_add(1),
             });
         }
+        debug_assert!(depth <= MAX_CONTRACT_COMMAND_DEPTH);
+        debug_assert!(self.visited_commands <= MAX_CONTRACT_TOTAL_COMMANDS);
         Ok(())
     }
 
@@ -179,6 +185,8 @@ impl<'a> CommandIntrospector<'a> {
                 "command tree exceeds {MAX_CONTRACT_TOTAL_COMMANDS} total commands bound"
             )));
         }
+        debug_assert!(!name.is_empty());
+        debug_assert!(subcommands.len() <= MAX_CONTRACT_SUBCOMMANDS);
         self.completed.push(super::CommandSpec {
             name,
             args,
@@ -207,6 +215,8 @@ fn introspect_command(command: &clap::Command) -> molten::failures::Result<super
         }
     }
 
+    debug_assert!(walker.stack.is_empty());
+    debug_assert!(walker.visited_commands >= 1);
     walker.completed.pop().ok_or_else(|| {
         molten::failures::Failure::invalid_harness("internal contract introspection produced no command spec")
     })

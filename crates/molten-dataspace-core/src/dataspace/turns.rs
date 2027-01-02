@@ -153,6 +153,8 @@ impl RuntimeState {
         self.observers.retain(|observer| observer.actor != actor);
         self.messages.retain(|message| message.from != actor && message.to != actor);
         self.facets.retain(|_, facet| facet.actor != actor);
+        debug_assert!(!self.assertions.iter().any(|assertion| assertion.actor == actor));
+        debug_assert!(!self.observers.iter().any(|observer| observer.actor == actor));
         RuntimeScopeCleanup {
             actor: actor.to_owned(),
             assertion_refs,

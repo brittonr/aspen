@@ -31,6 +31,8 @@ pub fn sign_receipt(input: &SignReceiptInput<'_>) -> Result<molten_preserves_cor
         trust_root: input.trust_root,
         key: input.key,
     });
+    debug_assert!(!subject_ref.is_empty());
+    debug_assert!(!signature.is_empty());
     Ok(molten_preserves_core::build::record("signed-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("subject", vec![
@@ -71,6 +73,8 @@ pub fn signed_receipt_key_value(
         input.key,
         molten_preserves_core::view::FieldLabel("signed receipt verification key"),
     )?;
+    debug_assert!(!input.key_id.trim().is_empty());
+    debug_assert!(!input.key.trim().is_empty());
     Ok(molten_preserves_core::build::record("signed-receipt-key-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA),
         molten_preserves_core::build::record("identity", vec![
@@ -104,6 +108,8 @@ pub fn signed_receipt_key_revocation_value(
         input.reason,
         molten_preserves_core::view::FieldLabel("signed receipt key revocation reason"),
     )?;
+    debug_assert!(!input.reason.is_empty());
+    debug_assert!(!input.reason.trim().is_empty());
     Ok(molten_preserves_core::build::record("signed-receipt-key-revocation-v1", vec![
         molten_preserves_core::build::string(
             molten_preserves_core::schema::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA,

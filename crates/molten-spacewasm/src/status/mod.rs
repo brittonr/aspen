@@ -59,10 +59,6 @@ fn blocker(value: &super::admission::Blocker) -> preserves::IOValue {
 
 /// A diagnostic reference never upgrades consumer-owned observations to release evidence.
 pub fn value(report: &super::fixture::Report, diagnostic: Option<&str>) -> preserves::IOValue {
-    let observation = report.observation.as_ref().map(|value| vec![value.value()]).unwrap_or_default();
-    let events = report.events.iter().map(|event| event.value()).collect();
-    let blockers = report.blockers.iter().map(molten_preserves_shell::string).collect();
-    let diagnostic = diagnostic.map(|value| vec![molten_preserves_shell::string(value)]).unwrap_or_default();
     molten_preserves_shell::record(EXECUTION_SCHEMA, vec![
         molten_preserves_shell::string(super::profile::ID),
         molten_preserves_shell::string(super::profile::REVISION),
@@ -79,14 +75,16 @@ pub fn value(report: &super::fixture::Report, diagnostic: Option<&str>) -> prese
         molten_preserves_shell::string(&report.binding.effects),
         molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.passed)),
         outcome(&report.outcome),
-        molten_preserves_shell::sequence(observation),
-        molten_preserves_shell::sequence(events),
+        molten_preserves_shell::sequence(report.observation.as_ref().map(|v| vec![v.value()]).unwrap_or_default()),
+        molten_preserves_shell::sequence(report.events.iter().map(|event| event.value()).collect()),
         molten_preserves_shell::u64_value(report.host_dispatches as u64),
         molten_preserves_shell::u64_value(report.host_pauses as u64),
         molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.cleanup)),
         molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.stale_generation_observed)),
-        molten_preserves_shell::sequence(blockers),
-        molten_preserves_shell::sequence(diagnostic),
+        molten_preserves_shell::sequence(report.blockers.iter().map(molten_preserves_shell::string).collect()),
+        molten_preserves_shell::sequence(
+            diagnostic.map(|v| vec![molten_preserves_shell::string(v)]).unwrap_or_default(),
+        ),
         molten_preserves_shell::false_value(),
         molten_preserves_shell::string("experimental-not-release-evidence"),
     ])
@@ -97,8 +95,6 @@ pub fn identity(report: &super::fixture::Report, diagnostic: Option<&str>) -> Re
 }
 
 pub fn denial_value(report: &super::fixture::DeniedReport, diagnostic: Option<&str>) -> preserves::IOValue {
-    let blockers = report.blockers.iter().map(blocker).collect();
-    let diagnostic = diagnostic.map(|value| vec![molten_preserves_shell::string(value)]).unwrap_or_default();
     molten_preserves_shell::record("molten-spacewasm-fixture-admission-status-v1", vec![
         molten_preserves_shell::string(super::profile::ID),
         molten_preserves_shell::string(super::profile::REVISION),
@@ -111,8 +107,10 @@ pub fn denial_value(report: &super::fixture::DeniedReport, diagnostic: Option<&s
         molten_preserves_shell::string(&report.authority),
         molten_preserves_shell::string(&report.resource),
         molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(report.passed)),
-        molten_preserves_shell::sequence(blockers),
-        molten_preserves_shell::sequence(diagnostic),
+        molten_preserves_shell::sequence(report.blockers.iter().map(blocker).collect()),
+        molten_preserves_shell::sequence(
+            diagnostic.map(|v| vec![molten_preserves_shell::string(v)]).unwrap_or_default(),
+        ),
         molten_preserves_shell::false_value(),
         molten_preserves_shell::string("experimental-not-release-evidence"),
     ])

@@ -85,6 +85,8 @@ fn offer(value: &serde_json::Value) -> molten_core::compute_capacity::Offer {
         "unknown" => molten_core::compute_capacity::Health::Unknown,
         other => panic!("unknown authored health {other}"),
     };
+    assert!(value.is_object());
+    assert!(!entries(field(value, "pools")).is_empty());
     molten_core::compute_capacity::Offer {
         schema: text(field(value, "schema")),
         host_id: text(field(value, "host_id")),
@@ -135,6 +137,8 @@ fn offer(value: &serde_json::Value) -> molten_core::compute_capacity::Offer {
 fn request(value: &serde_json::Value) -> molten_core::compute_capacity::ReservationInput {
     let required = field(value, "compatibility");
     let grant = field(value, "grant");
+    assert!(required.is_object());
+    assert!(grant.is_object());
     molten_core::compute_capacity::ReservationInput {
         host_id: text(field(value, "host_id")),
         host_incarnation: text(field(value, "host_incarnation")),

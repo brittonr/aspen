@@ -190,6 +190,8 @@ pub fn schedule_timer(
     if matches!(request.coalescing, TimerCoalescingPolicy::DeliverEach { max_catch_up: 0 }) {
         return Err(TimerError::InvalidCatchUpBound);
     }
+    debug_assert!(charged <= profile.max_timers);
+    debug_assert_eq!(request.key.generation, context.active_generation);
     Ok(TimerState {
         profile_ref: request.profile_ref.clone(),
         key: request.key.clone(),
@@ -257,6 +259,8 @@ pub fn order_due_timers(states: &[TimerState], query: DueTimerQuery) -> Result<V
     });
     let maximum = usize::try_from(query.maximum).map_err(|_| TimerError::Overflow)?;
     due.truncate(maximum);
+    debug_assert!(due.len() <= maximum);
+    debug_assert!(due.iter().all(|state| state.next_deadline_ticks <= query.now_ticks));
     Ok(due.into_iter().map(|state| state.key.clone()).collect())
 }
 

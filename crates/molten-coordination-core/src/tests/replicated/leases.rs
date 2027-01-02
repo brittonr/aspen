@@ -4,6 +4,8 @@ fn acquire_deploy_lock(
     owner: &str,
     lease_and_now: (u64, u64),
 ) -> (crate::replicated::RaftFenceToken, u64) {
+    assert!(!owner.is_empty());
+    assert!(lease_and_now.0 > 0);
     let grant = state
         .apply_committed(
             crate::replicated::LogEntryPosition {

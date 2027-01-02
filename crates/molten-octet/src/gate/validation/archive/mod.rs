@@ -42,6 +42,8 @@ pub(in crate::verdict) fn parse_status(
                     format!("status exit_code {} is inconsistent with status `{}`", status.exit_code, status.status),
                 );
             }
+            debug_assert!(!status_file.text.is_empty());
+            debug_assert!(!status_file.artifact_ref.is_empty());
             Some(status)
         }
         Err(error) => {
@@ -92,6 +94,8 @@ pub(in crate::verdict) fn parse_summary_lints(
     if lints.is_empty() && summary.text.contains("Findings:") && !summary.text.contains("Findings: 0") {
         push_diagnostic(diagnostics, "summary contains findings but no parseable lint counts".to_string());
     }
+    debug_assert!(lints.len() <= MAX_OCTET_SUMMARY_LINTS);
+    debug_assert!(!summary.artifact_ref.is_empty());
     lints
 }
 
@@ -172,6 +176,8 @@ fn evaluate_object_corpus_receipt(
     let has_valid_header = has_supported_schema && has_objects && has_object_set_fingerprint;
     let has_valid_coverage = has_required_source_paths && has_source_scope_paths;
     if has_valid_header && has_valid_coverage {
+        debug_assert!(has_supported_schema);
+        debug_assert!(has_objects);
         Some(receipt)
     } else {
         None
@@ -193,6 +199,8 @@ pub(in crate::verdict) fn lint_fingerprint_evidence_value(
     let object_count =
         receipt.object_count.ok_or_else(|| Failure::invalid_harness("object corpus missing object_count"))?;
     let pure_cache_blocked = receipt.pure_cache_blocked_count.unwrap_or(0);
+    debug_assert!(!object_set_hash.is_empty());
+    debug_assert!(!source_closure_ref.is_empty());
     Ok(record("octet-fingerprint-evidence-v1", vec![
         string(molten_preserves_shell::OCTET_FINGERPRINT_EVIDENCE_SCHEMA),
         record("object-corpus", vec![string(&object_corpus.artifact_ref)]),

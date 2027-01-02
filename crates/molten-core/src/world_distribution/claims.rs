@@ -60,6 +60,8 @@ pub fn admit_remote_head_assertions(
     denied.sort_by(|left, right| left.claim_ref.cmp(&right.claim_ref));
     let conflict = crate::world_head::classify_tip_divergence(&admitted, request.bounds.max_conflicts)
         .map_err(|issues| vec![ReplicaMeshIssue::ClaimConflictInvalid(format!("{issues:?}"))])?;
+    debug_assert_eq!(admitted.len().saturating_add(denied.len()), claim_count);
+    debug_assert!(claim_count <= request.max_claims);
     Ok(ReplicaClaimAdmission {
         admitted,
         denied,

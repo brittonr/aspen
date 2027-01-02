@@ -64,6 +64,8 @@ fn execute(
         .enable_all()
         .build()
         .map_err(molten::failures::Failure::from)?;
+    debug_assert!(!profile_alpn_refs.is_empty());
+    debug_assert!(loaded.bundle_value.is_record());
     runtime.block_on(molten::daemon_core::apply_control_live_workflow_bundle(
         &molten::daemon_core::ControlLiveWorkflowBundleApplyInput {
             state_root: &input.state_root,
@@ -155,6 +157,8 @@ fn write_outputs(
         applied.send_receipt_ref.as_deref().unwrap_or("none"),
         applied.diagnostics.len()
     );
+    debug_assert!(!applied.bundle_ref.is_empty());
+    debug_assert!(!applied.decision.is_empty());
     Ok(())
 }
 
@@ -167,6 +171,8 @@ enum LiveDispatchOutcome {
 }
 
 fn print_next_step(applied: &molten::daemon_core::ControlLiveWorkflowBundleApply, dispatch: LiveDispatchOutcome) {
+    debug_assert!(!applied.decision.is_empty());
+    debug_assert!(!applied.bundle_ref.is_empty());
     if applied.decision == "pass" {
         match dispatch {
             LiveDispatchOutcome::Sent => {

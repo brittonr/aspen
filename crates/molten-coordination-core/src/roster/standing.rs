@@ -61,6 +61,8 @@ pub fn control_registry_state_value(
     });
     let entry_values = entries.iter().map(entry_value).collect();
     let session_values = client_sessions.iter().map(session_record_value).collect();
+    debug_assert!(entries.len() <= super::MAX_RAFT_ENTRIES);
+    debug_assert!(client_sessions.len() <= super::MAX_RAFT_ENTRIES);
     Ok(molten_preserves_core::build::record("control-registry-state-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::CONTROL_REGISTRY_STATE_SCHEMA),
         molten_preserves_core::build::record("entries", vec![molten_preserves_core::build::sequence(entry_values)]),
@@ -112,6 +114,8 @@ pub fn parse_control_registry_state(
         "deterministic-map-order",
         crate::roster::screening::RegistryLabel("control registry state"),
     )?;
+    debug_assert_eq!(fields.len(), 4);
+    debug_assert!(entries.len() <= super::MAX_RAFT_ENTRIES);
     Ok(super::types::ControlRegistryState {
         state_ref: molten_preserves_core::build::canonical_hash(value),
         entries,
@@ -150,6 +154,8 @@ fn parse_registry_entry(
     super::screening::validate_namespace(&namespace)?;
     let name = super::columns::required_string(name, "entry name")?;
     super::screening::validate_non_empty(&name, crate::roster::screening::RegistryLabel("entry name"))?;
+    debug_assert!(!namespace.is_empty());
+    debug_assert!(!name.is_empty());
     Ok(super::ControlRegistryEntry {
         namespace,
         name,

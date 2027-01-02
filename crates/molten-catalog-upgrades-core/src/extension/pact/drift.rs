@@ -68,6 +68,8 @@ fn findings(input: &PluginCompatibilityInput<'_>) -> Result<Findings> {
         DiagnosticSink::new(&mut diagnostics, MAX_PLUGIN_DIAGNOSTICS, span::DIAGNOSTICS_LABEL)
             .push("plugin extension compatibility requires cleanup refs")?;
     }
+    debug_assert!(!input.old_manifest.manifest_ref.is_empty());
+    debug_assert!(!input.new_manifest.manifest_ref.is_empty());
     Ok(Findings {
         diagnostics,
         is_retained_required,
@@ -87,6 +89,8 @@ pub fn plugin_compatibility_receipt_value(input: &PluginCompatibilityInput<'_>) 
     rule::references(input.cleanup_refs, "plugin extension cleanup refs")?;
     let found = findings(input)?;
     let (old, new) = (input.old_manifest, input.new_manifest);
+    debug_assert!(!old.manifest_ref.is_empty());
+    debug_assert!(!new.manifest_ref.is_empty());
     Ok(record("plugin-extension-compatibility-receipt-v1", vec![
         string(PLUGIN_EXTENSION_COMPATIBILITY_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&found.diagnostics)),
@@ -124,6 +128,8 @@ pub fn parse_plugin_compatibility_receipt(value: &PackedValue) -> Result<PluginC
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[9], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginCompatibilityReceipt {
         receipt_ref: canonical_hash(value),
         decision,

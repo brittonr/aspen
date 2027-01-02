@@ -19,6 +19,8 @@ fn highest() -> molten_core::world_witness::HighestWitnessState {
 
 fn receipt() -> crate::records::Receipt {
     let highest = highest();
+    assert!(highest.checkpoint.signature_verified);
+    assert!(!highest.quorum.is_empty());
     crate::records::Receipt {
         operation_id: "operation-42".to_owned(),
         claim_ref: highest.subject.claim_ref.clone(),

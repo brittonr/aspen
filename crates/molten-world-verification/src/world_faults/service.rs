@@ -74,6 +74,8 @@ pub fn run_fault_conformance(
             "world fault receipt port returned a crossed record identity",
         ));
     }
+    debug_assert_eq!(persisted_receipt_ref, record.record_ref);
+    debug_assert!(restart_count <= profile.limits.max_restarts);
     Ok(FaultHarnessOutcome {
         receipt,
         record,

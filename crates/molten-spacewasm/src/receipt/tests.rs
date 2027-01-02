@@ -137,6 +137,8 @@ fn observation() -> Observation {
     let reference = |bytes: &[u8]| molten_preserves_shell::content_ref_from_bytes(bytes);
     let output =
         molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record("answer", Vec::new())).unwrap();
+    assert!(!output.is_empty());
+    assert!(molten_preserves_shell::parse_canonical_bytes(&output).is_ok());
     Observation {
         terminal: Terminal::Finished,
         output: Output::Canonical(output),

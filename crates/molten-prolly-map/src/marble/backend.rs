@@ -1,11 +1,6 @@
 // The store state the bounded executor's worker owns.
-//
 // The heap is a marble object store; the index is an adaptive radix trie over
-// fixed 32-byte BLAKE3 digests. Every block is framed with its digest, so a
-// reopen rebuilds the index from the batches marble atomically recovered.
-// A failed write batch poisons the instance: marble may have installed part
-// of the batch in its runtime location table, and only a reopen's recovery
-// shows what is durable.
+// 32-byte BLAKE3 digests. A failed write batch poisons the instance until reopen.
 
 use molten_core::marble_store::*;
 use molten_core::prolly_map::*;
@@ -77,6 +72,8 @@ impl HeapStorage {
         }
         let allocator = ObjectIdAllocator::seeded(profile.layout, high_water)
             .map_err(|issue| issue_error("prolly-marble-recovery", &issue))?;
+        debug_assert!(validate_store_profile(&profile).is_empty());
+        debug_assert!(max_object_bytes > 0);
         Ok(Self {
             heap,
             profile,
@@ -144,6 +141,8 @@ impl HeapStorage {
                 crate::OutcomeCertainty::Definite,
             ));
         }
+        debug_assert_eq!(frame.digest, *digest);
+        debug_assert!((object.len() as u64) <= u64::from(self.profile.max_object_bytes));
         Ok(frame.payload.to_vec())
     }
 
@@ -160,28 +159,8 @@ impl HeapStorage {
                 payload: &block.bytes,
             });
         }
-        let plan = plan_block_batch(&requests, |digest| self.index.get(digest).copied(), &self.allocator).map_err(
-            |issue| {
-                let code = match issue {
-                    MarbleStoreIssue::DigestCollision => "prolly-block-collision",
-                    MarbleStoreIssue::ObjectIdExhausted => "prolly-marble-object-id-exhausted",
-                    MarbleStoreIssue::EmptyRange(_)
-                    | MarbleStoreIssue::OverlappingRanges
-                    | MarbleStoreIssue::ForeignObjectId(_)
-                    | MarbleStoreIssue::ZeroMaintenanceInterval
-                    | MarbleStoreIssue::ExecutorQueueOutOfBounds
-                    | MarbleStoreIssue::ReadCacheOutOfBounds
-                    | MarbleStoreIssue::ObjectBoundOutOfRange
-                    | MarbleStoreIssue::InvalidNodeRef
-                    | MarbleStoreIssue::PayloadTooLarge
-                    | MarbleStoreIssue::TruncatedFrame
-                    | MarbleStoreIssue::UnknownFrameVersion(_)
-                    | MarbleStoreIssue::InvalidCatalog(_)
-                    | MarbleStoreIssue::RecoveredDigestConflict => "prolly-marble-plan",
-                };
-                issue_error(code, &issue)
-            },
-        )?;
+        let plan = plan_block_batch(&requests, |digest| self.index.get(digest).copied(), &self.allocator)
+            .map_err(|issue| issue_error(plan_issue_code(&issue), &issue))?;
         for indexed in &plan.indexed {
             if self.read_committed(&indexed.digest, indexed.object_id)? != indexed.payload {
                 return Err(StorageBoundaryError::new(
@@ -200,6 +179,8 @@ impl HeapStorage {
                 .map_err(|issue| issue_error("prolly-marble-frame", &issue))?;
             frames.push((write.object_id, frame));
         }
+        debug_assert_eq!(frames.len(), plan.writes.len());
+        debug_assert_eq!(requests.len(), blocks.len());
         self.in_flight = Some(InFlightBatch::begin(&plan));
         let written = self.write_objects(
             frames.iter().map(|(object_id, frame)| (*object_id, Some(frame.as_slice()))),
@@ -291,4 +272,24 @@ pub(super) fn heap_error(
 
 pub(super) fn issue_error(code: &'static str, issue: &MarbleStoreIssue) -> StorageBoundaryError {
     StorageBoundaryError::new(code, format!("{issue:?}"), crate::OutcomeCertainty::Definite)
+}
+
+const fn plan_issue_code(issue: &MarbleStoreIssue) -> &'static str {
+    match issue {
+        MarbleStoreIssue::DigestCollision => "prolly-block-collision",
+        MarbleStoreIssue::ObjectIdExhausted => "prolly-marble-object-id-exhausted",
+        MarbleStoreIssue::EmptyRange(_)
+        | MarbleStoreIssue::OverlappingRanges
+        | MarbleStoreIssue::ForeignObjectId(_)
+        | MarbleStoreIssue::ZeroMaintenanceInterval
+        | MarbleStoreIssue::ExecutorQueueOutOfBounds
+        | MarbleStoreIssue::ReadCacheOutOfBounds
+        | MarbleStoreIssue::ObjectBoundOutOfRange
+        | MarbleStoreIssue::InvalidNodeRef
+        | MarbleStoreIssue::PayloadTooLarge
+        | MarbleStoreIssue::TruncatedFrame
+        | MarbleStoreIssue::UnknownFrameVersion(_)
+        | MarbleStoreIssue::InvalidCatalog(_)
+        | MarbleStoreIssue::RecoveredDigestConflict => "prolly-marble-plan",
+    }
 }

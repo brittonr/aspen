@@ -47,6 +47,8 @@ pub fn project_external_evidence(
         non_claims: REQUIRED_ORACLE_NON_CLAIMS.to_vec(),
     };
     projection.projection_ref = identify_view(&projection);
+    debug_assert!(is_blake3_ref(&projection.projection_ref));
+    debug_assert!(!projection.backend_root_included && !projection.authority_granted && !projection.correctness_proven);
     Ok(projection)
 }
 
@@ -75,6 +77,8 @@ pub fn validate_external_view(projection: &ExternalEvidenceProjection) -> Vec<Ex
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || !has_overclaim_flag);
     issues
 }
 
@@ -100,7 +104,10 @@ pub fn identify_view(projection: &ExternalEvidenceProjection) -> String {
     for non_claim in &projection.non_claims {
         push(&mut bytes, non_claim.as_str());
     }
-    content_ref(&bytes)
+    let digest = content_ref(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(is_blake3_ref(&digest));
+    digest
 }
 
 fn decision_name(decision: ComparisonDecision) -> &'static str {

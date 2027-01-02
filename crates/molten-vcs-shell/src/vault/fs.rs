@@ -58,6 +58,8 @@ pub fn read_regular_file_bounded(
             max: max_bytes_usize,
         }));
     }
+    debug_assert!(meta.file_type().is_file());
+    debug_assert!(bytes.len() <= max_bytes_usize);
     Ok(bytes)
 }
 
@@ -114,6 +116,8 @@ pub fn ensure_dir_no_symlink(dir: &std::path::Path) -> Result<(), super::fault::
             path: dir.display().to_string(),
         });
     }
+    debug_assert!(!meta.file_type().is_symlink());
+    debug_assert!(meta.file_type().is_dir());
     Ok(())
 }
 

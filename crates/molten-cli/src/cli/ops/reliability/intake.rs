@@ -35,12 +35,16 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
         intake.expected.endpoints.len(),
         intake.observed.teardown
     );
+    debug_assert!(paths.expected_out.exists());
+    debug_assert!(paths.evidence_out.exists());
     Ok(())
 }
 
 pub(super) fn load(root: &cap_std::fs::Dir) -> molten::failures::Result<molten::live_reliability::intake::Campaign> {
     let product_profile = member(root, "product-profile.json", MAX_FILE_BYTES)?;
     let document_bytes = document_limit(&product_profile)?;
+    debug_assert!(!product_profile.is_empty());
+    debug_assert!(document_bytes > 0);
     Ok(molten::live_reliability::intake::Campaign {
         profile: member(root, "profile.json", MAX_FILE_BYTES)?,
         targets: member(root, "targets.json", MAX_FILE_BYTES)?,
@@ -140,6 +144,8 @@ fn listed(
         kept = kept.saturating_add(bytes.len() as u64);
         files.insert(key, bytes);
     }
+    debug_assert!(files.len() <= MAX_LISTED_FILES);
+    debug_assert!(kept <= bounds.total_bytes);
     Ok(files)
 }
 
@@ -170,5 +176,7 @@ fn member(directory: &cap_std::fs::Dir, name: &str, limit_bytes: u64) -> molten:
     if bytes.len() as u64 > limit_bytes {
         return Err(molten::failures::Failure::invalid_harness(format!("campaign {name} grew past its bound")));
     }
+    debug_assert!(metadata.is_file());
+    debug_assert!(bytes.len() as u64 <= limit_bytes);
     Ok(bytes)
 }

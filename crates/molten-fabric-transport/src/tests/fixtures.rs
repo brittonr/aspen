@@ -106,6 +106,8 @@ pub(super) fn peer() -> PeerIdentityRefs {
 
 pub(super) fn setup_commands() -> [TransportCommand; EXPECTED_EVENT_KINDS] {
     let descriptor = descriptor();
+    debug_assert_eq!(descriptor.generation, GENERATION);
+    debug_assert!(!descriptor.alpn.is_empty());
     [
         TransportCommand::Register {
             operation_id: OPERATION_REF.to_string(),
@@ -274,5 +276,7 @@ pub(super) fn run_shared_conformance<A: TransportCommandShell>(
         kinds.push(transition.events[0].event.kind);
         state = transition.state;
     }
+    debug_assert_eq!(kinds.len(), 8);
+    debug_assert!(state.protocols.is_empty());
     (kinds, state)
 }

@@ -17,6 +17,8 @@ fn build_rescue_observation(
         "/nix/store/0123456789abcdef0123456789abcdef-{}{}",
         entry.rescue_id, entry.required_store_binary_suffix
     );
+    assert!(!unit_name.is_empty());
+    assert!(exec_path.starts_with("/nix/store/"));
     molten_service_fsm_core::auto_containment::EbpfContainmentObservation {
         window_ref: crate::helpers::REF_WINDOW.to_owned(),
         window_status: molten_service_fsm_core::auto_containment::EbpfObservationWindowStatus::Complete,

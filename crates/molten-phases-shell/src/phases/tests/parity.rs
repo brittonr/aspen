@@ -89,7 +89,7 @@ fn transition_cases() -> Vec<(&'static str, usize, IoValue)> {
     // `cref(b"a")` (`blake3:1776…`) sorts after `cref(b"z")` (`blake3:1104…`): a descending pair.
     let unsorted = sequence(vec![string(cref(b"a")), string(cref(b"z"))]);
     let integer = |text| parse_text(text).expect("integer");
-    vec![
+    let cases = vec![
         ("transition.schema", 0, string("wrong-schema")),
         ("transition.entity-arity", 1, record("entity", vec![string("actor")])),
         ("transition.entity-kind", 1, record("entity", vec![string("robot"), string("x")])),
@@ -112,7 +112,10 @@ fn transition_cases() -> Vec<(&'static str, usize, IoValue)> {
         ("transition.step-negative", 9, record("logical-step", vec![integer("-1")])),
         ("transition.step-huge", 9, record("logical-step", vec![integer("18446744073709551616")])),
         ("transition.checks", 10, record("checks", Vec::new())),
-    ]
+    ];
+    assert_eq!(cases.len(), 18);
+    assert!(cases.iter().all(|(name, _, _)| name.starts_with("transition.")));
+    cases
 }
 
 fn spawn_values() -> (IoValue, IoValue) {

@@ -136,6 +136,8 @@ impl CardinalityBudget {
             });
         }
         self.record_admitted(candidate.clone());
+        debug_assert!(self.admitted_series.contains(&candidate));
+        debug_assert!(self.active_series_count <= self.config.max_series);
         Ok(CardinalityDecision::Admitted {
             series_key: candidate,
             active_series: self.active_series_count,
@@ -240,6 +242,8 @@ fn normalize_and_validate(
     let mut normalized: Vec<(String, String)> =
         labels.iter().map(|&(name, value)| (name.to_string(), value.to_string())).collect();
     normalized.sort();
+    debug_assert_eq!(normalized.len(), labels.len());
+    debug_assert_eq!(seen_names.len(), labels.len());
     Ok(normalized)
 }
 

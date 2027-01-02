@@ -9,6 +9,7 @@ async fn wait_for_any_leader(
     const POLL_MS: u64 = 25;
     let raw_polls = timeout.as_millis().checked_div(u128::from(POLL_MS)).ok_or("invalid zero poll interval")?;
     let max_polls = usize::try_from(raw_polls).map_err(|_| "poll count overflow".to_owned())?.saturating_add(64);
+    debug_assert!(max_polls >= 64);
     let result = tokio::time::timeout(timeout, async {
         for _ in 0..max_polls {
             for (idx, slot) in nodes.iter().enumerate() {
@@ -25,7 +26,10 @@ async fn wait_for_any_leader(
     })
     .await;
     match result {
-        Ok(Some(leader)) => Ok(leader),
+        Ok(Some(leader)) => {
+            debug_assert!(leader.0 < nodes.len());
+            Ok(leader)
+        }
         Ok(None) | Err(_) => Err("timed out waiting for ready Raft leader".to_owned()),
     }
 }
@@ -209,8 +213,12 @@ async fn claim_initial_job_fence(
         )
         .await
         .map_err(|e| e.to_string())?;
+    debug_assert!(!timeout.is_zero());
     match job_a {
-        molten_raft_runtime::CoordinationOutcome::JobOwnershipClaimed(entry) => Ok(entry.fence),
+        molten_raft_runtime::CoordinationOutcome::JobOwnershipClaimed(entry) => {
+            debug_assert_eq!(entry.owner_id, "worker-a");
+            Ok(entry.fence)
+        }
         other => Err(format!("expected JobOwnershipClaimed, got {other:?}")),
     }
 }

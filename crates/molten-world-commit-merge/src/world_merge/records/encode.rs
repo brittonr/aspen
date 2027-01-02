@@ -23,6 +23,8 @@ pub fn canonical_join_diff(
         field("roots", molten_preserves_shell::sequence(roots)),
         non_claims(),
     ]);
+    debug_assert!(!report.base_head.as_str().is_empty());
+    debug_assert!(!report.source_heads.is_empty());
     canonical_diff(value)
 }
 
@@ -46,11 +48,10 @@ pub fn canonical_join_plan(
         non_claims(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    Ok(CanonicalJoinPlan {
-        plan_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
-        value,
-        bytes,
-    })
+    let plan_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!plan_ref.is_empty());
+    Ok(CanonicalJoinPlan { plan_ref, value, bytes })
 }
 
 pub fn canonical_join_conflict(
@@ -72,8 +73,11 @@ pub fn canonical_join_conflict(
         non_claims(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    let conflict_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!conflict_ref.is_empty());
     Ok(CanonicalJoinConflict {
-        conflict_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
+        conflict_ref,
         value,
         bytes,
     })
@@ -114,6 +118,8 @@ pub fn canonical_generated_root(
     .map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("generated root identity failed: {error:?}"))
     })?;
+    debug_assert!(!bytes.is_empty());
+    debug_assert_eq!(root.kind(), output.kind);
     Ok((root, bytes))
 }
 
@@ -140,8 +146,11 @@ pub fn canonical_join_result(input: &JoinResultInput<'_>) -> molten_node_host::e
         non_claims(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    let result_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!result_ref.is_empty());
     Ok(CanonicalJoinResult {
-        result_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
+        result_ref,
         value,
         bytes,
     })

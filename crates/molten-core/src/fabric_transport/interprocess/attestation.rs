@@ -176,6 +176,8 @@ pub fn assess_distinct_process_transport_evidence(
     } else if input.exchanged_bytes == 0 || input.exchanged_bytes > input.max_frame_bytes {
         issues.push(DistinctProcessEvidenceIssue::FrameResourceExceeded);
     }
+    debug_assert!(!issues.is_empty() || input.child_handles_distinct);
+    debug_assert!(!issues.is_empty() || !input.same_process_loopback);
     DistinctProcessTransportAssessment {
         admitted: issues.is_empty(),
         issues,
@@ -216,31 +218,22 @@ fn compare_participant_bindings(
     client: &DistinctProcessParticipantEvidence,
     issues: &mut impl VecSink<DistinctProcessEvidenceIssue>,
 ) {
-    if listener.descriptor_ref != client.descriptor_ref {
-        issues.push_item(DistinctProcessEvidenceIssue::DescriptorMismatch);
-    }
-    if listener.profile_id != client.profile_id {
-        issues.push_item(DistinctProcessEvidenceIssue::ProfileMismatch);
-    }
-    if listener.protocol_id != client.protocol_id {
-        issues.push_item(DistinctProcessEvidenceIssue::ProtocolMismatch);
-    }
-    if listener.alpn != client.alpn {
-        issues.push_item(DistinctProcessEvidenceIssue::AlpnMismatch);
-    }
-    if listener.service_id != client.service_id {
-        issues.push_item(DistinctProcessEvidenceIssue::ServiceMismatch);
-    }
-    if listener.generation != client.generation {
-        issues.push_item(DistinctProcessEvidenceIssue::GenerationMismatch);
-    }
-    if listener.request_ref != client.request_ref {
-        issues.push_item(DistinctProcessEvidenceIssue::RequestMismatch);
-    }
-    if listener.payload_ref != client.payload_ref {
-        issues.push_item(DistinctProcessEvidenceIssue::PayloadMismatch);
-    }
-    if listener.acknowledgement_ref != client.acknowledgement_ref {
-        issues.push_item(DistinctProcessEvidenceIssue::AcknowledgementMismatch);
+    for (mismatch, issue) in [
+        (listener.descriptor_ref != client.descriptor_ref, DistinctProcessEvidenceIssue::DescriptorMismatch),
+        (listener.profile_id != client.profile_id, DistinctProcessEvidenceIssue::ProfileMismatch),
+        (listener.protocol_id != client.protocol_id, DistinctProcessEvidenceIssue::ProtocolMismatch),
+        (listener.alpn != client.alpn, DistinctProcessEvidenceIssue::AlpnMismatch),
+        (listener.service_id != client.service_id, DistinctProcessEvidenceIssue::ServiceMismatch),
+        (listener.generation != client.generation, DistinctProcessEvidenceIssue::GenerationMismatch),
+        (listener.request_ref != client.request_ref, DistinctProcessEvidenceIssue::RequestMismatch),
+        (listener.payload_ref != client.payload_ref, DistinctProcessEvidenceIssue::PayloadMismatch),
+        (
+            listener.acknowledgement_ref != client.acknowledgement_ref,
+            DistinctProcessEvidenceIssue::AcknowledgementMismatch,
+        ),
+    ] {
+        if mismatch {
+            issues.push_item(issue);
+        }
     }
 }

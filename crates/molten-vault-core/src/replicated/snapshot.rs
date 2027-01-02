@@ -35,6 +35,8 @@ impl super::CatalogStateMachine {
                 "vault snapshot digest mismatch (tampered or corrupted snapshot)",
             ));
         }
+        debug_assert_eq!(snapshot.schema, super::VAULT_STATE_SNAPSHOT_SCHEMA);
+        debug_assert_eq!(computed, snapshot.state_digest_blake3);
         Ok(snapshot.state)
     }
 
@@ -98,6 +100,8 @@ impl super::CatalogStateMachine {
             receipt.validate(&self.custody_policy)?;
         }
         self.catalog.validate()?;
+        debug_assert!(self.kek_epoch >= 1);
+        debug_assert!(self.break_glass_receipts.len() <= super::MAX_BREAK_GLASS_RECEIPTS);
         Ok(())
     }
 }

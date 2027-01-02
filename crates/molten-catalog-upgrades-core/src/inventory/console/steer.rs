@@ -138,6 +138,8 @@ fn search_route(
             )));
         }
     };
+    debug_assert!(!tool.is_empty());
+    debug_assert!(filters.len() <= MAX_FILTERS);
     Ok(Route::Search(SearchInput {
         root_refs: arg_strings(args, "root")?,
         include_dependencies: arg_bool(args, "include-dependencies", true)?,
@@ -183,6 +185,8 @@ fn release_snapshot_filters(args: &[PackedValue], release_snapshot_kind: &str) -
         molten_preserves_core::view::FieldLabel("caveat"),
         "release-snapshot-caveat",
     )?;
+    debug_assert!(!filters.is_empty());
+    debug_assert!(filters.len() <= MAX_FILTERS);
     Ok(filters)
 }
 

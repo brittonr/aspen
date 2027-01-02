@@ -105,5 +105,7 @@ pub(super) fn verify_active_holder(
             now_tick: check.now_tick,
         });
     }
+    debug_assert_eq!(entry.fence, check.fence);
+    debug_assert!(check.now_tick < entry.lease_until_tick);
     Ok(())
 }

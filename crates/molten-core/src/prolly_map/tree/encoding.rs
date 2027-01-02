@@ -57,6 +57,8 @@ pub fn decode_block(profile: &MerkleSpec, block: &EncodedBlock) -> Result<Merkle
     if cursor.remaining() != EMPTY_BYTES {
         return Err(vec![MerkleError::NodeEncodingTrailingBytes]);
     }
+    debug_assert_eq!(version, profile.format_version);
+    debug_assert_eq!(cursor.remaining(), EMPTY_BYTES);
     Ok(node)
 }
 
@@ -104,6 +106,8 @@ pub fn validate_entries(profile: &MerkleSpec, entries: &[SemanticEntry]) -> Vec<
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || (!has_empty_key && !has_duplicate_key && !has_unsorted_entries));
     issues
 }
 
@@ -174,6 +178,8 @@ fn decode_leaf(
     }
     validate_decoded_identity(profile, block, &profile.leaf_domain)?;
     let encoded_len = u32::try_from(block.bytes.len()).map_err(|_| vec![MerkleError::NodeSizeLimitExceeded])?;
+    debug_assert_eq!(entries.len(), count);
+    debug_assert!(encoded_len <= profile.max_node_bytes);
     Ok(MerklePage::Leaf(LeafPage {
         schema: PROLLY_LEAF_SCHEMA.to_string(),
         profile_ref: profile.profile_ref.clone(),
@@ -212,6 +218,8 @@ fn decode_internal(
     }
     validate_decoded_identity(profile, block, &profile.internal_domain)?;
     let encoded_len = u32::try_from(block.bytes.len()).map_err(|_| vec![MerkleError::NodeSizeLimitExceeded])?;
+    debug_assert_eq!(children.len(), count);
+    debug_assert!(encoded_len <= profile.max_node_bytes);
     Ok(MerklePage::Internal(InternalPage {
         schema: PROLLY_INTERNAL_SCHEMA.to_string(),
         profile_ref: profile.profile_ref.clone(),
@@ -249,6 +257,8 @@ fn validate_children(profile: &MerkleSpec, children: &[ChildRange]) -> Vec<Merkl
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || (!children.is_empty() && !has_overlap));
     issues
 }
 

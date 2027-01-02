@@ -104,5 +104,7 @@ pub fn validate_remote_gc_clearance_workflow_scope(
     if requested != cleared {
         return Err(crate::failure::KernelError::invalid_harness("remote clearance workflow scope mismatch"));
     }
+    debug_assert_eq!(request.object_ref, clearance.object_ref);
+    debug_assert_eq!(request.peer_ref, clearance.peer_ref);
     Ok(())
 }

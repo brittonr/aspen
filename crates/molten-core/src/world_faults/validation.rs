@@ -59,6 +59,8 @@ pub fn validate_chaos_profile(profile: &ChaosSpec) -> Vec<ChaosError> {
     validate_schedules(profile, &mut issues);
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || profile.schema == WORLD_FAULT_PROFILE_SCHEMA);
     issues
 }
 
@@ -101,6 +103,8 @@ fn validate_adapters(
             issues.push(ChaosError::AdapterOwnerMissing(owner));
         }
     }
+    debug_assert!(adapters.len() <= adapter_list.len());
+    debug_assert!(owners.len() <= adapter_list.len());
     adapters
 }
 
@@ -157,6 +161,8 @@ fn validate_cases(
             }
         }
     }
+    debug_assert!(case_ids.len() <= profile.cases.len());
+    debug_assert!(covered.len() <= profile.cases.len());
 }
 
 fn validate_schedules(profile: &ChaosSpec, issues: &mut Vec<ChaosError>) {
@@ -185,6 +191,8 @@ fn validate_schedules(profile: &ChaosSpec, issues: &mut Vec<ChaosError>) {
             issues.push(ChaosError::ScheduleMutationMismatch(mutation));
         }
     }
+    debug_assert!(schedule_ids.len() <= profile.schedules.len());
+    debug_assert!(mutations.len() <= profile.schedules.len());
 }
 
 fn duplicate_mutation_issue(mutation: ChaosTamperKind) -> ChaosError {
@@ -233,6 +241,8 @@ fn validate_schedule(schedule: &ConcurrentSchedule, issues: &mut Vec<ChaosError>
             });
         }
     }
+    debug_assert!(positions.len() <= schedule.steps.len());
+    debug_assert!(operations.len() <= schedule.steps.len());
 }
 
 fn expected_owner(mutation: ChaosTamperKind) -> ChaosTamperOwner {

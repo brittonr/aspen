@@ -107,6 +107,8 @@ pub(super) fn build_admitted_lease(ctx: &LeaseGrantContext<'_>) -> AdmittedConti
     let lease_ref = molten_preserves_core::build::canonical_hash(&lease_val);
     let receipt_val = encode_grant_receipt_value(ctx, &lease_ref);
     let receipt_ref = molten_preserves_core::build::canonical_hash(&receipt_val);
+    debug_assert!(!lease_ref.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
 
     let delegation = AttenuatedContinuityLeaseDelegation {
         lease_ref: lease_ref.clone(),
@@ -155,6 +157,8 @@ pub(super) fn build_denial_receipt(kind: ContinuityLeaseDenialKind, request_dige
         )]),
     ]);
     let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
+    debug_assert!(!kind.code().is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     ContinuityLeaseDenial {
         kind,
         schema: alloc::string::String::from(MESH_LEASE_DENIAL_RECEIPT_SCHEMA_REF),

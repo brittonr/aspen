@@ -35,6 +35,8 @@ pub(super) fn resolutions() -> Vec<(&'static str, Result<Resolved>)> {
     let mut missing = input();
     missing.profile.adapters.truncate(3);
     missing.profile.actual_profile_ref = None;
+    assert_eq!(dev.profile.tier, TIER_DEVELOPMENT);
+    assert_eq!(release.profile.tier, TIER_RELEASE);
     vec![
         ("backed", resolve_backed(&input())),
         ("development-override", resolve_backed(&dev)),
@@ -70,6 +72,8 @@ pub(super) fn rejections() -> Vec<(&'static str, Result<Resolved>)> {
     cases.push(("local-bad-policy", resolve_local_default(&local_policy)));
     let bad_override = backed_with(|input| input.overrides.state_root_ref = Some("blake3:00".to_string()));
     cases.push(("bad-override-state-root", bad_override));
+    assert!(no_adapters.adapters.is_empty());
+    assert_eq!(cases.len(), 11);
     cases
 }
 

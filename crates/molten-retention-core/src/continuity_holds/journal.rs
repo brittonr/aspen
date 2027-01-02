@@ -84,6 +84,8 @@ impl ContinuityHoldLedger {
         };
         self.holds.insert(hold.hold_name.clone(), hold.clone());
         let manifest = self.gc_root_manifest();
+        debug_assert!(self.holds.contains_key(&hold.hold_name));
+        debug_assert!(self.holds.len() <= MAX_CONTINUITY_HOLDS);
         Ok(super::codec::build_registration_receipt(&hold, &manifest.manifest_ref))
     }
 
@@ -118,6 +120,8 @@ impl ContinuityHoldLedger {
             &protected_prolly_refs,
             &protected_mantle_blob_refs,
         );
+        debug_assert_eq!(active_hold_refs.len(), self.holds.len());
+        debug_assert!(protected_commit_refs.len() <= self.holds.len());
         GcRootManifest {
             manifest_ref: molten_preserves_core::identity::ContentRef::of_value(&value),
             active_hold_refs,
@@ -161,6 +165,8 @@ impl ContinuityHoldLedger {
         protected_refs.dedup();
         sweep_eligible_refs.sort();
         sweep_eligible_refs.dedup();
+        debug_assert!(protected_refs.len() <= MAX_SWEEP_CANDIDATES);
+        debug_assert!(sweep_eligible_refs.len() <= MAX_SWEEP_CANDIDATES);
         SweepProtectionReport {
             manifest_ref: manifest.manifest_ref,
             protected_refs,
@@ -193,6 +199,8 @@ impl ContinuityHoldLedger {
         }
         self.holds.remove(&request.hold_name);
         let manifest_after = self.gc_root_manifest();
+        debug_assert!(!self.holds.contains_key(&request.hold_name));
+        debug_assert_eq!(self.logical_tick, now_tick);
         Ok(super::codec::build_release_receipt(super::codec::ReleaseReceiptInput {
             decision: "pass",
             hold_name: &request.hold_name,
@@ -216,7 +224,7 @@ impl ContinuityHoldLedger {
             self.holds.remove(name);
         }
         let manifest_after = self.gc_root_manifest();
-        let receipts = expired
+        let receipts: Vec<_> = expired
             .into_iter()
             .map(|(name, hold_ref)| {
                 super::codec::build_release_receipt(super::codec::ReleaseReceiptInput {
@@ -228,6 +236,8 @@ impl ContinuityHoldLedger {
                 })
             })
             .collect();
+        debug_assert!(self.holds.values().all(|h| h.expires_at_tick > now_tick));
+        debug_assert_eq!(self.logical_tick, now_tick);
         Ok(receipts)
     }
 
@@ -275,5 +285,7 @@ fn validate_release_authority_witness(request: &ContinuityHoldReleaseRequest, no
     {
         return Some("retention-authority-binding-mismatch");
     }
+    debug_assert_eq!(witness.action(), super::permit::HoldAuthorityAction::ReleaseHold);
+    debug_assert!(witness.is_valid_at(now_tick));
     None
 }

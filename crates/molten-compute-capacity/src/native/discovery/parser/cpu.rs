@@ -16,6 +16,8 @@ pub(super) fn parse_cpu_topology(snapshot: &super::super::snapshot::HostSysfsSna
     });
     let has_amx = detect_amx(&architecture, &cpuinfo_flags, is_apple_silicon);
     let banks = build_cpu_banks(&snapshot.cpu_entries, &cpuinfo_parts, logical_cores);
+    debug_assert!(logical_cores >= 1);
+    debug_assert!(!banks.is_empty());
 
     super::super::CpuTopology {
         architecture,
@@ -73,6 +75,8 @@ fn parse_cpuinfo(
     }
     let model = model_slice.map(str::to_string).unwrap_or_default();
     let parts = part_entries.into_iter().collect::<std::collections::BTreeMap<_, _>>();
+    debug_assert!(parts.len() <= MAX_CPUINFO_PROCESSORS);
+    debug_assert_eq!(model.is_empty(), model_slice.is_none());
     (processors, model, flags, parts, is_apple_impl)
 }
 
@@ -172,6 +176,8 @@ fn build_cpu_banks(
             });
         }
     }
+    debug_assert!(!banks.is_empty());
+    debug_assert!(banks.len() <= entries.len());
     banks
 }
 
@@ -191,6 +197,8 @@ fn classify_core_kind(
     if hints.has_asymmetric_cap
         && let (Some(cap), Some(hi)) = (entry.cpu_capacity, hints.max_cap)
     {
+        debug_assert!(cap <= hi);
+        debug_assert!(hints.has_asymmetric_cap);
         return if cap < hi {
             super::super::CpuCoreKind::Efficiency
         } else {

@@ -65,6 +65,8 @@ pub(super) fn link_typed_effect_imports<B: EffectBackend + 'static>(
             },
         )
         .map_err(|e| super::WasmtimeHostError::InstantiationFailed(e.to_string()))?;
+    debug_assert!(!super::WASMTIME_EFFECT_IMPORT_MODULE.is_empty());
+    debug_assert!(!crate::guest_sdk::EFFECT_HOSTCALL_NAME.is_empty());
     Ok(())
 }
 
@@ -141,5 +143,7 @@ fn handle_effect_import<B: EffectBackend + 'static>(
     memory
         .write(&mut *caller, resp_offset_bytes, &reply_bytes)
         .map_err(|e| wasmtime::format_err!("effect response memory write failed: {e}"))?;
+    debug_assert!(reply_bytes.len() <= resp_capacity_bytes);
+    debug_assert!(req_bytes_u64 <= max_payload);
     i32::try_from(reply_bytes.len()).map_err(|_| wasmtime::format_err!("effect response length exceeds i32"))
 }

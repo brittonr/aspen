@@ -166,6 +166,8 @@ impl DurableNonceLedger {
         };
         self.by_token_id.insert(token.token_id.clone(), token.nonce_blake3.clone());
         self.by_nonce.insert(token.nonce_blake3.clone(), record.clone());
+        debug_assert!(self.by_nonce.len() <= MAX_NONCE_LEDGER_ENTRIES);
+        debug_assert_eq!(self.by_token_id.len(), self.by_nonce.len());
         Ok((reservation, record))
     }
 
@@ -199,6 +201,8 @@ impl DurableNonceLedger {
         entry.disposition = NonceDisposition::Consumed;
         entry.consumed_at_epoch = Some(committed_at_epoch);
         let updated_record = entry.clone();
+        debug_assert_eq!(updated_record.disposition, NonceDisposition::Consumed);
+        debug_assert!(committed_at_epoch >= updated_record.reserved_at_epoch);
         let receipt = JoinAdmissionReceipt {
             token_id: updated_record.token_id.clone(),
             audience: updated_record.audience.clone(),
@@ -248,6 +252,8 @@ impl DurableNonceLedger {
         }
         self.by_token_id.insert(record.token_id.clone(), record.nonce_blake3.clone());
         self.by_nonce.insert(record.nonce_blake3.clone(), record);
+        debug_assert!(self.by_nonce.len() <= MAX_NONCE_LEDGER_ENTRIES);
+        debug_assert_eq!(self.by_token_id.len(), self.by_nonce.len());
         Ok(())
     }
 }

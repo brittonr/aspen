@@ -39,30 +39,17 @@ impl Default for FederatedInterestPolicy {
     }
 }
 
+const fn clamp_bound<const MAX: usize>(value: usize) -> usize {
+    if value == 0 || value > MAX { MAX } else { value }
+}
+
 impl FederatedInterestPolicy {
     /// Clamps every limit to the crate's compile-time upper bounds.
     pub const fn clamped(self) -> Self {
-        let max_pattern_bytes = if self.max_pattern_bytes == 0 || self.max_pattern_bytes > MAX_INTEREST_PATTERN_BYTES {
-            MAX_INTEREST_PATTERN_BYTES
-        } else {
-            self.max_pattern_bytes
-        };
-        let max_subscriptions_per_peer =
-            if self.max_subscriptions_per_peer == 0 || self.max_subscriptions_per_peer > MAX_SUBSCRIPTIONS_PER_PEER {
-                MAX_SUBSCRIPTIONS_PER_PEER
-            } else {
-                self.max_subscriptions_per_peer
-            };
-        let max_assertions_per_peer =
-            if self.max_assertions_per_peer == 0 || self.max_assertions_per_peer > MAX_ASSERTIONS_PER_PEER {
-                MAX_ASSERTIONS_PER_PEER
-            } else {
-                self.max_assertions_per_peer
-            };
         Self {
-            max_pattern_bytes,
-            max_subscriptions_per_peer,
-            max_assertions_per_peer,
+            max_pattern_bytes: clamp_bound::<MAX_INTEREST_PATTERN_BYTES>(self.max_pattern_bytes),
+            max_subscriptions_per_peer: clamp_bound::<MAX_SUBSCRIPTIONS_PER_PEER>(self.max_subscriptions_per_peer),
+            max_assertions_per_peer: clamp_bound::<MAX_ASSERTIONS_PER_PEER>(self.max_assertions_per_peer),
         }
     }
 }
@@ -141,6 +128,8 @@ pub fn validate_interest_pattern(
     parsed.validate().map_err(|err| FederatedError::InvalidInterestPattern {
         detail: format!("{err}"),
     })?;
+    debug_assert!(actual_bytes <= effective_limit_bytes);
+    debug_assert!(effective_limit_bytes <= MAX_INTEREST_PATTERN_BYTES);
     Ok(parsed)
 }
 
@@ -213,6 +202,8 @@ pub fn admit_assertion_against_grant(
             detail: format!("record namespace `{label}` is outside grant scope"),
         });
     }
+    debug_assert!(grant.can_assert);
+    debug_assert!(!grant.is_expired_at(now_tick));
     Ok(())
 }
 
@@ -244,6 +235,8 @@ pub fn admit_observer_against_grant(
             detail: format!("grant expired at tick {} (now={now_tick})", grant.expires_tick),
         });
     }
+    debug_assert!(grant.can_observe);
+    debug_assert_eq!(grant.peer_node, observer.observer_node);
     match pattern {
         RuntimePattern::Record { label, .. } => {
             if !grant.allowed_record_labels.contains(label) {

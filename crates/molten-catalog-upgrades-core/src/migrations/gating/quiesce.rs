@@ -105,6 +105,8 @@ pub fn evaluate_upgrade_drain_readiness(
         && !findings.terminal_state_refs.is_empty()
         && has_affected_binding
         && has_compatibility_binding;
+    debug_assert!(!is_ready || diagnostics.is_empty());
+    debug_assert!(!is_ready || !findings.terminal_state_refs.is_empty());
     Ok(UpgradeDrainReadinessDecision {
         decision: if is_ready { "pass" } else { "deny" },
         diagnostics,
@@ -159,6 +161,8 @@ fn inspect_gates(gates: &[ProtocolDrainGateEvidence], expected_refs: &[String]) 
             }
         }
     }
+    debug_assert_eq!(findings.has_gate, !gates.is_empty());
+    debug_assert!(u64::try_from(findings.terminal_state_refs.len()).is_ok_and(|count| count <= MAX_UPGRADE_REFS));
     Ok((findings, diagnostics))
 }
 
@@ -185,6 +189,8 @@ pub fn drain_outcome<V>(
     unread_diagnostics.extend(readiness.diagnostics);
     let unread_diagnostics = tethers::bounded_drain_diagnostics(unread_diagnostics)?;
     let is_drained = unread_diagnostics.is_empty() && !readiness.terminal_state_refs.is_empty();
+    debug_assert!(u64::try_from(unread_diagnostics.len()).is_ok_and(|count| count <= MAX_UPGRADE_DIAGNOSTICS));
+    debug_assert!(!is_drained || unread_diagnostics.is_empty());
     Ok(TaskOutcome {
         decision: if is_drained { readiness.decision } else { "deny" },
         diagnostics: unread_diagnostics,

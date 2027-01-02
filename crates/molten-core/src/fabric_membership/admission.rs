@@ -49,6 +49,8 @@ pub fn validate_membership_view(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(descriptor_map.len(), view.members.len());
+    debug_assert!(!view.members.is_empty());
     Ok(AdmittedMembershipView {
         profile: profile.clone(),
         view: view.clone(),
@@ -92,6 +94,21 @@ fn validate_view_shape(
     if view.source_profile_ref != profile.profile_ref {
         issues.push_item(MembershipIssue::SourceProfileMismatch);
     }
+    validate_view_refs_and_freshness(profile, view, now_ticks, issues);
+    if view.members.is_empty() || view.members.len() > MAX_MEMBERSHIP_ITEMS {
+        issues.push_item(MembershipIssue::CollectionLimitExceeded("membership-members"));
+    }
+    if !strictly_ordered_by(&view.members, |member| member.node_id.as_str()) {
+        issues.push_item(MembershipIssue::MembersNotStrictlyOrdered);
+    }
+}
+
+fn validate_view_refs_and_freshness(
+    profile: &MembershipSourceProfile,
+    view: &MembershipView,
+    now_ticks: u64,
+    issues: &mut impl VecSink<MembershipIssue>,
+) {
     for (field, value) in [
         ("source-evidence-ref", view.source_evidence_ref.as_str()),
         ("authority-ref", view.authority_ref.as_str()),
@@ -109,12 +126,6 @@ fn validate_view_shape(
     if now_ticks > view.valid_until_ticks || age > profile.max_view_age_ticks {
         issues.push_item(MembershipIssue::StaleView);
     }
-    if view.members.is_empty() || view.members.len() > MAX_MEMBERSHIP_ITEMS {
-        issues.push_item(MembershipIssue::CollectionLimitExceeded("membership-members"));
-    }
-    if !strictly_ordered_by(&view.members, |member| member.node_id.as_str()) {
-        issues.push_item(MembershipIssue::MembersNotStrictlyOrdered);
-    }
 }
 
 fn validate_descriptor(
@@ -131,6 +142,11 @@ fn validate_descriptor(
     if descriptor.compatibility_ref != required_compatibility_ref {
         issues.push_item(MembershipIssue::CompatibilityMismatch(descriptor.node_id.clone()));
     }
+    validate_descriptor_labels(descriptor, issues);
+    validate_descriptor_features(descriptor, issues);
+}
+
+fn validate_descriptor_labels(descriptor: &NodeDescriptor, issues: &mut impl VecSink<MembershipIssue>) {
     if descriptor.labels.len() > MAX_MEMBERSHIP_ITEMS {
         issues.push_item(MembershipIssue::CollectionLimitExceeded("node-labels"));
     }
@@ -142,6 +158,9 @@ fn validate_descriptor(
         validate_token(crate::shared::FieldTag("label-value"), &label.value, issues);
         validate_ref(crate::shared::FieldTag("label-evidence-ref"), &label.evidence_ref, issues);
     }
+}
+
+fn validate_descriptor_features(descriptor: &NodeDescriptor, issues: &mut impl VecSink<MembershipIssue>) {
     if descriptor.runtime_features.len() > MAX_MEMBERSHIP_ITEMS {
         issues.push_item(MembershipIssue::CollectionLimitExceeded("runtime-features"));
     }

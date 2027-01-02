@@ -167,6 +167,8 @@ pub(crate) fn local_multiprocess_executable_run_value(
     spec: &LocalMultiprocessExecutableRunValueInput<'_>,
 ) -> Result<IoValue> {
     let input = spec.input;
+    debug_assert!(!spec.plan_ref.is_empty());
+    debug_assert!(!spec.run_ref.is_empty());
     Ok(record("local-multiprocess-executable-run-v1", vec![
         string(LOCAL_MULTIPROCESS_EXECUTABLE_RUN_SCHEMA),
         record("decision", vec![string(spec.decision)]),
@@ -245,6 +247,8 @@ pub(crate) fn vm_scenario_gate_value(
 pub(crate) fn vm_failure_repro_bundle_input(input: &VmFailureReproExportInput) -> FailureReproBundleInput {
     let mut receipt_refs = input.child_receipt_refs.clone();
     receipt_refs.extend(input.validation_refs.clone());
+    debug_assert_eq!(receipt_refs.len(), input.child_receipt_refs.len().saturating_add(input.validation_refs.len()));
+    debug_assert!(receipt_refs.len() >= input.child_receipt_refs.len());
     FailureReproBundleInput {
         scenario_fixture_ref: input.scenario_fixture_ref.clone(),
         topology_ref: input.topology_ref.clone(),

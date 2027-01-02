@@ -32,6 +32,8 @@ pub fn preflight_content_operation(
     } else {
         ContentTerminal::Denied
     };
+    debug_assert!(terminal != ContentTerminal::Accepted || issues.is_empty());
+    debug_assert!(terminal != ContentTerminal::Cancelled || issues.contains(&ContentIssue::Cancelled));
     ContentPreflight {
         terminal,
         required_chunk_refs,
@@ -51,6 +53,10 @@ fn validate_command_shape(command: &ContentCommand, issues: &mut impl crate::acc
         validate_ref(crate::shared::FieldTag(field), reference, issues);
     }
     validate_ref_list("content-command-policy-ref", &command.policy_refs, issues);
+    validate_command_bounds(command, issues);
+}
+
+fn validate_command_bounds(command: &ContentCommand, issues: &mut impl crate::accumulate::VecSink<ContentIssue>) {
     if command.expected_bytes == 0 {
         issues.push_item(ContentIssue::ZeroBound("content-command-expected-bytes"));
     }
@@ -60,10 +66,7 @@ fn validate_command_shape(command: &ContentCommand, issues: &mut impl crate::acc
     if command.deadline_tick < command.submitted_tick {
         issues.push_item(ContentIssue::DeadlineExceeded);
     }
-    if command.operation == ContentOperation::RangeRead && command.range.is_none() {
-        issues.push_item(ContentIssue::RangeExceeded);
-    }
-    if command.operation != ContentOperation::RangeRead && command.range.is_some() {
+    if (command.operation == ContentOperation::RangeRead) != command.range.is_some() {
         issues.push_item(ContentIssue::RangeExceeded);
     }
 }
@@ -97,6 +100,8 @@ pub fn required_chunks_for_range(
         }
         offset_bytes = chunk_end;
     }
+    debug_assert!(end <= manifest.total_length_bytes);
+    debug_assert!(required.len() <= manifest.chunks.len());
     Ok(required)
 }
 
@@ -131,6 +136,16 @@ fn validate_resources(
     backlog: ContentBacklog,
     issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
 ) {
+    validate_manifest_resources(profile, manifest, command, issues);
+    validate_backlog_resources(profile, command, backlog, issues);
+}
+
+fn validate_manifest_resources(
+    profile: &ContentAdapterProfile,
+    manifest: &ContentManifestDescriptor,
+    command: &ContentCommand,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     if manifest.total_length_bytes > profile.bounds.max_total_bytes
         || command.expected_bytes > profile.bounds.max_total_bytes
     {
@@ -144,6 +159,27 @@ fn validate_resources(
     if manifest.chunks.iter().any(|chunk| chunk.length_bytes > profile.bounds.max_chunk_bytes) {
         issues.push_item(ContentIssue::ChunkBytesExceeded);
     }
+    if command.expected_bytes > profile.bounds.max_memory_bytes {
+        issues.push_item(ContentIssue::MemoryExceeded);
+    }
+}
+
+fn validate_backlog_resources(
+    profile: &ContentAdapterProfile,
+    command: &ContentCommand,
+    backlog: ContentBacklog,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
+    validate_backlog_limits(profile, command, backlog, issues);
+    validate_command_limits(profile, command, issues);
+}
+
+fn validate_backlog_limits(
+    profile: &ContentAdapterProfile,
+    command: &ContentCommand,
+    backlog: ContentBacklog,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     if usize::try_from(backlog.active_operations)
         .map_or(true, |active| active >= profile.bounds.max_concurrent_operations)
     {
@@ -154,9 +190,13 @@ fn validate_resources(
         Some(_) => {}
         None => issues.push_item(ContentIssue::ArithmeticOverflow),
     }
-    if command.expected_bytes > profile.bounds.max_memory_bytes {
-        issues.push_item(ContentIssue::MemoryExceeded);
-    }
+}
+
+fn validate_command_limits(
+    profile: &ContentAdapterProfile,
+    command: &ContentCommand,
+    issues: &mut impl crate::accumulate::VecSink<ContentIssue>,
+) {
     match command.submitted_tick.checked_add(profile.bounds.max_deadline_ticks) {
         Some(maximum) if command.deadline_tick > maximum => issues.push_item(ContentIssue::DeadlineExceeded),
         Some(_) => {}

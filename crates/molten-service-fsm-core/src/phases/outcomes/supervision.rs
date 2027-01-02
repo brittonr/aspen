@@ -32,6 +32,8 @@ pub fn monitor_receipt(input: &MonitorInput<'_>) -> Result<MonitorReceipt> {
     ];
     fields.extend(receipt_trailer(decision, &diagnostics, input.logical_step));
     let value = record("lifecycle-monitor-receipt-v1", fields);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!input.observer_id.trim().is_empty());
     Ok(MonitorReceipt {
         receipt_ref: canonical_hash(&value),
         decision: decision.to_owned(),
@@ -61,6 +63,8 @@ pub fn supervisor_decision_receipt(input: &SupervisorDecisionInput<'_>) -> Resul
     ];
     fields.extend(receipt_trailer(decision, &diagnostics, input.logical_step));
     let value = record("lifecycle-supervisor-decision-v1", fields);
+    debug_assert_eq!(decision == "restart", diagnostics.is_empty());
+    debug_assert!(!input.child_id.trim().is_empty());
     Ok(SupervisorDecisionReceipt {
         receipt_ref: canonical_hash(&value),
         decision: decision.to_owned(),

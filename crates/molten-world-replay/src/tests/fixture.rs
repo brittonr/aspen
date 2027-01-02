@@ -62,6 +62,8 @@ pub(super) fn harness(kind: PlaybackProfileKind) -> Harness {
         non_claims: playback_non_claims(),
     };
     capsule.capsule_ref = identify_playback_capsule(&capsule).expect("capsule identity");
+    assert_eq!(commits.len(), 3);
+    assert!(!capsule.members.is_empty());
     Harness {
         request: PlaybackBlueprintRequest {
             supported_profile_refs: vec![capsule.profile.profile_ref.as_str().to_string()],
@@ -172,7 +174,7 @@ fn capsule_members(requirements: Vec<PlaybackClosureRequirement>) -> Vec<Playbac
     for requirement in requirements {
         roles.entry(requirement.object_ref).or_default().push(requirement.role);
     }
-    roles
+    let members: Vec<_> = roles
         .into_iter()
         .map(|(object_ref, mut roles)| {
             roles.sort();
@@ -185,7 +187,10 @@ fn capsule_members(requirements: Vec<PlaybackClosureRequirement>) -> Vec<Playbac
                 protection: PlaybackMemberProtection::Public,
             }
         })
-        .collect()
+        .collect();
+    assert!(!members.is_empty());
+    assert!(members.iter().all(|member| !member.roles.is_empty()));
+    members
 }
 
 fn member_codec(roles: &[PlaybackPodMemberRole]) -> PlaybackMemberCodec {

@@ -160,6 +160,8 @@ pub fn admit_restore_grant(
     )
     .into_string();
 
+    debug_assert!(claim.granted_at_tick <= now_tick && now_tick < claim.expires_at_tick);
+    debug_assert!(!witness_ref.is_empty());
     Ok(VerifiedRestoreGrantProof {
         commit_ref: claim.commit_ref.clone(),
         namespace_id: claim.namespace_id.clone(),
@@ -202,6 +204,8 @@ pub fn admit_restore_schema(
     )
     .into_string();
 
+    debug_assert!(!claim.schema_id.trim().is_empty());
+    debug_assert!(!witness_ref.is_empty());
     Ok(VerifiedRestoreSchemaProof {
         commit_ref: claim.commit_ref.clone(),
         profile_ref: claim.profile_ref.clone(),

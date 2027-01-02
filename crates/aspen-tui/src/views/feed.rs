@@ -105,6 +105,7 @@ impl DataspaceWatchView {
 
     /// Deterministically render the `dataspace watch` view into `buf`.
     pub fn render(&self, buf: &mut crate::canvas::ScreenBuffer) {
+        debug_assert!(buf.width() > 0 && buf.height() > 0);
         buf.clear();
         buf.write_header_bar(
             0,
@@ -132,5 +133,6 @@ impl DataspaceWatchView {
             buf.write_str(crate::canvas::CellPos { col: 1, row }, &line, crate::canvas::CellStyle::PLAIN);
             row = row.saturating_add(1);
         }
+        debug_assert!(row >= 4);
     }
 }

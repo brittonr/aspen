@@ -101,6 +101,8 @@ pub(super) fn apply_acquire_semaphore(
             lease_expires_tick,
         });
     }
+    debug_assert!(lease_expires_tick > now_tick);
+    debug_assert_eq!(state.logical_tick, now_tick);
     Ok(super::types::ReplicatedControlOutcome::SemaphoreGranted {
         key,
         holder,
@@ -145,6 +147,8 @@ pub(super) fn apply_release_semaphore(
         });
     }
     sem.holders.remove(&holder);
+    debug_assert!(!sem.holders.contains_key(&holder));
+    debug_assert!(!key.is_empty());
     Ok(super::types::ReplicatedControlOutcome::SemaphoreReleased { key, holder, fence })
 }
 

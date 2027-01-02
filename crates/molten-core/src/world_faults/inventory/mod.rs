@@ -65,10 +65,13 @@ pub fn validate_chaos_mutation_manifest(
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || observed.len() == REQUIRED_WORLD_MUTATION_COUNT);
     issues
 }
 
 fn validate_required_contract(row: &ChaosMutationCovenant, issues: &mut Vec<ChaosError>) {
+    let initial_len = issues.len();
     for phase in FaultPhase::ALL {
         if !row.required_phases.contains(&phase) {
             issues.push(ChaosError::MissingRequiredPhase {
@@ -93,4 +96,6 @@ fn validate_required_contract(row: &ChaosMutationCovenant, issues: &mut Vec<Chao
     if !is_witness_support_exact {
         issues.push(ChaosError::WitnessSupportOverclaim);
     }
+    debug_assert!(issues.len() >= initial_len);
+    debug_assert!(issues.len() > initial_len || is_witness_support_exact);
 }

@@ -38,6 +38,8 @@ fn hash_custodian_shares(machine: &super::CatalogStateMachine, hasher: &mut blak
 }
 
 fn hash_revocations(machine: &super::CatalogStateMachine, hasher: &mut blake3::Hasher) {
+    debug_assert!(machine.revoked_principals.len() <= super::MAX_REVOKED_PRINCIPALS);
+    debug_assert!(machine.revoked_grants.len() <= super::MAX_REVOKED_PRINCIPALS);
     hash_u64(hasher, machine.revoked_principals.len() as u64);
     for (key, rev) in &machine.revoked_principals {
         hash_str(hasher, key);
@@ -80,6 +82,8 @@ fn hash_break_glass_receipts(machine: &super::CatalogStateMachine, hasher: &mut 
 }
 
 fn hash_catalog(machine: &super::CatalogStateMachine, hasher: &mut blake3::Hasher) {
+    debug_assert!(machine.kek_epoch >= 1);
+    debug_assert!(machine.custody_policy.threshold >= crate::threshold::MIN_THRESHOLD_K);
     hash_u64(hasher, machine.catalog.rv());
     hash_u64(hasher, machine.catalog.next_audit_seq());
     hash_u64(hasher, machine.catalog.entries_map().len() as u64);

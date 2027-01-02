@@ -148,6 +148,8 @@ fn denial_cases() -> [(&'static str, crate::migrations::UpgradeTaskInput, &'stat
             "blake3:529be954a0e12e6f37a4bacb794d6a5163b2d3be49339288c616c75e8d62fa4d",
         ),
     ];
+    assert_eq!(raw.len(), 6);
+    assert!(raw.iter().all(|(task_id, ..)| !task_id.is_empty()));
     raw.map(|(task_id, kind, refs, pre, plan_ref, receipt_ref, snap)| {
         (task_id, task(TaskSpec { task_id, kind }, refs, pre, &[]), plan_ref, receipt_ref, snap)
     })

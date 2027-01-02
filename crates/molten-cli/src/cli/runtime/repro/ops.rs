@@ -120,6 +120,8 @@ fn export(input: ExportInput) -> Outcome<()> {
             return Err(error);
         }
     };
+    debug_assert!(!report.as_os_str().is_empty(), "repro export report path must be non-empty");
+    debug_assert!(!out.as_os_str().is_empty(), "repro export output path must be non-empty");
     let command = vec![
         "molten".to_string(),
         "test".to_string(),
@@ -153,6 +155,8 @@ fn verify(bundle: FilePath, failure_out: Option<FilePath>, receipt_out: Option<F
             return Err(error);
         }
     };
+    debug_assert!(!bundle.as_os_str().is_empty(), "repro verify bundle path must be non-empty");
+    debug_assert!(bundle.exists(), "verified repro bundle must exist on disk");
     if let Err(error) =
         crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "repro verify receipt", &receipt)
     {
@@ -200,6 +204,8 @@ fn publish(input: PublishInput) -> Outcome<()> {
             return Err(error);
         }
     };
+    debug_assert!(!published.ticket.is_empty(), "published repro ticket must be non-empty");
+    debug_assert!(!published.bundle_ref.is_empty(), "published repro bundle ref must be non-empty");
     crate::app::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "iroh repro exchange receipt",
@@ -224,6 +230,8 @@ fn fetch(input: FetchInput) -> Outcome<()> {
             return Err(error);
         }
     };
+    debug_assert!(!fetched.ticket.is_empty(), "fetched repro ticket must be non-empty");
+    debug_assert!(!fetched.bundle_ref.is_empty(), "fetched repro bundle ref must be non-empty");
     crate::app::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "iroh repro exchange receipt",

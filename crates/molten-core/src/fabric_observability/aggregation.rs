@@ -48,6 +48,8 @@ pub fn aggregate_metric_samples(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(sample_refs.len(), samples.len());
+    debug_assert!(series.len() <= profile.bounds.max_series);
     Ok(series
         .into_iter()
         .map(|(identity, accumulator)| AggregatedSeries {
@@ -101,7 +103,7 @@ fn accumulate_sample(
     match series.get_mut(&identity) {
         Some(accumulator) => update_accumulator(accumulator, sample, issues),
         None => {
-            series.insert(identity, SeriesAccumulator {
+            series.insert(identity.clone(), SeriesAccumulator {
                 descriptor_id: descriptor.descriptor_id.clone(),
                 metric_name: descriptor.name.clone(),
                 unit: descriptor.unit.clone(),
@@ -114,6 +116,8 @@ fn accumulate_sample(
             });
         }
     }
+    debug_assert!(series.contains_key(&identity));
+    debug_assert!(series.len() <= profile.bounds.max_series);
 }
 
 fn update_accumulator(
@@ -142,4 +146,6 @@ fn update_accumulator(
     accumulator.source_sample_refs.sort();
     accumulator.source_sample_refs.dedup();
     accumulator.latest_observed_tick = accumulator.latest_observed_tick.max(sample.context.observed_tick);
+    debug_assert!(!accumulator.source_sample_refs.is_empty());
+    debug_assert!(accumulator.latest_observed_tick >= sample.context.observed_tick);
 }

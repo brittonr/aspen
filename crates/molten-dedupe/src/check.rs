@@ -33,6 +33,8 @@ pub fn classify_idempotency_decision(input: DecisionLawInput<'_>) -> Result<Idem
             should_commit_side_effect: false,
         });
     }
+    debug_assert!(input.existing_entry.is_none());
+    debug_assert_eq!(input.operation.sequence, input.window.next_sequence);
     Ok(IdempotencyDecisionLaw {
         kind: IdempotencyDecisionKind::First,
         prior_receipt_ref: None,
@@ -40,31 +42,6 @@ pub fn classify_idempotency_decision(input: DecisionLawInput<'_>) -> Result<Idem
         diagnostics: Vec::new(),
         should_commit_side_effect: true,
     })
-}
-
-/// A repeat of one operation is a duplicate when every binding field matches,
-/// and a conflict when any of them changed.
-fn prior_entry_law(entry: &DedupEntry, operation: &OperationId, evidence_refs: &[String]) -> IdempotencyDecisionLaw {
-    let has_same_operation = entry.operation_ref == operation.operation_ref;
-    let has_same_payload = entry.payload_ref == operation.payload_ref;
-    let has_same_evidence = entry.evidence_refs == evidence_refs;
-    if has_same_operation && has_same_payload && has_same_evidence {
-        IdempotencyDecisionLaw {
-            kind: IdempotencyDecisionKind::Duplicate,
-            prior_receipt_ref: Some(entry.first_receipt_ref.clone()),
-            prior_semantic_result_ref: entry.semantic_result_ref.clone(),
-            diagnostics: Vec::new(),
-            should_commit_side_effect: false,
-        }
-    } else {
-        IdempotencyDecisionLaw {
-            kind: IdempotencyDecisionKind::Conflict,
-            prior_receipt_ref: Some(entry.first_receipt_ref.clone()),
-            prior_semantic_result_ref: None,
-            diagnostics: vec!["delivery operation sequence reused with different payload or evidence".to_string()],
-            should_commit_side_effect: false,
-        }
-    }
 }
 
 pub fn check(input: CheckInput<'_>) -> Result<Decision> {
@@ -124,6 +101,8 @@ pub(super) fn check_operation_in_store(
         evidence_refs: input.evidence_refs,
         gap_policy: input.gap_policy,
     })?;
+    debug_assert!(!dedup_key.is_empty());
+    debug_assert_eq!(law.kind == IdempotencyDecisionKind::First, law.should_commit_side_effect);
     match law.kind {
         IdempotencyDecisionKind::First => first_decision(
             FirstDecisionInput {
@@ -186,6 +165,8 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
     validate_side_effect(&side_effect)?;
     let label = molten_preserves_shell::FieldLabel("delivery idempotency receipt");
     require_check(&parse_checks(&fields[9])?, "dedup-before-commit", label)?;
+    debug_assert_eq!(fields.fields_iter().count(), 10);
+    debug_assert!(!decision.is_empty());
     Ok(Receipt {
         receipt_ref: molten_preserves_shell::canonical_hash(value)?,
         decision,
@@ -208,6 +189,8 @@ pub fn parse_dedup_entry(value: &IoValue) -> Result<DedupEntry> {
     require_schema(&fields[0], molten_preserves_shell::DELIVERY_DEDUP_ENTRY_SCHEMA, schema_label)?;
     let check_label = molten_preserves_shell::FieldLabel("delivery dedup entry");
     require_check(&parse_checks(&fields[12])?, "first-receipt-bound", check_label)?;
+    debug_assert_eq!(fields.fields_iter().count(), 13);
+    debug_assert!(value.is_record());
     Ok(DedupEntry {
         entry_ref: molten_preserves_shell::canonical_hash(value)?,
         dedup_key: record_ref(&fields[1], "dedup-key")?,
@@ -279,10 +262,13 @@ pub fn summary(value: &IoValue) -> Result<String> {
         )?;
         let label = molten_preserves_shell::FieldLabel("delivery retry receipt");
         require_check(&parse_checks(&fields[6])?, "retry-before-side-effects", label)?;
+        let operation_ref = record_ref(&fields[1], "operation")?;
+        debug_assert_eq!(fields.fields_iter().count(), 7);
+        debug_assert!(!operation_ref.is_empty());
         return Ok(format!(
             "delivery retry receipt ref={} operation={} scope={} retry_after_sequence={} diagnostics={}",
             molten_preserves_shell::canonical_hash(value)?,
-            record_ref(&fields[1], "operation")?,
+            operation_ref,
             record_ref(&fields[2], "scope")?,
             record_u64(&fields[4], "retry-after-sequence")?,
             record_string_sequence(&fields[5], "diagnostics")?.len()

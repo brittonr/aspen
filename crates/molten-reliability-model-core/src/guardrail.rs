@@ -208,6 +208,8 @@ pub fn evaluate_shadow_upgrade_slo(
         }
     }
 
+    debug_assert!(observation.shadow_p99_latency_us <= policy.max_p99_latency_us);
+    debug_assert!(observation.shadow_availability_ppm >= policy.min_availability_ppm);
     Ok(ShadowSloDecision::AdmitPromotion {
         latency_delta_us,
         headroom_error_ppm: policy.max_error_rate_ppm.saturating_sub(observation.shadow_error_rate_ppm),
@@ -254,6 +256,8 @@ fn validate_policy(policy: &ShadowUpgradeSloPolicy) -> Result<(), ShadowSloError
             field: "max_rollback_latency_ms",
         });
     }
+    debug_assert!(policy.max_p99_latency_us > 0);
+    debug_assert!(policy.min_availability_ppm <= PPM_SCALE);
     Ok(())
 }
 

@@ -29,6 +29,8 @@ pub(crate) fn run(
         failure(failure_out, &error, bundle_value)?;
         return Err(error);
     }
+    debug_assert!(!out.as_os_str().is_empty(), "unpacked repro output path must be non-empty");
+    debug_assert!(out.exists(), "unpacked repro output directory must exist after unpack");
     println!("repro bundle unpacked to {}", out.display());
     Ok(())
 }
@@ -152,6 +154,8 @@ fn write(input: Write<'_>) -> Outcome<()> {
             molten::codec::to_text(receipt)?,
         ));
     }
+    debug_assert!(payloads.len() >= 5, "unpacked repro bundle must include 5 core payloads");
+    debug_assert!(!out.as_os_str().is_empty(), "repro unpack output path must be non-empty");
     super::materialize_repro_payloads(out, "repro-unpack-v1", &payloads)
 }
 
@@ -183,6 +187,8 @@ fn check_receipts(encrypted_refs: &[String], receipt_values: &[Value]) -> Outcom
             return Err(invalid("reveal receipts do not authorize every encrypted repro reference"));
         }
     }
+    debug_assert_eq!(authorized_refs.len(), expected_refs.len(), "authorized refs must cover all encrypted refs");
+    debug_assert!(!authorized_refs.is_empty(), "checked private repro must authorize at least one ref");
     Ok(())
 }
 

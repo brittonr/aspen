@@ -44,6 +44,8 @@ pub(super) fn router_fixture(input: super::command::iroh::RouterFixture) -> Outc
         molten::codec::record("remove", vec![remove.receipt_value]),
         molten::codec::record("unsupported", vec![unsupported.receipt_value]),
     ]);
+    debug_assert!(value.is_record());
+    debug_assert_eq!(value.len(), 4);
     crate::app::shared::io::emit_named_receipt(input.out.as_ref(), "node-iroh-router-fixture", &value)
 }
 
@@ -96,6 +98,8 @@ pub(super) fn frame_fixture(input: super::command::iroh::FrameFixture) -> Outcom
         molten::codec::record("frame", vec![frame.receipt_value]),
         molten::codec::record("service-session", vec![service.receipt_value]),
     ]);
+    debug_assert!(value.is_record());
+    debug_assert_eq!(value.len(), 2);
     crate::app::shared::io::emit_named_receipt(input.out.as_ref(), "node-iroh-frame-fixture", &value)
 }
 
@@ -140,6 +144,8 @@ pub(super) fn diagnostics_fixture(input: super::command::iroh::DiagnosticsFixtur
         molten::codec::record("probe", vec![probe.receipt_value]),
         molten::codec::record("watcher", vec![watcher.receipt_value]),
     ]);
+    debug_assert!(value.is_record());
+    debug_assert_eq!(value.len(), 3);
     crate::app::shared::io::emit_named_receipt(input.out.as_ref(), "node-network-diagnostics-fixture", &value)
 }
 

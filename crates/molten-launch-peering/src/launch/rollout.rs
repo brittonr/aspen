@@ -13,6 +13,8 @@ pub fn deployment_profile_value(input: &DeploymentProfileInput<'_>) -> Result<Io
     require_pass_refs("live transport", input.live_transport_refs, Decision(input.decision))?;
     require_pass_refs("startup expectation", input.startup_expectation_refs, Decision(input.decision))?;
     require_pass_refs("shutdown expectation", input.shutdown_expectation_refs, Decision(input.decision))?;
+    debug_assert!(!input.profile_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.state_layout_refs.is_empty());
     Ok(record("prod-ops-deployment-profile-v1", vec![
         string(PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA),
         decision_field(input.decision),

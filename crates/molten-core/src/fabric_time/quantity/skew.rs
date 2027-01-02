@@ -50,6 +50,8 @@ pub fn classify_wall_clock_observation(
             (WallClockAnomalyKind::Stable, delta)
         }
     };
+    debug_assert_eq!(previous.profile_ref, observed.profile_ref);
+    debug_assert!(observed.observation_sequence > previous.observation_sequence);
     Ok(WallClockAnomalyDecision {
         kind,
         previous_unix_nanos: previous.unix_nanos,

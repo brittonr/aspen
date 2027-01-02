@@ -18,6 +18,8 @@ impl super::DynamicMembershipState {
             last_included_term: crate::model::INITIAL_TERM,
             config: initial.clone(),
         };
+        debug_assert!(initial.config_epoch > 0);
+        debug_assert_eq!(learner_vec.len(), initial.learners.len());
         Ok(Self {
             min_safe_voters,
             require_learner_caught_up: true,
@@ -90,6 +92,8 @@ impl super::DynamicMembershipState {
             .take(crate::model::MAX_REPLICA_LOG_ENTRIES)
             .map(|entry| (entry.log_index, entry))
             .collect::<alloc::collections::BTreeMap<_, _>>();
+        debug_assert!(reconstructed.last_config_log_index >= snapshot_boundary.last_included_index);
+        debug_assert!(next_index >= crate::model::INITIAL_LOG_INDEX);
         Ok(Self {
             min_safe_voters,
             require_learner_caught_up: true,

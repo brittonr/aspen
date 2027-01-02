@@ -121,6 +121,8 @@ pub(super) fn registered_port_fixture() -> (
         incarnation: molten_core::system_extension::Incarnation::new(0),
         accounted_bytes: 0,
     };
+    debug_assert_eq!(effect.request_ref, REQUEST_REF);
+    debug_assert_eq!(effect.generation.get(), GENERATION);
     (binding, port, effect)
 }
 

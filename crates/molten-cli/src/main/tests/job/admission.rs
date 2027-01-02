@@ -72,6 +72,7 @@ fn deny_execution_without_admission(setup: &JobSetup) {
         receipt_out: Some(missing_execution_receipt.clone()),
     }))
     .expect_err("missing admission denies execution");
+    assert!(missing_execution_receipt.exists());
     assert_eq!(
         molten::journal::artifact_kind(
             &read_preserves_file(&missing_execution_receipt).expect("missing execution receipt")
@@ -99,5 +100,7 @@ fn execute_loopback_with_admission(setup: &JobSetup, sync: &JobSync, admit_loopb
         receipt_out: Some(setup.dir.join("job-execute-loopback-receipt.preserves")),
     }))
     .expect("job execute loopback pass");
+    assert!(worker_execution_request.exists());
+    assert!(setup.dir.join("job-execute-loopback-output.preserves").exists());
     worker_execution_request
 }

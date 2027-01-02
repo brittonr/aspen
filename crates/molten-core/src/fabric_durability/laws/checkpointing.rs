@@ -56,6 +56,8 @@ pub fn create_snapshot(
         durability: request.durability,
         corrupted: false,
     });
+    debug_assert!(next.snapshots.contains_key(&request.snapshot_ref));
+    debug_assert!(length_u64(next.snapshots.len()) <= profile.max_snapshots);
     Ok(DurableTransition {
         next,
         outcome: if request.durability.is_durable() {
@@ -97,6 +99,8 @@ pub fn retire_superseded_snapshots(
     });
     let affected_items = u64::try_from(state.snapshots.len().saturating_sub(next.snapshots.len()))
         .map_err(|_| vec![DurabilityIssue::CollectionLimitExceeded])?;
+    debug_assert!(next.snapshots.contains_key(keep_snapshot_ref));
+    debug_assert!(next.snapshots.len() <= state.snapshots.len());
     Ok(DurableTransition {
         next,
         outcome: MutationOutcome::Durable,
@@ -143,6 +147,8 @@ pub fn truncate_snapshot_covered(
         authority_ref: input.authority_ref,
     })?;
     "truncate-snapshot-covered".clone_into(&mut transition.operation);
+    debug_assert!(input.retain_from_sequence <= first_uncovered);
+    debug_assert_eq!(transition.operation, "truncate-snapshot-covered");
     Ok(transition)
 }
 
@@ -168,6 +174,18 @@ fn covering_snapshot_sequence(
         issues.push_item(DurabilityIssue::SnapshotNotFound);
         return 0;
     };
+    validate_covering_snapshot(state, snapshot, issues);
+    snapshot.covered_log_sequence.unwrap_or_else(|| {
+        issues.push_item(DurabilityIssue::MalformedField("snapshot-coverage"));
+        0
+    })
+}
+
+fn validate_covering_snapshot(
+    state: &DurableState,
+    snapshot: &SnapshotRecord,
+    issues: &mut impl VecSink<DurabilityIssue>,
+) {
     if snapshot.corrupted {
         issues.push_item(DurabilityIssue::SnapshotCorrupt);
     }
@@ -180,10 +198,6 @@ fn covering_snapshot_sequence(
     if snapshot.kind != SnapshotKind::Snapshot {
         issues.push_item(DurabilityIssue::MalformedField("snapshot-kind"));
     }
-    snapshot.covered_log_sequence.unwrap_or_else(|| {
-        issues.push_item(DurabilityIssue::MalformedField("snapshot-coverage"));
-        0
-    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,6 +244,8 @@ pub fn plan_snapshot_restore(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert!(!snapshot.corrupted);
+    debug_assert_eq!(snapshot.content_ref, expected_content_ref);
     Ok(CheckpointRestorePlan {
         snapshot: snapshot.clone(),
         target_generation,

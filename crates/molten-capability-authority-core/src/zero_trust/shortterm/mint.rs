@@ -54,6 +54,9 @@ pub fn admit_threshold_root_quorum_witness(
         molten_preserves_core::build::string(&claim.quorum_receipt_ref),
         molten_preserves_core::build::u64_value(claim.recorded_at_secs),
     ]);
+    let witness_ref = molten_preserves_core::build::canonical_hash(&witness_val);
+    debug_assert!(seen.len() >= 2);
+    debug_assert!(!witness_ref.is_empty());
     Ok(VerifiedThresholdQuorumWitness {
         action: claim.action,
         cohort_id: claim.cohort_id.clone(),
@@ -61,7 +64,7 @@ pub fn admit_threshold_root_quorum_witness(
         participating_domains: seen.into_iter().collect(),
         quorum_receipt_ref: claim.quorum_receipt_ref.clone(),
         recorded_at_secs: claim.recorded_at_secs,
-        witness_ref: molten_preserves_core::build::canonical_hash(&witness_val),
+        witness_ref,
     })
 }
 
@@ -120,6 +123,9 @@ pub fn verify_break_glass_drill_receipt(
         molten_preserves_core::build::string(&claim.recovery_method),
         molten_preserves_core::build::u64_value(claim.recorded_at_secs),
     ]);
+    let witness_ref = molten_preserves_core::build::canonical_hash(&witness_val);
+    debug_assert!(claim.mandatory_kek_rotation_required);
+    debug_assert!(!witness_ref.is_empty());
     Ok(VerifiedBreakGlassDrillWitness {
         node_id: claim.node_id.clone(),
         cohort_id: claim.cohort_id.clone(),
@@ -127,6 +133,6 @@ pub fn verify_break_glass_drill_receipt(
         receipt_ref: claim.receipt_ref.clone(),
         capability_ref: claim.capability_ref.clone(),
         recorded_at_secs: claim.recorded_at_secs,
-        witness_ref: molten_preserves_core::build::canonical_hash(&witness_val),
+        witness_ref,
     })
 }

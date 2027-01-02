@@ -8,6 +8,8 @@ const NO_VALUE: &str = "none";
 
 pub(super) fn profile_value(profile: &AdmittedRunnerSpec) -> preserves::IOValue {
     let descriptor = &profile.descriptor;
+    debug_assert!(!descriptor.profile_id.is_empty());
+    debug_assert!(!descriptor.schema.is_empty());
     molten_preserves_shell::record(EXECUTION_PROFILE_RECORD, vec![
         field("schema", molten_preserves_shell::string(&descriptor.schema)),
         field("profile-id", molten_preserves_shell::string(&descriptor.profile_id)),
@@ -70,6 +72,8 @@ fn bool_atom_value(value: bool) -> preserves::IOValue {
 
 pub(super) fn request_value(plan: &AdmittedRunnerPlan, profile_admission_ref: &str) -> preserves::IOValue {
     let request = &plan.request;
+    debug_assert!(!profile_admission_ref.is_empty());
+    debug_assert!(!request.operation_ref.is_empty());
     molten_preserves_shell::record(EXECUTION_REQUEST_RECORD, vec![
         field("schema", molten_preserves_shell::string(&request.schema)),
         field("profile-admission-ref", molten_preserves_shell::string(profile_admission_ref)),
@@ -184,6 +188,8 @@ fn stream_value(stream: &RetainedStream, publication: &StreamPublication) -> pre
         }
         StreamPublication::Failed { diagnostic_code } => ("failed", NO_VALUE, NO_VALUE, *diagnostic_code),
     };
+    debug_assert!(!stream.role.is_empty());
+    debug_assert!(!publication_state.is_empty());
     molten_preserves_shell::record(EXECUTION_STREAM_RECORD, vec![
         field("role", molten_preserves_shell::string(&stream.role)),
         field("observed-bytes", molten_preserves_shell::u64_value(stream.observed_bytes)),

@@ -37,7 +37,10 @@ pub fn required_playback_bundle(
     }
     requirements.extend(commits.iter().flat_map(commit_bundle_requirements));
     requirements.extend(additional.iter().cloned());
-    requirements.into_iter().collect()
+    let result: Vec<_> = requirements.into_iter().collect();
+    debug_assert!(result.len() >= 2);
+    debug_assert!(result.windows(2).all(|pair| pair[0] < pair[1]));
+    result
 }
 
 fn commit_bundle_requirements(commit: &PlaybackCommitClosure) -> Vec<PlaybackClosureRequirement> {
@@ -143,7 +146,10 @@ pub(crate) fn validate_capsule_bundle(
             role: extra.role.label(),
         });
     }
-    super::bounded_sorted_issues(issues, maximum)
+    let sorted = super::bounded_sorted_issues(issues, maximum);
+    debug_assert!(sorted.len() <= maximum);
+    debug_assert!(!sorted.is_empty() || required == provided);
+    sorted
 }
 
 fn semantic_root_role(kind: crate::world_commit::RootKind) -> Option<PlaybackPodMemberRole> {
@@ -195,6 +201,8 @@ fn validate_required_commits<'a>(
             issues.push(commit_parent_mismatch_issue(successor_ref));
         }
     }
+    debug_assert!(required.contains(trace.initial_commit.as_str()));
+    debug_assert!(required.len() <= trace.steps.len().saturating_add(1));
     issues.extend(
         required
             .into_iter()

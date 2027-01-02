@@ -18,23 +18,19 @@ pub struct GraphTransferOverview {
 }
 
 pub fn graph_transfer_overview(outcome: &super::GraphTransferOutcome) -> GraphTransferOverview {
-    let plan = &outcome.plan;
-    let progress = &outcome.progress;
-    let receipt = &outcome.receipt;
-    let peers = plan.peers.iter().map(GraphPeerId::as_str).map(ToString::to_string).collect();
     GraphTransferOverview {
-        plan_ref: plan.plan_ref.as_str().to_string(),
-        epoch_ref: plan.epoch_ref.as_str().to_string(),
-        generation: plan.generation,
-        strategy: plan.strategy.as_str().to_string(),
-        roots: plan.roots.iter().map(DagRootRef::as_str).map(ToString::to_string).collect(),
-        requested: plan.requests.iter().map(|request| request.object_ref.as_str().to_string()).collect(),
-        verified: progress.verified.iter().map(GraphObjectRef::as_str).map(ToString::to_string).collect(),
-        missing: receipt.missing.iter().map(GraphObjectRef::as_str).map(ToString::to_string).collect(),
-        peers,
+        plan_ref: outcome.plan.plan_ref.as_str().to_string(),
+        epoch_ref: outcome.plan.epoch_ref.as_str().to_string(),
+        generation: outcome.plan.generation,
+        strategy: outcome.plan.strategy.as_str().to_string(),
+        roots: outcome.plan.roots.iter().map(DagRootRef::as_str).map(ToString::to_string).collect(),
+        requested: outcome.plan.requests.iter().map(|request| request.object_ref.as_str().to_string()).collect(),
+        verified: outcome.progress.verified.iter().map(GraphObjectRef::as_str).map(ToString::to_string).collect(),
+        missing: outcome.receipt.missing.iter().map(GraphObjectRef::as_str).map(ToString::to_string).collect(),
+        peers: outcome.plan.peers.iter().map(GraphPeerId::as_str).map(ToString::to_string).collect(),
         resources: vec![outcome.resource_ref.clone()],
-        failures: receipt.issues.iter().map(|issue| issue.as_str().to_string()).collect(),
+        failures: outcome.receipt.issues.iter().map(|issue| issue.as_str().to_string()).collect(),
         evidence_refs: outcome.evidence_refs.clone(),
-        non_claims: receipt.non_claims.clone(),
+        non_claims: outcome.receipt.non_claims.clone(),
     }
 }

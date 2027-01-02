@@ -97,6 +97,8 @@ pub fn route(
     if !availability.fast_available {
         return original(RouteReason::FastPathUnavailable);
     }
+    debug_assert!(availability.base_available);
+    debug_assert!(availability.fast_available);
     const CHECKS: [Check; 8] = [
         binding,
         missing_telemetry,

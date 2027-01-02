@@ -60,5 +60,8 @@ pub fn derive_topology_digest(
         molten_preserves_shell::sequence(link_records),
         molten_preserves_shell::sequence(avd_paths),
     ]);
-    molten_preserves_shell::canonical_hash(&value)
+    let digest = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!digest.is_empty());
+    debug_assert!(digest.starts_with("blake3:"));
+    Ok(digest)
 }

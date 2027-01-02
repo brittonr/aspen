@@ -67,6 +67,8 @@ pub(super) fn collect_override_diagnostics(profile: &Checked, overrides: &Overri
             diagnostics.push("denied-release-invariant-override:policy-refs-empty".to_string());
         }
     }
+    debug_assert!(profile.tier != TIER_RELEASE || accepted.is_empty());
+    debug_assert!(accepted.len() <= 3);
     (accepted, diagnostics)
 }
 

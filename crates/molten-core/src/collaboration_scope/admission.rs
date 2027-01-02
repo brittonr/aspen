@@ -50,6 +50,8 @@ pub fn admit_audience(
             }
         }
     }
+    debug_assert!(!request.audience.is_empty() && request.audience.len() <= MAX_MEMBERS);
+    debug_assert_eq!(decisions.len(), request.audience.len().saturating_mul(policies.len()));
     Ok(ScopeAdmissionSnapshot {
         request: request.clone(),
         decisions: decisions.to_vec(),
@@ -79,6 +81,8 @@ pub fn required_policies<'a>(
     }
     policies.sort();
     policies.dedup();
+    debug_assert!(!policies.is_empty());
+    debug_assert!(policies.windows(2).all(|pair| pair[0] < pair[1]));
     Ok(policies)
 }
 
@@ -116,6 +120,8 @@ fn validate_request(
     {
         return Err(Denial::Authority);
     }
+    debug_assert_eq!(request.scope_revision, scope.revision);
+    debug_assert!(binding.required_abilities.contains(&request.ability));
     Ok(())
 }
 
@@ -178,5 +184,7 @@ pub fn validate_state(state: &State) -> Result<(), Denial> {
             return Err(Denial::Owner);
         }
     }
+    debug_assert!(state.scopes.len() <= MAX_SCOPES && state.bindings.len() <= MAX_BINDINGS);
+    debug_assert!(state.currentness.service_generation > 0 && state.currentness.consistency_epoch > 0);
     Ok(())
 }

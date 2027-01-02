@@ -122,6 +122,8 @@ fn progress_outcome(input: &RecoveryProgressInput) -> (ProgressVerdict, Progress
     if !is_available {
         return (ProgressVerdict::Pass, ProgressFinding::GloballyUnavailable);
     }
+    debug_assert!(!input.is_locally_sufficient && !input.is_repaired);
+    debug_assert!(input.is_final_drain_observed && !input.is_disrupted);
     if input.horizon.elapsed_ticks >= input.horizon.max_ticks {
         (ProgressVerdict::Fail, ProgressFinding::MissedAvailableItem)
     } else {

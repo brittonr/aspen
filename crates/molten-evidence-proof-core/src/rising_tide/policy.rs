@@ -130,6 +130,8 @@ pub fn evaluate_world_promotion_with_policy(
             break_glass_non_claims: alloc::vec::Vec::new(),
         };
     }
+    debug_assert!(rising_tide_policy_enforces_fail_closed_guards(policy));
+    debug_assert!(required_classes.len() <= crate::rising_tide::RisingTideProvenanceClass::ALL.len());
     let policy_input = crate::rising_tide::PromotionEvalInput {
         required_classes: &required_classes,
         ..input

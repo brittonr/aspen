@@ -23,6 +23,8 @@ fn legacy_unframed_workload_material(steps: &[LiveWorkloadStep]) -> Vec<u8> {
             material.extend_from_slice(key.as_bytes());
         }
     }
+    debug_assert!(!material.is_empty());
+    debug_assert!(material.starts_with(b"molten.fabric-simulation.live-workload.v1"));
     material
 }
 

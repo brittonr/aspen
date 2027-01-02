@@ -60,56 +60,59 @@ fn freshness_input(evidence_identity: ReplayRunIdentity) -> ReplayFreshnessInput
 
 fn mutated_identity(kind: IdentityMutation) -> (ReplayRunIdentity, &'static str) {
     let mut identity = freshness_identity();
-    match kind {
+    let diagnostic = match kind {
         IdentityMutation::Artifact => {
             identity.artifact_ref = DEFAULT_CLOSURE_REF.to_string();
-            (identity, "artifact-ref mismatch")
+            "artifact-ref mismatch"
         }
         IdentityMutation::DependencyClosure => {
             identity.dependency_closure_ref = DEFAULT_ARTIFACT_REF.to_string();
-            (identity, "dependency-closure-ref mismatch")
+            "dependency-closure-ref mismatch"
         }
         IdentityMutation::InitialState => {
             identity.initial_state_ref = DEFAULT_ARTIFACT_REF.to_string();
-            (identity, "initial-state-ref mismatch")
+            "initial-state-ref mismatch"
         }
         IdentityMutation::Schema => {
             identity.schema_refs = vec![DEFAULT_ARTIFACT_REF.to_string()];
-            (identity, "schema-refs mismatch")
+            "schema-refs mismatch"
         }
         IdentityMutation::Policy => {
             identity.policy_refs = vec![DEFAULT_REVOCATION_REF.to_string()];
-            (identity, "policy-refs mismatch")
+            "policy-refs mismatch"
         }
         IdentityMutation::Capability => {
             identity.capability_refs = vec![DEFAULT_POLICY_REF.to_string()];
-            (identity, "capability-refs mismatch")
+            "capability-refs mismatch"
         }
         IdentityMutation::Revocation => {
             identity.revocation_refs = vec![DEFAULT_CAPABILITY_REF.to_string()];
-            (identity, "revocation-refs mismatch")
+            "revocation-refs mismatch"
         }
         IdentityMutation::HandlerProfile => {
             identity.handler_profile_ref = DEFAULT_TOOL_REF.to_string();
-            (identity, "handler-profile-ref mismatch")
+            "handler-profile-ref mismatch"
         }
         IdentityMutation::SeedOrEffectLog => {
             identity.seed_or_effect_log_ref = DEFAULT_TOOL_REF.to_string();
-            (identity, "seed-or-effect-log-ref mismatch")
+            "seed-or-effect-log-ref mismatch"
         }
         IdentityMutation::Runtime => {
             identity.runtime_refs = vec![DEFAULT_TOOL_REF.to_string()];
-            (identity, "runtime-refs mismatch")
+            "runtime-refs mismatch"
         }
         IdentityMutation::Tool => {
             identity.tool_refs = vec![DEFAULT_RUNTIME_REF.to_string()];
-            (identity, "tool-refs mismatch")
+            "tool-refs mismatch"
         }
         IdentityMutation::ReplayProfile => {
             identity.replay_profile = "release".to_string();
-            (identity, "replay-profile mismatch")
+            "replay-profile mismatch"
         }
-    }
+    };
+    assert_ne!(identity, freshness_identity());
+    assert!(diagnostic.ends_with("mismatch"));
+    (identity, diagnostic)
 }
 
 #[test]

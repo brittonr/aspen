@@ -62,6 +62,8 @@ pub(crate) fn init(input: super::super::command::base::Init) -> molten::failures
         init.profile_resolution_ref,
         state_root.display()
     );
+    debug_assert!(!init.config_ref.is_empty());
+    debug_assert!(!init.identity_ref.is_empty());
     Ok(())
 }
 
@@ -115,6 +117,8 @@ fn checked_node_profile_from_input(
         molten::failures::Failure::invalid_harness("--profile-state-root-ref is required with --profile-ref")
     })?;
     let adapters = parse_adapter_profiles(&input.adapter_profiles)?;
+    debug_assert!(!profile_identity.is_empty());
+    debug_assert!(!profile_state_root_ref.is_empty());
     Ok(molten::node_profile_config_core::Checked {
         profile_ref: input.profile_ref,
         actual_profile_ref: input.actual_profile_ref,
@@ -172,6 +176,8 @@ pub(crate) fn run(input: super::super::command::base::Run) -> molten::failures::
         run.unclean_classification_ref.as_deref().unwrap_or("none"),
         state_root.display()
     );
+    debug_assert!(!run.startup_ref.is_empty());
+    debug_assert!(state_root.exists());
     Ok(())
 }
 
@@ -205,6 +211,8 @@ pub(crate) fn run_loop(input: super::super::command::base::RunLoop) -> molten::f
         loop_run.processed_request_refs.len(),
         if loop_run.has_stopped { "yes" } else { "no" }
     );
+    debug_assert!(!loop_run.loop_receipt_ref.is_empty());
+    debug_assert!(!loop_run.heartbeat_receipt_ref.is_empty());
     Ok(())
 }
 
@@ -258,5 +266,7 @@ fn serve_local(
         served.processed_request_refs.len(),
         if served.has_stopped { "yes" } else { "no" }
     );
+    debug_assert!(!served.service_receipt_ref.is_empty());
+    debug_assert!(!served.decision.is_empty());
     Ok(())
 }

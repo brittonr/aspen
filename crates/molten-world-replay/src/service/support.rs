@@ -66,3 +66,22 @@ pub(super) fn boundary_summary(
         molten_node_host::error::Failure::invalid_harness(format!("world replay boundary summary failed: {blocker:?}"))
     })
 }
+
+pub(super) fn playback_receipt_input(fields: super::run::PlaybackReceiptFields<'_>) -> PlaybackReceipt {
+    PlaybackReceipt {
+        schema: WORLD_REPLAY_RECEIPT_SCHEMA.to_string(),
+        receipt_ref: placeholder_ref(),
+        decision: fields.decision,
+        trace_ref: fields.request.trace.trace_ref.clone(),
+        capsule_ref: fields.request.capsule.capsule_ref.clone(),
+        profile_ref: fields.request.trace.profile.profile_ref.as_str().to_string(),
+        horizon: fields.horizon,
+        actual_transition_refs: fields.actual_transition_refs,
+        divergence_ref: fields.divergence_ref,
+        current_admission_ref: Some(fields.admission.observation_ref.clone()),
+        dependency_refs: fields.dependency_refs.to_vec(),
+        diagnostics: fields.diagnostics,
+        boundary: fields.boundary,
+        non_claims: playback_non_claims(),
+    }
+}

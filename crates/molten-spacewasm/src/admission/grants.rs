@@ -106,6 +106,8 @@ pub fn verify_authority<'a>(
     }
     allowed_hostcalls.sort();
     allowed_hostcalls.dedup();
+    debug_assert!(allowed_hostcalls.len() <= MAX_ALLOWED_HOSTCALLS);
+    debug_assert!(is_nominal_actor(current.actor));
     Ok(Authority {
         actor: current.actor,
         generation: current.generation,

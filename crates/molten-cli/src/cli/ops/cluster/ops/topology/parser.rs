@@ -59,6 +59,8 @@ pub(super) fn parse_bounded_record(
     let NclValue::Record(root) = root_value else {
         return Err(molten::failures::Failure::invalid_harness("cluster topology root must be a Nickel record"));
     };
+    debug_assert!(parser.is_eof());
+    debug_assert!(parser.field_budget <= MAX_TOPOLOGY_FIELDS);
     Ok(root)
 }
 
@@ -90,6 +92,8 @@ fn strip_line_comments(raw: &str) -> String {
         }
         out.push('\n');
     }
+    debug_assert_eq!(out.lines().count(), raw.lines().count());
+    debug_assert!(out.len() <= raw.len().saturating_add(1));
     out
 }
 
@@ -144,12 +148,14 @@ impl<'a> BoundedNclParser<'a> {
     }
 
     fn parse_record(&mut self, depth: usize) -> molten::failures::Result<NclValue> {
+        debug_assert_eq!(self.peek(), Some(b'{'));
         self.pos = self.pos.saturating_add(1);
         let mut map = std::collections::BTreeMap::new();
         loop {
             self.skip_ws();
             if self.peek() == Some(b'}') {
                 self.pos = self.pos.saturating_add(1);
+                debug_assert!(self.field_budget <= MAX_TOPOLOGY_FIELDS);
                 return Ok(NclValue::Record(map));
             }
             self.field_budget = self.field_budget.saturating_add(1);
@@ -186,12 +192,14 @@ impl<'a> BoundedNclParser<'a> {
     }
 
     fn parse_list(&mut self, depth: usize) -> molten::failures::Result<NclValue> {
+        debug_assert_eq!(self.peek(), Some(b'['));
         self.pos = self.pos.saturating_add(1);
         let mut items = Vec::new();
         loop {
             self.skip_ws();
             if self.peek() == Some(b']') {
                 self.pos = self.pos.saturating_add(1);
+                debug_assert!(items.len() <= MAX_TOPOLOGY_FIELDS);
                 return Ok(NclValue::List(items));
             }
             if items.len() >= MAX_TOPOLOGY_FIELDS {
@@ -210,11 +218,13 @@ impl<'a> BoundedNclParser<'a> {
     }
 
     fn parse_string(&mut self) -> molten::failures::Result<String> {
+        debug_assert_eq!(self.peek(), Some(b'"'));
         self.pos = self.pos.saturating_add(1);
         let mut out = String::new();
         while let Some(b) = self.peek() {
             self.pos = self.pos.saturating_add(1);
             if b == b'"' {
+                debug_assert!(self.pos <= self.bytes.len());
                 return Ok(out);
             }
             if b == b'\\' {

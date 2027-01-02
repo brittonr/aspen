@@ -62,7 +62,10 @@ fn sample_triad_envelopes(kek: &crate::policy::ClusterKek) -> alloc::vec::Vec<Bo
     })
     .expect("seal ucan");
 
-    alloc::vec![mantle, noble, ucan]
+    let envelopes = alloc::vec![mantle, noble, ucan];
+    debug_assert_eq!(envelopes.len(), 3);
+    debug_assert!(envelopes.iter().all(|env| env.validate().is_ok()));
+    envelopes
 }
 
 // r[verify aspen.w9.uki_threshold_vault]

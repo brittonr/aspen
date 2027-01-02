@@ -17,6 +17,7 @@ pub(super) fn exercise_job_run_status(setup: &JobSetup) {
     assert!(fs::read_to_string(&setup.output).expect("read output").contains("3"));
     let receipt_ref =
         canonical_hash(&read_preserves_file(&setup.run_receipt).expect("read run receipt")).expect("receipt ref");
+    assert!(!receipt_ref.is_empty());
     run_job_command(JobCommand::Status(cli_job::command::refs::Status {
         ledger: setup.ledger_root.clone(),
         job: Some(setup.dag.job_ref.clone()),

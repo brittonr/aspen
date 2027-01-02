@@ -72,6 +72,8 @@ pub(super) fn rollup_labels(value: &PackedValue) -> Labels {
     ];
     labels.extend(identity_ref_labels(fields, layout, "replay-rollup-identity")?);
     labels.extend(divergence_labels(&fields[layout.divergence], "replay-rollup-divergence")?);
+    debug_assert!(layout.arity == 10 || layout.arity == 11);
+    debug_assert!(labels.len() >= 5);
     Ok(Some(labels))
 }
 
@@ -120,6 +122,8 @@ pub(super) fn index_labels(value: &PackedValue) -> Labels {
         molten_preserves_core::view::FieldLabel("final-state-refs"),
         "replay-index-final-state",
     )?);
+    debug_assert!(layout.arity == 15 || layout.arity == 16);
+    debug_assert!(labels.len() >= 8);
     Ok(Some(labels))
 }
 

@@ -220,6 +220,8 @@ pub(crate) fn wide_decimal(integer: &molten_preserves_core::model::signed::Packe
     if is_negative {
         digits.push('-');
     }
+    debug_assert!(!digits.is_empty());
+    debug_assert!(magnitude.iter().all(|byte| *byte == 0));
     digits.iter().rev().collect()
 }
 

@@ -40,6 +40,8 @@ pub fn drain_shell_outputs_after_gates(input: &ShellDrainInput) -> Result<ShellD
         field_sequence("replay", ref_values(&input.replay_admission_refs)?),
         field_sequence("diagnostics", string_values(&diagnostics)?),
     ]);
+    debug_assert_eq!(decision == super::DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(!input.transition.transition_ref.is_empty());
     Ok(ShellDrainDecision {
         decision: decision.to_string(),
         diagnostics,
@@ -62,11 +64,14 @@ fn drain_diagnostics(input: &ShellDrainInput) -> Vec<String> {
         (has_effects && input.policy_admission_refs.is_empty(), "missing-policy-admission-for-effect"),
         (has_effects && input.replay_admission_refs.is_empty(), "missing-replay-admission-for-effect"),
     ];
-    missing
+    let diagnostics: Vec<String> = missing
         .iter()
         .filter(|(is_missing, _)| *is_missing)
         .map(|(_, diagnostic)| (*diagnostic).to_string())
-        .collect()
+        .collect();
+    debug_assert!(diagnostics.len() <= missing.len());
+    debug_assert!(!input.speculative_mutation_observed || !diagnostics.is_empty());
+    diagnostics
 }
 
 // r[impl molten.runtime_patterns.sans_io_replay_binding]

@@ -74,6 +74,8 @@ pub fn execute_lineage_gov<R: WorldBranchAuthorityRuntime>(
     if let Some(outcome) = activation_outcome {
         publish(runtime, &activation_outcome_receipt(&plan, &realization, &activation, outcome), &mut receipt_refs)?;
     }
+    debug_assert!(plan.allowed);
+    debug_assert!(!receipt_refs.is_empty());
     Ok(LineageGovExecution {
         plan,
         realization: Some(realization),
@@ -175,6 +177,8 @@ fn realize_linear<R: WorldBranchAuthorityRuntime>(
             "linear branch-authority transfer observation is crossed or ambiguous",
         ));
     }
+    debug_assert_eq!(observation.operation_ref, operation_ref);
+    debug_assert_eq!(observation.transfer_generation, Some(successor_generation));
     Ok(observation)
 }
 
@@ -188,6 +192,8 @@ fn realize_promotion<R: PromotionReservationPort>(
         admission.reservation_ref.clone(),
         admission.admission_ref.clone(),
     ];
+    debug_assert_eq!(evidence_refs.len(), 3);
+    debug_assert!(!plan.plan_ref.is_empty());
     Ok(molten_core::world_branch_authority::LineageRealizationObservation {
         plan_ref: plan.plan_ref.clone(),
         policy_ref: plan.policy_ref.clone(),

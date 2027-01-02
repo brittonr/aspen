@@ -109,7 +109,7 @@ pub fn activation_outcome_receipt(
             molten_core::world_branch_authority::LineageGovDiagnostic::ActivationOutcomeUnknown
         }
     };
-    LineageGovReceipt {
+    let receipt = LineageGovReceipt {
         schema: RECEIPT_SCHEMA,
         kind: LineageGovReceiptKind::ActivationOutcome,
         plan_ref: plan.plan_ref.clone(),
@@ -129,7 +129,10 @@ pub fn activation_outcome_receipt(
         activation_outcome: Some(outcome.as_str().to_string()),
         evidence_refs: observation.evidence_refs.clone(),
         non_claims: decision.non_claims.clone(),
-    }
+    };
+    debug_assert_eq!(receipt.schema, RECEIPT_SCHEMA);
+    debug_assert!(receipt.activation_outcome.is_some());
+    receipt
 }
 
 pub fn encode_receipt(receipt: &LineageGovReceipt) -> molten_node_host::error::Result<(String, Vec<u8>)> {
@@ -158,6 +161,8 @@ pub fn encode_receipt(receipt: &LineageGovReceipt) -> molten_node_host::error::R
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("branch-authority receipt exceeds u64"))?;
     hasher.update(&length_bytes.to_le_bytes());
     hasher.update(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert_eq!(receipt.schema, RECEIPT_SCHEMA);
     Ok((format!("blake3:{}", hasher.finalize().to_hex()), bytes))
 }
 
@@ -214,6 +219,8 @@ fn validate_receipt(receipt: &LineageGovReceipt) -> molten_node_host::error::Res
             "world branch authority receipt non-claims are incomplete",
         ));
     }
+    debug_assert_eq!(receipt.schema, RECEIPT_SCHEMA);
+    debug_assert_eq!(receipt.non_claims, expected);
     Ok(())
 }
 

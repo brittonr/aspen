@@ -53,6 +53,8 @@ pub(in super::super) fn apply_loaded_group_state(
         molten_raft_core::transition::validate_recovered_replica_state(&replica, identity)?;
     }
 
+    debug_assert!(replica.last_applied >= replica.commit_index);
+    debug_assert!(!replica.active_election_timer_ref.is_empty());
     Ok(RecoveredGroupState {
         replica,
         payloads: loaded.payloads,
@@ -92,6 +94,8 @@ fn reconstruct_dynamic_membership(
         reconstructed.role_of(&replica.node_id).unwrap_or(molten_raft_core::model::MemberRole::Learner);
     replica.learners = reconstructed.learner_tracker().progress.clone();
     replica.dynamic_membership = Some(reconstructed);
+    debug_assert!(replica.dynamic_membership.is_some());
+    debug_assert!(!replica.membership.voters.is_empty());
     Ok(())
 }
 
@@ -122,5 +126,7 @@ fn rebuild_completed_requests_and_timer(
             sequence: replica.election_timer_sequence,
         })
         .map_err(|err| crate::member::NodeError::Storage(format!("recovered timer ref: {err:?}")))?;
+    debug_assert!(!replica.active_election_timer_ref.is_empty());
+    debug_assert!(replica.completed_requests.values().all(|idx| *idx <= last_applied));
     Ok(())
 }

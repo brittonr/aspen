@@ -17,6 +17,7 @@ fn run_harness(argv: &[&str]) -> molten::failures::Result<()> {
 
 fn exercise_lease_and_gc_flow(state_root: &std::path::Path, state_root_str: &str) {
     let digest = plan_hex("gc-plan-unit");
+    assert_eq!(digest.len(), 64);
     run_harness(&[
         "mantle-coord",
         "lease-pin",
@@ -81,6 +82,8 @@ fn exercise_lease_and_gc_flow(state_root: &std::path::Path, state_root_str: &str
 
 fn exercise_replay_flow(state_root_str: &str) {
     let bundle_hex = plan_hex("bundle-1");
+    assert_eq!(bundle_hex.len(), 64);
+    assert!(!state_root_str.is_empty());
     run_harness(&[
         "mantle-coord",
         "replay-record",

@@ -70,6 +70,8 @@ pub fn replica_mirroring_manifest(
             "manifest:{issues:?}"
         ))]);
     }
+    debug_assert_eq!(manifest.contents.len(), projection.objects.len());
+    debug_assert!(manifest.resources.max_transfer_bytes <= MAX_WORLD_DISTRIBUTION_BYTES);
     Ok(manifest)
 }
 
@@ -100,6 +102,8 @@ pub fn plan_replica_mirroring(
             action.content_ref.clone(),
         )]);
     }
+    debug_assert_eq!(manifest.contents.len(), expected.len());
+    debug_assert!(shared_plan.actions.iter().all(|action| expected.contains(action.content_ref.as_str())));
     Ok(ReplicaReplicationPlan {
         closure_ref: projection.requested.clone(),
         manifest,
@@ -133,6 +137,8 @@ fn validate_mirroring_inventory(
             replica.content_ref.clone(),
         )]);
     }
+    debug_assert_eq!(manifest_by_ref.len(), projection.objects.len());
+    debug_assert!(inventory.replicas.iter().all(|replica| expected.contains(replica.content_ref.as_str())));
     Ok(())
 }
 

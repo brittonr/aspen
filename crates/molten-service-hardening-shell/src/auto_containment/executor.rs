@@ -77,6 +77,8 @@ where
             now_tick,
         )
         .map_err(|err| format!("eBPF auto-containment policy evaluation failed: {}", err.code()))?;
+        debug_assert!(!observation.unit_name.is_empty());
+        debug_assert!(!observation.window_ref.is_empty());
 
         match decision {
             molten_service_fsm_core::auto_containment::ContainmentDecision::NoActionBenign => {
@@ -164,6 +166,8 @@ where
         if !retention_hold.is_pinned {
             return Err(String::from("forensic capsule retention hold failed to pin"));
         }
+        debug_assert!(!quarantine_receipt.mutated_bpf_loader_state);
+        debug_assert!(retention_hold.is_pinned);
 
         Ok(super::model::ContainmentExecutionReport::QuarantinedAndCaptured(Box::new(
             super::model::QuarantinedAndCapturedReport {
@@ -207,6 +211,8 @@ pub fn build_redacted_forensic_capsule(
         field_string(label("replay-boundary"), &replay_boundary_ref),
     ]);
     let capsule_ref = molten_preserves_core::build::canonical_hash(&capsule_val);
+    debug_assert!(!redacted_unit_name.is_empty());
+    debug_assert!(!capsule_ref.is_empty());
 
     Ok(super::model::ReplayCompleteForensicCapsule {
         schema: super::model::REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA.to_owned(),

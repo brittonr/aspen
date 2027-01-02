@@ -11,7 +11,7 @@ pub(super) fn parse_locators(
             "cross-process endpoint locator count exceeds bound",
         ));
     }
-    values
+    let locators: Vec<EndpointLocator> = values
         .iter()
         .map(|value| {
             let value = molten_preserves_shell::value_to_iovalue(&value);
@@ -21,7 +21,10 @@ pub(super) fn parse_locators(
                 value: required_string(&fields[1], "locator value")?,
             })
         })
-        .collect()
+        .collect::<molten_node_host::error::Result<_>>()?;
+    debug_assert_eq!(locators.len(), values.len());
+    debug_assert!(locators.len() <= MAX_CANONICAL_LOCATORS);
+    Ok(locators)
 }
 
 pub(super) fn parse_locator_classes(

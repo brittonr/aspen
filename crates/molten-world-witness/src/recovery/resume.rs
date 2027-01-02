@@ -73,6 +73,8 @@ pub fn reconcile_and_resume<T: crate::provider::Transport, P: crate::provider::P
         | molten_core::world_witness::ReconciliationDecision::Denied(_)
         | molten_core::world_witness::ReconciliationDecision::ManualReview => None,
     };
+    debug_assert!(!request.stage.operation_ref.is_empty());
+    debug_assert!(reservation.revision > 0);
     Ok(ReconciledOutcome { decision, outcome })
 }
 

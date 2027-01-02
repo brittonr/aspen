@@ -134,6 +134,8 @@ pub fn admit_guest_daemon_profile(
         }
     }
     if issues.is_empty() {
+        debug_assert_eq!(profile.schema, NATIVE_HOST_PROFILE_SCHEMA);
+        debug_assert!(profile.is_local_live_pilot && profile.requires_materialized_values);
         Ok(AdmittedGuestDaemonProfile {
             profile: profile.clone(),
         })
@@ -174,6 +176,8 @@ pub fn admit_guest_executable(
         validate_ref(crate::shared::FieldTag("port-binding-ref"), reference, &mut issues);
     }
     if issues.is_empty() {
+        debug_assert_eq!(evidence.execution_profile_ref, profile.profile.execution_profile_ref);
+        debug_assert!(evidence.port_binding_refs.len() <= profile.profile.max_port_bindings);
         Ok(AdmittedGuestExecutable {
             executable: evidence.clone(),
             profile_ref: profile.profile.profile_ref.clone(),
@@ -224,6 +228,8 @@ pub fn admit_guest_ingress(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(ingress.generation, instance.lifecycle.generation);
+    debug_assert!(instance.is_accepting_ingress);
     Ok(GuestIngressAdmission {
         request_ref: ingress.request_ref.clone(),
         generation: ingress.generation,
@@ -234,37 +240,6 @@ pub fn admit_guest_ingress(
             &ingress.generation.to_string(),
         ]),
     })
-}
-
-fn validate_ingress_payload(
-    profile: &AdmittedGuestDaemonProfile,
-    ingress: &GuestIngressEnvelope,
-) -> Vec<GuestDaemonIssue> {
-    let mut issues = Vec::new();
-    let maximum_payload_bytes =
-        profile.profile.max_callback_input_bytes.min(profile.profile.max_materialized_value_bytes);
-    match u64::try_from(ingress.payload.bytes.len()) {
-        Ok(payload_bytes) => {
-            if payload_bytes > maximum_payload_bytes {
-                issues.push(GuestDaemonIssue::CallbackBytesExceeded {
-                    actual: payload_bytes,
-                    maximum: maximum_payload_bytes,
-                });
-            }
-            if payload_bytes != ingress.accounted_bytes {
-                issues.push(GuestDaemonIssue::AccountedBytesMismatch {
-                    actual: payload_bytes,
-                    accounted: ingress.accounted_bytes,
-                });
-            }
-        }
-        Err(_) => issues.push(GuestDaemonIssue::ByteCountOverflow("payload")),
-    }
-    let observed_payload_ref = format!("blake3:{}", blake3::hash(&ingress.payload.bytes).to_hex());
-    if observed_payload_ref != ingress.payload.value_ref {
-        issues.push(GuestDaemonIssue::ValueIdentityMismatch("payload"));
-    }
-    issues
 }
 
 // r[impl molten.system_extension.native_host.effect_completion_value]
@@ -296,5 +271,11 @@ pub fn admit_guest_effect_output(
         Ok(_) => {}
         Err(_) => issues.push(GuestDaemonIssue::ByteCountOverflow("effect-output")),
     }
-    if issues.is_empty() { Ok(()) } else { Err(issues) }
+    if issues.is_empty() {
+        debug_assert_eq!(output.value_ref, output_ref);
+        debug_assert_eq!(observed_ref, output.value_ref);
+        Ok(())
+    } else {
+        Err(issues)
+    }
 }

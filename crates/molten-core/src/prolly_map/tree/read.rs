@@ -58,6 +58,8 @@ pub fn validate_snapshot_cached(
         return Err(entry_issues);
     }
     let visited_nodes = u32::try_from(state.closure.len()).map_err(|_| vec![MerkleError::GraphLimitExceeded])?;
+    debug_assert_eq!(entry_count, snapshot.root.entry_count);
+    debug_assert_eq!(state.closure.len(), blocks.len());
     Ok(IndexReadResult {
         root_ref: snapshot.root.root_ref.clone(),
         entries: state.entries,
@@ -160,6 +162,8 @@ impl Walk<'_, '_> {
             }
             actual_max = Some(range.1);
         }
+        debug_assert!(!children.is_empty());
+        debug_assert_eq!(child_height.saturating_add(1), height);
         state.graph_facts.push(GraphFact {
             node_ref,
             children,
@@ -204,6 +208,11 @@ fn walk_leaf(leaf: LeafPage, height: u16, state: &mut WalkState) -> WalkResult {
         complete: true,
     });
     state.entries.extend(leaf.entries);
+    debug_assert_eq!(height, 0);
+    debug_assert_eq!(
+        state.leaf_spans.last().map(|span| span.start.saturating_add(span.len)),
+        Some(state.entries.len())
+    );
     Ok(range)
 }
 

@@ -95,6 +95,8 @@ impl TelemetryEvent {
             out.push('"');
         }
         out.push_str("}}");
+        debug_assert!(out.starts_with("{\"ts_ms\":"));
+        debug_assert!(out.ends_with("}}"));
         out
     }
 }

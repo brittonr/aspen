@@ -39,6 +39,8 @@ pub fn derived_endpoint(
     let profile = test_profile();
     let protocol = protocol();
     let locator = iroh::TransportAddr::Ip(address);
+    debug_assert!(!public_endpoint_identity.is_empty());
+    debug_assert!(protocol.framing.max_frame_bytes > 0);
     crate::cross_process::endpoint(&profile.profile, &protocol, &EndpointDescriptorBindings {
         public_endpoint_identity: public_endpoint_identity.to_string(),
         listener_identity_ref: LISTENER_REF.to_string(),

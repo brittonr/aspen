@@ -104,6 +104,8 @@ impl SourceGateTrustClaims {
             signature,
         };
         claims.validate()?;
+        debug_assert_eq!(fields.len(), 7);
+        debug_assert!(!claims.host.is_empty());
         Ok(claims)
     }
 }

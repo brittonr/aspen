@@ -80,6 +80,8 @@ pub(super) fn semantic_profile(spec: SemanticProfileSpec<'_>) -> SemanticProfile
         });
     profile.evidence_scope = spec.scope.to_string();
     profile.cost_class = spec.cost.to_string();
+    assert_eq!(profile.evidence_scope, spec.scope);
+    assert_eq!(profile.cost_class, spec.cost);
     profile
 }
 

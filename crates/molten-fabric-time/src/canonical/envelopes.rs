@@ -180,3 +180,48 @@ pub fn decode_run_envelope(
     let readback = parse_run_readback(&envelope.payload)?;
     Ok((readback, envelope))
 }
+
+fn decode_optional_u64(value: &preserves::Value<preserves::IOValue>) -> molten_node_host::error::Result<Option<u64>> {
+    if value.collect_simple_record("none", Some(0)).is_some() {
+        return Ok(None);
+    }
+    let fields = value
+        .collect_simple_record("some", Some(1))
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected optional u64"))?;
+    decode_u64(&fields[0], "optional-u64").map(Some)
+}
+
+fn decode_optional_string(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<Option<String>> {
+    if value.collect_simple_record("none", Some(0)).is_some() {
+        return Ok(None);
+    }
+    let fields = value
+        .collect_simple_record("some", Some(1))
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected optional {label}")))?;
+    required_string(&fields[0], label).map(Some)
+}
+
+fn decode_string_set(
+    value: &preserves::Value<preserves::IOValue>,
+) -> molten_node_host::error::Result<std::collections::BTreeSet<String>> {
+    let items = value
+        .as_sequence()
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected string sequence"))?;
+    let mut out = std::collections::BTreeSet::new();
+    for item in items {
+        out.insert(required_string(&item, "required-capability")?);
+    }
+    Ok(out)
+}
+
+fn decode_u64(value: &preserves::Value<preserves::IOValue>, label: &str) -> molten_node_host::error::Result<u64> {
+    value
+        .as_u64()
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected u64 for {label}")))?
+        .map_err(|error| {
+            molten_node_host::error::Failure::invalid_harness(format!("u64 out of range for {label}: {error}"))
+        })
+}

@@ -126,6 +126,8 @@ fn fixture_workflow_graph() -> molten_job_dag_core::graph::WorkflowTopology<pres
         evidence_refs: Vec::new(),
         checks: Vec::new(),
     };
+    assert_ne!(first_node.id, second_node.id);
+    assert_eq!(first_node.output_ports.len(), 1);
     molten_job_dag_core::graph::WorkflowTopology {
         job_ref: digest('e'),
         version: "v1".to_string(),
@@ -161,7 +163,7 @@ fn harness_outcome(kind: TransportFixtureKind) -> GraphTransferOutcome {
     };
     let mut observations = Observations { events: events.clone() };
     let mut receipts = Receipts { events, count: 0 };
-    run_graph_transfer(&graph(), request(), GraphTransferPorts {
+    let outcome = run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority: &mut authority,
         resources: &mut resources,
         transport: &mut transport,
@@ -170,7 +172,10 @@ fn harness_outcome(kind: TransportFixtureKind) -> GraphTransferOutcome {
         observations: &mut observations,
         receipts: &mut receipts,
     })
-    .expect("DAG conformance outcome")
+    .expect("DAG conformance outcome");
+    assert_eq!(outcome.receipt.decision, GraphPullDecision::Complete);
+    assert_eq!(receipts.count, 1);
+    outcome
 }
 
 // r[verify molten.dag_sync.final_validation]

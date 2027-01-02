@@ -27,6 +27,8 @@ pub fn evaluate_admission_chain(input: &AdmissionChainInput) -> AdmissionChainRe
         }
     }
     let is_overall_pass = denial_diagnostic.is_none();
+    debug_assert_eq!(phase_results.len(), phases.len());
+    debug_assert_eq!(is_overall_pass, denial_diagnostic.is_none());
     AdmissionChainResult {
         operation: input.operation,
         pass: is_overall_pass,
@@ -112,6 +114,8 @@ fn reviewed_mutation_result(phase: AdmissionPhase, input: &AdmissionChainInput) 
         &evidence.pre_mutation_ref,
         &evidence.post_mutation_ref,
     ];
+    debug_assert!(matches!(input.operation, ResourceOperation::Create | ResourceOperation::Update));
+    debug_assert_eq!(refs.len(), 3);
     if refs.iter().all(|reference| is_canonical_ref(reference)) {
         return passed_phase(phase, refs.into_iter().cloned().collect());
     }

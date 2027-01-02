@@ -78,6 +78,8 @@ impl<'a, B: EffectBackend> GuestContext<'a, B> {
             });
         }
         self.memory_used = next;
+        debug_assert!(self.memory_used <= max_mem);
+        debug_assert!(bytes <= remaining);
         Ok(())
     }
 

@@ -57,6 +57,8 @@ impl ExtensionRoleLifecyclePort for RecordingLifecycle {
             self.calls.push(format!("activate:{}", assignment.assignment_id));
             return Ok("malformed-effect-ref".to_string());
         }
+        assert!(!self.refuse_activate);
+        assert!(!self.fail_activate);
         self.effect("activate", assignment)
     }
 
@@ -100,6 +102,8 @@ impl ExtensionRoleLifecyclePort for RecordingLifecycle {
         if self.refused.contains(&(assignment_id.clone(), transition_ref.clone())) {
             return RoleEffectObservation::NotExecuted(evidence(test_ref(&format!("refusal-{transition_ref}"))));
         }
+        assert!(self.scripted_observation.is_none());
+        assert!(!assignment_id.is_empty());
         RoleEffectObservation::Unknown
     }
 }

@@ -99,6 +99,8 @@ pub fn verify_signed_receipt_with_policy(
     ] {
         require_signed_check(&checks, name)?;
     }
+    debug_assert_eq!(algorithm, super::SIGNATURE_ALGORITHM);
+    debug_assert_eq!(signature, expected_signature);
     Ok(SignedReceipt {
         envelope_ref: molten_preserves_core::build::canonical_hash(value),
         subject_ref: subject.subject_ref,
@@ -131,6 +133,8 @@ fn require_signer(signer: &SignerParts, policy: &VerifySignedReceiptPolicy<'_>) 
             signer.trust_root, policy.trust_root
         )));
     }
+    debug_assert_eq!(signer.purpose, policy.required_purpose);
+    debug_assert_eq!(signer.trust_root, policy.trust_root);
     Ok(())
 }
 
@@ -156,6 +160,8 @@ pub fn signed_receipt_summary(value: &molten_preserves_core::model::PackedValue)
         })?;
     let signer = crate::lineage::codec::fields::required_string(&signer_record[0], "signed receipt signer")?;
     let purpose = crate::lineage::codec::fields::required_string(&signer_record[1], "signed receipt purpose")?;
+    debug_assert!(!subject_ref.is_empty());
+    debug_assert!(!signer.is_empty());
     Ok(format!(
         "signed receipt {}\nsubject={}\nsigner={}\npurpose={}",
         molten_preserves_core::build::canonical_hash(value),

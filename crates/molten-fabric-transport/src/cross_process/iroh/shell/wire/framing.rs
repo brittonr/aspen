@@ -93,6 +93,8 @@ where
         .await
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("cross-process peer close timed out"))?;
     let payload_ref = frame_ref(&request_ref, &payload);
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(payload_bytes > 0);
     Ok(ServerNetworkFrame {
         frame: NetworkFrame {
             acknowledgement_ref: payload_ref.clone(),
@@ -151,6 +153,8 @@ pub(in crate::cross_process::quic) async fn dial_client_connection(
     })
     .map_err(|issues| validation_error("cross-process client establishment", &issues))?
     .next;
+    debug_assert_eq!(connection.remote_id(), expected_remote);
+    debug_assert!(!remote_transport_identity_ref.is_empty());
     Ok(ClientConnection {
         connection,
         remote_transport_identity_ref,
@@ -212,6 +216,8 @@ pub(in crate::cross_process::quic) async fn run_client_frame(
     .next;
     connection.close(IROH_CLOSE_CODE.into(), CLIENT_CLOSE_REASON);
     let payload_ref = frame_ref(request_ref, payload);
+    debug_assert_eq!(acknowledgement.len(), COMPACT_DIGEST_ACK_BYTES);
+    debug_assert!(payload_bytes > 0);
     Ok(ClientNetworkFrame {
         frame: NetworkFrame {
             acknowledgement_ref: payload_ref.clone(),

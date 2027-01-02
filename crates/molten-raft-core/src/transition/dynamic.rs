@@ -84,6 +84,8 @@ fn validate_config_change_preconditions(
     if state.log.len() >= state.profile.max_log_entries {
         return Err(crate::denial::ReplicaError::Denied("dynamic Raft log bound reached"));
     }
+    debug_assert!(state.engine_profile.is_dynamic());
+    debug_assert_eq!(state.role, ReplicaRole::Leader);
     Ok(())
 }
 
@@ -91,14 +93,9 @@ pub(super) fn handle_propose_config_change(
     state: &ReplicaState,
     proposal: ConfigChangeProposal,
 ) -> crate::denial::Result<ReplicaTransition> {
-    let ConfigChangeProposal {
-        request_ref,
-        change,
-        config_ref,
-    } = proposal;
     validate_config_change_preconditions(state, ConfigProposalRefs {
-        request_ref: &request_ref,
-        config_ref: &config_ref,
+        request_ref: &proposal.request_ref,
+        config_ref: &proposal.config_ref,
     })?;
 
     let mut next = state.clone();
@@ -106,8 +103,8 @@ pub(super) fn handle_propose_config_change(
         .checked_add(NEXT_LOG_INDEX_STEP)
         .ok_or(crate::denial::ReplicaError::Overflow("Raft config proposal log index overflow"))?;
     let commit_term = support::term_at(&next, next.commit_index).unwrap_or(INITIAL_TERM);
-    let target_node = change.target_node().to_owned();
-    let is_add_learner = matches!(change, crate::reconfig::ConfigChange::AddLearner(_));
+    let target_node = proposal.change.target_node().to_owned();
+    let is_add_learner = matches!(proposal.change, crate::reconfig::ConfigChange::AddLearner(_));
     let dynamic = next
         .dynamic_membership
         .as_mut()
@@ -118,8 +115,8 @@ pub(super) fn handle_propose_config_change(
             term: next.current_term,
             commit_index: next.commit_index,
             commit_term,
-            change,
-            next_config_ref: config_ref.clone(),
+            change: proposal.change,
+            next_config_ref: proposal.config_ref.clone(),
         })
         .map_err(reconfig_to_replica_error)?;
 
@@ -128,8 +125,8 @@ pub(super) fn handle_propose_config_change(
             index,
             term: next.current_term,
         },
-        request_ref,
-        config_ref,
+        request_ref: proposal.request_ref,
+        config_ref: proposal.config_ref,
     });
     next.log.push(entry.clone());
     mirror::sync_state_from_dynamic(&mut next);
@@ -151,6 +148,8 @@ pub(super) fn handle_propose_config_change(
     effects.extend(mirror::cancel_stale_reads(&mut next, read_budget));
     mirror::clear_stale_quorum_state(&mut next);
     effects.extend(append_effects);
+    debug_assert_eq!(next.log.last().map(|item| item.index), Some(index));
+    debug_assert!(effects.len() >= 2);
     finish(next, effects)
 }
 
@@ -232,49 +231,55 @@ pub(super) fn handle_advance_rebuild_config(
     if diskloss::is_floor_complete(&transition.next) {
         diskloss::complete_floor(&mut transition)?;
     }
+    debug_assert!(transition.next.engine_profile.is_dynamic());
+    debug_assert!(!auth_voters.is_empty());
     finish_message(transition)
 }
 
 /// Map a [`crate::reconfig::ReconfigError`] into a deterministic [`crate::denial::ReplicaError`].
 pub(super) fn reconfig_to_replica_error(error: crate::reconfig::ReconfigError) -> crate::denial::ReplicaError {
-    let message = match error {
-        crate::reconfig::ReconfigError::CurrentTermCommitRequired { .. } => {
-            "dynamic Raft leader must commit an entry in its current term before proposing a membership change"
-        }
-        crate::reconfig::ReconfigError::PendingChangeInFlight { .. } => {
-            "dynamic Raft allows at most one uncommitted configuration change in flight"
-        }
+    match error {
+        crate::reconfig::ReconfigError::CurrentTermCommitRequired { .. } => crate::denial::ReplicaError::Denied(
+            "dynamic Raft leader must commit an entry in its current term before proposing a membership change",
+        ),
+        crate::reconfig::ReconfigError::PendingChangeInFlight { .. } => crate::denial::ReplicaError::Denied(
+            "dynamic Raft allows at most one uncommitted configuration change in flight",
+        ),
         crate::reconfig::ReconfigError::LearnerNotCaughtUp(_) => {
-            "dynamic Raft learner must catch up before voter promotion"
+            crate::denial::ReplicaError::Denied("dynamic Raft learner must catch up before voter promotion")
         }
-        crate::reconfig::ReconfigError::QuorumWouldDropBelowMinimum { .. } => {
-            "dynamic Raft membership shrink would drop below minimum safe voting count"
-        }
+        crate::reconfig::ReconfigError::QuorumWouldDropBelowMinimum { .. } => crate::denial::ReplicaError::Denied(
+            "dynamic Raft membership shrink would drop below minimum safe voting count",
+        ),
         crate::reconfig::ReconfigError::NoEligibleLeaderWouldRemain => {
-            "dynamic Raft membership requires at least one eligible full voter"
+            crate::denial::ReplicaError::Denied("dynamic Raft membership requires at least one eligible full voter")
         }
-        crate::reconfig::ReconfigError::UnprovenCommittedRemoval { .. } => {
-            "cannot advance C_auth past removed voter without proven committed removal"
-        }
+        crate::reconfig::ReconfigError::UnprovenCommittedRemoval { .. } => crate::denial::ReplicaError::Denied(
+            "cannot advance C_auth past removed voter without proven committed removal",
+        ),
         crate::reconfig::ReconfigError::RemovedVoterStillPresent { .. } => {
-            "committed removal proof still contains the removed voter"
+            crate::denial::ReplicaError::Denied("committed removal proof still contains the removed voter")
         }
         crate::reconfig::ReconfigError::SnapshotBoundaryMismatch { .. } => {
-            "dynamic Raft snapshot boundary verification failed"
+            crate::denial::ReplicaError::Denied("dynamic Raft snapshot boundary verification failed")
         }
-        crate::reconfig::ReconfigError::DuplicateConfigRef { .. } => "dynamic Raft configuration ref must be distinct",
-        crate::reconfig::ReconfigError::InvalidConfigRef { .. } => "dynamic Raft configuration ref is invalid",
+        crate::reconfig::ReconfigError::DuplicateConfigRef { .. } => {
+            crate::denial::ReplicaError::Denied("dynamic Raft configuration ref must be distinct")
+        }
+        crate::reconfig::ReconfigError::InvalidConfigRef { .. } => {
+            crate::denial::ReplicaError::Denied("dynamic Raft configuration ref is invalid")
+        }
         crate::reconfig::ReconfigError::NonMonotonicConfigEpoch { .. } => {
-            "dynamic Raft configuration epoch must advance monotonically"
+            crate::denial::ReplicaError::Denied("dynamic Raft configuration epoch must advance monotonically")
         }
         crate::reconfig::ReconfigError::LogIndexNotMonotonic { .. } => {
-            "dynamic Raft configuration log index must advance monotonically"
+            crate::denial::ReplicaError::Denied("dynamic Raft configuration log index must advance monotonically")
         }
         crate::reconfig::ReconfigError::ConfigPayloadMismatch { .. } => {
-            "dynamic Raft configuration log payload mismatch"
+            crate::denial::ReplicaError::Denied("dynamic Raft configuration log payload mismatch")
         }
         crate::reconfig::ReconfigError::EpochOverflow => {
-            return crate::denial::ReplicaError::Overflow("dynamic Raft epoch overflow");
+            crate::denial::ReplicaError::Overflow("dynamic Raft epoch overflow")
         }
         crate::reconfig::ReconfigError::InvalidNodeId { .. }
         | crate::reconfig::ReconfigError::InvalidMinimumVoters { .. }
@@ -286,8 +291,7 @@ pub(super) fn reconfig_to_replica_error(error: crate::reconfig::ReconfigError) -
         | crate::reconfig::ReconfigError::VoterLimitExceeded { .. }
         | crate::reconfig::ReconfigError::LearnerLimitExceeded { .. }
         | crate::reconfig::ReconfigError::CommitIndexBeforePending { .. } => {
-            "dynamic Raft membership reconfiguration denied"
+            crate::denial::ReplicaError::Denied("dynamic Raft membership reconfiguration denied")
         }
-    };
-    crate::denial::ReplicaError::Denied(message)
+    }
 }

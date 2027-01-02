@@ -100,6 +100,8 @@ mod binding {
         reviewed.push(profile_ref.to_string());
         reviewed.sort();
         reviewed.dedup();
+        debug_assert!(!reviewed.is_empty());
+        debug_assert!(reviewed.len() <= 128);
         Ok(molten_transport_fabric::fabric::FabricPortDescriptor {
             schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
             port_id: DAG_SYNC_PORT_ID.to_string(),

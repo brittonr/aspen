@@ -45,6 +45,8 @@ pub fn playback_trace_member(
             "world replay trace record bytes do not encode the trace they are paired with",
         ));
     }
+    debug_assert_eq!(record.kind, super::WORLD_TRANSITION_TRACE_RECORD);
+    debug_assert_eq!(record.record_ref, expected.record_ref);
     member_payload(
         trace.trace_ref.clone(),
         vec![PlaybackPodMemberRole::Trace],
@@ -95,6 +97,8 @@ pub fn playback_content_manifest_member(
             "world replay content manifest bytes do not match the manifest identity",
         ));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert_eq!(observed_ref, descriptor.manifest_ref);
     member_payload(
         descriptor.manifest_ref.clone(),
         vec![PlaybackPodMemberRole::ContentManifest],
@@ -137,6 +141,8 @@ pub fn playback_sealed_reproduction_member_with(
             "sealed reproduction bundle identity does not match canonical bytes",
         ));
     }
+    debug_assert_eq!(bundle.kind, SealedReproBundleKind::Report);
+    debug_assert_eq!(object_ref, bundle.bundle_ref);
     member_payload(
         object_ref,
         vec![PlaybackPodMemberRole::SealedReproductionBundle],
@@ -185,6 +191,8 @@ fn member_payload(
             "world replay capsule member roles are empty or overbound",
         ));
     }
+    debug_assert!(length_bytes > 0 && length_bytes <= MAX_WORLD_REPLAY_MEMBER_BYTES);
+    debug_assert!(!roles.is_empty() && roles.len() <= MAX_WORLD_REPLAY_ROLES_PER_MEMBER);
     Ok((
         PlaybackPodMember {
             object_ref: object_ref.clone(),

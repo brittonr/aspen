@@ -53,6 +53,7 @@ fn write_coordination_manifest(dir: &Path) -> PathBuf {
         molten::orchestration::parse_coordination_service_manifest(&generated_manifest_value)
             .expect("parse generated coordination manifest");
     assert_eq!(generated_manifest_parsed.services, vec![molten::orchestration::SERVICE_QUEUE.to_string()]);
+    assert!(generated_manifest.exists());
     generated_manifest
 }
 
@@ -78,6 +79,8 @@ fn coordination_request_file(dir: &Path) -> PathBuf {
         out: Some(request.clone()),
     })
     .expect("coordination request");
+    assert!(dir.join("queue-item.preserves").exists());
+    assert!(request.exists());
     run_coordination_command(CoordinationCommand::Show {
         artifact: request.clone(),
     })

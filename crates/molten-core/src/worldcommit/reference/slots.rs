@@ -69,7 +69,7 @@ impl RevisionRootRef {
 
     pub fn parse(kind: RootKind, value: impl Into<String>) -> Result<Self, RevisionPointerError> {
         let value = value.into();
-        match kind {
+        let parsed = match kind {
             RootKind::Artifact => ArtifactRootRef::new(value).map(Self::Artifact),
             RootKind::Schema => SchemaRootRef::new(value).map(Self::Schema),
             RootKind::DurableState => DurableStateRootRef::new(value).map(Self::DurableState),
@@ -85,6 +85,9 @@ impl RevisionRootRef {
             RootKind::OpaqueMachineSnapshot => {
                 OpaqueMachineSnapshotRootRef::new(value).map(Self::OpaqueMachineSnapshot)
             }
-        }
+        }?;
+        debug_assert_eq!(parsed.kind(), kind);
+        debug_assert!(!parsed.as_str().is_empty());
+        Ok(parsed)
     }
 }

@@ -140,7 +140,8 @@ impl FederatedState {
                 fenced_through_generation: prior.fenced_through_generation,
             });
         }
-
+        debug_assert!(self.assertions.len() <= MAX_FEDERATED_ASSERTIONS);
+        debug_assert!(self.is_value_visible(&value));
         if was_visible {
             Ok(Vec::new())
         } else {
@@ -210,6 +211,8 @@ impl FederatedState {
                 return Err(FederatedError::CapacityExceeded("peer-assertions"));
             }
         }
+        debug_assert!(assertion.lease_expires_tick > self.logical_tick);
+        debug_assert_eq!(key.origin_node, assertion.origin_node);
         Ok(key)
     }
 

@@ -24,6 +24,8 @@ impl ExtensionContext {
                 "system-extension transport profile substitution denied",
             ));
         }
+        debug_assert_eq!(bound_profile, profile.profile.profile_id);
+        debug_assert_eq!(key.port_id, FABRIC_TRANSPORT_PORT_ID);
         Ok(Self {
             service_id: host.service_id().to_string(),
             generation: host.generation(),
@@ -68,6 +70,8 @@ impl ExtensionContext {
                 self.max_frame_bytes
             )));
         }
+        debug_assert_eq!(command_service, self.service_id);
+        debug_assert!(accounted_bytes <= self.max_frame_bytes);
         Ok(())
     }
 }
@@ -149,6 +153,8 @@ pub(super) fn event(event: TransportEvent) -> molten_node_host::error::Result<Ev
         ]),
     ]);
     let event_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!event_ref.is_empty());
+    debug_assert!(event_ref.starts_with("blake3:"));
     Ok(Event {
         event_ref,
         event,

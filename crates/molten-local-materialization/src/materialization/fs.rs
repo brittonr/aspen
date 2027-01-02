@@ -31,6 +31,8 @@ pub(super) fn validate_path(value: &str, max_path_bytes: usize) -> molten_node_h
             return Err(invalid("materialization member path must be relative and normalized"));
         }
     }
+    debug_assert!(!value.is_empty());
+    debug_assert!(value.len() <= max_path_bytes);
     Ok(())
 }
 
@@ -53,28 +55,21 @@ pub(super) fn create_directory_tree(
     dir: &cap_std::fs::Dir,
     path: Option<&std::path::Path>,
 ) -> molten_node_host::error::Result<()> {
-    let Some(path) = path else {
-        return Ok(());
-    };
-    let mut current = std::path::PathBuf::new();
-    for component in path.components() {
-        let std::path::Component::Normal(component) = component else {
-            return Err(invalid("capability directory creation received a non-relative component"));
-        };
-        current.push(component);
-        match entry_kind(dir, &current)? {
-            None => dir.create_dir(&current).map_err(molten_node_host::error::Failure::from)?,
-            Some(MemberKind::Directory) => {}
-            Some(_) => return Err(invalid("materialization parent is a symlink or non-directory entry")),
-        }
-    }
-    Ok(())
+    create_directory_tree_with(dir, path, |_| {})
 }
 
 pub(super) fn create_directory_tree_recording(
     dir: &cap_std::fs::Dir,
     path: Option<&std::path::Path>,
     created: &mut impl molten_preserves_core::bounded::VecSink<std::path::PathBuf>,
+) -> molten_node_host::error::Result<()> {
+    create_directory_tree_with(dir, path, |entry| created.push_item(entry))
+}
+
+fn create_directory_tree_with(
+    dir: &cap_std::fs::Dir,
+    path: Option<&std::path::Path>,
+    mut on_create: impl FnMut(std::path::PathBuf),
 ) -> molten_node_host::error::Result<()> {
     let Some(path) = path else {
         return Ok(());
@@ -88,12 +83,14 @@ pub(super) fn create_directory_tree_recording(
         match entry_kind(dir, &current)? {
             None => {
                 dir.create_dir(&current).map_err(molten_node_host::error::Failure::from)?;
-                created.push_item(current.clone());
+                on_create(current.clone());
             }
             Some(MemberKind::Directory) => {}
             Some(_) => return Err(invalid("materialization parent is a symlink or non-directory entry")),
         }
     }
+    debug_assert_eq!(current, path);
+    debug_assert!(!path.is_absolute());
     Ok(())
 }
 
@@ -286,7 +283,9 @@ fn rollback_publication(dir: &cap_std::fs::Dir, states: &[PublicationState]) -> 
             diagnostics.push(format!("restore {}: {error}", state.final_path.display()));
         }
     }
+    debug_assert!(diagnostics.len() <= states.len().saturating_mul(DIAGNOSTICS_PER_STATE));
     if diagnostics.is_empty() {
+        debug_assert!(diagnostics.is_empty());
         Ok(())
     } else {
         Err(invalid(format!("materialization rollback failed: {}", diagnostics.join("; "))))

@@ -1,6 +1,7 @@
 use super::predicates::*;
 use super::*;
 
+#[derive(Default)]
 pub(super) struct TaintState {
     pub(super) untrusted_payload_vars: std::collections::BTreeSet<String>,
     pub(super) tainted_pubkey_vars: std::collections::BTreeSet<String>,
@@ -22,11 +23,7 @@ pub(super) fn analyze_function(
     deserializable_types: &std::collections::BTreeSet<String>,
     findings: &mut FindingSink,
 ) {
-    let mut state = TaintState {
-        untrusted_payload_vars: std::collections::BTreeSet::new(),
-        tainted_pubkey_vars: std::collections::BTreeSet::new(),
-        pinned_root_vars: std::collections::BTreeSet::new(),
-    };
+    let mut state = TaintState::default();
     if let Some(self_ty) = function.enclosing_self_type.as_deref()
         && deserializable_types.contains(self_ty)
     {
@@ -39,15 +36,13 @@ pub(super) fn analyze_function(
             state.untrusted_payload_vars.insert(name.clone());
         }
     }
-    analyze_block(
-        ScanLocation {
-            file_label,
-            symbol: &function.symbol,
-        },
-        function.body,
-        &mut state,
-        findings,
-    );
+    debug_assert!(!function.symbol.is_empty());
+    debug_assert!(state.pinned_root_vars.len() <= function.params.len());
+    let loc = ScanLocation {
+        file_label,
+        symbol: &function.symbol,
+    };
+    analyze_block(loc, function.body, &mut state, findings);
 }
 
 #[derive(Clone, Copy)]
@@ -157,6 +152,8 @@ fn analyze_block(
         frame.scan_idx = 0;
         frame.is_stmt_analyzed = false;
     }
+    debug_assert!(stack.is_empty());
+    debug_assert!(!loc.symbol.is_empty());
 }
 
 fn process_let_statement(
@@ -170,6 +167,8 @@ fn process_let_statement(
     };
     let pat = &stmt[1..eq_pos];
     let rhs = &stmt[eq_pos.saturating_add(1)..];
+    debug_assert!(eq_pos < stmt.len());
+    debug_assert!(!stmt.is_empty());
     let bound_names = match super::super::syntax::extract_bound_identifiers(pat) {
         Ok(names) => names,
         Err(exceeded) => {
@@ -226,6 +225,8 @@ fn scan_calls_in_tokens(
                 super::super::scanner::find_matching_delim(tokens, idx, super::super::scanner::DelimPair::PARENS)
             && let Some(callee) = tokens[idx.saturating_sub(1)].as_ident()
         {
+            debug_assert!(close_paren < tokens.len());
+            debug_assert!(idx < close_paren);
             let site = CallSite {
                 file_label: loc.file_label,
                 symbol: loc.symbol,
@@ -246,42 +247,43 @@ fn check_call_site(site: &CallSite<'_>, state: &TaintState, findings: &mut Findi
     if !is_verify_call && !is_anchor_ctor {
         return;
     }
+    debug_assert!(site.callee_idx < site.tokens.len());
+    debug_assert!(!site.callee.is_empty());
     let line = site.tokens[site.callee_idx].line;
-
     if is_verify_call && site.callee_idx >= 2 && site.tokens[site.callee_idx.saturating_sub(1)].is_punct('.') {
         let receiver = super::super::syntax::extract_receiver_slice(site.tokens, site.callee_idx.saturating_sub(1));
         if is_pinned_root_expression(receiver, state) {
             return;
         }
         if expression_carries_tainted_pubkey(receiver, state) {
+            let expr = format!("{}.{}(...)", super::super::syntax::render_tokens(receiver), site.callee);
             findings.push(SelfReferentialPubkeyFinding {
                 rule: SELF_REFERENTIAL_PUBKEY_VERIFY_RULE,
                 file: site.file_label.to_owned(),
                 line,
                 symbol: site.symbol.to_owned(),
-                offending_expression: format!("{}.{}(...)", super::super::syntax::render_tokens(receiver), site.callee),
+                offending_expression: expr,
                 remediation: SELF_REFERENTIAL_PUBKEY_REMEDIATION,
             });
             return;
         }
     }
-
     let args = match super::super::syntax::split_top_level(site.args, ',') {
         Ok(args) => args,
-        Err(exceeded) => {
+        Err(ex) => {
             findings.push(bound_exceeded_finding(BoundExceededSpec {
                 file_label: site.file_label,
                 symbol: site.symbol,
-                line: exceeded.line,
-                kind: exceeded.kind,
-                max_items: exceeded.max_items,
+                line: ex.line,
+                kind: ex.kind,
+                max_items: ex.max_items,
             }));
             return;
         }
     };
     let Some(arg) = args
         .into_iter()
-        .find(|arg| !is_pinned_root_expression(arg, state) && expression_carries_tainted_pubkey(arg, state))
+        .find(|a| !is_pinned_root_expression(a, state) && expression_carries_tainted_pubkey(a, state))
     else {
         return;
     };

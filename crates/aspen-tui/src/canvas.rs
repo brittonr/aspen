@@ -180,6 +180,7 @@ impl ScreenBuffer {
         if pos.row >= self.height || pos.col >= self.width {
             return;
         }
+        debug_assert!(pos.row < self.height && pos.col < self.width);
         let mut cursor_col = pos.col;
         for ch in text.chars() {
             if cursor_col >= self.width || ch == '\n' || ch == '\r' {
@@ -195,6 +196,7 @@ impl ScreenBuffer {
             );
             cursor_col = cursor_col.saturating_add(1);
         }
+        debug_assert!(cursor_col <= self.width);
     }
 
     /// Fill an entire row with `ch` and `style`.
@@ -246,6 +248,7 @@ impl ScreenBuffer {
     /// # Errors
     /// Returns any underlying I/O error from `out`.
     pub fn flush_to_writer<W: Write>(&self, out: &mut W) -> std::io::Result<()> {
+        debug_assert_eq!(self.cells.len(), usize::from(self.width).saturating_mul(usize::from(self.height)));
         crossterm::queue!(out, crossterm::terminal::Clear(crossterm::terminal::ClearType::All))?;
         for row in 0..self.height {
             crossterm::queue!(out, crossterm::cursor::MoveTo(0, row))?;
@@ -266,6 +269,7 @@ impl ScreenBuffer {
                 crossterm::queue!(out, crossterm::style::PrintStyledContent(styled))?;
                 run_start = run_end;
             }
+            debug_assert_eq!(run_start, slice.len());
         }
         out.flush()
     }

@@ -30,6 +30,8 @@ pub(super) fn validate_shape(
     {
         return Err(InstalledWorldIssue::ReferenceInvariant);
     }
+    debug_assert!(!registry.is_empty() && !input.nodes.is_empty());
+    debug_assert!(!input.workload.is_empty() && input.mechanisms.workload.is_empty());
     Ok(())
 }
 pub(super) fn profile_registry(
@@ -74,6 +76,8 @@ pub(super) fn profile_registry(
             return Err(InstalledWorldIssue::DuplicateProfile);
         }
     }
+    debug_assert_eq!(profiles.len(), registry.len());
+    debug_assert!(profiles.values().all(|profile| profile.service_generation > 0));
     Ok(profiles)
 }
 pub(super) fn validate_nodes(
@@ -113,6 +117,8 @@ pub(super) fn validate_nodes(
             return Err(InstalledWorldIssue::Bound);
         }
     }
+    debug_assert_eq!(nodes.len(), input.nodes.len());
+    debug_assert!(!selected.is_empty());
     Ok(selected)
 }
 pub(super) fn validate_workload(
@@ -151,6 +157,8 @@ pub(super) fn validate_workload(
             return Err(InstalledWorldIssue::Bound);
         }
     }
+    debug_assert!(!input.workload.is_empty());
+    debug_assert!(!selected.is_empty());
     Ok(())
 }
 pub(super) fn validate_invariants(
@@ -182,5 +190,7 @@ pub(super) fn validate_invariants(
             }
         }
     }
+    debug_assert_eq!(seen.len(), input.invariants.len());
+    debug_assert!(input.invariants.len() >= selected.len());
     Ok(())
 }

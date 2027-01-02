@@ -219,6 +219,8 @@ impl ContinuityPortRouter {
             wire_spec,
         };
         self.active_bindings.insert(wire_spec.port_id, active.clone());
+        debug_assert!(self.active_bindings.contains_key(wire_spec.port_id));
+        debug_assert_eq!(active.extension_id, extension_id);
         Ok(active)
     }
 
@@ -255,6 +257,8 @@ impl ContinuityPortRouter {
         self.active_bindings.remove(spec.port_id);
         let prior = self.fenced_generations.get(spec.port_id).copied().unwrap_or(0);
         self.fenced_generations.insert(spec.port_id, prior.max(service_generation));
+        debug_assert!(!self.active_bindings.contains_key(spec.port_id));
+        debug_assert!(self.fenced_generations[spec.port_id] >= service_generation);
         Ok(())
     }
 

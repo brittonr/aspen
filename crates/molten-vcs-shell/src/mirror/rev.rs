@@ -60,6 +60,8 @@ pub(super) fn import_single_commit(
     }
     tracker.store.apply_command(molten_vcs_core::RepositoryCommand::RegisterCommit { commit })?;
 
+    debug_assert!(!commit_digest.as_str().is_empty());
+    debug_assert!(tracker.seen_trees.contains(&tree.digest));
     Ok(SingleCommitStats {
         trees_added,
         blobs_added,
@@ -124,6 +126,8 @@ fn parse_commit_metadata(
     };
     let timestamp_epoch = String::from_utf8_lossy(ts_b).trim().parse::<u64>().unwrap_or(0);
     let message = String::from_utf8_lossy(msg_b).trim_end_matches('\n').to_string();
+    debug_assert!(parents.len() <= MAX_COMMIT_PARENTS);
+    debug_assert!(!author.is_empty());
     Ok(ParsedCommitMeta {
         parents,
         author,
@@ -183,6 +187,8 @@ fn import_commit_tree_entries(
         }
         entries.push(molten_vcs_core::TreeEntry::new(path_str, stored_digest, mode, blob_bytes.len() as u64)?);
     }
+    debug_assert!(ls_tree_count <= molten_vcs_core::MAX_TREE_ENTRIES);
+    debug_assert!(entries.len() <= ls_tree_count);
     Ok((entries, blobs_added, registered_digests))
 }
 
@@ -212,6 +218,8 @@ fn parse_tree_blob_record(
         return Ok(None);
     };
     molten_vcs_core::validate_git_oid(blob_oid)?;
+    debug_assert_eq!(obj_type, "blob");
+    debug_assert!(!blob_oid.is_empty());
     Ok(Some((path_str, mode, blob_oid.to_string())))
 }
 
@@ -255,5 +263,7 @@ pub(super) fn compute_touched_paths(
             touched.insert(path);
         }
     }
+    debug_assert_ne!(old_commit.tree_digest, new_commit.tree_digest);
+    debug_assert!(touched.len() <= old_by_path.len().saturating_add(new_by_path.len()));
     Ok(touched.into_iter().map(str::to_string).collect())
 }

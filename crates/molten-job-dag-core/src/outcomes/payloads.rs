@@ -42,6 +42,8 @@ pub fn blob_ref_preflight<V>(submission: &BlobRefSubmission<V>) -> Result<(Prefl
             push_bounded(&mut diagnostics, note, MAX_JOB_REFS, "job ref diagnostics")?;
         }
     }
+    debug_assert!(diagnostics.len() <= 5);
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     Ok((preflight, diagnostics))
 }
 
@@ -132,6 +134,8 @@ fn blob_ref_bound_refs<V>(input: &BlobRefReceiptValueInput<'_, V>) -> Result<Vec
     if let Some(output_ref) = input.output_put_ref {
         push_bounded(&mut refs, output_ref.to_string(), MAX_JOB_REFS, LABEL)?;
     }
+    debug_assert!(refs.len() >= 4);
+    debug_assert_eq!(refs[0], submission.submission_ref);
     Ok(refs)
 }
 
@@ -152,6 +156,8 @@ pub fn blob_ref_receipt_value<V>(input: BlobRefReceiptValueInput<'_, V>) -> Resu
     let input_refs = submission.inputs.iter().map(|content| content.content_ref.clone()).collect::<Vec<_>>();
     let mut checks = input.checks.to_vec();
     checks.push(("canonical-receipt", "pass"));
+    debug_assert_eq!(input_refs.len(), submission.inputs.len());
+    debug_assert!(!checks.is_empty());
     Ok(record("job-ref-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_REF_RECEIPT_SCHEMA),
         record("operation", vec![string("blob-ref-worker-execute")]),
@@ -187,6 +193,8 @@ pub fn parse_blob_ref_receipt_value(value: &PackedValue) -> Result<WorkflowRecei
     let checks = parse_checks(&fields[17])?;
     require_check(&checks, "content-refs-only", molten_preserves_core::view::FieldLabel("job ref receipt"))?;
     require_check(&checks, "no-inline-large-bytes", molten_preserves_core::view::FieldLabel("job ref receipt"))?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(BLOB_REF_RECEIPT_ARITY));
+    debug_assert!(checks.len() >= 2);
     Ok(WorkflowReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,

@@ -100,6 +100,8 @@ impl WorldPromotionCurrentPort for ObservedRolloutState {
             && self.closure.candidate_head == plan.after.head.as_str()
             && self.closure.expected_generation == plan.before.generation
             && expected_intents == closure_intents;
+        debug_assert!(expected_intents.len() <= plan.intents.len());
+        debug_assert!(closure_intents.len() <= self.closure.intent_refs.len());
         Ok(molten_core::world_promotion::RolloutTransactionFacts {
             grant: self.grant.clone(),
             observed_unix_seconds: self.observed_unix_seconds,
@@ -199,6 +201,8 @@ pub(super) fn verify_closure(
         return Err(molten_node_host::error::Failure::invalid_harness("promotion intent closure exceeds its bound"));
     }
     let canonical = super::canonical_intent_closure(closure)?;
+    debug_assert_eq!(closure.schema, super::WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA);
+    debug_assert!(closure.expected_generation > 0);
     verify(
         SignatureCheck {
             trusted_signer,
@@ -231,6 +235,8 @@ fn verify(check: SignatureCheck<'_>, message: &[u8]) -> molten_node_host::error:
     let signature = ed25519_dalek::Signature::from_slice(&signature_bytes).map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("promotion signature is invalid: {error}"))
     })?;
+    debug_assert_eq!(check.signer, check.trusted_signer);
+    debug_assert_eq!(signature_bytes.len(), 64);
     key.verify(message, &signature).map_err(|error| {
         molten_node_host::error::Failure::invalid_harness(format!("promotion signature does not verify: {error}"))
     })

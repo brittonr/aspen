@@ -163,6 +163,8 @@ pub fn apply_operational_grant_swap(
         .generation_epoch
         .checked_add(1)
         .ok_or(HotRotationDenial::InvalidGrant("operational grant generation overflow"))?;
+    debug_assert_eq!(next_grant.epoch, plan.next_epoch);
+    debug_assert!(next_generation > input.current.generation_epoch);
 
     Ok(ActiveOperationalGrantSet {
         generation_epoch: next_generation,
@@ -256,6 +258,8 @@ pub fn admit_operational_effect(input: &OperationalEffectAdmissionInput<'_>) -> 
         };
     }
 
+    debug_assert!(input.grant_set.startup_decision.is_admitted());
+    debug_assert!(report.denial.is_none());
     OperationalEffectDecision::Admitted {
         grant_state: report.state,
         generation_epoch: input.grant_set.generation_epoch,

@@ -36,7 +36,7 @@ pub(super) fn assert_alternate_case(root: &Path, put: &Put, shape: IoValue, admi
         to_schema_ref: &unique_expected_schema_ref,
     });
     let admitted = compatible(expected, actual, Some(binding), "alias compatibility");
-    get_value_with_schema_compatibility(SchemaCompatibilityGetInput {
+    let loaded = get_value_with_schema_compatibility(SchemaCompatibilityGetInput {
         root,
         namespace: "profiles",
         key: "alice",
@@ -45,6 +45,7 @@ pub(super) fn assert_alternate_case(root: &Path, put: &Put, shape: IoValue, admi
         admission,
     })
     .expect("alias load admitted");
+    assert_eq!(loaded.storage_ref, put.storage_ref);
 }
 
 pub(super) fn parsed_id(spec: ParsedIdSpec<'_>) -> molten_descriptor::Identity {

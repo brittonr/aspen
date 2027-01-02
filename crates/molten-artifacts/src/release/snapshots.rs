@@ -28,6 +28,8 @@ pub(in super::super) fn require_exact_closure_refs(
 
 pub fn release_snapshot_value(input: &ReleaseSnapshotValueInput) -> Result<IoValue> {
     validate_release_snapshot_value_input(input)?;
+    debug_assert!(!input.namespace_scope.is_empty());
+    debug_assert!(!input.artifact_refs.is_empty());
     Ok(record("artifact-release-snapshot-v1", vec![
         string(molten_preserves_shell::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA),
         record("namespace", vec![string(&input.namespace_scope)]),
@@ -100,6 +102,8 @@ pub fn parse_release_snapshot_value(value: &IoValue) -> Result<ReleaseSnapshot> 
     let compatibility_fields = simple_record(&compatibility_value, "compatibility", 2)?;
     let lifecycle_fields = simple_record(&lifecycle_value, "lifecycle", 3)?;
     let signature_fields = simple_record(&signature_value, "signatures", 2)?;
+    debug_assert!(checks.iter().any(|check| !check.is_empty()));
+    debug_assert!(!checks.is_empty());
     Ok(ReleaseSnapshot {
         snapshot_ref: canonical_hash(value)?,
         namespace_scope: record_string(&fields[1], "namespace")?,
@@ -167,6 +171,8 @@ pub fn install_release_snapshot_with_root_and_chunk_store(
         },
         chunk_store,
     )?;
+    debug_assert!(!install.artifact_ref.is_empty());
+    debug_assert!(!input.capability_refs.is_empty());
     Ok(ReleaseSnapshotInstall {
         artifact_ref: install.artifact_ref.clone(),
         snapshot: parse_release_snapshot_value(&payload)?,
@@ -218,6 +224,8 @@ pub fn verify_release_snapshot_with_root_and_chunk_store(
     })?;
     store_receipt(root, &receipt_value)?;
     let receipt_ref = canonical_hash(&receipt_value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", core.diagnostics.is_empty());
     Ok(ReleaseSnapshotVerifyReceipt {
         receipt_ref,
         decision: decision.to_string(),

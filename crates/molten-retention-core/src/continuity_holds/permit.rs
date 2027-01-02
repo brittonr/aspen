@@ -235,13 +235,10 @@ pub fn admit_hold_authority(
     if ttl > super::model::MAX_CONTINUITY_HOLD_TTL_TICKS {
         return Err(HoldAuthorityError::AuthorityTtlExceedsCeiling);
     }
-
     verifier.verify_retention_authority(claim, now_tick)?;
-
     let mut evidence_refs = claim.evidence_refs.clone();
     evidence_refs.sort();
     evidence_refs.dedup();
-
     let target_ref_value = match &claim.target_hold_ref {
         Some(r) => {
             molten_preserves_core::build::record("some", alloc::vec![molten_preserves_core::build::string(r.as_str())])
@@ -260,7 +257,9 @@ pub fn admit_hold_authority(
         molten_preserves_core::build::u64_value(claim.granted_at_tick),
         molten_preserves_core::build::u64_value(claim.expires_at_tick),
     ]);
-
+    debug_assert!(now_tick >= claim.granted_at_tick);
+    debug_assert!(now_tick < claim.expires_at_tick);
+    debug_assert!(!evidence_refs.is_empty());
     Ok(VerifiedRetentionAuthorityWitness {
         action: claim.action,
         actor_ref: claim.actor_ref.clone(),

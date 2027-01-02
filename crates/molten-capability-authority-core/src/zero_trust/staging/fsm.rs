@@ -83,6 +83,9 @@ impl ZeroTrustRolloutMachine {
                 caller_ref
             )]),
         ]);
+        let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
+        debug_assert!(!decision.is_empty());
+        debug_assert!(!receipt_ref.is_empty());
         let receipt = LegacyMigrationAuditReceipt {
             schema: alloc::string::String::from(LEGACY_MIGRATION_AUDIT_RECEIPT_SCHEMA),
             cohort_id: self.policy.cohort_id.clone(),
@@ -91,7 +94,7 @@ impl ZeroTrustRolloutMachine {
             surface,
             decision: alloc::string::String::from(decision),
             caller_ref: alloc::string::String::from(caller_ref),
-            receipt_ref: molten_preserves_core::build::canonical_hash(&value),
+            receipt_ref,
             value,
         };
         match self.phase {
@@ -128,6 +131,8 @@ impl ZeroTrustRolloutMachine {
         });
         self.phase = RolloutPhase::Enforce;
         self.last_transition_receipt_ref = Some(receipt.receipt_ref.clone());
+        debug_assert_eq!(self.phase, RolloutPhase::Enforce);
+        debug_assert!(!receipt.receipt_ref.is_empty());
         Ok(receipt)
     }
 
@@ -187,6 +192,8 @@ impl ZeroTrustRolloutMachine {
         });
         self.phase = RolloutPhase::Audit;
         self.last_transition_receipt_ref = Some(receipt.receipt_ref.clone());
+        debug_assert_eq!(self.phase, RolloutPhase::Audit);
+        debug_assert!(!receipt.receipt_ref.is_empty());
         Ok(receipt)
     }
 
@@ -234,6 +241,8 @@ impl ZeroTrustRolloutMachine {
                 return Err(RolloutTransitionError::SoakReceiptStaleOrFuture);
             }
         }
+        debug_assert_eq!(soak.cohort_id, self.policy.cohort_id);
+        debug_assert!(soak.soak_duration_secs >= self.policy.min_soak_duration_secs);
         Ok(())
     }
 

@@ -60,6 +60,8 @@ impl super::FleetResourceOfferV1 {
         if self.peer_links.len() > super::MAX_FLEET_PEER_LINKS {
             return Err(invalid("fleet compute offer exceeds max peer_links"));
         }
+        debug_assert!(self.free_memory_mib <= self.total_memory_mib);
+        debug_assert!(self.revision > 0);
         Ok(())
     }
 
@@ -88,6 +90,8 @@ impl super::FleetResourceOfferV1 {
                 return Err(invalid("duplicate fleet accelerator device_id"));
             }
         }
+        debug_assert_eq!(seen_devices.len(), self.accelerators.len());
+        debug_assert!(self.accelerators.iter().all(|a| a.vram_used_mib <= a.vram_total_mib));
         Ok(())
     }
 
@@ -134,6 +138,8 @@ impl super::FleetResourceOfferV1 {
                 }
             }
         }
+        debug_assert_eq!(seen_views.len(), self.views.len());
+        debug_assert!(self.views.iter().all(|v| !v.backing_pools.is_empty()));
         Ok(())
     }
 
@@ -158,7 +164,10 @@ impl super::FleetResourceOfferV1 {
         self.push_peer_links_json(&mut out);
         self.push_views_json(&mut out);
         out.push('}');
-        out.into_string()
+        let rendered = out.into_string();
+        debug_assert!(rendered.starts_with('{'));
+        debug_assert!(rendered.ends_with('}'));
+        rendered
     }
 
     fn push_accelerators_json(&self, out: &mut crate::live_probe::codec::JsonBuffer) {
@@ -182,6 +191,8 @@ impl super::FleetResourceOfferV1 {
             out.push('}');
         }
         out.push(']');
+        debug_assert!(self.accelerators.len() <= super::MAX_FLEET_ACCELERATORS);
+        debug_assert!(!self.host_id.is_empty());
     }
 
     fn push_peer_links_json(&self, out: &mut crate::live_probe::codec::JsonBuffer) {

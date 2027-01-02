@@ -33,6 +33,8 @@ impl<'a> BorrowedStream<'a> {
                 .map_err(|_| StreamError::AllocationFailed)?;
             (std::ptr::NonNull::new(raw).ok_or(StreamError::AllocationFailed)?, Some(layout))
         };
+        debug_assert!(capacity_bytes <= input.len());
+        debug_assert_eq!(layout.is_some(), chunk_cap_bytes > 0);
         Ok(Self {
             input,
             position: 0,
@@ -61,6 +63,8 @@ impl ::spacewasm::WasmStream for BorrowedStream<'_> {
         }
         self.position = self.position.saturating_add(count);
         self.loaned = true;
+        debug_assert!(self.position <= self.input.len());
+        debug_assert!(len <= self.chunk_cap_bytes);
         Ok(Some(::spacewasm::InnerVec {
             ptr: self.pointer.as_ptr(),
             capacity: self.chunk_cap_bytes,

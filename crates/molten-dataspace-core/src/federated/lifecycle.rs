@@ -53,6 +53,8 @@ impl FederatedState {
                 renewed = renewed.saturating_add(1);
             }
         }
+        debug_assert!(new_expires_tick > self.logical_tick);
+        debug_assert!(renewed <= self.assertions.len() as u64);
         Ok(renewed)
     }
 
@@ -99,12 +101,15 @@ impl FederatedState {
             .filter(|(_, assertion)| assertion.lease_expires_tick <= now_tick)
             .map(|(key, _)| key.clone())
             .collect();
-        let mut removed = Vec::with_capacity(expired_keys.len());
+        let expired_count = expired_keys.len();
+        let mut removed = Vec::with_capacity(expired_count);
         for key in expired_keys {
             if let Some(assertion) = self.assertions.remove(&key) {
                 removed.push(assertion);
             }
         }
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert_eq!(removed.len(), expired_count);
         Ok(self.notify_disappeared(&removed, RetractionReason::LeaseExpired))
     }
 
@@ -152,6 +157,8 @@ impl FederatedState {
             revocation_epoch,
             retracted_count,
         });
+        debug_assert!(self.tombstones.len() <= MAX_REVOCATION_TOMBSTONES);
+        debug_assert!(!notifications.is_empty());
         Ok(notifications)
     }
 
@@ -196,6 +203,8 @@ impl FederatedState {
             }
         }
 
+        debug_assert!(self.tombstones.len() <= MAX_REVOCATION_TOMBSTONES);
+        debug_assert!(self.assertions.len() <= MAX_FEDERATED_ASSERTIONS);
         Ok(report)
     }
 
@@ -237,6 +246,8 @@ impl FederatedState {
                 }
             }
         }
+        debug_assert!(notifications.len() <= max_notifications);
+        debug_assert!(notified_values.len() <= removed.len());
         notifications
     }
 

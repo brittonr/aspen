@@ -33,6 +33,8 @@ pub(super) fn run_shard_run(input: super::super::def::ShardRunInput) -> Outcome<
         ),
     );
     if shard.decision == "pass" {
+        debug_assert!(!shard.shard_ref.is_empty());
+        debug_assert_eq!(is_written_to_file, input.out.is_some());
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -63,6 +65,8 @@ pub(super) fn run_aggregate(input: super::super::def::AggregateInput) -> Outcome
         ),
     );
     if aggregate.decision == "pass" {
+        debug_assert!(!aggregate.aggregate_ref.is_empty());
+        debug_assert_eq!(is_written_to_file, input.out.is_some());
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(

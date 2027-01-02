@@ -84,6 +84,8 @@ pub fn run_git(
             stderr: String::from_utf8_lossy(&stderr_buf).trim().to_string(),
         });
     }
+    debug_assert!(status.success());
+    debug_assert!(u64::try_from(stdout_buf.len()).is_ok_and(|len| len <= max_stdout));
     Ok(stdout_buf)
 }
 
@@ -94,6 +96,8 @@ fn drain_child_pipes(
 ) -> (Result<Vec<u8>, crate::store::RepositoryStoreError>, Result<Vec<u8>, std::io::Error>) {
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
+    debug_assert!(child.stdout.is_none());
+    debug_assert!(child.stderr.is_none());
 
     std::thread::scope(|scope| {
         let stderr_handle = scope.spawn(move || -> Result<Vec<u8>, std::io::Error> {
@@ -148,5 +152,7 @@ fn read_bounded_stdout(
             limit_bytes: max_stdout_usize,
         });
     }
+    debug_assert!(stdout_buf.len() <= max_stdout_usize);
+    debug_assert!(u64::try_from(stdout_buf.len()).is_ok_and(|len| len <= max_stdout));
     Ok(stdout_buf)
 }

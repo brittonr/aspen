@@ -140,6 +140,8 @@ fn sync_plan(input: SyncPlanInput) -> molten::failures::Result<()> {
     )
     .map_err(|issues| molten::failures::Failure::invalid_harness(format!("world sync planning denied: {issues:?}")))?;
     let canonical = molten::world_distribution::canonical_closure_plan(&plan)?;
+    debug_assert!(plan.complete || !plan.missing.is_empty(), "incomplete sync plan must list missing refs");
+    debug_assert!(!canonical.bytes.is_empty(), "canonical sync plan bytes must be non-empty");
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("commit_ref={}", projection.requested);
     println!("plan_ref={}", plan.shared_plan.plan_ref);
@@ -215,6 +217,8 @@ fn retention_explain(
         action: None,
         subsystem: Some("world-distribution"),
     })?;
+    debug_assert!(!explain.object_ref.is_empty(), "retention explain object_ref must be non-empty");
+    debug_assert!(!explain.explain_ref.is_empty(), "retention explain ref must be non-empty");
     println!("object_ref={}", explain.object_ref);
     println!("pin_count={}", explain.pin_refs.len());
     for pin in explain.pin_refs {

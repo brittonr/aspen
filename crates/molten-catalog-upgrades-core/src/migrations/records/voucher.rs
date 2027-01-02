@@ -85,6 +85,8 @@ pub fn parse_upgrade_receipt(value: &PackedValue) -> Result<UpgradeReceipt> {
     if codec::parse_checks(&fields[7])?.is_empty() {
         return Err(KernelError::invalid_harness("upgrade receipt missing checks"));
     }
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert_eq!(session.len(), 2);
     Ok(UpgradeReceipt {
         receipt_ref: canonical_hash(value),
         operation: codec::record_string(&fields[1], "operation")?,

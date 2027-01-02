@@ -78,6 +78,8 @@ impl super::engine::ReplicatedCoordinationMachine {
         if arrived_count >= entry.required_participants {
             entry.released = true;
         }
+        debug_assert!(arrived_count >= 1);
+        debug_assert!(entry.required_participants >= 1);
         super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::BarrierUpdated {
             barrier_id,
             arrived_count,
@@ -108,6 +110,8 @@ impl super::engine::ReplicatedCoordinationMachine {
             lease_expires_tick: input.now_tick.saturating_add(input.lease_ticks),
         };
         self.services.insert(key, entry.clone());
+        debug_assert!(entry.lease_expires_tick >= input.now_tick);
+        debug_assert!(!entry.service_id.is_empty());
         super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::ServiceRegistered(
             entry,
         ))
@@ -143,6 +147,8 @@ impl super::engine::ReplicatedCoordinationMachine {
             );
         }
         self.services.remove(&key);
+        debug_assert!(!self.services.contains_key(&key));
+        debug_assert!(self.last_applied_index() >= position.index);
         super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::ServiceDeregistered {
             service_id: service_id.to_owned(),
             instance_id: instance_id.to_owned(),
@@ -182,6 +188,8 @@ impl super::engine::ReplicatedCoordinationMachine {
             lease_expires_tick: input.now_tick.saturating_add(input.lease_ticks),
         };
         self.jobs.insert(input.job_id, entry.clone());
+        debug_assert!(entry.lease_expires_tick >= input.now_tick);
+        debug_assert!(!entry.owner_id.is_empty());
         super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::JobOwnershipClaimed(
             entry,
         ))
@@ -228,6 +236,8 @@ impl super::engine::ReplicatedCoordinationMachine {
             );
         }
         existing.stage_ref = Some(stage_ref);
+        debug_assert_eq!(existing.owner_id, owner_id);
+        debug_assert_eq!(existing.fence, fence);
         super::outcomes::AppliedCoordinationResult::Applied(super::outcomes::CoordinationOutcome::JobStageAdvanced(
             existing.clone(),
         ))
@@ -272,6 +282,8 @@ impl super::engine::ReplicatedCoordinationMachine {
             );
         }
         self.jobs.remove(job_id);
+        debug_assert!(!self.jobs.contains_key(job_id));
+        debug_assert!(self.last_applied_index() >= position.index);
         super::outcomes::AppliedCoordinationResult::Applied(
             super::outcomes::CoordinationOutcome::JobOwnershipReleased {
                 job_id: job_id.to_owned(),

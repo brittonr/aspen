@@ -45,6 +45,8 @@ impl super::Database<'_> {
             .map_err(super::failure)?
             .insert(stage.operation_ref.as_str(), bytes.as_slice())
             .map_err(super::failure)?;
+        debug_assert_eq!(receipt.operation_id, stage.operation_ref);
+        debug_assert!(!bytes.is_empty());
         write.commit().map_err(super::failure)
     }
 }

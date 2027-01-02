@@ -70,6 +70,8 @@ pub fn load_snapshot(
         transactions_opened: observation.transactions_opened,
         bytes_copied: observation.bytes_copied,
     };
+    debug_assert!(snapshot.blocks.len() <= max_blocks);
+    debug_assert!(work.nodes_read <= profile.limits.max_graph_facts);
     Ok(LoadedSnapshot { snapshot, work })
 }
 
@@ -108,6 +110,8 @@ fn discover_blocks(
         }
         blocks.push(block);
     }
+    debug_assert!(blocks.len() <= max_blocks);
+    debug_assert_eq!(blocks.len(), seen.len());
     Ok((blocks, decodes))
 }
 
@@ -170,6 +174,8 @@ pub fn publish_edit(
         deletion_authorized: false,
         non_claims: receipt_non_claims(),
     };
+    debug_assert_eq!(receipt.generation, expected.generation.saturating_add(1));
+    debug_assert!(!receipt.authorizes_future_mutation);
     canonical_publication_receipt(&receipt).map_err(|error| TreeEngineError::Receipt(error.to_string()))
 }
 
@@ -194,6 +200,8 @@ pub fn execute_gc(
     if !is_plan_ready || !is_inventory_matched || !is_admission_valid {
         return Err(TreeEngineError::GcAdmissionDenied);
     }
+    debug_assert!(plan.complete);
+    debug_assert_eq!(roots, plan.roots);
     let expected = RetentionInventory {
         roots,
         pins,

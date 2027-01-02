@@ -70,6 +70,8 @@ impl LiveRosterSource {
             }
             last_heartbeat_ticks.insert(member.node_id.clone(), initial_epoch.observed_now_ticks);
         }
+        debug_assert!(liveness.unavailable_after_ticks > liveness.suspect_after_ticks);
+        debug_assert!(last_heartbeat_ticks.len() <= MAX_LIVE_MESH_MEMBERS);
         Ok(Self {
             source_profile,
             required_compatibility_ref,
@@ -158,6 +160,11 @@ impl LiveRosterSource {
             committed_in_raft: false,
         };
         self.advisory_observations.insert(subject, observation.clone());
+        debug_assert!(!observation.committed_in_raft);
+        debug_assert_eq!(
+            observation.authority_claim,
+            super::types::AdvisoryAuthorityClaim::NonAuthoritativeAdvisoryOnly
+        );
         Ok((observation, proposal))
     }
 
@@ -226,6 +233,8 @@ impl LiveRosterSource {
                 proposals.push(proposal);
             }
         }
+        debug_assert!(proposals.len() <= member_count);
+        debug_assert!(proposals.len() <= MAX_LIVE_MESH_MEMBERS);
         Ok(proposals)
     }
 
@@ -244,6 +253,8 @@ impl LiveRosterSource {
             observed_at_ticks,
             kind: &kind,
         })?;
+        debug_assert!(target_membership_epoch >= base_membership_epoch);
+        debug_assert!(!proposal_digest_ref.is_empty());
         Ok(super::types::EpochTransitionProposal {
             proposal_digest_ref,
             base_membership_epoch,

@@ -51,5 +51,7 @@ pub fn parse_upgrade_plan(value: &PackedValue) -> Result<UpgradePlan> {
         value: value.clone(),
     };
     super::admission::validate_parsed_plan(&plan)?;
+    debug_assert!(!plan.plan_ref.is_empty());
+    debug_assert!(!plan.tasks.is_empty());
     Ok(plan)
 }

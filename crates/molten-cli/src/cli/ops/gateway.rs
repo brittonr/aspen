@@ -49,6 +49,8 @@ fn range_fixture(root: std::path::PathBuf, out: Option<std::path::PathBuf>) -> O
         },
         chunk_bytes,
     })?;
+    debug_assert!(!manifest.chunks.is_empty());
+    debug_assert!(!put.manifest_ref.is_empty());
     emit(out.as_ref(), "operator-gateway-range-fixture", &verification.receipt_value)
 }
 
@@ -121,6 +123,8 @@ fn index_fixture(out: Option<std::path::PathBuf>) -> Outcome<()> {
             },
         ],
     })?;
+    debug_assert!(!index.bundle_ref.is_empty());
+    debug_assert!(index.receipt_value.is_record());
     emit(out.as_ref(), "operator-gateway-index-fixture", &index.receipt_value)
 }
 

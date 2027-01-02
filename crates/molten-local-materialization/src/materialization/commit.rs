@@ -77,6 +77,8 @@ impl Root {
                 ));
             }
         }
+        debug_assert_eq!(states.len(), plan.members.len());
+        debug_assert!(states.iter().all(|state| state.published));
         Ok(states)
     }
 
@@ -110,6 +112,8 @@ impl Root {
             ));
         }
         state.published = true;
+        debug_assert!(state.published);
+        debug_assert_eq!(state.final_path, final_path);
         Ok(state)
     }
 

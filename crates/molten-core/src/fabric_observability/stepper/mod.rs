@@ -170,6 +170,8 @@ impl TimeTravelSession {
             requested: range.to_cursor,
             maximum,
         })?;
+        debug_assert!(range.from_cursor <= maximum);
+        debug_assert!(range.to_cursor <= maximum);
         Ok(compute_state_diff(
             StateSnapshotView {
                 cursor: range.from_cursor,
@@ -211,6 +213,8 @@ impl TimeTravelSession {
             }
         }
         let extra = candidate_turns.get(self.capsule.turns.len())?;
+        debug_assert!(candidate_turns.len() > self.capsule.turns.len());
+        debug_assert!(!self.last_state_root().is_empty());
         Some(TimeTravelDivergence {
             turn_index: extra.turn_index,
             kind: TimeTravelDivergenceKind::UnexpectedExtraTurn,

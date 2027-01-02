@@ -69,6 +69,8 @@ pub fn run_supervision_suite(suite: &SupervisionSuite) -> Result<SupervisionRun>
     };
     run.value = supervision_report_value(report_input(&run))?;
     run.report_ref = canonical_hash(&run.value);
+    debug_assert!(!run.report_ref.is_empty());
+    debug_assert!(!run.statuses.is_empty());
     Ok(run)
 }
 

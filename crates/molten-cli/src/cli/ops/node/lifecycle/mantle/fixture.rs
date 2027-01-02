@@ -33,6 +33,8 @@ fn build_minimal_elf64(e_machine: u16, pf_x_code: &[u8]) -> Vec<u8> {
     ph[48..56].copy_from_slice(&4096u64.to_le_bytes());
 
     elf[p_off_usize..p_off_usize + pf_x_code.len()].copy_from_slice(pf_x_code);
+    debug_assert_eq!(&elf[0..4], b"\x7fELF");
+    debug_assert_eq!(elf.len(), p_off_usize + pf_x_code.len());
     elf
 }
 
@@ -82,6 +84,8 @@ fn build_npkg_symtab_and_payload(x86_code: &[u8; 8], arm_code: &[u8; 8]) -> (Vec
     r1[8..16].copy_from_slice(&arm_off.to_le_bytes());
     r1[16..24].copy_from_slice(&(arm_elf.len() as u64).to_le_bytes());
     r1[32..64].copy_from_slice(blake3::hash(&arm_elf).as_bytes());
+    debug_assert_eq!(symtab.len(), 2 * symtab_entry_size_bytes);
+    debug_assert!(payload.len() >= nfat_dir_end);
     (symtab, payload, exec_text)
 }
 
@@ -122,6 +126,8 @@ fn build_npkg_proof_table(entry_count: u32) -> Vec<u8> {
         rec[184..188].copy_from_slice(&molten::daemon_core::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
         rec[188..192].copy_from_slice(&0u32.to_le_bytes());
     }
+    debug_assert!(proof_table.len() >= dir_end);
+    debug_assert_eq!(&proof_table[0..8], molten::daemon_core::NPTB_V1_MAGIC);
     proof_table
 }
 
@@ -216,6 +222,8 @@ fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
     bytes[448..480].copy_from_slice(ext_hdr_blake3.as_bytes());
     let header_blake3 = blake3::hash(&bytes[0..480]);
     bytes[480..512].copy_from_slice(header_blake3.as_bytes());
+    debug_assert_eq!(&bytes[0..8], molten::daemon_core::NPKG_V3_MAGIC);
+    debug_assert_eq!(bytes.len() as u64, total_file_len);
     bytes
 }
 
@@ -237,5 +245,7 @@ pub(super) fn write_pins(ca_dir: &std::path::Path) -> Vec<u8> {
     });
     let bytes = serde_json::to_vec_pretty(&pins).expect("serialize pins");
     std::fs::write(ca_dir.join(molten::daemon_core::FLEET_TCB_PINS_FILE), &bytes).expect("write pins");
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(ca_dir.join(molten::daemon_core::FLEET_TCB_PINS_FILE).exists());
     bytes
 }

@@ -41,7 +41,10 @@ pub(in super::super) fn source_digest_ref(root: &cap_std::fs::Dir, coverage_path
             }
         }
     }
-    Ok(molten_preserves_shell::content_ref_from_blake3_hash(hasher.finalize()))
+    let digest = molten_preserves_shell::content_ref_from_blake3_hash(hasher.finalize());
+    debug_assert!(!digest.is_empty());
+    debug_assert!(coverage_paths.len() <= MAX_SOURCE_CLOSURE_FILES);
+    Ok(digest)
 }
 
 pub(in super::super) fn read_closure_file(root: &cap_std::fs::Dir, path: &str) -> Result<Option<Vec<u8>>> {
@@ -134,6 +137,8 @@ pub(in super::super) fn source_closure_diagnostics(
             format!("octet-source-closure-mismatch: candidate source closure {closure_ref} is not the gated closure"),
         );
     }
+    debug_assert!(!closure_ref.is_empty());
+    debug_assert!(!fingerprint.is_empty());
     Ok(Some(closure_ref))
 }
 
@@ -160,6 +165,8 @@ pub fn synthetic_clean_lint_receipt_for_candidate_for_tests(
     };
     let closure_ref = source_digest_ref(candidate_root, &paths)?;
     let fingerprint_ref = canonical_hash(&lint_fingerprint_evidence_value(&file, &corpus, &closure_ref)?)?;
+    debug_assert!(!closure_ref.is_empty());
+    debug_assert!(!fingerprint_ref.is_empty());
     let config = capture_workspace_in(config_root);
     synthetic_clean_lint_receipt_with_refs(
         SyntheticEvidenceRefs {

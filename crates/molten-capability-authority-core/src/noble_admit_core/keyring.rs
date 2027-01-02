@@ -127,6 +127,8 @@ impl PinnedTrustRoot {
         validate_anchor_label(&claims.store_anchor_label)?;
         validate_nonzero_key(&claims.attested_public_key_bytes)?;
         let fingerprint = fingerprint_public_key(&claims.attested_public_key_bytes);
+        debug_assert_eq!(compiled_parent.origin, TrustAnchorOrigin::CompiledAnchor);
+        debug_assert!(!claims.store_anchor_label.is_empty());
         Ok(Self {
             anchor_label: claims.store_anchor_label,
             public_key_bytes: claims.attested_public_key_bytes,

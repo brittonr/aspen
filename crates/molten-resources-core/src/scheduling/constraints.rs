@@ -29,6 +29,8 @@ pub fn evaluate_placement(
         diagnostics.push("target has hard taints without matching tolerations".to_string());
         return denied(diagnostics);
     }
+    debug_assert!(request.constraints.len() <= MAX_CONSTRAINTS);
+    debug_assert!(hard_taints_tolerated(&request.tolerations, explicit_target_properties));
     PlacementDecision {
         decision: "pass".to_string(),
         target_ref: Some("target".to_string()),

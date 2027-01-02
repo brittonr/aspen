@@ -91,6 +91,8 @@ pub fn preview_runnable_choice(
         check_fairness_bound(maximum, policy.ordering, state, index, ready())?;
     }
     ensure_wait_turns_advance(state, index)?;
+    debug_assert!(running < profile.max_scheduler_concurrency);
+    debug_assert!(index < state.runnables.len());
     Ok(SchedulerChoiceDecision {
         index,
         choice_sequence: state.choice_sequence.checked_add(1).ok_or(super::SchedulerError::Overflow)?,
@@ -136,13 +138,12 @@ fn ensure_wait_turns_advance(state: &super::SchedulerState, chosen: usize) -> Re
     Ok(())
 }
 
-fn compare_ready(
+fn compare_fairness(
     left: &super::RunnableState,
     right: &super::RunnableState,
-    ordering: super::SchedulerOrdering,
     fairness_bound: Option<u64>,
 ) -> core::cmp::Ordering {
-    let fairness = fairness_bound.map(|bound| {
+    fairness_bound.map_or(core::cmp::Ordering::Equal, |bound| {
         let is_left_due = left.wait_turns >= bound;
         let is_right_due = right.wait_turns >= bound;
         is_right_due.cmp(&is_left_due).then_with(|| {
@@ -152,9 +153,16 @@ fn compare_ready(
                 core::cmp::Ordering::Equal
             }
         })
-    });
-    fairness
-        .unwrap_or(core::cmp::Ordering::Equal)
+    })
+}
+
+fn compare_ready(
+    left: &super::RunnableState,
+    right: &super::RunnableState,
+    ordering: super::SchedulerOrdering,
+    fairness_bound: Option<u64>,
+) -> core::cmp::Ordering {
+    compare_fairness(left, right, fairness_bound)
         .then_with(|| match ordering {
             super::SchedulerOrdering::Fifo => left.enqueue_sequence.cmp(&right.enqueue_sequence),
             super::SchedulerOrdering::PriorityThenFifo => {

@@ -65,6 +65,8 @@ pub fn validate_append(previous: &ChainLink, link: &ChainLink) -> Result<()> {
     ] {
         require_pass_check(link, name)?;
     }
+    debug_assert_eq!(previous.chain, link.chain);
+    debug_assert_eq!(link.sequence, expected_sequence);
     Ok(())
 }
 
@@ -97,6 +99,8 @@ pub fn validate_chain_link_shape(link: &ChainLink) -> Result<()> {
     require_non_empty(&link.trellis.predicate, molten_preserves_core::view::FieldLabel("trellis predicate"))?;
     require_ref(&link.trellis.input_ref, molten_preserves_core::view::FieldLabel("trellis input ref"))?;
     require_non_empty(&link.trellis.decision, molten_preserves_core::view::FieldLabel("trellis decision"))?;
+    debug_assert!(!link.link_ref.is_empty());
+    debug_assert!(!link.payload.artifact_ref.is_empty());
     require_named_checks(&link.checks, CheckFieldLabels {
         name_field: "chain check name",
         decision_field: "chain check decision",
@@ -138,6 +142,8 @@ pub fn validate_chain_fork_record_shape(fork: &ChainForkRecord) -> Result<()> {
     if !matches!(fork.decision.as_str(), "reject" | "retain") {
         return Err(KernelError::invalid(format!("unsupported fork decision {}", fork.decision)));
     }
+    debug_assert!(fork.child_refs.len() >= 2);
+    debug_assert!(!fork.evidence_ref.is_empty());
     require_pass_check_in(&fork.checks, "fork-detected")?;
     require_pass_check_in(&fork.checks, "fork-policy-profile")?;
     require_pass_check_in(&fork.checks, "diagnostic-retention")
@@ -172,6 +178,8 @@ pub fn validate_chain_checkpoint_shape(checkpoint: &ChainCheckpoint) -> Result<(
     require_refs(&checkpoint.policy_refs, "checkpoint policy ref")?;
     require_refs(&checkpoint.membership_refs, "checkpoint membership ref")?;
     validate_producer(&checkpoint.producer)?;
+    debug_assert!(!checkpoint.anchor_link_ref.is_empty());
+    debug_assert!(!checkpoint.head_ref.is_empty());
     require_pass_check_in(&checkpoint.checks, "raft-control-plane-command")?;
     require_pass_check_in(&checkpoint.checks, "verified-range")?;
     require_pass_check_in(&checkpoint.checks, "checkpoint-freshness")

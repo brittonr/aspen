@@ -119,6 +119,8 @@ pub(crate) fn redeem_bound_cluster_join(
         now_epoch: input.now_epoch,
     };
     let receipt = redeem_bound_join_with_store(&store, &input.raw_token, &request, input.promote_voter)?;
+    debug_assert!(!receipt.is_voter_promotion_admitted);
+    debug_assert_eq!(receipt.node_id, input.node_id);
     onboard_non_voting_learner(&input.state_root, &receipt)?;
     Ok(receipt)
 }
@@ -127,6 +129,7 @@ fn onboard_non_voting_learner(
     state_root: &std::path::Path,
     receipt: &molten::delegation::nonce_store::JoinAdmissionReceipt,
 ) -> molten::failures::Result<()> {
+    debug_assert!(!receipt.node_id.is_empty());
     let node_root = state_root.join("nodes").join(&receipt.node_id);
     if molten::daemon_core::inspect_node_lifecycle_state(&node_root) == molten::daemon_core::NodeLifecycleState::Empty {
         let _init = molten::daemon_core::init_local(&molten::daemon_core::InitInput {
@@ -149,6 +152,7 @@ fn onboard_non_voting_learner(
     };
     let encoded = serde_json::to_vec_pretty(&onboarding)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+    debug_assert!(!encoded.is_empty());
     super::book::write_atomic_0600(&node_root.join("learner-onboarding-receipt.json"), &encoded)
 }
 
@@ -182,5 +186,7 @@ fn acquire_bound_join_flock(state_root: &std::path::Path) -> molten::failures::R
     let file = options.open(&lock_path).map_err(molten::failures::Failure::from)?;
     rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive)
         .map_err(|err| molten::failures::Failure::invalid_harness(format!("failed to lock bound join store: {err}")))?;
+    debug_assert!(lock_path.exists());
+    debug_assert!(lock_path.starts_with(state_root));
     Ok(BoundJoinFlockGuard { file })
 }

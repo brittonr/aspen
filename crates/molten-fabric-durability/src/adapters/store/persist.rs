@@ -53,6 +53,8 @@ pub(in crate::adapters) fn load_state(
             state.effects.insert(effect.transaction_id.clone(), effect);
         }
     }
+    debug_assert!(state.buffered_log.is_empty());
+    debug_assert!(u64::try_from(state.durable_log.len()).is_ok_and(|len| len <= profile.max_log_records));
     Ok(state)
 }
 

@@ -64,6 +64,8 @@ fn open_observe_paths(input: &super::super::def::StateObserveInput) -> Outcome<O
         .map_err(molten::failures::Failure::from)?;
     let package = cap_std::fs::Dir::open_ambient_dir(&package_path, cap_std::ambient_authority())
         .map_err(molten::failures::Failure::from)?;
+    debug_assert!(!output_parent.starts_with(&root_path));
+    debug_assert!(input.out.is_absolute());
     Ok(OpenedObservePaths {
         root_text,
         package_text,
@@ -125,6 +127,8 @@ pub(super) fn run_state_observe(input: super::super::def::StateObserveInput) -> 
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(|| molten::failures::Failure::invalid_harness("observation output needs a UTF-8 leaf"))?;
     let output = molten::node_state::DirectoryRoot::open_existing(&paths.output_parent)?;
+    debug_assert!(!tree_ref.is_empty());
+    debug_assert!(!name.is_empty());
     output.write_new(&molten::node_state::RelativePath::parse(name)?, molten::codec::to_text(&value)?.as_bytes())
 }
 
@@ -181,6 +185,8 @@ pub(super) fn observe_vm_state_tree(root: &cap_std::fs::Dir, block: &mut [u8]) -
             return Err(molten::failures::Failure::invalid_harness("unsupported protected state entry"));
         }
     }
+    debug_assert!(entry_count >= 1 && entry_count <= STATE_TREE_MAX_ENTRIES);
+    debug_assert!(total_bytes <= STATE_TREE_MAX_BYTES);
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }
 
@@ -224,6 +230,8 @@ pub(crate) fn verify_observed_source_gate_trust_v2(
             "observed source-gate-trust v2 molten_bin_blake3 does not match package executable",
         ));
     }
+    debug_assert_eq!(admitted.claims.host, target_node);
+    debug_assert!(admitted.claims.molten_bin_blake3.ct_eq(&expected_bin));
     Ok(admitted)
 }
 
@@ -272,6 +280,8 @@ fn observation_source(
     if binding_json.get("executable_ref").and_then(serde_json::Value::as_str) != Some(executable_ref.as_str()) {
         return Err(molten::failures::Failure::invalid_harness("observed executable differs from source binding"));
     }
+    debug_assert_eq!(startup.config_ref, config_ref);
+    debug_assert!(executable_ref.starts_with("blake3:"));
     Ok(ObservationSource {
         binding_ref,
         config_ref,

@@ -201,6 +201,8 @@ fn publish_staged(
         Replacement::NoReplace => parent.remove_file(&stage).map_err(crate::error::Failure::from),
         Replacement::Replace => Ok(()),
     };
+    debug_assert!(!is_reserved_artifact_name(leaf_name));
+    debug_assert!(stage.starts_with(ARTIFACT_PREFIX));
     settled.and_then(|()| sync_directory(&parent)).map_err(|error| {
         crate::error::Failure::classified(
             crate::error::FailureClass::UncertainExternalOutcome,
@@ -269,6 +271,8 @@ fn remove_stale_stages(parent: &cap_std::fs::Dir, leaf_name: &str) -> crate::err
             }
         }
     }
+    debug_assert!(prefix.starts_with(ARTIFACT_PREFIX));
+    debug_assert!(!leaf_name.is_empty());
     Ok(())
 }
 

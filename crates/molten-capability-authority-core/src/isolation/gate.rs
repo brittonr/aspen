@@ -87,6 +87,8 @@ pub fn admit_production_wire_token(
         },
         request,
     )?;
+    debug_assert_eq!(parsed.cluster_id, anchor.cluster_id());
+    debug_assert!(parsed.expires_at_secs > request.now_secs);
     Ok(ProductionAdmissionReceipt {
         trust_label: PRODUCTION_RECEIPT_TRUST_LABEL,
         wire_domain: PRODUCTION_TRUST_WIRE_DOMAIN,
@@ -129,6 +131,8 @@ pub fn admit_dev_wire_token(
         },
         request,
     )?;
+    debug_assert_eq!(parsed.cluster_id, anchor.cluster_id());
+    debug_assert!(parsed.expires_at_secs > request.now_secs);
     Ok(DevAdmissionReceipt {
         receipt_schema: DEV_EPHEMERAL_RECEIPT_SCHEMA,
         trust_label: DEV_RECEIPT_TRUST_LABEL,
@@ -191,5 +195,7 @@ fn verify_domain_wire_token<'a>(
     }) {
         return Err(TrustDomainDenial::DigestVerificationFailed);
     }
+    debug_assert_eq!(parsed.cluster_id, context.expected_cluster_id);
+    debug_assert!(request.now_secs < parsed.expires_at_secs);
     Ok(parsed)
 }

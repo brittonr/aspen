@@ -107,6 +107,8 @@ fn step(cohort: &mut Cohort, proposals: &mut u64, drawn: Step) -> Option<(String
         Step::Settle => return None,
     };
     let transition = cohort.try_apply(&node, event).ok()?;
+    assert!(!node.is_empty());
+    assert_eq!(transition.next.node_id, node);
     Some((node, transition))
 }
 
@@ -201,6 +203,8 @@ fn converge(cohort: &mut Cohort, history: &mut History) {
             }
         }
         if leader(cohort).is_some() && cohort.members().iter().all(|node| !cohort.is_rebuilding(node)) {
+            assert!(leader(cohort).is_some());
+            assert!(cohort.in_flight.is_empty());
             return;
         }
     }

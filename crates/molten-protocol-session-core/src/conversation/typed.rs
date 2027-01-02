@@ -94,6 +94,8 @@ pub fn generate_facade_receipt(input: FacadeGenerationInput) -> Result<FacadeGen
         non_claims: facade_non_claims(),
     };
     let value = generation_receipt_value(&facts)?;
+    debug_assert_eq!(facts.decision == "pass", facts.diagnostics.is_empty());
+    debug_assert!(!facts.non_claims.is_empty());
     Ok(FacadeGenerationReceipt {
         receipt_ref: canonical_hash(&value),
         decision: facts.decision,
@@ -155,6 +157,8 @@ pub fn parse_facade_generation_receipt(value: &Value) -> Result<FacadeGeneration
         molten_preserves_core::view::FieldLabel("protocol facade generation decision"),
     )?;
     let endpoint_refs = parse_ref_sequence(&fields[7], "endpoints")?;
+    debug_assert_eq!(fields.len(), usize::try_from(PROTOCOL_FACADE_GENERATION_RECEIPT_FIELDS).unwrap_or(13));
+    debug_assert!(!decision.is_empty());
     Ok(FacadeGenerationReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -221,6 +225,8 @@ fn generation_receipt_value(receipt: &GenerationFacts) -> Result<Value> {
     for non_claim in &receipt.non_claims {
         crate::rules::validate_name(non_claim, molten_preserves_core::view::FieldLabel("protocol facade non-claim"))?;
     }
+    debug_assert!(receipt.non_claims.len() <= crate::rules::MAX_PROTOCOL_ITEMS);
+    debug_assert!(!receipt.manifest_ref.is_empty());
     Ok(record("protocol-facade-generation-receipt-v1", vec![
         string(PROTOCOL_FACADE_GENERATION_RECEIPT_SCHEMA),
         record("decision", vec![string(&receipt.decision)]),

@@ -51,6 +51,8 @@ pub fn validate_relative_path(path: &str) -> Result<(), super::ModelError> {
             });
         }
     }
+    debug_assert!(!path.is_empty() && path.len() <= super::MAX_PATH_BYTES);
+    debug_assert!(!path.starts_with('/') && !path.ends_with('/'));
     Ok(())
 }
 
@@ -114,6 +116,8 @@ fn validate_hierarchical_identifier(kind: IdentifierKind<'_>, value: &str) -> Re
             });
         }
     }
+    debug_assert!(!value.is_empty() && value.len() <= super::MAX_IDENTIFIER_BYTES);
+    debug_assert!(!value.starts_with('/') && !value.ends_with('/'));
     Ok(())
 }
 

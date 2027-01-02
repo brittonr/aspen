@@ -39,7 +39,10 @@ impl Explanation {
             })
             .collect::<Vec<_>>()
             .join("; ");
-        format!("{} {} <- {support}\n", self.rule.id(), self.subject)
+        let rendered = format!("{} {} <- {support}\n", self.rule.id(), self.subject);
+        debug_assert!(rendered.starts_with(self.rule.id()));
+        debug_assert!(rendered.ends_with('\n'));
+        rendered
     }
 }
 

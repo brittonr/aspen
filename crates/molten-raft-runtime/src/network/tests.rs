@@ -14,16 +14,15 @@ struct FrameEndpoints<'a> {
 }
 
 fn sample_frame(endpoints: FrameEndpoints<'_>, term: u64) -> crate::protocol::WireFrame {
-    let FrameEndpoints { from, to } = endpoints;
     crate::protocol::WireFrame {
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {
             group_binding_ref: crate::naming::labeled_ref(crate::naming::RefDomain("group"), "pool-test"),
             service_generation: 1,
-            from: from.to_owned(),
-            to: to.to_owned(),
+            from: endpoints.from.to_owned(),
+            to: endpoints.to.to_owned(),
             message: molten_raft_core::model::Message::TimeoutNow {
                 term,
-                leader_id: from.to_owned(),
+                leader_id: endpoints.from.to_owned(),
                 config_epoch: 1,
                 fencing_epoch: 1,
             },

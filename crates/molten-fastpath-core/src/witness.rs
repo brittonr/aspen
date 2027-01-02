@@ -139,6 +139,11 @@ mod ops {
             .chain(executed)
             .collect();
         violations.sort();
+        debug_assert!(violations.windows(2).all(|pair| pair[0] <= pair[1]));
+        debug_assert_eq!(
+            violations.contains(&InvariantViolation::CommittedOrderMismatch),
+            !input.committed_order_agrees
+        );
         violations
     }
 
@@ -198,6 +203,8 @@ mod ops {
             .collect();
         mismatches.sort();
         unsupported_assumptions.sort();
+        debug_assert!(mismatches.len() <= scenarios.len());
+        debug_assert!(unsupported_assumptions.len() <= scenarios.len());
         ReferenceConformance {
             source: crate::envelope::JETPACK_ARTIFACT_SOURCE.to_owned(),
             revision: crate::envelope::JETPACK_ARTIFACT_REVISION.to_owned(),
@@ -221,7 +228,7 @@ mod ops {
             .map(|violation| alloc::format!("{violation:?}"))
             .collect::<alloc::vec::Vec<_>>()
             .join("|");
-        alloc::format!(
+        let rendered = alloc::format!(
             "profile={}\nsource={}\nclaim={}\nsteps={}\nviolations={}\ncoverage={}/{}\nfirst-divergence={:?}\nnon-claims={}\n",
             evidence.profile_ref,
             evidence.source_revision,
@@ -232,7 +239,10 @@ mod ops {
             evidence.coverage.eligible_transitions,
             evidence.first_divergence,
             evidence.non_claims.iter().map(ToString::to_string).collect::<alloc::vec::Vec<_>>().join("|"),
-        )
+        );
+        debug_assert!(rendered.contains("profile="));
+        debug_assert!(rendered.contains("non-claims="));
+        rendered
     }
 
     // r[impl molten.consensus.fast_path_model.nonclaims]

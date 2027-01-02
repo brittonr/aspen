@@ -105,3 +105,15 @@ pub(super) fn normalize_issues(mut issues: Vec<ReplicaMeshIssue>) -> Vec<Replica
     issues.dedup();
     issues
 }
+
+pub(super) fn duplicate_commit_issue(commit_ref: &crate::world_commit::WorldCommitRef) -> ReplicaMeshIssue {
+    ReplicaMeshIssue::DuplicateCommit(commit_ref.as_str().to_string())
+}
+
+pub(super) fn duplicate_root_issue(root: &crate::world_commit::RevisionRootRef) -> ReplicaMeshIssue {
+    ReplicaMeshIssue::DuplicateRoot(root.as_str().to_string())
+}
+
+pub(super) fn empty_root_issue(root: &crate::world_commit::RevisionRootRef) -> ReplicaMeshIssue {
+    ReplicaMeshIssue::EmptyRootObject(root.as_str().to_string())
+}

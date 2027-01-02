@@ -65,8 +65,8 @@ fn assert_fault_variant(env: &Env) {
     })
     .expect("chaos profile");
     assert_eq!(parse_handler_profile(&profile).expect("parse chaos profile").profile, HANDLER_PROFILE_CHAOS);
-    let handle = fault_handle(env, binding_ref);
-    validate_handle_for_request(&binding, &handle, &EffectHandleRequest {
+    let handle = fault_handle(env, binding_ref.clone());
+    let validation = validate_handle_for_request(&binding, &handle, &EffectHandleRequest {
         kind: ADAPTER_KIND_DATASPACE,
         operation: "delay",
         run_ref: &env.scope.run_ref,
@@ -82,6 +82,7 @@ fn assert_fault_variant(env: &Env) {
         revoked_refs: &[],
     })
     .expect("bounded chaos delay validates");
+    assert_eq!(validation.handler_binding_ref, binding_ref);
 }
 
 fn metric_binding(env: &Env) -> IoValue {

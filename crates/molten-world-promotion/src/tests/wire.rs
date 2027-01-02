@@ -116,6 +116,8 @@ fn attempt_bytes(schema: &str, attempt: &RolloutAttemptRecord, outcome: Option<&
             WORLD_PROMOTION_NON_CLAIMS.iter().copied().map(molten_preserves_shell::string).collect(),
         ),
     ));
+    debug_assert!(!schema.is_empty());
+    debug_assert_eq!(fields.len(), if outcome.is_some() { 8 } else { 7 });
     molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record("world-release-attempt", fields))
         .expect("attempt bytes")
 }

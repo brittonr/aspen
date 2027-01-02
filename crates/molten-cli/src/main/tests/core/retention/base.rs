@@ -39,6 +39,8 @@ pub(super) fn admit_retention_authority(dir: &Path, fixture: &RetentionFixture) 
         out: Some(admission_out.clone()),
     }))
     .expect("retention admission");
+    assert!(admission_out.exists());
+    assert!(!fixture.object_ref.is_empty());
     show_retention_artifact(admission_out, "show retention admission");
 }
 

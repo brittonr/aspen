@@ -140,6 +140,7 @@ pub(crate) fn build(input: ReceiptInput<'_>) -> Result<ConsumerReceipt, serde_js
     hasher.update(&bytes);
     receipt.receipt_identity_blake3 = super::producer::admission::encode_digest(hasher.finalize().as_bytes());
     assert!(!receipt.receipt_identity_blake3.is_empty());
+    debug_assert_eq!(receipt.schema, CONSUMER_RECEIPT_SCHEMA);
     Ok(receipt)
 }
 

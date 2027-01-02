@@ -43,6 +43,8 @@ pub fn bootstrap_input_value(input: &BootstrapInput) -> Result<PackedValue> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn handshake_value(input: &HandshakeValueInput<'_>) -> Result<PackedValue> {
     validate_handshake_input(input)?;
+    debug_assert!(!input.node_id.is_empty());
+    debug_assert!(!input.identity_ref.is_empty());
     Ok(record("peer-handshake-v1", vec![
         string(PEER_HANDSHAKE_SCHEMA),
         record("node", vec![

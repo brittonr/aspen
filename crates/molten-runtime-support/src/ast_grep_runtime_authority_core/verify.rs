@@ -124,7 +124,7 @@ fn finding_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>) -> Vec<R
         .iter()
         .flat_map(|finding| finding_shape_diagnostics(finding, &surface_ids, &scanned_paths))
         .collect();
-    vec![
+    let checks = vec![
         check(
             "findings-reference-known-rules",
             unknown_rule_diagnostics,
@@ -143,7 +143,10 @@ fn finding_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>) -> Vec<R
                  evidence only",
             ),
         ),
-    ]
+    ];
+    debug_assert_eq!(checks.len(), 3);
+    debug_assert!(scanned_paths.len() <= measurement.scanned_sources.len());
+    checks
 }
 
 fn finding_shape_diagnostics(

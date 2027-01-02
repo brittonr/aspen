@@ -57,6 +57,8 @@ pub fn placement_outcome(
         ]),
     ]);
     let outcome_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!outcome_ref.is_empty());
+    debug_assert!(!view.view_ref.is_empty());
     Ok(PlacementEnvelope {
         outcome_ref,
         outcome,
@@ -142,20 +144,15 @@ pub fn assignment_transition(
     transition: &AssignmentTransition,
     evidence: AssignmentEvidence<'_>,
 ) -> molten_node_host::error::Result<AssignmentEnvelope> {
-    let AssignmentEvidence {
-        intent_ref,
-        role_effect_ref,
-        persistence_ref,
-    } = evidence;
     let issues = validate_assignment(&transition.next);
     if !issues.is_empty() {
         return Err(validation_error("assignment transition", &issues));
     }
-    validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment intent"), intent_ref)?;
-    if let Some(effect_ref) = role_effect_ref {
+    validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment intent"), evidence.intent_ref)?;
+    if let Some(effect_ref) = evidence.role_effect_ref {
         validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment role effect"), effect_ref)?;
     }
-    validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment persistence"), persistence_ref)?;
+    validate_evidence_ref(molten_preserves_shell::FieldLabel("assignment persistence"), evidence.persistence_ref)?;
     let assignment = &transition.next;
     let value = molten_preserves_shell::record(ASSIGNMENT_TRANSITION_RECORD, vec![
         molten_preserves_shell::string(ROLE_ASSIGNMENT_SCHEMA),
@@ -181,9 +178,9 @@ pub fn assignment_transition(
                 assignment.uncertain_old_owner,
             )),
         ),
-        field("intent-ref", molten_preserves_shell::string(intent_ref)),
-        field("role-effect-ref", optional_string(role_effect_ref)),
-        field("persistence-ref", molten_preserves_shell::string(persistence_ref)),
+        field("intent-ref", molten_preserves_shell::string(evidence.intent_ref)),
+        field("role-effect-ref", optional_string(evidence.role_effect_ref)),
+        field("persistence-ref", molten_preserves_shell::string(evidence.persistence_ref)),
         checks(&[
             "generation-and-epoch-fenced",
             "placement-plan-remains-separate",
@@ -192,12 +189,14 @@ pub fn assignment_transition(
         ]),
     ]);
     let transition_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!transition_ref.is_empty());
+    debug_assert!(issues.is_empty());
     Ok(AssignmentEnvelope {
         transition_ref,
         transition: transition.clone(),
-        intent_ref: intent_ref.to_string(),
-        role_effect_ref: role_effect_ref.map(str::to_string),
-        persistence_ref: persistence_ref.to_string(),
+        intent_ref: evidence.intent_ref.to_string(),
+        role_effect_ref: evidence.role_effect_ref.map(str::to_string),
+        persistence_ref: evidence.persistence_ref.to_string(),
         value,
     })
 }
@@ -248,6 +247,8 @@ pub fn status_readback(
         ]),
     ]);
     let status_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(assignment_refs.len(), assignments.len());
+    debug_assert!(!status_ref.is_empty());
     Ok(StatusReadback {
         status_ref,
         view_ref: view.view_ref.clone(),

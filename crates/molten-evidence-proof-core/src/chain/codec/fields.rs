@@ -127,7 +127,7 @@ pub(super) fn parse_context_refs(value: &molten_preserves_core::model::PackedVal
     })?;
     let items = crate::packed::items(&context[0])
         .ok_or_else(|| KernelError::invalid("chain link context must be a sequence"))?;
-    items
+    let refs: Vec<ChainContextRef> = items
         .iter()
         .map(|item| {
             let context_ref = record(item, RecordShape {
@@ -140,7 +140,10 @@ pub(super) fn parse_context_refs(value: &molten_preserves_core::model::PackedVal
                 artifact_ref: required_string(&context_ref[1], "context artifact ref")?,
             })
         })
-        .collect()
+        .collect::<Result<_>>()?;
+    debug_assert_eq!(refs.len(), items.len());
+    debug_assert_eq!(context.len(), 1);
+    Ok(refs)
 }
 
 pub(super) fn parse_producer(value: &molten_preserves_core::model::PackedValue) -> Result<ChainProducer> {
@@ -167,7 +170,7 @@ pub(super) fn parse_trellis(value: &molten_preserves_core::model::PackedValue) -
         arity: 3,
         missing: "chain link missing trellis record",
     })?;
-    Ok(ChainTrellisRecord {
+    let parsed = ChainTrellisRecord {
         predicate: record_string(&trellis[0], molten_preserves_core::view::RecordField {
             record: "predicate",
             field: "trellis predicate",
@@ -180,7 +183,10 @@ pub(super) fn parse_trellis(value: &molten_preserves_core::model::PackedValue) -
             record: "decision",
             field: "trellis decision",
         })?,
-    })
+    };
+    debug_assert_eq!(trellis.len(), 3);
+    debug_assert!(!parsed.predicate.is_empty());
+    Ok(parsed)
 }
 
 pub(super) fn parse_checks(value: &molten_preserves_core::model::PackedValue) -> Result<Vec<ChainCheck>> {
@@ -191,7 +197,7 @@ pub(super) fn parse_checks(value: &molten_preserves_core::model::PackedValue) ->
     })?;
     let items =
         crate::packed::items(&checks[0]).ok_or_else(|| KernelError::invalid("chain link checks must be a sequence"))?;
-    items
+    let parsed: Vec<ChainCheck> = items
         .iter()
         .map(|item| {
             let check = record(item, RecordShape {
@@ -204,5 +210,8 @@ pub(super) fn parse_checks(value: &molten_preserves_core::model::PackedValue) ->
                 decision: required_string(&check[1], "check decision")?,
             })
         })
-        .collect()
+        .collect::<Result<_>>()?;
+    debug_assert_eq!(parsed.len(), items.len());
+    debug_assert_eq!(checks.len(), 1);
+    Ok(parsed)
 }

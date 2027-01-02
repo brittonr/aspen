@@ -58,6 +58,8 @@ pub fn validate_admin_authority(input: RolloutAdminAuthorityInput<'_>) -> Result
     if input.grant.policy_ref != plan.after.policy_ref {
         issues.push(RolloutIssue::AuthorityPolicyMismatch);
     }
+    debug_assert!(is_planned || !issues.is_empty());
+    debug_assert!(input.grant.admitted || !issues.is_empty());
     finish(issues)
 }
 

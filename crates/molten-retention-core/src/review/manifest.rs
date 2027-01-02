@@ -115,6 +115,8 @@ pub fn candidate_bundle(
             ("remote-clearance-import-still-required", "pass"),
         ]),
     ]);
+    debug_assert!(!explain.explain_ref.is_empty());
+    debug_assert!(!explain.object_ref.is_empty());
     parse_candidate_bundle(&value)
 }
 
@@ -174,6 +176,8 @@ pub fn parse_candidate_bundle(value: &PackedValue) -> crate::failure::Result<Can
     ] {
         require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate bundle"))?;
     }
+    debug_assert!(!explain_ref.is_empty());
+    debug_assert!(!scope.object_ref.is_empty());
     Ok(CandidateBundle {
         bundle_ref: molten_preserves_core::build::canonical_hash(value),
         explain_ref,
@@ -214,6 +218,8 @@ pub fn expected_refs(bundle: &CandidateBundle) -> crate::failure::Result<Vec<Str
             "retention bundle expected refs",
         )?;
     }
+    debug_assert_eq!(groups.len(), ARTIFACT_DIRS.len());
+    debug_assert!(u64::try_from(refs.len()).is_ok_and(|n| n <= crate::vocab::MAX_REFS));
     Ok(refs)
 }
 
@@ -261,6 +267,8 @@ pub(crate) fn parse_scope(
     subsystem.as_deref().map_or(Ok(()), |subsystem| {
         crate::guard::validate_name(subsystem, molten_preserves_core::view::FieldLabel(labels.subsystem))
     })?;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(object_ref.starts_with("blake3:"));
     Ok(ParsedScope {
         object_ref,
         object_kind,

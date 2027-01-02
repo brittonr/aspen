@@ -69,6 +69,8 @@ fn validate_receipt_input(input: &ReceiptValueInput<'_>) -> crate::denial::Resul
         input.transition,
     )?;
     crate::refcheck::validate_refs(input.dataspace_assertion_refs, "coordination receipt assertion ref")?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.service.is_empty());
     let label = "coordination receipt diagnostics";
     Ok(molten_preserves_core::bounded::ensure_count_at_most(
         input.diagnostics.len(),
@@ -83,6 +85,8 @@ pub fn control_receipt_value(
     input: ReceiptValueInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_receipt_input(&input)?;
+    debug_assert!(!input.request_ref.is_empty());
+    debug_assert!(!input.state_ref.is_empty());
     Ok(molten_preserves_core::build::record("coordination-receipt-v2", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(input.decision)]),
@@ -137,6 +141,8 @@ pub fn parse_control_receipt(
         "coordination-request-bound",
         crate::refcheck::FieldLabel("coordination receipt"),
     )?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(COORDINATION_RECEIPT_FIELD_COUNT));
+    debug_assert!(!read_consistency_mode.is_empty());
     Ok(ControlReceipt {
         receipt_ref: crate::values::canonical_hash(value),
         decision,

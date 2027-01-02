@@ -82,7 +82,9 @@ pub(super) fn sample_policy() -> molten_service_fsm_core::auto_containment::Admi
             ),
             binary_digest_ref: RESCUE_DIGEST.to_owned(),
         })
-        .collect();
+        .collect::<Vec<_>>();
+    assert!(!pins.is_empty());
+    assert_eq!(pins.len(), molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST.len());
     molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(
         &molten_service_fsm_core::auto_containment::AutoContainmentPolicyUpdate {
             policy_ref: POLICY_REF.to_owned(),

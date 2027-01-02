@@ -1,5 +1,17 @@
 use super::*;
 
+fn validate_run_readback_refs(refs: [&str; 6], profile_kind: &str) -> molten_node_host::error::Result<()> {
+    for content_ref in refs {
+        molten_preserves_shell::validate_content_ref(content_ref)?;
+    }
+    if !matches!(profile_kind, "live" | "deterministic-simulation" | "both") {
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
+            "unsupported fabric-time profile kind: {profile_kind}"
+        )));
+    }
+    Ok(())
+}
+
 // r[impl molten.fabric_time.evidence]
 pub fn parse_run_readback(value: &preserves::IOValue) -> molten_node_host::error::Result<RunReadback> {
     const RUN_REPORT_FIELD_COUNT: usize = 20;
@@ -35,21 +47,19 @@ pub fn parse_run_readback(value: &preserves::IOValue) -> molten_node_host::error
     let entropy_trace_ref = record_string_field(&fields[ENTROPY_TRACE_FIELD_INDEX], "entropy-trace-ref")?;
     let fault_plan_ref = record_string_field(&fields[FAULT_PLAN_FIELD_INDEX], "fault-plan-ref")?;
     let terminal_outcome_ref = record_string_field(&fields[TERMINAL_OUTCOME_FIELD_INDEX], "terminal-outcome-ref")?;
-    for content_ref in [
-        &profile_ref,
-        &initial_state_ref,
-        &scheduler_trace_ref,
-        &entropy_trace_ref,
-        &fault_plan_ref,
-        &terminal_outcome_ref,
-    ] {
-        molten_preserves_shell::validate_content_ref(content_ref)?;
-    }
-    if !matches!(profile_kind.as_str(), "live" | "deterministic-simulation" | "both") {
-        return Err(molten_node_host::error::Failure::invalid_harness(format!(
-            "unsupported fabric-time profile kind: {profile_kind}"
-        )));
-    }
+    validate_run_readback_refs(
+        [
+            &profile_ref,
+            &initial_state_ref,
+            &scheduler_trace_ref,
+            &entropy_trace_ref,
+            &fault_plan_ref,
+            &terminal_outcome_ref,
+        ],
+        &profile_kind,
+    )?;
+    debug_assert!(!profile_ref.is_empty());
+    debug_assert_eq!(schema, super::FABRIC_TIME_RUN_REPORT_SCHEMA);
     Ok(RunReadback {
         profile_ref,
         profile_kind,
@@ -136,6 +146,8 @@ pub(super) fn port_descriptor(input: PortDescriptorInput<'_>) -> molten_transpor
         replay,
         profile,
     } = input;
+    debug_assert!(!port_id.is_empty());
+    debug_assert!(!operations.is_empty());
     molten_transport_fabric::fabric::FabricPortDescriptor {
         schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: port_id.to_string(),
@@ -189,6 +201,8 @@ pub(super) fn event(
         checks(event_checks),
     ]);
     let evidence_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(generation > 0);
+    debug_assert!(!evidence_ref.is_empty());
     Ok(Event {
         evidence_ref,
         profile_ref: profile_ref.to_string(),
@@ -216,82 +230,4 @@ pub(super) fn optional_u64(value: Option<u64>) -> preserves::IOValue {
 
 pub(super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
     molten_preserves_shell::optional_string_value(value)
-}
-
-pub(super) fn timer_action(action: super::TimerAction) -> &'static str {
-    match action {
-        super::TimerAction::NotDue => "not-due",
-        super::TimerAction::Deliver => "deliver",
-        super::TimerAction::Coalesced => "coalesced",
-        super::TimerAction::DroppedLate => "dropped-late",
-        super::TimerAction::DroppedOverload => "dropped-overload",
-        super::TimerAction::Backpressure => "backpressure",
-        super::TimerAction::RetainedOverload => "retained-overload",
-        super::TimerAction::Cancelled => "cancelled",
-        super::TimerAction::DiscardedStaleGeneration => "discarded-stale-generation",
-    }
-}
-
-pub(super) fn scheduler_action(action: super::SchedulerAction) -> &'static str {
-    match action {
-        super::SchedulerAction::Woken => "woken",
-        super::SchedulerAction::Yielded => "yielded",
-        super::SchedulerAction::Blocked => "blocked",
-        super::SchedulerAction::Completed => "completed",
-        super::SchedulerAction::Cancelled => "cancelled",
-        super::SchedulerAction::RejectedOverload => "rejected-overload",
-        super::SchedulerAction::Backpressure => "backpressure",
-        super::SchedulerAction::DiscardedStaleGeneration => "discarded-stale-generation",
-    }
-}
-
-pub(super) fn deadline_status(status: super::DeadlineStatus) -> &'static str {
-    match status {
-        super::DeadlineStatus::Pending => "pending",
-        super::DeadlineStatus::Expired => "expired",
-        super::DeadlineStatus::IndeterminateWithinUncertainty => "indeterminate-within-uncertainty",
-    }
-}
-
-pub(super) fn lease_decision(decision: super::LeaseDecisionKind) -> &'static str {
-    match decision {
-        super::LeaseDecisionKind::LocallyActive => "locally-active",
-        super::LeaseDecisionKind::LocallyExpired => "locally-expired",
-        super::LeaseDecisionKind::IndeterminateWithinUncertainty => "indeterminate-within-uncertainty",
-        super::LeaseDecisionKind::RenewalAllowed => "renewal-allowed",
-        super::LeaseDecisionKind::ExclusiveActionAllowed => "exclusive-action-allowed",
-        super::LeaseDecisionKind::DeniedWithoutFencing => "denied-without-fencing",
-        super::LeaseDecisionKind::DeniedStaleFencingToken => "denied-stale-fencing-token",
-        super::LeaseDecisionKind::DeniedExpired => "denied-expired",
-    }
-}
-
-pub(super) fn clock_anomaly(kind: super::WallClockAnomalyKind) -> &'static str {
-    match kind {
-        super::WallClockAnomalyKind::Stable => "stable",
-        super::WallClockAnomalyKind::BackwardJump => "backward-jump",
-        super::WallClockAnomalyKind::ForwardJump => "forward-jump",
-        super::WallClockAnomalyKind::ExcessiveUncertainty => "excessive-uncertainty",
-    }
-}
-
-pub(super) fn record_string_field(
-    value: &preserves::Value<preserves::IOValue>,
-    label: &str,
-) -> molten_node_host::error::Result<String> {
-    let field_value = named_field_value(value, label)?;
-    required_string(&field_value, label)
-}
-
-pub(super) fn record_u64_field(
-    value: &preserves::Value<preserves::IOValue>,
-    label: &str,
-) -> molten_node_host::error::Result<u64> {
-    let field_value = named_field_value(value, label)?;
-    field_value
-        .as_u64()
-        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected u64 for {label}")))?
-        .map_err(|error| {
-            molten_node_host::error::Failure::invalid_harness(format!("u64 out of range for {label}: {error}"))
-        })
 }

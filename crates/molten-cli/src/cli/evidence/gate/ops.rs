@@ -33,6 +33,8 @@ fn run_release_profile(args: super::def::ReleaseProfileArgs) -> Outcome<()> {
         accepted_valence_policy_hashes: args.accepted_valence_policy_hashes,
         caveats: args.caveats,
     })?;
+    debug_assert!(!validation.decision.is_empty(), "release profile decision must be non-empty");
+    debug_assert!(!validation.validation_ref.is_empty(), "release profile validation ref must be non-empty");
     crate::app::shared::io::emit_named_receipt(args.out.as_ref(), "gate receipt", &validation.value)?;
     if validation.decision == "deny" {
         return Err(molten::failures::Failure::invalid_harness(format!(
@@ -64,6 +66,8 @@ fn run_check(
         }
     };
     let receipt = molten::testbed::receipt_value(&check);
+    debug_assert!(!artifact.as_os_str().is_empty(), "checked artifact path must be non-empty");
+    debug_assert!(artifact.exists(), "checked artifact file must exist on disk");
     if let Err(error) = crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "gate receipt", &receipt) {
         crate::app::shared::io::write_optional_artifact_failure(
             failure_out.as_ref(),

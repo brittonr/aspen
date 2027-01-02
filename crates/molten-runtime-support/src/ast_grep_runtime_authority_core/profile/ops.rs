@@ -49,10 +49,13 @@ pub fn validate_profile(profile: &AuditProfile) -> AuditProfileValidation {
             }),
     );
 
-    AuditProfileValidation {
+    let validation = AuditProfileValidation {
         valid: diagnostics.is_empty(),
         diagnostics,
-    }
+    };
+    debug_assert!(validation.valid || !validation.diagnostics.is_empty());
+    debug_assert!(!validation.valid || profile.id == AST_GREP_PROFILE_ID);
+    validation
 }
 
 /// Builds a receipt whose supplied rule-bundle and scan-scope identities are recomputed from
@@ -64,7 +67,7 @@ pub fn build_audit_receipt(input: ScanInput, measurement: &ScanMeasurement<'_>) 
     let finding_rule_ids = finding_rule_ids(&input.findings);
     let checks = audit_checks(&input, measurement);
     let is_valid = checks.iter().all(|candidate| candidate.passed);
-    AuditReceipt {
+    let receipt = AuditReceipt {
         profile_id: input.profile.id,
         ast_grep_version: input.ast_grep_version,
         rule_bundle_hash: input.rule_bundle_hash,
@@ -80,5 +83,8 @@ pub fn build_audit_receipt(input: ScanInput, measurement: &ScanMeasurement<'_>) 
         finding_rule_ids,
         non_claims: input.profile.non_claims,
         checks,
-    }
+    };
+    debug_assert_eq!(receipt.finding_count, input.findings.len());
+    debug_assert_eq!(receipt.decision == RECEIPT_DECISION_EVIDENCE_ONLY, is_valid);
+    receipt
 }

@@ -104,6 +104,8 @@ pub fn parse_private_bundle_profile(value: &PackedValue) -> Result<PrivateBundle
         molten_preserves_core::view::FieldLabel("private bundle gate preserving"),
     )?;
     require_checks(&fields[6], &profile_checks(is_gate_preserving))?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert!(!profile_ref.is_empty());
     Ok(PrivateBundleProfile {
         profile_ref,
         encrypted_refs,

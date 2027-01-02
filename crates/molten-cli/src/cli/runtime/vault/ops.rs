@@ -89,6 +89,7 @@ async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
     let store = std::sync::Arc::new(molten::vault_authority::SecretStore::open(&args.state_dir, &args.kek_file)?);
     let service = molten::vault_authority::SecretAuthorityService::new(store);
     let http_server = molten::vault_authority::AuthorityHttpServer::bind(args.listen, service.clone()).await?;
+    debug_assert_ne!(http_server.local_addr().port(), 0, "bound HTTP server must have non-zero port");
     println!("aspen vault HTTP listening on http://{}", http_server.local_addr());
 
     let iroh_server = match (args.iroh_key_file.as_deref(), args.peer_map.as_deref()) {
@@ -118,6 +119,7 @@ async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
         }
         (None, None) => None,
     };
+    debug_assert_eq!(iroh_server.is_some(), args.iroh_key_file.is_some(), "Iroh server presence must match key file");
 
     tokio::signal::ctrl_c().await.map_err(|err| format!("failed waiting for shutdown signal: {err}"))?;
     http_server.shutdown().await;
@@ -145,10 +147,12 @@ async fn put_secret(args: PutArgs) -> core::result::Result<(), String> {
         "acl": acl,
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
+    debug_assert!(plaintext_b64.is_empty(), "plaintext_b64 must be zeroized after request build");
 
     let client = molten::vault_authority::AuthorityHttpClient::new(&args.server)?;
     let reply = client.post_json("/v1/secrets/put", &body).await?;
     ensure_ok(&reply)?;
+    debug_assert!((200..300).contains(&reply.status), "put_secret reply must be 2xx");
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
     Ok(())
 }
@@ -233,6 +237,8 @@ async fn audit_log(limit: Option<u64>, server: &str, is_json: bool) -> core::res
     let client = molten::vault_authority::AuthorityHttpClient::new(server)?;
     let reply = client.get_json(&path).await?;
     ensure_ok(&reply)?;
+    debug_assert!((200..300).contains(&reply.status), "audit_log reply must be 2xx");
+    debug_assert!(!path.is_empty(), "audit_log request path must be non-empty");
     if is_json {
         println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
         return Ok(());
@@ -264,6 +270,8 @@ fn read_secret_file_b64(path: &std::path::Path) -> core::result::Result<String, 
     };
     let encoded = base64::engine::general_purpose::STANDARD.encode(&raw);
     zeroize::Zeroize::zeroize(&mut raw);
+    debug_assert!(raw.is_empty(), "raw secret buffer must be zeroized after base64 encode");
+    debug_assert!(!path.as_os_str().is_empty(), "secret source path must be non-empty");
     Ok(encoded)
 }
 

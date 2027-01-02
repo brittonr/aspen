@@ -69,6 +69,8 @@ impl PeerPoolLimits {
         if self.idle_timeout.is_zero() {
             return Err(crate::member::NodeError::Config("peer pool idle_timeout must be non-zero".to_owned()));
         }
+        debug_assert!(self.max_peers >= 1 && self.max_peers <= 1_024);
+        debug_assert!(!self.idle_timeout.is_zero() && self.max_streams_per_connection > 0);
         Ok(())
     }
 }
@@ -138,6 +140,8 @@ impl PeerConnectionPool {
                 "peer remote_id mismatch during pooled dial".to_owned(),
             ));
         }
+        debug_assert_eq!(conn.remote_id(), Some(peer_addr.id));
+        debug_assert!(!alpn.is_empty());
 
         self.counters.pool_misses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.counters.handshakes_completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

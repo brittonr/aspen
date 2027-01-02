@@ -90,6 +90,8 @@ impl HybridPqCryptoPort for TestOnlyStubHybridPqPort {
             },
             self,
         )?;
+        assert!(!computed_transcript_ref.is_empty());
+        assert_eq!(ml_dsa_87_signature.len(), ML_DSA_87_SIG_LEN);
         Ok(VerifiedHybridPqSecrets {
             x25519_shared_secret: RedactedSessionKey32::from_bytes(self.x25519_secret),
             ml_kem_1024_shared_secret: RedactedSessionKey32::from_bytes(self.ml_kem_secret),
@@ -127,6 +129,8 @@ pub(super) fn stub_port(signature_behavior: TestSignatureBehavior) -> TestOnlySt
 pub(super) fn sample_envelope(kind: molten_core::fabric_transport::BundleArtifactKind) -> NpkgV3BundleEnvelope {
     let bundle_bytes = b"fat-x86_64-aarch64-npkg-v3-crypto-payload".to_vec();
     let nld1_proof_bytes = b"NLD1-lean-4.35-deterministic-proof-stream".to_vec();
+    assert!(!bundle_bytes.is_empty());
+    assert!(nld1_proof_bytes.starts_with(b"NLD1"));
     NpkgV3BundleEnvelope {
         descriptor: molten_core::fabric_transport::NpkgV3BundleDescriptor {
             schema: molten_core::fabric_transport::NPKG_V3_BUNDLE_SCHEMA.to_owned(),
@@ -168,6 +172,8 @@ pub(super) fn sample_exchange(
         },
     )?;
 
+    assert_eq!(ct.len(), ML_KEM_1024_CT_LEN);
+    assert!(!transcript.is_empty());
     Ok(HybridPqPeerWireExchange {
         offered_suite_id: molten_core::fabric_transport::HYBRID_PQ_SUITE_ID.to_owned(),
         protocol_alpn: molten_core::fabric_transport::HYBRID_PQ_REQUIRED_ALPN.to_owned(),

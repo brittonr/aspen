@@ -99,6 +99,7 @@ fn capture_denials(capture: &mut Capture, two: &PackedValue, run: &Run) {
     capture.denial("bad_ref.error", suite_value(&bad_ref).expect_err("bad ref"));
     let tampered = tampered_two_unit_report(run);
     assert_eq!(&run.suite_value, two);
+    assert_ne!(tampered, run.value);
     capture.row("tampered.value", canonical_hash(&tampered));
     capture.denial("tampered.error", replay_report(&tampered).expect_err("diverge"));
 }

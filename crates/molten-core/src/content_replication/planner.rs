@@ -90,6 +90,12 @@ impl<'a> PlanningState<'a> {
             })
             .collect::<Vec<_>>();
         replicas.sort_by(|left, right| left.peer_id.cmp(&right.peer_id));
+        debug_assert!(replicas.windows(2).all(|pair| pair[0].peer_id <= pair[1].peer_id));
+        debug_assert!(
+            replicas
+                .iter()
+                .all(|replica| replica.content_ref == content.content_ref && replica.identity_verified)
+        );
         replicas
     }
 
@@ -129,6 +135,8 @@ impl<'a> PlanningState<'a> {
             self.issues.insert(Issue::InsufficientFaultDomains);
             return self.defer(content, Issue::InsufficientFaultDomains);
         }
+        debug_assert!(selected.len() <= needed);
+        debug_assert!(domain_total >= self.input.manifest.policy.minimum_fault_domains);
         for target in selected {
             self.plan_transfer(content, source, target)?;
         }
@@ -206,6 +214,8 @@ impl<'a> PlanningState<'a> {
             attempt,
             operation_id,
         })?;
+        debug_assert!(attempt <= self.input.manifest.repair.max_attempts);
+        debug_assert!(!self.history.contains_key(action.operation_id.as_str()));
         self.record_transfer(action, content)
     }
 

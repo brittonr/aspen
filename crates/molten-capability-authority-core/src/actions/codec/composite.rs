@@ -30,6 +30,8 @@ pub fn compound_handler_profile_value(input: &CompoundHandlerProfileInput) -> Re
     require_optional_ref(input.context_ref.as_deref(), "compound handler authority context ref")?;
     validate_refs(&input.resource_refs, "compound handler resource ref")?;
     validate_refs(&input.evidence_refs, "compound handler evidence ref")?;
+    debug_assert!(!input.profile.is_empty());
+    debug_assert!(!input.child_handle_refs.is_empty());
     Ok(record("compound-handler-profile-v1", vec![
         string(EFFECT_COMPOUND_HANDLER_SCHEMA),
         text_field(crate::wire::RecordTag("profile"), &input.profile),
@@ -69,6 +71,8 @@ pub fn parse_compound_handler_profile(value: &PackedValue) -> Result<CompoundHan
     }
     let checks = passed_checks(&profile[8])?;
     require_checks(&checks, &["compound-handler-profile", "child-handle-ref-binding"], "compound handler profile")?;
+    debug_assert!(!child_handle_refs.is_empty());
+    debug_assert_eq!(profile.len(), 9);
     Ok(CompoundHandlerProfile {
         profile_ref: canonical_hash(value),
         profile: record_text(&profile[1], crate::wire::RecordTag("profile"), "compound handler profile")?,
@@ -95,6 +99,8 @@ pub fn dynamic_operation_record_value(input: &DynamicOperationRecordInput) -> Re
     require_ref(&input.capability_context_ref, crate::wire::FieldLabel("dynamic operation capability context ref"))?;
     validate_refs(&input.resource_refs, "dynamic operation resource ref")?;
     validate_refs(&input.evidence_refs, "dynamic operation evidence ref")?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.adapter_ref.is_empty());
     Ok(record("dynamic-operation-v1", vec![
         string(EFFECT_DYNAMIC_OPERATION_SCHEMA),
         text_field(crate::wire::RecordTag("operation"), &input.operation),
@@ -123,6 +129,8 @@ pub fn parse_dynamic_operation_record(value: &PackedValue) -> Result<DynamicOper
     let policy = fields(&operation[6], "policy", 2)?;
     let checks = passed_checks(&operation[9])?;
     require_checks(&checks, &["reviewed-dynamic-operation", "canonical-request-response"], "dynamic operation")?;
+    debug_assert_eq!(operation.len(), 10);
+    debug_assert_eq!(policy.len(), 2);
     Ok(DynamicOperationRecord {
         record_ref: canonical_hash(value),
         operation: record_text(&operation[1], crate::wire::RecordTag("operation"), "dynamic operation name")?,
@@ -154,6 +162,8 @@ pub fn attenuated_handle_value(
     })?;
     validate_expiry_attenuation(parent.expires_at, input.expires_at)?;
     validate_refs(&input.evidence_refs, "attenuated handle evidence ref")?;
+    debug_assert!(!parent.handle_ref.is_empty());
+    debug_assert!(input.operations.len() <= parent.operations.len());
     effect_handle_value(&EffectHandleInput {
         kind: parent.kind,
         scope: input.scope.clone(),
@@ -210,6 +220,8 @@ pub fn handle_cleanup_receipt_value(input: HandleCleanupReceiptInput<'_>) -> Res
     require_ref(handle_ref, crate::wire::FieldLabel("cleanup handle ref"))?;
     validate_non_empty(action, crate::wire::FieldLabel("cleanup action"))?;
     validate_refs(evidence_refs, "cleanup evidence ref")?;
+    debug_assert!(!handle_ref.is_empty());
+    debug_assert!(!action.is_empty());
     Ok(record("handle-cleanup-v1", vec![
         string(EFFECT_HANDLE_CLEANUP_SCHEMA),
         text_field(crate::wire::RecordTag("handle"), handle_ref),
@@ -245,6 +257,8 @@ pub fn parse_handle_cleanup_receipt(value: &PackedValue) -> Result<HandleCleanup
     if !should_preserve_artifact {
         return Err(KernelError::Denied("handle cleanup must preserve historical artifacts for replay"));
     }
+    debug_assert!(should_preserve_artifact);
+    debug_assert_eq!(receipt.len(), 7);
     Ok(HandleCleanupReceipt {
         receipt_ref: canonical_hash(value),
         handle_ref: record_ref(&receipt[1], crate::wire::RecordTag("handle"), "cleanup handle ref")?,

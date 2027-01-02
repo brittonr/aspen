@@ -129,6 +129,8 @@ pub fn parse_canonical_tip_claim(bytes: &[u8]) -> molten_node_host::error::Resul
     if canonical.bytes != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness("world-head claim bytes are not canonical"));
     }
+    debug_assert_eq!(schema, molten_core::world_head::WORLD_HEAD_CLAIM_SCHEMA);
+    debug_assert_eq!(canonical.bytes, decoded.canonical_bytes);
     Ok(canonical)
 }
 
@@ -162,6 +164,8 @@ pub fn tip_authentication_scope(
     })?);
     parents.sort();
     parents.dedup();
+    debug_assert!(!parents.is_empty());
+    debug_assert!(parents.len() <= 2);
     Ok(artifact_auth_core::AuthenticationScope {
         domain: molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_DOMAIN.to_string(),
         purpose: molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_PURPOSE.to_string(),

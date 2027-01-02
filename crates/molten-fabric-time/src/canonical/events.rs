@@ -105,6 +105,8 @@ pub fn entropy_event(metadata: &super::EntropyEvidenceMetadata) -> molten_node_h
         }
         super::EntropyMode::ProductionCryptographic => {}
     }
+    debug_assert_eq!(metadata.replay_class, expected_replay);
+    debug_assert!(!metadata.capability_ref.is_empty());
     event(
         EventHeader {
             profile_ref: &metadata.profile_ref,

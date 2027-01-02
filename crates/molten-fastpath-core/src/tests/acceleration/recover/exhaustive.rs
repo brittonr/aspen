@@ -128,6 +128,7 @@ fn recovery_masks(spec: MaskSpec) -> impl Iterator<Item = u32> {
 }
 
 fn check_proposer(logs: &[&[Operation]], proposer: &[Operation], quorums: crate::envelope::DerivedQuorums) -> usize {
+    assert!(!logs.is_empty());
     let fast = super::fast_chosen(logs, proposer, quorums.superquorum);
     let mut beyond_base = 0;
     for base_length in 0..=proposer.len() {

@@ -32,6 +32,8 @@ async fn serve_raw(raw: &[u8]) -> molten_node_host::error::Result<Vec<u8>> {
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     let server = bind_loopback_endpoint(&lookup, TEST_ALPN).await?;
     let client = bind_loopback_endpoint(&lookup, TEST_ALPN).await?;
+    debug_assert_ne!(server.id(), client.id());
+    debug_assert!(!timeout.is_zero());
     lookup.add_endpoint_info(server.addr());
     lookup.add_endpoint_info(client.addr());
     let server_task = tokio::spawn(echo_one_stream(server.clone(), timeout, TEST_MAX_FRAME_BYTES));

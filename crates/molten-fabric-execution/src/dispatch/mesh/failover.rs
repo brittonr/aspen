@@ -66,6 +66,8 @@ pub(in super::super) fn run_actor_with_raft_epoch<H: ClusterActorHandler>(
             actor_id: canonical.clone(),
         }
     })?;
+    debug_assert!(!router.dormant_actors.contains(&canonical));
+    debug_assert_eq!(receipt.new_owner, target_node);
     Ok(super::types::RaftFailoverReceipt {
         actor_uri: canonical,
         previous_owner: previous.owner_node,
@@ -122,5 +124,7 @@ fn build_next_raft_placement(
         },
     )
     .map_err(|issue| super::placement::map_routing_issue(canonical, issue))?;
+    debug_assert!(next_fence.placement_epoch >= previous.fence.placement_epoch);
+    debug_assert_eq!(next_placement.owner_node, target_node);
     Ok(next_placement)
 }

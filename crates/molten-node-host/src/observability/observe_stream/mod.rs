@@ -167,6 +167,8 @@ impl ObserveStreamHub {
             slot.queue.push_back(frame.clone());
             delivered = delivered.saturating_add(1);
         }
+        debug_assert!(self.next_frame_sequence > sequence);
+        debug_assert!(evicted_ids.len() <= self.subscribers.len());
         PublishOutcome {
             delivered_subscribers: delivered,
             evicted_subscriber_ids: evicted_ids,
@@ -202,6 +204,8 @@ impl ObserveStreamHub {
             slot.terminated = true;
             return Err(error);
         }
+        debug_assert!(!slot.evicted && !slot.terminated);
+        debug_assert_eq!(slot.subscriber_id, subscriber_id);
         Ok(slot.queue.pop_front())
     }
 

@@ -14,6 +14,7 @@ fn decode_b64(value: &serde_json::Value, field: &str) -> Vec<u8> {
 
 fn scan_dir_for_substring(dir: &std::path::Path, needle: &[u8]) -> bool {
     const MAX_SCAN_DIRS: usize = 4_096;
+    assert!(!needle.is_empty());
     let mut pending = Vec::with_capacity(64);
     pending.push(dir.to_path_buf());
     while let Some(current) = pending.pop() {

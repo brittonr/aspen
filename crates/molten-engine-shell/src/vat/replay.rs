@@ -47,6 +47,8 @@ pub fn run_vat_fixture_with_generic_receipts(
         types::sequence(diagnostics.iter().map(types::string).collect()),
     ]);
     let fixture_ref = types::canonical_hash(&value)?;
+    debug_assert_eq!(receipts.len(), 6);
+    debug_assert!(!fixture_ref.is_empty());
     Ok(VatReplayFixture {
         value,
         fixture_ref,
@@ -97,6 +99,8 @@ pub fn run_vat_authority_graph_fixture() -> Result<VatDebugFixture> {
         types::sequence(diagnostics.iter().map(types::string).collect()),
     ]);
     let fixture_ref = types::canonical_hash(&value)?;
+    debug_assert_eq!(receipts.len(), 2);
+    debug_assert!(!fixture_ref.is_empty());
     Ok(VatDebugFixture {
         value,
         fixture_ref,
@@ -179,6 +183,8 @@ pub fn run_vat_portable_storage_fixture() -> Result<VatDebugFixture> {
         types::sequence(diagnostics.iter().map(types::string).collect()),
     ]);
     let fixture_ref = types::canonical_hash(&value)?;
+    debug_assert_eq!(receipts.len(), 2);
+    debug_assert!(!fixture_ref.is_empty());
     Ok(VatDebugFixture {
         value,
         fixture_ref,
@@ -257,5 +263,7 @@ fn case_run(case: RunCase) -> Result<types::VatReplayRun> {
         RunCase::Policy => input.policy_decision = "policy:deny",
         RunCase::State => input.state_marker = "state:diverged",
     }
+    debug_assert!(!input.seed.is_empty());
+    debug_assert!(!input.input_message.is_empty());
     vat_replay_run(input)
 }

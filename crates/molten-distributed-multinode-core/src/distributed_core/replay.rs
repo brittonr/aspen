@@ -58,22 +58,16 @@ pub fn iroh_experiment_adoption_fixture() -> Result<IrohExperimentAdoptionFixtur
     } else {
         DENY_DECISION
     };
-    let receipt_value = record("iroh-experiment-adoption-fixture-v1", vec![
-        string(IROH_ADOPTION_FIXTURE_SCHEMA),
-        record("decision", vec![string(decision)]),
-        record("locator", vec![string(&locator.evidence_ref)]),
-        record("locator-denial", vec![string(&locator_denial_ref)]),
-        record("traversal", vec![string(&traversal_receipt_ref)]),
-        record("digest", vec![string(&digest_receipt_ref)]),
-        record("diagnostics", vec![molten_preserves_shell::sequence(
-            diagnostics.iter().map(string).collect(),
-        )]),
-        record("checks", vec![molten_preserves_shell::sequence(vec![
-            record("check", vec![string("locator-hint-only-denial-covered"), string("pass")]),
-            record("check", vec![string("deterministic-traversal-covered"), string("pass")]),
-            record("check", vec![string("remote-bytes-verified-before-admission"), string("pass")]),
-        ])]),
-    ]);
+    let receipt_value = iroh_adoption_receipt_value(IrohAdoptionReceiptInput {
+        decision,
+        locator_ref: &locator.evidence_ref,
+        locator_denial_ref: &locator_denial_ref,
+        traversal_receipt_ref: &traversal_receipt_ref,
+        digest_receipt_ref: &digest_receipt_ref,
+        diagnostics: &diagnostics,
+    });
+    debug_assert!(!traversal_receipt_ref.is_empty());
+    debug_assert!(!digest_receipt_ref.is_empty());
     Ok(IrohExperimentAdoptionFixture {
         decision: decision.to_string(),
         locator_ref: locator.evidence_ref,
@@ -83,6 +77,34 @@ pub fn iroh_experiment_adoption_fixture() -> Result<IrohExperimentAdoptionFixtur
         diagnostics,
         receipt_value,
     })
+}
+
+struct IrohAdoptionReceiptInput<'a> {
+    decision: &'a str,
+    locator_ref: &'a str,
+    locator_denial_ref: &'a str,
+    traversal_receipt_ref: &'a str,
+    digest_receipt_ref: &'a str,
+    diagnostics: &'a [String],
+}
+
+fn iroh_adoption_receipt_value(input: IrohAdoptionReceiptInput<'_>) -> IoValue {
+    record("iroh-experiment-adoption-fixture-v1", vec![
+        string(IROH_ADOPTION_FIXTURE_SCHEMA),
+        record("decision", vec![string(input.decision)]),
+        record("locator", vec![string(input.locator_ref)]),
+        record("locator-denial", vec![string(input.locator_denial_ref)]),
+        record("traversal", vec![string(input.traversal_receipt_ref)]),
+        record("digest", vec![string(input.digest_receipt_ref)]),
+        record("diagnostics", vec![molten_preserves_shell::sequence(
+            input.diagnostics.iter().map(string).collect(),
+        )]),
+        record("checks", vec![molten_preserves_shell::sequence(vec![
+            record("check", vec![string("locator-hint-only-denial-covered"), string("pass")]),
+            record("check", vec![string("deterministic-traversal-covered"), string("pass")]),
+            record("check", vec![string("remote-bytes-verified-before-admission"), string("pass")]),
+        ])]),
+    ])
 }
 
 pub(super) struct AdoptionTraversalInput<'a> {

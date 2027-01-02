@@ -8,11 +8,8 @@
 //! and the in-flight bound decide whether a command is acknowledged or withheld; they never skip a
 //! position.
 //!
-//! Durability is a precondition of the API. [`AcceptanceLog::stage`] returns the
-//! [`AcceptanceRecord`] the shell must write durably; only a [`PersistedAcceptance`] carrying that
-//! exact record and the durability port's write reference reaches [`AcceptanceLog::accept`], the
-//! sole producer of acknowledgements. Acknowledging before the write is durable would let a
-//! restart drop a fast-committed command below the recovery threshold.
+//! Durability is a precondition: [`AcceptanceLog::stage`] returns the [`AcceptanceRecord`] the
+//! shell persists, and only [`PersistedAcceptance`] reaches [`AcceptanceLog::accept`].
 
 /// The replica, views, conflict contract, and in-flight bound of one acceptance log.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,6 +154,8 @@ impl AcceptanceLog {
         if is_known {
             return Err(AcceptanceIssue::AlreadyAccepted);
         }
+        debug_assert!(!self.is_paused);
+        debug_assert_eq!(operation.command_ref, command.command_ref);
         Ok(AcceptanceRecord {
             replica_id: self.scope.replica_id.clone(),
             acceleration_view: self.scope.acceleration_view,
@@ -174,6 +173,8 @@ impl AcceptanceLog {
         let record = self.durable_record(persisted, true)?;
         let prefix = self.entries.iter().map(|entry| entry.operation.clone()).collect();
         self.push(record);
+        debug_assert!(!persisted.durability_ref.trim().is_empty());
+        debug_assert_eq!(record.position, self.installed.len().saturating_add(self.entries.len()));
         Ok(match record.decision {
             AcknowledgementDecision::Withhold(cause) => Acceptance::Withheld {
                 position: record.position,
@@ -194,9 +195,7 @@ impl AcceptanceLog {
         })
     }
 
-    /// Rebuild a log after a restart from its durable records in position order. Records keep
-    /// their persisted decisions and produce no acknowledgement; commits are not durable here, so
-    /// every restored command counts as uncommitted.
+    /// Rebuild a log after a restart from durable records in position order (all uncommitted).
     pub fn restore(
         scope: AcceptanceScope,
         installed: alloc::vec::Vec<crate::quorate::OperationIdentity>,

@@ -40,6 +40,8 @@ fn claimed_state() -> (
         request: &claim,
     });
     let token = claimed.token.clone().expect("token");
+    assert_eq!(enqueued.decision, DispatchDecisionKind::Applied);
+    assert_eq!(claimed.decision, DispatchDecisionKind::Applied);
     (policy, manifest, time, claimed.next_state, token)
 }
 

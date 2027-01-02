@@ -39,6 +39,8 @@ pub(super) fn render_openmetrics(
     if names.is_empty() {
         push_diagnostic(diagnostics, "metrics snapshot requires at least one sample")?;
     }
+    debug_assert_eq!(names.is_empty(), input.samples.is_empty());
+    debug_assert!(names.len() <= input.samples.len());
     Ok(output)
 }
 
@@ -82,6 +84,8 @@ pub(super) fn validate_metric_sample(
             push_diagnostic(diagnostics, format!("metric label {key} leaks sensitive or high-cardinality data"))?;
         }
     }
+    debug_assert!(sample.labels.len() <= MAX_METRIC_LABELS);
+    debug_assert!(!sample.kind.is_empty());
     Ok(())
 }
 

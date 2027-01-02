@@ -237,6 +237,8 @@ impl ReceiveGate {
         }
         bucket.tokens = bucket.tokens.saturating_sub(1);
         validate_observation(&observation)?;
+        debug_assert!(self.buckets.len() <= self.budget.max_sources);
+        debug_assert_eq!(self.last_observed_tick, Some(now));
         Ok(GatedInbound { observation })
     }
 }
@@ -267,6 +269,8 @@ fn invalid_observation_field(observation: &ReceiveObservation) -> Option<Receive
     if observation.generation == 0 {
         return Some(ReceiveObservationField::Generation);
     }
+    debug_assert!(crate::fabric::valid_blake3_ref(&observation.peer_context_ref));
+    debug_assert!(observation.generation > 0);
     None
 }
 

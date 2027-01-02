@@ -69,5 +69,8 @@ pub fn identify_checkpoint_artifact(
     hasher.update(FRAME_SEPARATOR);
     hasher.update(&len_bytes.to_be_bytes());
     hasher.update(canonical_preserves_bytes);
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(crate::shared::is_canonical_blake3_ref(&digest));
+    debug_assert!(len_bytes > 0);
+    Ok(digest)
 }

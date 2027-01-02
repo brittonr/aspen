@@ -42,6 +42,8 @@ pub fn evaluate_deletion_gate(input: &DeletionGateInput) -> Result<DeletionDecis
     }
     let is_ready = unresolved.is_empty();
     let decision = if is_ready { "deletion-ready" } else { "blocked" };
+    debug_assert_eq!(decision == "deletion-ready", is_ready);
+    debug_assert!(is_ready || !unresolved.is_empty());
     Ok(DeletionDecision {
         decision: decision.to_string(),
         diagnostics: if is_ready { cleared.clone() } else { unresolved.clone() },
@@ -85,6 +87,8 @@ fn validate_deletion_gate_facts(input: &DeletionGateInput) -> Result<()> {
             maximum: MAX_DELETION_FACT_BYTES,
         }));
     }
+    debug_assert!(input.owner_refs.len() <= MAX_OWNER_REFS);
+    debug_assert!(input.finalizers.len() <= MAX_FINALIZERS);
     Ok(())
 }
 

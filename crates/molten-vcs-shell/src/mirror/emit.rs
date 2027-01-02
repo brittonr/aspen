@@ -48,6 +48,8 @@ pub fn export_commit_tree(
         bytes_exported = bytes_exported.saturating_add(entry.size_bytes);
     }
 
+    debug_assert_eq!(u64::try_from(tree.entries.len()).ok(), Some(files_exported));
+    debug_assert_eq!(commit.commit_digest, *commit_digest);
     Ok(super::receipts::ExportTreeReceiptV1 {
         schema: "aspen.vcs.export-tree-receipt.v1".to_string(),
         repo: target.repo.to_string(),

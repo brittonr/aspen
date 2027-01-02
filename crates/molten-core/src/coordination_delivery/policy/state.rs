@@ -8,6 +8,7 @@ pub(super) fn validate_ledger_collections(
     policy: &DispatchRule,
     issues: &mut Vec<DispatchError>,
 ) {
+    let before = issues.len();
     if exceeds_bound(state.ready.len(), policy.ready_max_items) {
         issues.push(DispatchError::ReadyCapacityExceeded);
     }
@@ -59,6 +60,16 @@ pub(super) fn validate_ledger_collections(
             issues.push(DispatchError::InvalidState);
         }
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(
+        item_refs.len()
+            <= state
+                .ready
+                .len()
+                .saturating_add(state.in_flight.len())
+                .saturating_add(state.dead_letter.len())
+                .saturating_add(state.completed.len())
+    );
 }
 
 fn validate_item_key(

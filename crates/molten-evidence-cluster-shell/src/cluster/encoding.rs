@@ -72,7 +72,7 @@ fn lifecycle_node_values(summaries: &[LifecycleNodeSummary]) -> molten_node_host
             summaries.len()
         )));
     }
-    Ok(summaries
+    let values = summaries
         .iter()
         .map(|summary| {
             record("node", vec![
@@ -90,7 +90,10 @@ fn lifecycle_node_values(summaries: &[LifecycleNodeSummary]) -> molten_node_host
                 optional_ref_field("already-running", summary.already_running_ref.as_deref()),
             ])
         })
-        .collect())
+        .collect::<Vec<_>>();
+    debug_assert_eq!(values.len(), summaries.len());
+    debug_assert!(values.len() <= MAX_CLUSTER_LIFECYCLE_ITEMS);
+    Ok(values)
 }
 
 fn optional_ref_field(label: &'static str, reference: Option<&str>) -> IoValue {

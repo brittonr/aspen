@@ -86,6 +86,8 @@ fn reconciliation_from_fields(
         molten_preserves_shell::canonical_hash(&value).map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)
         .map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
+    debug_assert!(!reconcile_ref.is_empty());
+    debug_assert!(!bytes.is_empty());
     Ok((
         crate::QuarantineReconciliation {
             assignment_id: fields.assignment_id.to_string(),
@@ -136,5 +138,7 @@ pub(in super::super) fn decode_reconciliation(
     if record.assignment_id != assignment_id || canonical != bytes {
         return Err(invalid("stored quarantine reconciliation does not match its key"));
     }
+    debug_assert_eq!(record.assignment_id, assignment_id);
+    debug_assert_eq!(canonical, bytes);
     Ok(record)
 }

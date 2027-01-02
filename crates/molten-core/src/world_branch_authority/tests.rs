@@ -77,6 +77,8 @@ fn observation(plan: &LineageGovPlan) -> LineageRealizationObservation {
             admission.admission_ref.clone(),
         ];
     }
+    debug_assert_eq!(promotion_admission.is_some(), plan.mode == Some(LineageMode::PromotionGated));
+    debug_assert!(!plan.plan_ref.is_empty());
     LineageRealizationObservation {
         plan_ref: plan.plan_ref.clone(),
         policy_ref: plan.policy_ref.clone(),

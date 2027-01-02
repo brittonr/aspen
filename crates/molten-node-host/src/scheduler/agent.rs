@@ -122,6 +122,8 @@ impl ComputeAgent {
         )
         .map_err(crate::error::Failure::from)?;
 
+        debug_assert_eq!(self.ledger.last_publish_ms(), Some(now_ms));
+        debug_assert!(self.ledger.metrics(&self.config.host_id).last_offer_revision == revision);
         Ok(super::book::ComputeOfferPublishOutcome::Published { revision, pools, views })
     }
 }

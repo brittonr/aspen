@@ -166,6 +166,8 @@ pub fn new_reservation_state(
     if sorted.windows(2).any(|pair| pair[0].worker_id == pair[1].worker_id) {
         return Err(ReservationIssue::DuplicateJob("worker-id".to_string()));
     }
+    debug_assert!(seed.generation > 0);
+    debug_assert!(sorted.windows(2).all(|pair| pair[0].worker_id < pair[1].worker_id));
     Ok(ReservationState_ {
         generation: seed.generation,
         pool: CapacityPool {
@@ -213,26 +215,15 @@ pub fn apply_reservation(
     };
     let mut next = state.clone();
     let worker_id = next.workers[index].worker_id.clone();
-    next.pool.reserved_units = next
-        .pool
-        .reserved_units
-        .checked_add(requirements.units)
-        .ok_or(ReservationIssue::RequirementOverflow)?;
-    next.pool.reserved_bytes = next
-        .pool
-        .reserved_bytes
-        .checked_add(requirements.bytes)
-        .ok_or(ReservationIssue::RequirementOverflow)?;
-    next.pool.allocated_units = next
-        .pool
-        .allocated_units
-        .checked_add(requirements.units)
-        .ok_or(ReservationIssue::RequirementOverflow)?;
-    next.pool.allocated_bytes = next
-        .pool
-        .allocated_bytes
-        .checked_add(requirements.bytes)
-        .ok_or(ReservationIssue::RequirementOverflow)?;
+    let pool = &mut next.pool;
+    pool.reserved_units =
+        pool.reserved_units.checked_add(requirements.units).ok_or(ReservationIssue::RequirementOverflow)?;
+    pool.reserved_bytes =
+        pool.reserved_bytes.checked_add(requirements.bytes).ok_or(ReservationIssue::RequirementOverflow)?;
+    pool.allocated_units =
+        pool.allocated_units.checked_add(requirements.units).ok_or(ReservationIssue::RequirementOverflow)?;
+    pool.allocated_bytes =
+        pool.allocated_bytes.checked_add(requirements.bytes).ok_or(ReservationIssue::RequirementOverflow)?;
     next.workers[index].units = next.workers[index].units.saturating_sub(requirements.units);
     next.workers[index].bytes = next.workers[index].bytes.saturating_sub(requirements.bytes);
     let reservation = ReservationRecord {
@@ -246,6 +237,8 @@ pub fn apply_reservation(
     if !ledger::capacity_invariant_holds(&next) {
         return Err(ReservationIssue::CapacityInvariantViolated);
     }
+    debug_assert_eq!(next.reservations.len(), state.reservations.len().saturating_add(1));
+    debug_assert_eq!(next.generation, state.generation);
     Ok(ReservationTransition {
         next,
         outcome: ReservationOutcome::Committed,

@@ -90,6 +90,8 @@ impl<P: ExecutionOutputPublisher> ExecutionFabricPort for Adapter<P> {
             self.operations.insert(operation_key(request), OperationStatus::Unknown);
             failure(request, PortFailureKind::UnknownAfterStart, UNKNOWN_FAILURE_CODE, detail, FailureEvidence::NONE)
         })?;
+        debug_assert!(process.terminal_observed);
+        debug_assert!(!request.plan.request.operation_ref.is_empty());
         self.publish_and_record(request, process)
     }
 
@@ -170,6 +172,8 @@ impl<P: ExecutionOutputPublisher> Adapter<P> {
             (PortFailureKind::UnknownAfterStart, UNKNOWN_FAILURE_CODE, OperationStatus::Unknown)
         };
         self.operations.insert(operation_key(request), status);
+        debug_assert!(!code.is_empty());
+        debug_assert!(self.operations.contains_key(&operation_key(request)));
         failure(request, kind, code, error.to_string(), FailureEvidence::NONE)
     }
 
@@ -208,6 +212,8 @@ impl<P: ExecutionOutputPublisher> Adapter<P> {
                 },
             ));
         }
+        debug_assert!(!is_publication_failed);
+        debug_assert!(!receipt.receipt_ref.is_empty());
         Ok(receipt)
     }
 }

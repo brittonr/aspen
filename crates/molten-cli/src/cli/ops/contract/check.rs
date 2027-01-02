@@ -68,6 +68,8 @@ pub fn check_contract_bytes(existing_bytes: &[u8]) -> molten::failures::Result<S
         )));
     }
 
+    debug_assert!(diffs.is_empty());
+    debug_assert_eq!(existing_bytes, expected_json.as_bytes());
     Ok(expected_digest)
 }
 
@@ -95,6 +97,8 @@ pub fn check_contract_file(path: &std::path::Path) -> molten::failures::Result<S
             MAX_CONTRACT_FILE_BYTES
         )));
     }
+    debug_assert!(metadata.is_file());
+    debug_assert!(metadata.len() <= MAX_CONTRACT_FILE_BYTES);
     let bytes = std::fs::read(path).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!(
             "contract drift detected: failed to read `{}`: {err}",
@@ -111,6 +115,7 @@ pub(super) fn run_export(args: super::input::ContractExportArgs) -> molten::fail
 
     if args.check {
         let digest = check_contract_file(&args.path)?;
+        debug_assert!(!digest.is_empty());
         println!(
             "contract check ok schema={} contract_blake3={} path={}",
             super::model::MOLTEN_CLI_CONTRACT_SCHEMA,
@@ -121,6 +126,7 @@ pub(super) fn run_export(args: super::input::ContractExportArgs) -> molten::fail
     }
 
     let (rendered, digest) = export_contract_json()?;
+    debug_assert!(!rendered.is_empty() && !digest.is_empty());
     if let Some(out_path) = args.out {
         write_atomic(&out_path, rendered.as_bytes())?;
         println!(
@@ -183,6 +189,8 @@ fn diff_surfaces(
             diffs.push(format!("surfaces.{surface}: unexpected extra surface in locked contract"));
         }
     }
+    debug_assert!(!expected.is_empty());
+    debug_assert!(diffs.is_empty() || expected != actual);
 }
 
 fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::failures::Result<()> {

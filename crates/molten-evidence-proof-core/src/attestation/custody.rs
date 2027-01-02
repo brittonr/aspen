@@ -73,6 +73,8 @@ pub fn parse_signed_receipt_key(value: &molten_preserves_core::model::PackedValu
     for name in ["key-id-bound", "key-material-bound", "key-record-is-evidence-only"] {
         require_signed_check(&checks, name)?;
     }
+    debug_assert_eq!(algorithm, super::SIGNATURE_ALGORITHM);
+    debug_assert!(!checks.is_empty());
     Ok(SignedReceiptKey {
         key_ref: molten_preserves_core::build::canonical_hash(value),
         key_id: crate::lineage::codec::fields::required_string(&identity[0], "signed receipt key id")?,
@@ -120,6 +122,8 @@ pub fn parse_signed_receipt_key_revocation(
     ] {
         require_signed_check(&checks, name)?;
     }
+    debug_assert_eq!(key_fields.len(), 4);
+    debug_assert!(!checks.is_empty());
     Ok(SignedReceiptKeyRevocation {
         revocation_ref: molten_preserves_core::build::canonical_hash(value),
         key_ref: crate::lineage::codec::fields::required_string(&key_fields[0], "signed receipt revoked key ref")?,
@@ -170,6 +174,8 @@ fn require_envelope(envelope: &SignedReceiptEnvelope, policy: &VerifySignedRecei
             envelope.subject_ref
         )));
     }
+    debug_assert_eq!(envelope.purpose, policy.required_purpose);
+    debug_assert_eq!(envelope.trust_root, policy.trust_root);
     Ok(())
 }
 
@@ -195,6 +201,8 @@ fn select_key<'a>(
             policy.required_key_id.map_or_else(String::new, |value| format!(" key-id {value}"))
         )));
     }
+    debug_assert!(!matches.is_empty());
+    debug_assert!(matches.len() <= super::MAX_SIGNED_KEY_RECORDS);
     eligible_key(envelope, policy, matches)
 }
 
@@ -248,6 +256,8 @@ fn eligible_key<'a>(
             }
         }
     }
+    debug_assert!(eligible.len() <= super::MAX_SIGNED_KEY_RECORDS);
+    debug_assert!(blocked_reasons.len() <= super::MAX_SIGNED_KEY_RECORDS);
     match eligible.as_slice() {
         [] => Err(KernelError::invalid(format!(
             "signed receipt keyring has no current unrevoked key for signer {} trust-root {}: {}",

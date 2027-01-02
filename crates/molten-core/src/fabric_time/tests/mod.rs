@@ -49,10 +49,6 @@ fn reference(character: char) -> String {
 }
 
 fn descriptor(kind: TimeProfileKind) -> TimeProfileDescriptor {
-    let replay = match kind {
-        TimeProfileKind::Live => SchedulerReplayPolicy::RecordedChoiceRequired,
-        TimeProfileKind::DeterministicSimulation => SchedulerReplayPolicy::Deterministic,
-    };
     TimeProfileDescriptor {
         schema: FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: "profile.test".to_string(),
@@ -68,7 +64,10 @@ fn descriptor(kind: TimeProfileKind) -> TimeProfileDescriptor {
         max_scheduler_concurrency: CONCURRENCY_LIMIT,
         max_scheduler_queue_depth: QUEUE_LIMIT,
         fairness_bound_turns: Some(FAIRNESS_TURNS),
-        scheduler_policy: scheduler_policy(replay),
+        scheduler_policy: scheduler_policy(match kind {
+            TimeProfileKind::Live => SchedulerReplayPolicy::RecordedChoiceRequired,
+            TimeProfileKind::DeterministicSimulation => SchedulerReplayPolicy::Deterministic,
+        }),
         evidence_mode: TimeEvidenceMode::SelectedSemanticBoundaries,
         non_claims: REQUIRED_TIME_NON_CLAIMS.to_vec(),
     }

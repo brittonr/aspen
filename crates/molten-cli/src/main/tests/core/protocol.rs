@@ -117,6 +117,8 @@ fn write_delivery_operation(dir: &Path, fixture: &DeliveryFixture) {
         out: Some(operation_out.clone()),
     })
     .expect("write operation id");
+    assert!(operation_out.exists());
+    assert!(!fixture.payload_ref.is_empty());
     run_delivery_command(DeliveryCommand::Show {
         artifact: operation_out,
     })

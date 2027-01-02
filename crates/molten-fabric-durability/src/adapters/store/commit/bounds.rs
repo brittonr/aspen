@@ -56,6 +56,8 @@ pub fn validate_durable_step_batch(batch: &DurableStepBatch) -> molten_node_host
             "durable step batch payload size {total_bytes} exceeds bound {MAX_DURABLE_STEP_BYTES}"
         )));
     }
+    debug_assert!(!batch.is_empty());
+    debug_assert!(total_bytes <= MAX_DURABLE_STEP_BYTES);
     Ok(())
 }
 
@@ -102,6 +104,8 @@ fn check_appends(appends: &[AppendRequest]) -> molten_node_host::error::Result<u
             .checked_add(len_u64)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("durable step batch size overflow"))?;
     }
+    debug_assert!(count <= MAX_DURABLE_STEP_APPENDS);
+    debug_assert!(appends.iter().all(|append| append.durability == DurabilityLevel::MachineLoss));
     Ok(total)
 }
 
@@ -144,6 +148,8 @@ fn check_ordered(ordered: &AtomicBatchRequest) -> molten_node_host::error::Resul
             .checked_add(entry_bytes)
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("durable step batch size overflow"))?;
     }
+    debug_assert!(!ordered.mutations.is_empty());
+    debug_assert!(count <= MAX_DURABLE_STEP_MUTATIONS);
     Ok(total)
 }
 

@@ -97,6 +97,8 @@ impl super::local::EmbeddedLogicalCheckpoint {
         let signature = ed25519_dalek::Signature::from_slice(&signature).map_err(admission_error)?;
         self.trusted_signer.verify(&message, &signature).map_err(admission_error)?;
         let admission_ref = molten_preserves_shell::content_ref_from_bytes(&message);
+        debug_assert!(is_grant_match && is_live);
+        debug_assert!(!admission_ref.is_empty());
         Ok(super::CheckpointAdmissionObservation {
             admission_ref,
             descriptor_ref: grant.descriptor_ref,
@@ -134,6 +136,8 @@ fn message(grant: &SignedAdmission) -> molten_node_host::error::Result<Vec<u8>> 
     for reference in references {
         molten_preserves_shell::validate_content_ref(reference)?;
     }
+    debug_assert_eq!(references.len(), 9);
+    debug_assert!(!grant.schema.is_empty());
     molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record("runtime-spine-admission-v2", vec![
         molten_preserves_shell::string(&grant.schema),
         molten_preserves_shell::sequence(references.into_iter().map(molten_preserves_shell::string).collect()),

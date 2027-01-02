@@ -56,6 +56,8 @@ pub fn observe_current_head<T: crate::provider::Transport, P: crate::provider::P
             })
             .map_err(crate::store::failure)?,
     );
+    debug_assert_eq!(read.input.subject.claim_ref, read.claim.claim_ref);
+    debug_assert!(read.input.observation.is_some());
     molten_core::world_witness::validate_committed_currentness(&read.input)
         .map_err(|issue| crate::store::failure(format!("current head witness denied: {issue:?}")))
 }

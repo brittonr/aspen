@@ -148,6 +148,8 @@ impl SimulatedStorageState {
         };
         self.completed_ids.insert(operation.operation_id.clone());
         self.durable.entries.push(entry.clone());
+        debug_assert!(self.completed_ids.contains(operation_id));
+        debug_assert_eq!(entry.completed_at_tick, tick);
         Ok(entry)
     }
 

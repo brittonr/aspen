@@ -18,6 +18,8 @@ pub(super) fn input() -> super::super::domain::CurrentnessInput {
         license: "MIT OR Apache-2.0".into(),
     };
     let witnesses = std::collections::BTreeSet::from(["independent-a".into()]);
+    debug_assert!(!witnesses.is_empty());
+    debug_assert!(!contract.provider_id.is_empty());
     super::super::domain::CurrentnessInput {
         selected_profile: super::super::domain::AssuranceProfile::IndependentWitnessV1,
         policy: super::super::domain::WitnessPolicy {
@@ -44,6 +46,8 @@ fn available(
     witnesses: std::collections::BTreeSet<String>,
 ) -> super::super::domain::AvailableWitnessObservation {
     let checkpoint_id = reference("checkpoint");
+    debug_assert!(checkpoint_id.starts_with("blake3:"));
+    debug_assert!(!witnesses.is_empty());
     super::super::domain::AvailableWitnessObservation {
         checkpoint: super::super::domain::SignedCheckpoint {
             provider_id: contract.provider_id.clone(),
@@ -118,6 +122,8 @@ pub(super) fn finalization() -> super::super::planning::FinalizationInput {
             currentness: crate::world_head::TipCurrentnessClass::RelativeToObservedStore,
         },
     };
+    debug_assert_eq!(before.generation, 1);
+    debug_assert_eq!(staged.transition.after.generation, 2);
     super::super::planning::FinalizationInput {
         durable_stage: Some(staged.clone()),
         staged,

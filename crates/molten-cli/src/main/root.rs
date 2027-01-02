@@ -65,8 +65,7 @@ pub(crate) fn command() -> clap::Command {
 }
 
 pub(crate) fn run() -> molten::failures::Result<()> {
-    let cli = <command::RootParser as clap::Parser>::parse();
-    match cli.command {
+    match <command::RootParser as clap::Parser>::parse().command {
         None => {
             println!("{}", molten::greeting());
             Ok(())

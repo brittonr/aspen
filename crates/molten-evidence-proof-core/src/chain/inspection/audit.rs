@@ -11,7 +11,9 @@ use crate::prelude::*;
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 pub fn build_chain_index<S: ChainArtifactStore>(store: &S) -> ChainResult<ChainIndex, S> {
     let mut index = ChainIndex::default();
+    let mut entry_count = 0usize;
     for entry in store.list().map_err(ChainError::Store)? {
+        entry_count = entry_count.saturating_add(1);
         let entry_ref = entry.artifact_ref.as_str();
         match entry.artifact_kind.as_str() {
             "chain-link" => index.insert_link(entry_ref, parse_chain_link(&read(store, entry_ref)?)?)?,
@@ -30,6 +32,8 @@ pub fn build_chain_index<S: ChainArtifactStore>(store: &S) -> ChainResult<ChainI
         }
     }
     index.finish_heads()?;
+    debug_assert!(index.links_by_ref.len() <= entry_count);
+    debug_assert!(index.links_by_ref.len() <= MAX_EVIDENCE_CHAIN_LINKS);
     Ok(index)
 }
 
@@ -94,6 +98,8 @@ pub fn verify_chain_segment_with_policy<S: ChainArtifactStore>(
         expected_ref: &receipt_ref,
         what: "chain verify receipt",
     })?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(predicate_receipt_refs.len() >= 2);
     Ok(ChainVerify {
         decision: decision.to_owned(),
         chain: chain.clone(),
@@ -140,6 +146,8 @@ fn inspect_segment<S: ChainArtifactStore>(
         None => Walked::default(),
     };
     diagnostics.extend(walked.diagnostics);
+    debug_assert!(walked.verified_links.len() <= chain_refs.len());
+    debug_assert!(walked.payload_refs.len() <= walked.verified_links.len());
     Ok(Walked {
         verified_links: walked.verified_links,
         payload_refs: walked.payload_refs,
@@ -203,5 +211,10 @@ fn fork_findings<'a>(segment: Segment<'_>, scan: &ForkScan<'a>) -> Vec<ForkFindi
             let detail = format!("chain sequence {sequence} has multiple links");
             (None, occupants.iter().cloned().collect(), "sequence-conflict", detail)
         });
-    head_fork.into_iter().chain(parent_forks).chain(sequence_conflicts).collect()
+    let findings: Vec<ForkFinding<'a>> = head_fork.into_iter().chain(parent_forks).chain(sequence_conflicts).collect();
+    if scan.discovered_heads.len() > 1 {
+        debug_assert!(!findings.is_empty());
+    }
+    debug_assert!(findings.iter().all(|(_, refs, _, _)| refs.len() >= 2));
+    findings
 }

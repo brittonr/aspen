@@ -89,6 +89,8 @@ impl SimNetwork {
                 entry,
             });
         }
+        debug_assert!(deliver_tick > now_tick);
+        debug_assert!(self.in_flight.contains_key(&deliver_tick));
     }
 
     pub(super) fn drain_due(&mut self, now_tick: u64) -> Vec<WirePacket> {
@@ -175,4 +177,6 @@ pub(super) fn replicate_to_quorum(ctx: &mut ReplicationContext<'_>, owner_idx: u
             node.durable.install_snapshot_and_log(&donor);
         }
     }
+    debug_assert!(owner_idx < ctx.nodes.len());
+    debug_assert!(ctx.nodes.iter().all(|n| !n.alive || n.durable.last_seq() == donor.last_seq()));
 }

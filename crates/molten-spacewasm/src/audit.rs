@@ -35,6 +35,8 @@ pub fn inspect(bytes: &[u8], profile: &super::profile::Profile) -> Result<Inspec
         Some(maximum) => u32::try_from(maximum).map_err(|_| "table element maximum exceeds u32")?,
         None => 0,
     };
+    debug_assert!(memory_pages <= profile.limits.memory_pages);
+    debug_assert_eq!(table_elements, 0);
     Ok(Inspection {
         artifact_ref: format!("blake3:{}", blake3::hash(bytes).to_hex()),
         hostcalls: surface.hostcalls,
@@ -88,6 +90,8 @@ fn observe(payload: wasmparser::Payload<'_>, surface: &mut Surface) -> Result<()
             let _ = other;
         }
     }
+    debug_assert!(surface.hostcalls.len() <= 2);
+    debug_assert!(surface.memories.len() <= surface.memories.capacity());
     Ok(())
 }
 
@@ -128,6 +132,8 @@ fn validate_surface(surface: &Surface, profile: &super::profile::Profile) -> Res
     export(surface, "memory", None)?;
     export(surface, "molten_alloc", Some((&[wasmparser::ValType::I32], &[wasmparser::ValType::I32])))?;
     export(surface, "molten_dealloc", Some((&[wasmparser::ValType::I32, wasmparser::ValType::I32], &[])))?;
+    debug_assert_eq!(surface.memories.len(), 1);
+    debug_assert_eq!(surface.exports.len(), 4);
     export(
         surface,
         "molten_run",

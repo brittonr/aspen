@@ -173,6 +173,8 @@ impl super::ReplicatedControlState {
         let counters = parse::decode_counters(&fields[7])?;
         let elections = parse::decode_elections(&fields[8])?;
         let highest_fence_by_resource = parse::decode_fence_hwm(&fields[9])?;
+        debug_assert_eq!(schema, REPLICATED_COORDINATION_SNAPSHOT_SCHEMA);
+        debug_assert_eq!(fields.len(), 10);
 
         Ok(Self {
             last_applied_index,

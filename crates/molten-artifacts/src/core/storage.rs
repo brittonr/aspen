@@ -58,6 +58,8 @@ pub(in super::super) fn exact_member_closure(
             ),
         )?;
     }
+    debug_assert!(!closure_digest.is_empty());
+    debug_assert!(!is_exact_member_closure || missing_refs.is_empty());
     Ok(is_exact_member_closure)
 }
 

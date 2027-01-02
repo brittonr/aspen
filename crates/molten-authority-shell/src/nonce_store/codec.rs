@@ -12,6 +12,7 @@ pub(super) fn encode_ledger_records(records: &[super::DurableNonceRecord]) -> St
 }
 
 fn write_ledger_record(out: &mut String, record: &super::DurableNonceRecord) {
+    let start_len = out.len();
     let disposition = match record.disposition {
         super::NonceDisposition::Reserved => "reserved",
         super::NonceDisposition::Consumed => "consumed",
@@ -39,6 +40,8 @@ fn write_ledger_record(out: &mut String, record: &super::DurableNonceRecord) {
     out.push('|');
     out.push_str(disposition);
     out.push('\n');
+    debug_assert!(out.len() > start_len);
+    debug_assert!(out.ends_with('\n'));
 }
 
 fn push_u64(out: &mut String, mut value: u64) {
@@ -66,6 +69,8 @@ fn push_u64(out: &mut String, mut value: u64) {
         };
         value /= DECIMAL_BASE;
     }
+    debug_assert_eq!(value, 0);
+    debug_assert!(idx < MAX_DECIMAL_DIGITS);
     for &byte in &digits[idx..] {
         out.push(char::from(byte));
     }
@@ -87,9 +92,11 @@ pub(super) fn decode_ledger_records(raw: &str) -> Result<Vec<super::DurableNonce
         )));
     }
     let mut records = Vec::with_capacity(remaining_lines.len());
-    for (idx, line) in remaining_lines.into_iter().enumerate() {
+    for (idx, line) in remaining_lines.iter().copied().enumerate() {
         records.push(decode_ledger_record(idx, line)?);
     }
+    debug_assert_eq!(records.len(), remaining_lines.len());
+    debug_assert!(records.len() <= MAX_DURABLE_NONCE_LEDGER_RECORDS);
     Ok(records)
 }
 
@@ -129,6 +136,8 @@ fn decode_ledger_record(idx: usize, line: &str) -> Result<super::DurableNonceRec
         "consumed" => super::NonceDisposition::Consumed,
         _ => return Err(super::NonceStoreError::CorruptLedger(format!("line {line_num} has invalid disposition"))),
     };
+    debug_assert!(parts.next().is_none());
+    debug_assert_eq!(consumed_at_epoch.is_none(), consumed_raw == "-");
     Ok(super::DurableNonceRecord {
         nonce_blake3: String::from(nonce_blake3),
         token_id: String::from(token_id),

@@ -62,6 +62,8 @@ pub fn probe_from_snapshot(
     let inventory_record = inventory.to_preserves().map_err(molten_transport_fabric::fabric::BoundaryError::from)?;
     let inventory_ref = inventory_record.reference;
     let offer = self::offer::build_canonical_entry(&inventory, &inventory_ref, config, stamp)?;
+    debug_assert!(!inventory_ref.is_empty());
+    debug_assert_eq!(offer.revision, stamp.revision);
 
     Ok(super::ProbedHostResources {
         offer,

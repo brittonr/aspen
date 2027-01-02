@@ -29,6 +29,8 @@ fn observation(kind: molten_core::world_commit::RootKind) -> molten_core::world_
         molten_preserves_shell::string(format!("{}-payload", kind.as_str())),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value).expect("root bytes");
+    assert!(!bytes.is_empty());
+    assert!(!kind.as_str().is_empty());
     molten_core::world_commit::RootObservation {
         root: molten_core::world_commit::RevisionRootRef::parse(
             kind,

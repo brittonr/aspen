@@ -157,7 +157,10 @@ pub fn identify_recorded_playback_sighting(observation: &RecordedPlaybackSightin
     update_text(&mut hasher, &observation.protection_profile_ref)?;
     update_text(&mut hasher, &observation.adapter_cohort_ref)?;
     update_optional_number(&mut hasher, observation.arrival_observation);
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(valid_reference(&digest));
+    debug_assert_ne!(digest, observation.slot.request_ref);
+    Ok(digest)
 }
 
 // r[impl molten.world_replay_boundary.observations]

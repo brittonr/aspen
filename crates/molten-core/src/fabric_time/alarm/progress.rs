@@ -54,6 +54,8 @@ pub fn poll_timer(
     if input.delivery_slots < required_slots {
         return overload_transition(state, timing);
     }
+    debug_assert_eq!(state.phase, super::TimerPhase::Scheduled);
+    debug_assert!(input.now_ticks >= state.next_deadline_ticks);
     advance_with_delivery(state, timing, plan)
 }
 
@@ -101,6 +103,8 @@ fn delivery_plan(policy: super::TimerCoalescingPolicy, periods_due: u64) -> Deli
             (1, skipped_count, super::TimerAction::Deliver)
         }
     };
+    debug_assert!(deliveries <= periods_due || periods_due == 0);
+    debug_assert_eq!(deliveries.saturating_add(skipped), periods_due.max(deliveries));
     DeliveryPlan {
         deliveries,
         skipped,

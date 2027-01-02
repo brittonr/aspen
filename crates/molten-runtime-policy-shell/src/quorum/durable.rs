@@ -28,6 +28,8 @@ pub fn persist_control_registry(
     runtime: &molten_coordination_core::roster::ControlRegistryRuntime,
     snapshot: &molten_coordination_core::roster::RaftSnapshot,
 ) -> molten_node_host::error::Result<()> {
+    debug_assert!(!snapshot.snapshot_ref.is_empty());
+    debug_assert!(!runtime.manifest.manifest_ref.is_empty());
     let db = ensure_store_tables(root)?;
     let write_txn = db.begin_write().map_err(store_error)?;
     {

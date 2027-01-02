@@ -52,6 +52,8 @@ pub fn plugin_fixture_report_value(input: &PluginFixtureReportInput<'_>) -> Resu
         rule::reference(reference, molten_preserves_core::view::FieldLabel("plugin fixture report ref"))?;
         fields.push(tagged_text(molten_preserves_core::view::FieldLabel(label), reference));
     }
+    debug_assert_eq!(fields.len(), refs.len().saturating_add(2));
+    debug_assert!(!input.manifest_ref.is_empty());
     Ok(record("plugin-fixture-report-v1", fields))
 }
 
@@ -77,6 +79,7 @@ fn grant_or_manifest_summary(value: &PackedValue) -> Option<String> {
 
 fn activation_summary(value: &PackedValue) -> Option<String> {
     if let Ok(install) = parse_plugin_install_receipt(value) {
+        debug_assert!(!install.receipt_ref.is_empty());
         return Some(format!(
             "plugin install receipt ref={} decision={} manifest={} artifact={} diagnostics={} (summary is \
              non-normative)",
@@ -88,6 +91,7 @@ fn activation_summary(value: &PackedValue) -> Option<String> {
         ));
     }
     if let Ok(permission) = parse_plugin_permission_receipt(value) {
+        debug_assert!(!permission.receipt_ref.is_empty());
         return Some(format!(
             "plugin permission receipt ref={} decision={} manifest={} diagnostics={} (summary is non-normative)",
             permission.receipt_ref,
@@ -97,6 +101,7 @@ fn activation_summary(value: &PackedValue) -> Option<String> {
         ));
     }
     let lifecycle = parse_plugin_lifecycle_receipt(value).ok()?;
+    debug_assert!(!lifecycle.receipt_ref.is_empty());
     Some(format!(
         "plugin lifecycle receipt ref={} operation={} decision={} diagnostics={} (summary is non-normative)",
         lifecycle.receipt_ref,
@@ -108,6 +113,7 @@ fn activation_summary(value: &PackedValue) -> Option<String> {
 
 fn use_summary(value: &PackedValue) -> Option<String> {
     if let Ok(hostcall) = parse_plugin_hostcall_receipt(value) {
+        debug_assert!(!hostcall.receipt_ref.is_empty());
         return Some(format!(
             "plugin hostcall receipt ref={} manifest={} operation={} decision={} diagnostics={} (summary is \
              non-normative)",
@@ -119,6 +125,7 @@ fn use_summary(value: &PackedValue) -> Option<String> {
         ));
     }
     let health = parse_plugin_health_receipt(value).ok()?;
+    debug_assert!(!health.receipt_ref.is_empty());
     Some(format!(
         "plugin health receipt ref={} manifest={} decision={} diagnostics={} (summary is non-normative)",
         health.receipt_ref,
@@ -130,6 +137,7 @@ fn use_summary(value: &PackedValue) -> Option<String> {
 
 fn retirement_summary(value: &PackedValue) -> Option<String> {
     if let Ok(removal) = parse_plugin_removal_receipt(value) {
+        debug_assert!(!removal.receipt_ref.is_empty());
         return Some(format!(
             "plugin removal receipt ref={} manifest={} decision={} diagnostics={} (summary is non-normative)",
             removal.receipt_ref,
@@ -139,6 +147,7 @@ fn retirement_summary(value: &PackedValue) -> Option<String> {
         ));
     }
     let upgrade = parse_plugin_upgrade_receipt(value).ok()?;
+    debug_assert!(!upgrade.receipt_ref.is_empty());
     Some(format!(
         "plugin upgrade receipt ref={} decision={} old={} new={} diagnostics={} (summary is non-normative)",
         upgrade.receipt_ref,

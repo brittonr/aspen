@@ -87,6 +87,8 @@ pub(crate) fn retained_descriptors(
     input: &PluginCompatibilityInput<'_>,
     diagnostics: &mut impl PushLimited<String>,
 ) -> Result<bool> {
+    debug_assert!(!input.old_manifest.manifest_ref.is_empty());
+    debug_assert!(!input.new_manifest.manifest_ref.is_empty());
     let mut sink = DiagnosticSink::new(diagnostics, MAX_PLUGIN_DIAGNOSTICS, DIAGNOSTICS_LABEL);
     let mut is_retained = true;
     for (_, pair) in contract_pairs(input) {
@@ -143,6 +145,8 @@ fn compare_descriptors(
     predicate: impl Fn(&PluginHostcallDescriptor, &PluginHostcallDescriptor) -> bool,
     message: &str,
 ) -> Result<bool> {
+    debug_assert!(!message.is_empty());
+    debug_assert!(!input.old_manifest.manifest_ref.is_empty());
     let mut sink = DiagnosticSink::new(diagnostics, MAX_PLUGIN_DIAGNOSTICS, DIAGNOSTICS_LABEL);
     let mut is_compatible = true;
     for (_, pair) in contract_pairs(input) {

@@ -35,6 +35,8 @@ pub fn publish_playback_capsule(
         )?;
         observations.push(observation);
     }
+    debug_assert_eq!(observations.len(), request.capsule.members.len());
+    debug_assert_eq!(capsule_record.kind, WORLD_REPLAY_CAPSULE_RECORD);
     Ok(super::model::PlaybackExportOutcome {
         capsule_record,
         observations,
@@ -73,6 +75,8 @@ pub fn fetch_playback_capsule(
             ));
         }
     }
+    debug_assert_eq!(payloads.len(), request.capsule.members.len());
+    debug_assert_eq!(locator_hints.len(), payloads.len());
     Ok(payloads)
 }
 

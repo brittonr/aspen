@@ -76,6 +76,8 @@ pub(crate) fn join_keyed_values(
             merged.insert(key, value.clone());
         }
     }
+    debug_assert!(merged.len() <= maximum_keys);
+    debug_assert!(conflicts.len() <= maximum_conflicts);
     Ok(KeyedJoinResult {
         values: merged,
         conflicts,

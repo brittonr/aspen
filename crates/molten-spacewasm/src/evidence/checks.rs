@@ -29,6 +29,8 @@ pub(super) fn require_bundle_member(manifest: &serde_json::Value, digest: &str) 
     ) {
         return Err("unknown named ABI fixture".into());
     }
+    debug_assert!(name.starts_with("molten-abi-"));
+    debug_assert!(!name.contains('/'));
     Ok(name.into())
 }
 
@@ -59,6 +61,8 @@ pub(super) fn verify_octet(report: &serde_json::Value, trust: &super::Trust, dig
     {
         return Err("Octet static profile has error findings".into());
     }
+    debug_assert!(!digest.is_empty());
+    debug_assert!(report.pointer("/status").and_then(serde_json::Value::as_str) == Some("passed"));
     Ok(())
 }
 
@@ -101,6 +105,8 @@ pub(super) fn verify_chaos(
             return Err("differential normalized row mismatch".into());
         }
     }
+    debug_assert_eq!(report.get("bounds"), Some(&bounds));
+    debug_assert!(!digests.module_digest.is_empty());
     Ok(())
 }
 
@@ -153,6 +159,8 @@ pub(super) fn validate_row(row: &serde_json::Value) -> Result<(), String> {
     {
         return Err("incomplete normalized state observation".into());
     }
+    debug_assert!(!outcome.is_empty());
+    debug_assert_eq!(outcome == "trap", !trap.is_null());
     Ok(())
 }
 

@@ -68,16 +68,19 @@ pub(super) fn validate_placement_request(
     for view_ref in &request.conflicting_view_refs {
         validate_ref(crate::shared::FieldTag("conflicting-view-ref"), view_ref, &mut issues);
     }
+    debug_assert!(!issues.is_empty() || request.tie_break_order.len() == admitted.view.members.len());
+    debug_assert!(!issues.is_empty() || requirements.replica_count > 0);
     issues
 }
 
 fn validate_current_assignments(
     admitted: &AdmittedMembershipView,
     assignments: &[CurrentRoleAssignment],
-    issues: &mut impl VecSink<MembershipIssue>,
+    issues: &mut Vec<MembershipIssue>,
 ) {
+    let before = issues.len();
     if assignments.len() > MAX_MEMBERSHIP_ITEMS {
-        issues.push_item(MembershipIssue::CollectionLimitExceeded("current-assignments"));
+        issues.push(MembershipIssue::CollectionLimitExceeded("current-assignments"));
     }
     let mut assignment_refs = alloc::collections::BTreeSet::new();
     for assignment in assignments {
@@ -85,15 +88,17 @@ fn validate_current_assignments(
         validate_token(crate::shared::FieldTag("current-assignment-service-id"), &assignment.service_id, issues);
         validate_token(crate::shared::FieldTag("current-assignment-role-kind"), &assignment.role_kind, issues);
         if !assignment_refs.insert(assignment.assignment_ref.as_str()) {
-            issues.push_item(MembershipIssue::DuplicateValue("current-assignment-ref"));
+            issues.push(MembershipIssue::DuplicateValue("current-assignment-ref"));
         }
         if assignment.assignment_epoch == 0 {
-            issues.push_item(MembershipIssue::ZeroEpoch);
+            issues.push(MembershipIssue::ZeroEpoch);
         }
         if !admitted.descriptors.contains_key(&assignment.node_id) {
-            issues.push_item(MembershipIssue::CurrentAssignmentUnknownNode(assignment.node_id.clone()));
+            issues.push(MembershipIssue::CurrentAssignmentUnknownNode(assignment.node_id.clone()));
         }
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(assignment_refs.len() <= assignments.len());
 }
 
 pub(super) fn initial_residual_capacity(
@@ -124,6 +129,8 @@ pub(super) fn initial_residual_capacity(
             None => issues.push_item(MembershipIssue::ReservationExceedsCapacity(reservation.node_id.clone())),
         }
     }
+    debug_assert_eq!(residual.len(), admitted.descriptors.len());
+    debug_assert!(refs.len() <= reservations.len());
     residual
 }
 
@@ -176,6 +183,8 @@ pub(super) fn eligible_candidates(
             .then_with(|| tie_rank.get(left.node_id.as_str()).cmp(&tie_rank.get(right.node_id.as_str())))
             .then_with(|| left.node_id.cmp(&right.node_id))
     });
+    debug_assert!(candidates.len() <= admitted.view.members.len());
+    debug_assert!(candidates.windows(2).all(|pair| pair[0].degraded <= pair[1].degraded));
     candidates
 }
 

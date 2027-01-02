@@ -23,6 +23,8 @@ pub fn decide_lineage_enablement(
         is_allowed,
         diagnostic,
     );
+    debug_assert!(decision_ref.starts_with("blake3:"));
+    debug_assert_eq!(is_allowed, diagnostic == LineageGovDiagnostic::Admitted);
     LineageActivationDecision {
         schema: WORLD_BRANCH_AUTHORITY_ACTIVATION_SCHEMA,
         decision_ref,
@@ -88,6 +90,8 @@ fn enablement_diagnostic(
     if !complete_evidence(plan, observation) {
         return LineageGovDiagnostic::MissingObligationEvidence;
     }
+    debug_assert!(plan.allowed && current.all_current());
+    debug_assert!(!observation.bearer_material_present && !observation.destination_active);
     mode_diagnostic(plan, mode, observation)
 }
 

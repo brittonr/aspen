@@ -42,6 +42,8 @@ pub(super) fn persisted_to_allocation(
     rec: &PersistedReservation,
     probed: &molten::compute_capacity::ProbedHostResources,
 ) -> molten::compute_capacity::Allocation {
+    debug_assert!(!rec.allocation_id.is_empty());
+    debug_assert!(!probed.offer.host_id.is_empty());
     let granularity = probed
         .offer
         .views

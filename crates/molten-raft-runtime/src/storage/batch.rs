@@ -43,6 +43,8 @@ fn prepare_step_writes<'a>(
         entries.push((entry, encoded));
     }
 
+    debug_assert_eq!(entries.len(), batch.entries.len());
+    debug_assert_eq!(hard_state.is_some(), batch.hard_state.is_some());
     Ok(EncodedStepWrites {
         snapshot_meta,
         hard_state,
@@ -79,6 +81,8 @@ fn apply_log_and_payload_writes(
                 .map_err(|error| crate::member::NodeError::Storage(format!("write payload: {error}")))?;
         }
     }
+    debug_assert!(encoded_entries.iter().all(|(_, buf)| !buf.is_empty()));
+    debug_assert!(encoded_entries.iter().all(|(e, _)| !e.command_ref.is_empty()));
     Ok(())
 }
 
@@ -128,6 +132,8 @@ pub(super) fn compact_log_and_prune_payloads(
             })
         })
         .collect();
+    debug_assert!(retain_suffix || referenced.is_empty());
+    debug_assert!(stale_payloads.iter().all(|k| !referenced.contains(k)));
     for key in stale_payloads {
         let _ = payload_table
             .remove(key.as_str())
@@ -166,7 +172,9 @@ fn validate_and_write_hard_state(
                 hard_state.commit_index, durable_last_index
             )));
         }
+        debug_assert!(hard_state.commit_index <= durable_last_index);
     }
+    debug_assert!(!hard_bytes.is_empty());
     let _ = meta
         .insert(super::KEY_HARD_STATE, hard_bytes)
         .map_err(|error| crate::member::NodeError::Storage(format!("write hard_state: {error}")))?;
@@ -250,6 +258,8 @@ impl super::RedbLogStore {
                 .compact()
                 .map_err(|error| crate::member::NodeError::Storage(format!("compact snapshot: {error}")))?;
         }
+        debug_assert!(commits >= 1);
+        debug_assert_eq!(encoded.entries.len(), batch.entries.len());
         Ok(commits)
     }
 }

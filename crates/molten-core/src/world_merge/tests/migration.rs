@@ -27,6 +27,8 @@ fn evolution_request() -> JoinRequest {
         target_schema: schema("new-schema"),
         admitted: true,
     });
+    debug_assert_eq!(input.roots.len(), 1);
+    debug_assert_eq!(input.profile.migrations.len(), 1);
     input
 }
 

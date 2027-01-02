@@ -79,6 +79,8 @@ pub fn validate_transport_profile(profile: &TransportProfile) -> Result<(), Vec<
             .map(TransportIssue::MissingNonClaim),
     );
     validate_limits(&profile.limits, &mut issues);
+    debug_assert!(!issues.is_empty() || profile.schema == TRANSPORT_PROFILE_SCHEMA);
+    debug_assert!(!issues.is_empty() || profile.capabilities.contains(&TransportCapability::BidirectionalStreams));
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
@@ -122,6 +124,8 @@ pub fn validate_protocol_descriptor(
             validate_positive("cleanup-grace-ticks", grace_ticks, &mut issues);
         }
     }
+    debug_assert!(!issues.is_empty() || descriptor.schema == TRANSPORT_PROTOCOL_SCHEMA);
+    debug_assert!(!issues.is_empty() || descriptor.profile_ref == profile.profile_ref);
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
@@ -152,6 +156,8 @@ pub fn validate_outer_frame(
             maximum: profile.limits.max_frame_bytes,
         });
     }
+    debug_assert!(!issues.is_empty() || refs.declared_ref == refs.actual_ref);
+    debug_assert!(!issues.is_empty() || (actual_bytes > 0 && actual_bytes <= profile.limits.max_frame_bytes));
     if issues.is_empty() {
         Ok(OuterFrameObservation {
             payload_ref: refs.actual_ref.to_string(),

@@ -123,6 +123,8 @@ pub(super) async fn run_driver(
     // Release Redb's exclusive database lock before acknowledging shutdown so
     // immediate restarts or store inspections never race `drop(driver.store)`.
     drop(driver.store);
+    debug_assert_eq!(driver.replica.lifecycle, molten_raft_core::model::ReplicaLifecycle::Stopped);
+    debug_assert!(driver.pending_proposals.is_empty() && driver.pending_reads.is_empty());
     if let Some(ack) = shutdown_ack {
         send_reply_counted(ack, (), &mut driver.dropped_replies);
     }
@@ -200,6 +202,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> NodeDriver<S, T> {
                 if !self.is_halted() {
                     apply::maybe_create_snapshot(self);
                 }
+                debug_assert_eq!(self.replica.last_applied, self.verified_last_applied);
+                debug_assert!(self.storage_halted.is_none());
             }
             Err(error) => {
                 self.last_error = Some(format!("raft transition denied: {error:?}"));
@@ -252,6 +256,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> NodeDriver<S, T> {
                 }),
             );
         }
+        debug_assert!(self.pending_proposals.is_empty());
+        debug_assert!(self.pending_reads.is_empty());
     }
 
     pub(super) fn fail_all_pending(&mut self, err: super::NodeError) {
@@ -283,6 +289,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> NodeDriver<S, T> {
             isolated: &self.isolated,
             last_error: self.last_error.clone(),
         });
+        debug_assert_eq!(next.term, self.replica.current_term);
+        debug_assert_eq!(next.applied_commits, self.applied_commits);
         if let Ok(mut guard) = self.telemetry.snapshot.lock() {
             *guard = next;
         }

@@ -40,12 +40,14 @@ pub(super) fn persist_sealed_outputs(
         if out_name == molten::daemon_core::SOURCE_GATE_TRUST_FILE {
             write_atomic(&out.with_file_name(format!("source-gate-trust.{prefix16}.v2.preserves")), wire)?;
         }
+        debug_assert!(v2_sibling_path.exists());
         Ok(v2_sibling_path)
     } else if out_name.ends_with(".preserves") {
         write_atomic(out, wire)?;
         if out_name == molten::delegation::noble_admit::SOURCE_GATE_TRUST_V2_FILE {
             write_atomic(&out.with_file_name(format!("source-gate-trust.{prefix16}.v2.preserves")), wire)?;
         }
+        debug_assert!(out.exists());
         Ok(out.to_path_buf())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -109,6 +111,8 @@ pub(super) fn load_or_generate_signing_key(
     let mut file = options.open(path).map_err(molten::failures::Failure::from)?;
     std::io::Write::write_all(&mut file, &seed).map_err(molten::failures::Failure::from)?;
     file.sync_all().map_err(molten::failures::Failure::from)?;
+    debug_assert_eq!(seed.len(), 32);
+    debug_assert!(path.exists());
     Ok(ed25519_dalek::SigningKey::from_bytes(&seed))
 }
 
@@ -152,5 +156,7 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::failures::Resul
         }
         return Err(err);
     }
+    debug_assert!(path.exists());
+    debug_assert!(!staging.exists());
     Ok(())
 }

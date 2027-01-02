@@ -70,6 +70,8 @@ pub fn project_workflow_graph(
             })
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
+    debug_assert_eq!(nodes.len(), dag.nodes.len());
+    debug_assert_eq!(roots.len(), dag.output_roots.len());
     Ok(PullGraph { roots, nodes })
 }
 
@@ -128,6 +130,8 @@ pub fn project_artifact_closure(
             })
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
+    debug_assert_eq!(nodes.len(), members.len());
+    debug_assert_eq!(roots.len(), closure.roots.len());
     Ok(PullGraph { roots, nodes })
 }
 

@@ -47,6 +47,8 @@ fn insert_dev_runtime_schemas(
             super::Boundary("dev-ephemeral-non-production"),
         )?,
     );
+    debug_assert!(schemas.contains_key("dev_startup_receipt"));
+    debug_assert!(schemas.contains_key("dev_mantle_build_receipt"));
     Ok(())
 }
 
@@ -89,6 +91,8 @@ fn insert_dev_deploy_and_shutdown_schemas(
             super::Boundary("dev-ephemeral-non-production"),
         )?,
     );
+    debug_assert!(schemas.contains_key("dev_deploy_receipt"));
+    debug_assert!(schemas.contains_key("dev_shutdown_receipt"));
     Ok(())
 }
 
@@ -152,6 +156,8 @@ fn insert_cluster_and_status_schemas(
             super::Boundary("read-only-node-state-view"),
         )?,
     );
+    debug_assert!(schemas.contains_key("cluster_topology_init_receipt"));
+    debug_assert!(schemas.contains_key("readonly_node_status"));
     Ok(())
 }
 
@@ -160,6 +166,8 @@ pub(super) fn build_node_runtime_surface() -> molten::failures::Result<super::su
     insert_dev_runtime_schemas(&mut schemas)?;
     insert_dev_deploy_and_shutdown_schemas(&mut schemas)?;
     insert_cluster_and_status_schemas(&mut schemas)?;
+    debug_assert_eq!(schemas.len(), 7);
+    debug_assert!(schemas.contains_key("dev_startup_receipt"));
     Ok(super::super::model::SurfaceContract {
         cli_roots: vec![
             String::from("aspen cluster"),

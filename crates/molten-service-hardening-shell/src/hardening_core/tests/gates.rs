@@ -46,6 +46,8 @@ pub(super) fn assert_parity(kernel: &IoValue, kernel_ref: &str, rail: &IoValue) 
 }
 
 fn rail_boundary_gate(input: &BoundaryCoverageGateInput, gate: &BoundaryCoverageGate) -> IoValue {
+    assert!(!input.report_ref.is_empty());
+    assert!(!gate.decision.is_empty());
     let required = |item: &BoundaryRequirementInput| {
         rail_record("boundary-requirement", vec![
             text(field("class"), &item.class),
@@ -117,6 +119,8 @@ fn boundary_coverage_gate_bytes_match_the_rail_encoding() {
 }
 
 fn rail_evidence_matrix(input: &MatrixInput, manifest: &MatrixManifest) -> IoValue {
+    assert!(!manifest.decision.is_empty());
+    assert!(!input.entries.is_empty());
     let entry = |item: &MatrixEntryInput| {
         rail_record("entry", vec![
             text(field("requirement"), &item.requirement_id),

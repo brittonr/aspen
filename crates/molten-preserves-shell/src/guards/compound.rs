@@ -134,6 +134,8 @@ pub(crate) fn validate_hostcall_descriptor_boundary_record(
         ))
     })?;
     validate_required_unique_ref_sequence(&fields[HOSTCALL_DESCRIPTOR_ERRORS_INDEX], "errors", spec, schema_ref)?;
+    debug_assert_eq!(fields.fields_iter().count(), HOSTCALL_DESCRIPTOR_ARITY);
+    debug_assert!(!descriptor_ref.is_empty());
     Ok(format!("{}:{}", operation.as_ref(), descriptor_ref))
 }
 

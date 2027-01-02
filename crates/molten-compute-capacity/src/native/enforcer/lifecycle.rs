@@ -27,6 +27,8 @@ impl super::LiveHostActuator {
                     allocation.owner_generation, existing.allocation.owner_generation
                 )));
             }
+            debug_assert_eq!(existing.allocation.owner_generation, allocation.owner_generation);
+            debug_assert!(!allocation.id.is_empty());
             return self.teardown_active(TeardownTarget {
                 allocation_id: &allocation.id,
                 reason: "explicit",
@@ -66,14 +68,16 @@ impl super::LiveHostActuator {
             .collect();
 
         let mut reaped = Vec::with_capacity(expired_ids.len());
-        for id in expired_ids {
+        for id in &expired_ids {
             if let Ok((evidence, _removed)) = self.teardown_active(TeardownTarget {
-                allocation_id: &id,
+                allocation_id: id,
                 reason: "expired",
             }) {
                 reaped.push(evidence);
             }
         }
+        debug_assert!(self.config.current_epoch >= now_epoch);
+        debug_assert!(reaped.len() <= expired_ids.len());
         reaped
     }
 
@@ -128,6 +132,8 @@ impl super::LiveHostActuator {
             enforcement: molten_core::compute_capacity::EnforcementStrength::BackendFenced,
         };
         self.record_retired_release(rec.allocation.id, evidence.clone());
+        debug_assert!(evidence.is_released);
+        debug_assert!(!self.active.contains_key(allocation_id));
         Ok((evidence, is_cgroup_removed))
     }
 
@@ -226,6 +232,8 @@ impl ComputeBackendPort for super::LiveHostActuator {
             evidence: evidence.clone(),
             plan,
         });
+        debug_assert!(evidence.is_active);
+        debug_assert!(self.active.contains_key(&allocation.id));
         Ok(evidence)
     }
 

@@ -31,6 +31,8 @@ impl ClusterActorHandler for OrderCartHandler {
         self.applied_requests.push(command_id.to_string());
         let new_state = lines.join("\n").into_bytes();
         let output_ref = super::super::digest::blake3_ref(&new_state);
+        assert!(!self.applied_requests.is_empty());
+        assert!(!output_ref.is_empty());
         Ok(ActorStepResult {
             effect_request_ref: super::super::digest::blake3_ref(command_id.as_bytes()),
             effect_response_ref: output_ref.clone(),
@@ -56,51 +58,38 @@ pub(super) struct PlacementSpec<'a> {
 }
 
 pub(super) fn committed_epoch(spec: EpochSpec<'_>) -> molten_core::fabric_membership::CommittedEpochToken {
-    let EpochSpec {
-        membership_epoch,
-        placement_epoch,
-        fencing_token,
-        active_nodes,
-        unavailable_nodes,
-    } = spec;
     molten_core::fabric_membership::CommittedEpochToken {
         schema: molten_core::fabric_membership::COMMITTED_EPOCH_TOKEN_SCHEMA.to_string(),
-        membership_epoch,
-        placement_epoch,
+        membership_epoch: spec.membership_epoch,
+        placement_epoch: spec.placement_epoch,
         raft_term: 4,
-        raft_log_index: placement_epoch.saturating_mul(100),
-        fencing_token,
+        raft_log_index: spec.placement_epoch.saturating_mul(100),
+        fencing_token: spec.fencing_token,
         commit_receipt_ref: super::super::digest::blake3_ref(
-            format!("raft-epoch-{membership_epoch}-{placement_epoch}").as_bytes(),
+            format!("raft-epoch-{}-{}", spec.membership_epoch, spec.placement_epoch).as_bytes(),
         ),
-        active_nodes: active_nodes.iter().map(|node| (*node).to_string()).collect(),
-        unavailable_nodes: unavailable_nodes.iter().map(|node| (*node).to_string()).collect(),
+        active_nodes: spec.active_nodes.iter().map(|node| (*node).to_string()).collect(),
+        unavailable_nodes: spec.unavailable_nodes.iter().map(|node| (*node).to_string()).collect(),
     }
 }
 
 pub(super) fn committed_actor_placement(
     spec: PlacementSpec<'_>,
 ) -> molten_core::addressable_actor::CommittedEntityPlacement {
-    let PlacementSpec {
-        uri,
-        owner,
-        placement_epoch,
-        incarnation_id,
-    } = spec;
     molten_core::addressable_actor::CommittedEntityPlacement {
         schema: molten_core::addressable_actor::ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
-        actor_uri: molten_core::addressable_actor::EntityLocator::parse(uri).expect("valid actor uri"),
-        owner_node: owner.to_string(),
+        actor_uri: molten_core::addressable_actor::EntityLocator::parse(spec.uri).expect("valid actor uri"),
+        owner_node: spec.owner.to_string(),
         fence: molten_core::addressable_actor::EntityIncarnationFence {
-            placement_epoch,
-            incarnation_id,
+            placement_epoch: spec.placement_epoch,
+            incarnation_id: spec.incarnation_id,
         },
         authority: molten_core::addressable_actor::EntityPlacementAuthority::CommittedRaft {
-            membership_epoch: placement_epoch,
+            membership_epoch: spec.placement_epoch,
             raft_term: 4,
-            raft_log_index: placement_epoch.saturating_mul(100),
+            raft_log_index: spec.placement_epoch.saturating_mul(100),
             commit_receipt_ref: super::super::digest::blake3_ref(
-                format!("raft-place-{uri}-{owner}-{placement_epoch}").as_bytes(),
+                format!("raft-place-{}-{}-{}", spec.uri, spec.owner, spec.placement_epoch).as_bytes(),
             ),
         },
     }
@@ -125,6 +114,8 @@ pub(super) fn setup_orders_cluster() -> ClusterActorRouter {
     router
         .admit_committed_actor_placement(placement_b, b"init=cart-42".to_vec(), 0)
         .expect("admit orders actor");
+    assert!(router.committed_epoch().is_some());
+    assert!(router.actor_placement("actor://orders/cart-42").is_some());
     router
 }
 

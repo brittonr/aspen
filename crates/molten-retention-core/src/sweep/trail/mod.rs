@@ -85,6 +85,8 @@ pub fn audit_gc_execution<S: crate::port::Store + ?Sized>(
         tombstone_status: &facts.tombstone_status,
         diagnostics: &facts.diagnostics,
     })?;
+    debug_assert!(!execution.execution_ref.is_empty());
+    debug_assert!(!facts.apply_decision.is_empty());
     Ok(parse_gc_audit(&value)?)
 }
 
@@ -116,7 +118,10 @@ fn validate_audit_value_input(input: &AuditValueInput<'_>) -> crate::failure::Re
     validate_audit_step_status(
         input.tombstone_status,
         molten_preserves_core::view::FieldLabel("retention GC audit tombstone status"),
-    )
+    )?;
+    debug_assert!(!input.execution_ref.is_empty());
+    debug_assert!(!input.object_ref.is_empty());
+    Ok(())
 }
 
 /// `<label <none|some ref> "status">`.
@@ -131,6 +136,8 @@ fn linked(label: molten_preserves_core::view::FieldLabel<'_>, reference: Option<
 pub fn audit_value(input: &AuditValueInput<'_>) -> crate::failure::Result<PackedValue> {
     validate_audit_value_input(input)?;
     let is_tombstone_bound = !is_destructive_action(input.action) || input.tombstone_ref.is_some();
+    debug_assert!(!input.execution_ref.is_empty());
+    debug_assert!(!input.subsystem.is_empty());
     Ok(molten_preserves_core::build::record("retention-gc-audit-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_AUDIT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
@@ -213,6 +220,8 @@ pub fn parse_gc_audit(value: &PackedValue) -> crate::failure::Result<GcAudit> {
         "remote-clearance-import-still-required",
         molten_preserves_core::view::FieldLabel("retention GC audit"),
     )?;
+    debug_assert!(!execution_ref.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(GcAudit {
         audit_ref: molten_preserves_core::build::canonical_hash(value),
         decision: heading.decision,

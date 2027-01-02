@@ -135,6 +135,8 @@ pub fn preflight_continuity_frame(
         }))
     })?;
     let derived = verify_frame_digest(&input, active.wire_spec.content_digest_domain)?;
+    debug_assert!(!input.authenticated_peer_id.is_empty());
+    debug_assert_eq!(active.service_generation, input.service_generation);
     Ok(AdmittedContinuityFrame {
         authenticated_peer_id: input.authenticated_peer_id.to_string(),
         port_id: active.wire_spec.port_id.to_string(),
@@ -206,6 +208,8 @@ fn verify_frame_digest(
             })));
         }
     }
+    debug_assert!(!domain.is_empty());
+    debug_assert!(!derived.as_str().is_empty());
     Ok(derived)
 }
 
@@ -217,7 +221,6 @@ pub fn continuity_frame_digest(port_id: &str, canonical_packed_bytes: &[u8]) -> 
 }
 
 fn continuity_wire_binding_value(active: &ContinuityActiveBinding, binding_ref: &str) -> preserves::IOValue {
-    let ceilings = active.wire_spec.ceilings;
     molten_preserves_shell::record("continuity-port-binding-receipt-v1", vec![
         molten_preserves_shell::string(CONTINUITY_PORT_BINDING_RECEIPT_SCHEMA),
         field("port-id", molten_preserves_shell::string(active.wire_spec.port_id)),
@@ -230,10 +233,13 @@ fn continuity_wire_binding_value(active: &ContinuityActiveBinding, binding_ref: 
         field(
             "framing-ceilings",
             molten_preserves_shell::record("frame-ceilings", vec![
-                field("max-frame-bytes", molten_preserves_shell::u64_value(ceilings.max_frame_bytes)),
-                field("max-depth", molten_preserves_shell::u64_value(ceilings.max_depth)),
-                field("max-nodes", molten_preserves_shell::u64_value(ceilings.max_nodes)),
-                field("max-container-items", molten_preserves_shell::u64_value(ceilings.max_container_items)),
+                field("max-frame-bytes", molten_preserves_shell::u64_value(active.wire_spec.ceilings.max_frame_bytes)),
+                field("max-depth", molten_preserves_shell::u64_value(active.wire_spec.ceilings.max_depth)),
+                field("max-nodes", molten_preserves_shell::u64_value(active.wire_spec.ceilings.max_nodes)),
+                field(
+                    "max-container-items",
+                    molten_preserves_shell::u64_value(active.wire_spec.ceilings.max_container_items),
+                ),
             ]),
         ),
         field(
@@ -271,6 +277,8 @@ fn build_denial_receipt(spec: DenialSpec<'_>) -> ContinuityFrameDenialReceipt {
         )
         .into_string()
     });
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!spec.reason.as_str().is_empty());
     ContinuityFrameDenialReceipt {
         port_id: spec.port_id.to_string(),
         reason: spec.reason,

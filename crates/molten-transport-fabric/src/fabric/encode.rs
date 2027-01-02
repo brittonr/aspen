@@ -112,21 +112,25 @@ pub(super) fn port_binding_value(binding: &FabricPortBinding, refs: PortBindingR
 }
 
 pub(super) fn evidence_profile_value(summary: &FabricEvidenceProfileSummary) -> preserves::IOValue {
-    let rules = summary
-        .rules
-        .iter()
-        .map(|rule| {
-            molten_preserves_shell::record("evidence-rule", vec![
-                molten_preserves_shell::string(rule.boundary.as_str()),
-                molten_preserves_shell::string(rule.emission.as_str()),
-            ])
-        })
-        .collect::<Vec<_>>();
     molten_preserves_shell::record("fabric-evidence-profile-v1", vec![
         molten_preserves_shell::string(FABRIC_EVIDENCE_PROFILE_SCHEMA),
         field("profile-id", molten_preserves_shell::string(&summary.profile_id)),
         field("class", molten_preserves_shell::string(summary.class.as_str())),
-        field("rules", molten_preserves_shell::sequence(rules)),
+        field(
+            "rules",
+            molten_preserves_shell::sequence(
+                summary
+                    .rules
+                    .iter()
+                    .map(|rule| {
+                        molten_preserves_shell::record("evidence-rule", vec![
+                            molten_preserves_shell::string(rule.boundary.as_str()),
+                            molten_preserves_shell::string(rule.emission.as_str()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
         field("aggregate-limit-ref", optional_string_value(summary.aggregate_limit_ref.as_deref())),
         field("non-claims", strings_value(summary.non_claims.iter().map(|non_claim| non_claim.as_str()))),
         checks_value(&[
@@ -152,21 +156,25 @@ pub(super) fn reference_matrix_suite_value(summary: &ReferenceMatrixSummary) -> 
 }
 
 fn reference_matrix_value(matrix: &ReferenceSystemMatrix) -> preserves::IOValue {
-    let semantics = matrix
-        .semantics
-        .iter()
-        .map(|ownership| {
-            molten_preserves_shell::record("semantic-ownership", vec![
-                molten_preserves_shell::string(ownership.semantic.as_str()),
-                molten_preserves_shell::string(ownership.owner.as_str()),
-            ])
-        })
-        .collect::<Vec<_>>();
     molten_preserves_shell::record("fabric-reference-matrix-v1", vec![
         molten_preserves_shell::string(FABRIC_REFERENCE_MATRIX_SCHEMA),
         field("system", molten_preserves_shell::string(matrix.system.as_str())),
         field("capabilities", strings_value(matrix.capabilities.iter().map(|capability| capability.as_str()))),
-        field("semantics", molten_preserves_shell::sequence(semantics)),
+        field(
+            "semantics",
+            molten_preserves_shell::sequence(
+                matrix
+                    .semantics
+                    .iter()
+                    .map(|ownership| {
+                        molten_preserves_shell::record("semantic-ownership", vec![
+                            molten_preserves_shell::string(ownership.semantic.as_str()),
+                            molten_preserves_shell::string(ownership.owner.as_str()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
         field("ambient-accesses", strings_value(matrix.ambient_accesses.iter().map(String::as_str))),
         field("non-claims", strings_value(matrix.non_claims.iter().map(|non_claim| non_claim.as_str()))),
     ])

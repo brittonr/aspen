@@ -65,6 +65,8 @@ pub fn redaction_transform_receipt_value(input: &RedactionTransformInput) -> Res
     } else {
         DIAGNOSTIC_ONLY_CHECKS
     };
+    debug_assert_eq!(decision == "pass", input.diagnostics.is_empty());
+    debug_assert!(!input.source_ref.is_empty());
     Ok(record("redaction-transform-receipt-v1", vec![
         string(SECRET_REDACTION_TRANSFORM_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
@@ -101,6 +103,8 @@ pub fn parse_redaction_transform_receipt(value: &PackedValue) -> Result<Redactio
         DIAGNOSTIC_ONLY_CHECKS
     };
     require_checks(&fields[9], &checks)?;
+    debug_assert_eq!(fields.len(), 10);
+    debug_assert!(!decision.is_empty());
     Ok(RedactionTransformReceipt {
         receipt_ref: canonical_hash(value),
         decision,

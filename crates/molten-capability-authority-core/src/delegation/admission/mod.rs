@@ -70,10 +70,10 @@ pub fn grant_currentness<V>(input: GrantCurrentnessInput<'_, V>) -> Result<Grant
         logical_time: input.logical_time,
         revocations: input.revocations,
     }));
-    Ok(GrantCurrentness {
-        decision: String::from(pass_or_fail(diagnostics.is_empty())),
-        diagnostics,
-    })
+    let decision = String::from(pass_or_fail(diagnostics.is_empty()));
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!input.requested_principal_ref.is_empty());
+    Ok(GrantCurrentness { decision, diagnostics })
 }
 
 /// Admits a context against caller-supplied, context-independent facts: the expected principal,
@@ -95,6 +95,8 @@ pub fn admit_context(input: ContextAdmissionInput<'_>) -> Result<Admission> {
         current_key_refs: input.current_key_refs,
         revocations: &revocations,
     })?;
+    debug_assert!(!context.context_ref.is_empty());
+    debug_assert!(!currentness.decision.is_empty());
     Ok(receipted_decision(DecisionReceiptInput {
         operation: "admission",
         decision: currentness.decision,
@@ -134,6 +136,8 @@ pub fn admit_grant_scope(input: GrantScopeAdmissionInput<'_>) -> Result<Admissio
     }));
     let decision = String::from(pass_or_fail(diagnostics.is_empty()));
     diagnostics.push(String::from(CAPABILITY_SCOPE_NON_CLAIM));
+    debug_assert!(!context.context_ref.is_empty());
+    debug_assert!(!diagnostics.is_empty());
     Ok(receipted_decision(DecisionReceiptInput {
         operation: "capability-scope-admission",
         decision,
@@ -182,6 +186,8 @@ fn scope_diagnostics<V>(check: &ScopeCheck<'_, V>) -> impl Iterator<Item = Strin
         .revocations
         .iter()
         .any(|revocation| revocation_hits_context(revocation, check.context, check.logical_time));
+    debug_assert!(!check.requested_capability.is_empty());
+    debug_assert!(!check.requested_scope.is_empty());
     failed_findings([
         (is_capability_denied, "capability-denied"),
         (is_premature, "not-yet-valid"),
@@ -205,10 +211,13 @@ fn receipted_decision(input: DecisionReceiptInput<'_>) -> Admission {
         logical_time: input.logical_time,
         diagnostics: &diagnostics,
     });
+    let receipt_ref = canonical_hash(&receipt_value);
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Admission {
         decision: input.decision.clone(),
         receipt: Receipt {
-            receipt_ref: canonical_hash(&receipt_value),
+            receipt_ref,
             operation: String::from(input.operation),
             decision: input.decision,
             context_ref: Some(String::from(input.context_ref)),

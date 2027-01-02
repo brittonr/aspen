@@ -106,6 +106,8 @@ pub fn seal_world_mesh_proof(
         reason: err.to_string(),
     })?;
 
+    debug_assert!(!subject_ref.is_empty());
+    debug_assert!(subject_ref.starts_with("blake3:"));
     Ok(SignedWorldMeshProof {
         subject_ref,
         payload_value,
@@ -178,6 +180,8 @@ fn encode_payload_value(payload: &WorldMeshProofPayload) -> Result<preserves::IO
     }
     canonical_refs.sort();
     canonical_refs.dedup();
+    debug_assert!(!canonical_refs.is_empty());
+    debug_assert!(canonical_refs.len() <= MAX_PROOF_ARTIFACT_REFS);
 
     let ref_values: Vec<preserves::IOValue> = canonical_refs.iter().map(molten_preserves_shell::string).collect();
     Ok(molten_preserves_shell::record(WORLD_MESH_PROOF_RECORD, vec![

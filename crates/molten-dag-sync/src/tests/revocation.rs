@@ -63,6 +63,8 @@ fn run_with<A: DagAuthorityPort, R: DagResourcePort>(
     };
     let mut observations = Observations { events: events.clone() };
     let mut receipts = Receipts { events, count: 0 };
+    assert_eq!(receipts.count, 0);
+    assert!(progress.stored.is_empty());
     run_graph_transfer(&graph(), request(), GraphTransferPorts {
         authority,
         resources,

@@ -32,6 +32,8 @@ pub(super) fn local_node(command: Command) -> Outcome<()> {
         run.report_ref,
         run.release_gate_ref.as_deref().unwrap_or("none")
     );
+    debug_assert!(!run.report_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -70,5 +72,7 @@ pub(super) fn nix_release_verify(command: Command) -> Outcome<()> {
         "dogfood nix-release-verify decision={} receipt={} evidence={}",
         receipt.decision, receipt.receipt_ref, receipt.evidence_ref
     );
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(receipt_out.exists());
     Ok(())
 }

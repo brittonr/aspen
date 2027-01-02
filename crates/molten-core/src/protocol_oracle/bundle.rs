@@ -119,15 +119,14 @@ fn strings(values: &[String]) -> CanonicalValue {
 
 /// The canonical value of an evidence bundle.
 pub fn evidence_value(evidence: &ProtocolOracleEvidence) -> CanonicalValue {
-    let run = &evidence.run;
     CanonicalValue::record("protocol-oracle-evidence", vec![
         strings(&[
-            run.world_ref.clone(),
-            run.runtime_ref.clone(),
-            run.scheduler_ref.clone(),
-            run.workload_ref.clone(),
-            run.fault_ref.clone(),
-            run.replay_ref.clone(),
+            evidence.run.world_ref.clone(),
+            evidence.run.runtime_ref.clone(),
+            evidence.run.scheduler_ref.clone(),
+            evidence.run.workload_ref.clone(),
+            evidence.run.fault_ref.clone(),
+            evidence.run.replay_ref.clone(),
         ]),
         CanonicalValue::string(&evidence.profile_id),
         CanonicalValue::string(&evidence.projection_schema),
@@ -224,7 +223,11 @@ pub fn admit_protocol_claim(evidence: &ProtocolOracleEvidence, claim: ProtocolCl
         return Err(ProtocolClaimIssue::MissingNonClaim(missing));
     }
     match evidence_verdict(evidence) {
-        EvidenceVerdict::Pass => Ok(()),
+        EvidenceVerdict::Pass => {
+            debug_assert_eq!(claim, ProtocolClaim::DeterministicSimulation);
+            debug_assert!(evidence.gaps.is_empty());
+            Ok(())
+        }
         other => Err(ProtocolClaimIssue::NotPassing(other)),
     }
 }

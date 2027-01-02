@@ -33,6 +33,8 @@ fn u64_field(label: &str, value: u64) -> PackedValue {
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn unit_manifest_value(input: &UnitManifestInput) -> Result<PackedValue> {
     validate_manifest_input(input)?;
+    debug_assert!(!input.service_id.is_empty());
+    debug_assert!(!input.owner_authority_ref.is_empty());
     let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-manifest-v1", vec![
         string(SERVICE_MANIFEST_SCHEMA),
@@ -144,6 +146,8 @@ pub fn unit_restart_policy_value(input: &UnitRestartPolicyInput) -> Result<Packe
 
 pub fn unit_restart_decision_value(input: &UnitRestartDecisionInput) -> Result<PackedValue> {
     validate_restart_decision_input(input)?;
+    debug_assert!(!input.service_id.is_empty());
+    debug_assert!(!input.policy_ref.is_empty());
     let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-restart-decision-v1", vec![
         string(SERVICE_RESTART_DECISION_SCHEMA),
@@ -184,6 +188,8 @@ pub fn unit_lifecycle_receipt_value(input: &UnitLifecycleReceiptInput) -> Result
 
 pub fn unit_cleanup_receipt_value(input: &UnitCleanupReceiptInput) -> Result<PackedValue> {
     validate_cleanup_input(input)?;
+    debug_assert!(!input.service_id.is_empty());
+    debug_assert!(!input.decision.is_empty());
     let label = molten_preserves_core::view::FieldLabel;
     Ok(record("service-cleanup-receipt-v1", vec![
         string(SERVICE_CLEANUP_RECEIPT_SCHEMA),

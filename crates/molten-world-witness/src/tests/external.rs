@@ -33,6 +33,8 @@ pub(super) fn initialize(path: &std::path::Path) -> crate::provider::Index<Durab
     })
     .unwrap();
     provider.handle(&enrollment).unwrap();
+    assert_ne!(admin.verifying_key().to_bytes(), pin);
+    assert_ne!(writer.verifying_key().to_bytes(), pin);
     crate::provider::Index::new(
         namespace(),
         crate::provider::Trust {

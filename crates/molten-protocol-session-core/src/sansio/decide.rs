@@ -75,6 +75,8 @@ pub fn evaluate_transition(input: &Input) -> Result<Transition> {
         effect_intent_refs: &effect_intent_refs,
         diagnostics: &diagnostics,
     })?;
+    debug_assert_eq!(is_pass, state_delta_ref.is_some());
+    debug_assert!(is_pass || (outbound_envelope_refs.is_empty() && effect_intent_refs.is_empty()));
     Ok(Transition {
         decision: decision.to_string(),
         before_state_ref: input.state.state_ref.clone(),
@@ -127,6 +129,8 @@ fn output_ref(kind: molten_preserves_core::view::FieldLabel<'_>, message_ref: &s
 
 fn receipt_facts_value(input: FactsInput<'_>) -> Result<Value> {
     let facts = &input.input.facts;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.after_state_ref.is_empty());
     Ok(record("sans-io-protocol-transition-v1", vec![
         molten_preserves_core::build::string(SANS_IO_TRANSITION_SCHEMA),
         field_string(molten_preserves_core::view::FieldLabel("decision"), input.decision),

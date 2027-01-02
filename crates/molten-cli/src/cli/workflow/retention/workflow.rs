@@ -41,6 +41,8 @@ pub(crate) fn import(args: super::command::live::ImportWorkflow) -> molten::fail
             expected_remote_ref: expected_remote_ref.as_deref(),
         },
     )?;
+    debug_assert!(!imported.workflow.workflow_ref.is_empty(), "imported workflow_ref must be non-empty");
+    debug_assert!(!imported.workflow.decision.is_empty(), "imported workflow decision must be non-empty");
     super::io::write_optional_preserves(import_out.as_ref(), &imported.import.value)?;
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &imported.workflow.value)?;
     crate::app::shared::io::print_or_log_summary(
@@ -98,6 +100,8 @@ pub(crate) fn loopback(args: super::command::live::Loopback) -> molten::failures
             response_transport_evidence_refs: &args.response_transport_evidence_refs,
         },
     ))?;
+    debug_assert!(!live.workflow.workflow_ref.is_empty(), "loopback workflow_ref must be non-empty");
+    debug_assert!(!live.workflow.decision.is_empty(), "loopback workflow decision must be non-empty");
     write_optional_value(args.request_out.as_ref(), &live.request.value)?;
     write_optional_value(args.response_out.as_ref(), &live.response.value)?;
     write_optional_value(args.import_out.as_ref(), &live.import.value)?;

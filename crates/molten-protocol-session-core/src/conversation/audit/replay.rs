@@ -40,6 +40,8 @@ pub(super) fn pass_diagnostics(
         Ok(replayed) => diagnostics.extend(replayed_diagnostics(receipt, &replayed)),
         Err(error) => diagnostics.push(format!("protocol operation {reference} replay failed: {}", error.rendered())),
     }
+    debug_assert_eq!(next.state_ref, *next_ref);
+    debug_assert!(!reference.is_empty());
     diagnostics
 }
 
@@ -162,6 +164,8 @@ pub(super) fn terminal_trace_diagnostics(parsed: &GateEvidence, state: &DialogSt
             return vec![format!("protocol role {role} in {session} reaches missing state")];
         };
         if is_terminal_local_state(&current.local_state) {
+            debug_assert!(current.local_state.actions.is_empty());
+            debug_assert_eq!(current.state_ref, current_ref);
             return Vec::new();
         }
         let mut successors = parsed

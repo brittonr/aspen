@@ -39,6 +39,7 @@ pub fn first_slot_divergence(
         .iter()
         .map(|observation| (observation.slot.order_key(), &observation.slot))
         .collect::<alloc::collections::BTreeMap<_, _>>();
+    debug_assert!(by_position.len() <= observations.len());
     for slot in slots {
         let Some(observed) = by_position.get(&slot.order_key()) else {
             continue;
@@ -67,5 +68,10 @@ pub fn first_slot_divergence(
             }
         });
     }
+    debug_assert!(
+        slots.iter().all(|slot| {
+            by_position.get(&slot.order_key()).is_none_or(|observed| slot.binds_same_request(observed))
+        })
+    );
     None
 }

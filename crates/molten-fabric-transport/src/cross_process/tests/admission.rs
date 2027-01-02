@@ -64,6 +64,7 @@ pub(super) fn fixed_client_addr() -> (std::net::SocketAddr, LoopbackPortClaim) {
         let addr = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port));
         if std::net::TcpListener::bind(addr).is_ok() && std::net::UdpSocket::bind(addr).is_ok() {
             claimed.insert(port);
+            debug_assert!(!ephemeral.contains(&port));
             return (addr, LoopbackPortClaim(port));
         }
     }

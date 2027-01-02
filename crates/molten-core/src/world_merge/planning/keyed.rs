@@ -13,6 +13,7 @@ pub(in crate::world_merge) fn add_indexed(
         issues.push(super::super::JoinIssue::RuntimeSensitiveRoot(root.kind));
         return;
     }
+    debug_assert_eq!(root.kind, crate::world_commit::RootKind::DurableState);
     match super::super::join_keyed_values(
         root.kind,
         &root.base.keyed_values,
@@ -26,6 +27,7 @@ pub(in crate::world_merge) fn add_indexed(
                     issues.push(super::super::JoinIssue::MissingOutputSchema(root.kind));
                     return;
                 };
+                debug_assert!(result.conflicts.is_empty());
                 outputs.push(super::super::JoinMergedRoot {
                     kind: root.kind,
                     output: super::super::JoinOutput::Generated(super::super::JoinGenerated {

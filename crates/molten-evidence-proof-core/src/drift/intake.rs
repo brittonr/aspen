@@ -31,6 +31,8 @@ pub(super) fn normalize_input(input: &ComparisonInput) -> Result<NormalizedInput
     let left_fields = field_map("left", &input.left.fields)?;
     let right_fields = field_map("right", &input.right.fields)?;
     let variances = variance_map(&input.allowed_variances, &left_fields, &right_fields)?;
+    debug_assert_eq!(input.left.workflow, input.right.workflow);
+    debug_assert!(!left_fields.is_empty());
     Ok(NormalizedInput {
         workflow: input.left.workflow.clone(),
         left_fields,
@@ -84,6 +86,8 @@ fn variance_map(
             return Err(KernelError::invalid(format!("duplicate drift variance path {}", variance.path)));
         }
     }
+    debug_assert_eq!(map.len(), variances.len());
+    debug_assert!(map.len() <= MAX_DRIFT_VARIANCES);
     Ok(map)
 }
 

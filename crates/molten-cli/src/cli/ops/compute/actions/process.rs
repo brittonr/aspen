@@ -37,6 +37,8 @@ pub(super) fn enroll_child_cgroup(
     cgroup_name: &str,
     child: &mut std::process::Child,
 ) -> molten::failures::Result<bool> {
+    debug_assert!(!cgroup_name.is_empty());
+    debug_assert!(child.id() > 0);
     let Some(root) = cgroup_root else {
         return Ok(false);
     };
@@ -64,6 +66,8 @@ pub(super) fn wait_for_child_with_ttl(
 ) -> molten::failures::Result<(std::process::ExitStatus, bool)> {
     let start_ns = clock.observe_monotonic()?.ticks;
     let deadline_ns = start_ns.saturating_add(remaining_ttl_secs.saturating_mul(1_000_000_000));
+    debug_assert!(deadline_ns >= start_ns);
+    debug_assert!(child.id() > 0);
     let mut is_timed_out = false;
     let status = loop {
         match child.try_wait().map_err(molten::failures::Failure::from)? {

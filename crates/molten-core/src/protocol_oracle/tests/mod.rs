@@ -114,6 +114,9 @@ fn projection(spec: ProjectionSpec<'_>) -> ProtocolProjection {
                 .collect(),
         ),
     ]);
+    let state_ref = state_ref_of(&state);
+    debug_assert!(!participant.is_empty());
+    debug_assert!(is_content_ref(&state_ref));
     ProtocolProjection {
         protocol: "molten.reference-services".to_owned(),
         service: SERVICE.to_owned(),
@@ -124,7 +127,7 @@ fn projection(spec: ProjectionSpec<'_>) -> ProtocolProjection {
         scheduler_choice_ref: content(&format!("choice-{run_sequence}")),
         transition_class: TransitionClass::Applied,
         logical_position: next_index,
-        state_ref: state_ref_of(&state),
+        state_ref,
         state,
         physical_ref: None,
         history_ref: content(&format!("history-{participant}-{source_sequence}")),

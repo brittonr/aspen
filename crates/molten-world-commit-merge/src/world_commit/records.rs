@@ -65,10 +65,13 @@ pub fn canonical_closure_report(
         super::non_claims_value(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    let report_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert_eq!(report.commit_ref, *commit_ref);
+    debug_assert!(!report_ref.is_empty());
     Ok(CanonicalClosureReport {
         commit_ref: commit_ref.clone(),
         report: report.clone(),
-        report_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
+        report_ref,
         value,
         bytes,
     })
@@ -111,9 +114,12 @@ pub fn canonical_restore_plan(
         super::non_claims_value(),
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    let plan_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!plan_ref.is_empty());
     Ok(CanonicalRestorePlan {
         plan: plan.clone(),
-        plan_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
+        plan_ref,
         value,
         bytes,
     })
@@ -163,6 +169,8 @@ pub fn project_revision_artifact_auth_statement(
             })
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
+    debug_assert!(!input.producer_id.is_empty() && !input.key_id.is_empty());
+    debug_assert_eq!(parents.len(), commit.core.parents.len());
     Ok(artifact_auth_core::ArtifactStatement {
         schema: artifact_auth_core::STATEMENT_SCHEMA_V1.to_string(),
         scope: artifact_auth_core::AuthenticationScope {
@@ -250,6 +258,8 @@ pub(crate) fn preflight_shell(input: &super::CaptureInput) -> Vec<String> {
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(input.parents.len() <= input.bounds.max_parents);
+    debug_assert!(input.root_kinds.len() <= input.bounds.max_roots);
     issues
 }
 

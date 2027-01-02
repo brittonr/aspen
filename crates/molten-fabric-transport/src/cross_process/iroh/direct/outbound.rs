@@ -18,6 +18,8 @@ fn validate_inputs(outbound: &Outbound) -> molten_transport_fabric::fabric::Boun
         ));
     }
     peer.endpoint_id.parse::<iroh::EndpointId>().map_err(port_error)?;
+    debug_assert_eq!(peer.remote_role, EndpointParticipantRole::Listener);
+    debug_assert!(!input.bind_addr.ip().is_unspecified());
     Ok(())
 }
 
@@ -69,6 +71,8 @@ pub async fn proxy<S: ProtectedSocketService>(
     if is_cleanup {
         finish_session(&mut session, terminal, &request, &contract)?;
     }
+    debug_assert!(!contract.is_empty());
+    debug_assert!(!descriptor_ref.is_empty());
     evidence::build(evidence::Input {
         descriptor_ref: &descriptor_ref,
         request: &request,
@@ -166,6 +170,8 @@ pub(super) async fn dial<S: ProtectedSocketService>(
         progress.deny_code = Some(issue.code());
         DirectStreamTerminal::Denied
     })?;
+    debug_assert!(state.connection.is_some());
+    debug_assert!(!contract.is_empty());
     let (mut send, mut receive) = connection.open_bi().await.map_err(connection_error)?;
     exchange(
         Exchange {
@@ -223,6 +229,8 @@ async fn connect_and_select_source(
     state.connection = Some(accepted);
     state.path = observe_path(state.connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?)?;
     let connection = state.connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?;
+    debug_assert!(state.actual_peer.is_some());
+    debug_assert!(!alpn.is_empty());
     connection
         .paths()
         .iter()

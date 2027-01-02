@@ -53,29 +53,15 @@ fn report_show_summary(report_value: &preserves::IOValue) -> Outcome<String> {
         Ok(summary) => return Ok(summary),
         Err(error) => error,
     };
-    if let Ok(summary) = molten::testbed::failure_summary(report_value) {
-        return Ok(summary);
-    }
-    if let Ok(summary) = molten::testbed::repro_bundle_summary(report_value) {
-        return Ok(summary);
-    }
-    if let Ok(summary) = molten::testbed::receipt_summary(report_value) {
-        return Ok(summary);
-    }
-    if let Ok(summary) = molten::testbed::repro_verify_receipt_summary(report_value) {
-        return Ok(summary);
-    }
-    if let Ok(summary) = molten::proofs::signed_receipt_summary(report_value) {
-        return Ok(summary);
-    }
-    if let Ok(summary) = molten::vault::fixture_report_summary(report_value) {
-        return Ok(summary);
-    }
-    if let Ok(summary) = molten::vault::secrets_summary(report_value) {
-        return Ok(summary);
-    }
-    if let Ok(summary) = crate::cli_remote::remote_dataspace_gate_summary(report_value) {
-        return Ok(summary);
-    }
-    Err(report_error)
+    let fallbacks: [fn(&preserves::IOValue) -> Outcome<String>; 8] = [
+        molten::testbed::failure_summary,
+        molten::testbed::repro_bundle_summary,
+        molten::testbed::receipt_summary,
+        molten::testbed::repro_verify_receipt_summary,
+        molten::proofs::signed_receipt_summary,
+        molten::vault::fixture_report_summary,
+        molten::vault::secrets_summary,
+        crate::cli_remote::remote_dataspace_gate_summary,
+    ];
+    fallbacks.into_iter().find_map(|summarize| summarize(report_value).ok()).ok_or(report_error)
 }

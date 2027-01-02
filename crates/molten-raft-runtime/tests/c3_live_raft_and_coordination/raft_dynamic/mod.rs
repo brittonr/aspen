@@ -82,9 +82,10 @@ pub(super) fn onboard_learner_with_snapshot(
         .register_group(dynamic_config(spec.group_id, spec.learner_id, spec.voters, &[spec.learner_id])?)
         .map_err(|e| e.to_string())?;
     let leader_state = hosts.get(NODE_A).and_then(|h| h.group_state(spec.group_id)).ok_or("missing A")?.clone();
-    let (_, install) = learner_host
+    let (receipt, install) = learner_host
         .install_verified_learner_snapshot(spec.group_id, &leader_state, &bundle)
         .map_err(|e| e.to_string())?;
+    assert_eq!(receipt.learner_id, spec.learner_id);
     hosts.insert(spec.learner_id.to_owned(), learner_host);
     deliver_all(hosts, install.outbound_frames)?;
     step_heartbeat(hosts, spec.group_id, NODE_A)

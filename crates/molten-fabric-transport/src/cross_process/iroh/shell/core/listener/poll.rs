@@ -58,6 +58,8 @@ impl Listener {
             }
         };
         self.finish_listener_session()?;
+        debug_assert!(!received.peer_id.is_empty());
+        debug_assert_eq!(received.evidence.role, EndpointParticipantRole::Listener);
         Ok(ListenerPoll::Received(received))
     }
 
@@ -97,6 +99,8 @@ impl Listener {
             )));
         };
         let remote_transport_identity_ref = blake3_ref(connection.remote_id().to_string().as_bytes());
+        debug_assert!(!peer_id.is_empty());
+        debug_assert!(!remote_transport_identity_ref.is_empty());
         Ok(Ok(AcceptedPeer {
             connection,
             peer_id,
@@ -131,7 +135,11 @@ impl Listener {
             callback_generation: self.protocol.generation,
         });
         match established {
-            Ok(transition) => Ok(Ok(transition.next)),
+            Ok(transition) => {
+                debug_assert!(self.in_flight_session);
+                debug_assert!(!session_ref.is_empty());
+                Ok(Ok(transition.next))
+            }
             Err(issues) => {
                 accepted.connection.close(IROH_REFUSED_CLOSE_CODE.into(), UNADMITTED_PEER_CLOSE_REASON);
                 let _failed = finalize_failed_session(session, SessionTerminalClass::AdapterFailure)?;

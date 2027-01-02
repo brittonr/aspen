@@ -155,6 +155,8 @@ impl ProllyReadSession for HeapReadSession<'_> {
         };
         self.blocks_read = self.blocks_read.saturating_add(1);
         self.bytes_copied = copied;
+        debug_assert!(self.blocks_read <= self.bounds.max_blocks);
+        debug_assert!(self.bytes_copied <= self.bounds.max_bytes);
         Ok(bytes)
     }
 

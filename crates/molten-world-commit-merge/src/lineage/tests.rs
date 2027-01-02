@@ -59,7 +59,10 @@ fn make_revision(
         bounds: bounds.clone(),
     };
     let plan = molten_core::world_commit::plan_record(&request).expect("plan capture");
-    crate::world_commit::canonical_revision(&plan.core, &bounds).expect("canonical world commit")
+    let revision = crate::world_commit::canonical_revision(&plan.core, &bounds).expect("canonical world commit");
+    assert!(!revision.bytes.is_empty());
+    assert!(!revision.commit_ref.as_str().is_empty());
+    revision
 }
 
 struct LiveTestWitness {

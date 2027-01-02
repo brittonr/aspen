@@ -1,8 +1,4 @@
-use molten::world_commit::WorldCommitPublicationPort;
-
 use super::*;
-
-const MAX_ANCESTRY_COMMITS: usize = 4_096;
 
 #[derive(Debug, clap::Subcommand)]
 #[octet::sealed_enum]
@@ -136,6 +132,8 @@ fn plan(input: PlanInput) -> molten::failures::Result<()> {
         molten::failures::Failure::invalid_harness(format!("world merge planning denied: {issues:?}"))
     })?;
     let canonical = molten::world_merge::canonical_join_plan(&plan)?;
+    debug_assert!(!canonical.bytes.is_empty(), "canonical join plan bytes must be non-empty");
+    debug_assert!(!input.out.as_os_str().is_empty(), "join plan output path must be non-empty");
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("plan_ref={}", plan.plan_ref);
     println!("plan_artifact_ref={}", canonical.plan_ref);
@@ -181,7 +179,7 @@ fn load_request(
     let is_left_descendant = is_ancestor(&store, &base_ref, &left_commit)?;
     let is_right_descendant = is_ancestor(&store, &base_ref, &right_commit)?;
     let roots = root_inputs(&base_commit, &left_commit, &right_commit)?;
-    Ok((store, molten_core::world_merge::JoinRequest {
+    let request = molten_core::world_merge::JoinRequest {
         base_head: base_ref,
         source_heads: vec![left_ref, right_ref],
         common_ancestor_verified: is_left_descendant && is_right_descendant,
@@ -189,106 +187,10 @@ fn load_request(
         roots,
         profile,
         bounds: molten_core::world_merge::JoinBounds::standard(),
-    }))
-}
-
-fn load_commit(
-    store: &molten::world_commit::LocalRevisionArchive,
-    reference: &molten_core::world_commit::WorldCommitRef,
-) -> molten::failures::Result<molten::world_commit::CanonicalRevision> {
-    let bytes = store
-        .read_commit(reference)
-        .map_err(|error| molten::failures::Failure::invalid_harness(format!("world commit read failed: {error}")))?;
-    molten::world_commit::parse_canonical_revision_with_ref(&bytes, reference, &operator_world_bounds())
-}
-
-fn is_ancestor(
-    store: &molten::world_commit::LocalRevisionArchive,
-    ancestor: &molten_core::world_commit::WorldCommitRef,
-    candidate: &molten::world_commit::CanonicalRevision,
-) -> molten::failures::Result<bool> {
-    if &candidate.commit_ref == ancestor {
-        return Ok(true);
-    }
-    let mut queue = std::collections::VecDeque::from(candidate.core.parents.clone());
-    let mut seen = std::collections::BTreeSet::new();
-    while let Some(reference) = queue.pop_front() {
-        if &reference == ancestor {
-            return Ok(true);
-        }
-        if !seen.insert(reference.clone()) {
-            continue;
-        }
-        if seen.len() > MAX_ANCESTRY_COMMITS {
-            return Err(molten::failures::Failure::invalid_harness("world merge ancestry exceeds its bound"));
-        }
-        let parent = load_commit(store, &reference)?;
-        queue.extend(parent.core.parents);
-    }
-    Ok(false)
-}
-
-fn root_inputs(
-    base: &molten::world_commit::CanonicalRevision,
-    left: &molten::world_commit::CanonicalRevision,
-    right: &molten::world_commit::CanonicalRevision,
-) -> molten::failures::Result<Vec<molten_core::world_merge::JoinRootInput>> {
-    let base_roots = roots_by_kind(base);
-    let left_roots = roots_by_kind(left);
-    let right_roots = roots_by_kind(right);
-    let kinds = base_roots
-        .keys()
-        .chain(left_roots.keys())
-        .chain(right_roots.keys())
-        .copied()
-        .collect::<std::collections::BTreeSet<_>>();
-    let base_schema = schema_for(base)?;
-    let left_schema = schema_for(left)?;
-    let right_schema = schema_for(right)?;
-    Ok(kinds
-        .into_iter()
-        .map(|kind| molten_core::world_merge::JoinRootInput {
-            kind,
-            base: merge_value(base_roots.get(&kind), base_schema.clone()),
-            left: merge_value(left_roots.get(&kind), left_schema.clone()),
-            right: merge_value(right_roots.get(&kind), right_schema.clone()),
-        })
-        .collect())
-}
-
-fn roots_by_kind(
-    commit: &molten::world_commit::CanonicalRevision,
-) -> std::collections::BTreeMap<molten_core::world_commit::RootKind, molten_core::world_commit::RevisionRootRef> {
-    commit.core.roots.iter().map(|root| (root.kind(), root.clone())).collect()
-}
-
-fn schema_for(
-    commit: &molten::world_commit::CanonicalRevision,
-) -> molten::failures::Result<Option<molten_core::world_merge::WorldMergeSchemaRef>> {
-    commit
-        .core
-        .roots
-        .iter()
-        .find(|root| root.kind() == molten_core::world_commit::RootKind::Schema)
-        .map(|root| {
-            molten_core::world_merge::WorldMergeSchemaRef::new(root.as_str().to_string()).map_err(|error| {
-                molten::failures::Failure::invalid_harness(format!("invalid merge schema ref: {error}"))
-            })
-        })
-        .transpose()
-}
-
-fn merge_value(
-    root: Option<&molten_core::world_commit::RevisionRootRef>,
-    schema_ref: Option<molten_core::world_merge::WorldMergeSchemaRef>,
-) -> molten_core::world_merge::JoinValue {
-    molten_core::world_merge::JoinValue {
-        root: root.cloned(),
-        schema_ref,
-        available: true,
-        canonical_bytes: None,
-        keyed_values: std::collections::BTreeMap::new(),
-    }
+    };
+    debug_assert_eq!(request.source_heads.len(), 2, "three-way join request must have 2 source heads");
+    debug_assert!(!request.common_ancestor_ambiguous, "three-way join common ancestor must not be ambiguous");
+    Ok((store, request))
 }
 
 fn default_profile() -> molten::failures::Result<molten_core::world_merge::JoinProfile> {

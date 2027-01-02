@@ -55,6 +55,8 @@ pub fn plan(state_root: &std::path::Path, node_names: &[String]) -> molten_node_
         }
         nodes.push(node);
     }
+    debug_assert_eq!(nodes.len(), node_names.len());
+    debug_assert_eq!(seen_node_ids.len(), nodes.len());
     Ok(Plan {
         state_root: state_root.to_path_buf(),
         nodes,
@@ -93,6 +95,8 @@ pub fn parse_manifest(source: &str) -> molten_node_host::error::Result<Vec<Strin
     if nodes.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("cluster manifest has no nodes"));
     }
+    debug_assert!(!nodes.is_empty());
+    debug_assert!(nodes.len() <= MAX_CLUSTER_MANIFEST_NODES);
     Ok(nodes)
 }
 
@@ -154,6 +158,8 @@ fn node_path_component(requested_node: &str) -> molten_node_host::error::Result<
             "cluster node path component must contain only ASCII letters, digits, '-' or '_'",
         ));
     }
+    debug_assert!(!component.is_empty());
+    debug_assert!(!component.contains(NODE_ID_SEPARATOR));
     Ok(component.to_string())
 }
 
@@ -222,6 +228,8 @@ pub fn lifecycle_drift_summary(
     }
     push_lifecycle_ref_fields(&mut fields, "already-running", &input.already_running_refs)?;
     push_lifecycle_summary_field(&mut fields, field("caveats"), &join_lifecycle_values(&input.caveats), false)?;
+    debug_assert!(!fields.is_empty());
+    debug_assert!(fields.len() >= 5);
     Ok(crate::drift_core::ReceiptSummary {
         workflow: input.workflow_id.clone(),
         fields,

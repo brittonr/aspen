@@ -11,8 +11,9 @@ pub(super) fn plan_operations(
     request: &OpsWorkflowCall,
     ordered: Vec<OpsOperationCall>,
 ) -> Vec<OpsOperationBlueprintNode> {
+    let expected_len = ordered.len();
     let mut blocked = alloc::collections::BTreeSet::new();
-    ordered
+    let planned: Vec<_> = ordered
         .into_iter()
         .map(|mut operation| {
             operation.dependencies.sort();
@@ -34,7 +35,10 @@ pub(super) fn plan_operations(
                 blocker: gate,
             }
         })
-        .collect()
+        .collect();
+    debug_assert_eq!(planned.len(), expected_len);
+    debug_assert!(blocked.len() <= planned.len());
+    planned
 }
 
 fn gate_for_operation(
@@ -117,6 +121,8 @@ fn required_observations(
     }
     append_operation_observations(operation, &mut required);
     append_profile_observation(operation, profile, &mut required);
+    debug_assert!(!required.is_empty());
+    debug_assert!(required.len() <= MAX_REQUIRED_OBSERVATIONS_PER_OPERATION);
     required
 }
 

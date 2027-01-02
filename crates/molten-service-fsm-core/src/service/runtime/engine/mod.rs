@@ -114,6 +114,8 @@ impl<'a> RunCtx<'a> {
         })?;
         self.track_ready_status(&outcome)?;
         self.artifacts.push_outcome(outcome)?;
+        debug_assert!(admission_diagnostics.is_empty());
+        debug_assert!(self.ready_statuses.contains_key(&manifest.service_id));
         Ok(StepOutcome::Started)
     }
 
@@ -190,10 +192,13 @@ fn finish_runtime_run(suite: &Suite, artifacts: Artifacts) -> Run {
         replay_identities: artifacts.replay_identities.as_slice(),
         turn_contexts: artifacts.turn_contexts.as_slice(),
     });
+    let report_ref = canonical_hash(&report);
+    debug_assert!(!suite.suite_ref.is_empty());
+    debug_assert!(!report_ref.is_empty());
     Run {
         suite_ref: suite.suite_ref.clone(),
         suite_value: suite.value.clone(),
-        report_ref: canonical_hash(&report),
+        report_ref,
         lifecycle_receipts: artifacts.lifecycle_receipts.into_values(),
         statuses: artifacts.statuses.into_values(),
         readiness_assertions: artifacts.readiness_assertions.into_values(),

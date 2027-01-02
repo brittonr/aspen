@@ -79,27 +79,7 @@ pub(super) fn sample_registry_and_context()
         revoked_members: alloc::collections::BTreeSet::new(),
     };
 
-    let hint = SignedAddressHint {
-        profile_id: MESH_RELAY_PROFILE_ID.to_string(),
-        cluster_id: cluster.clone(),
-        member_id: member_sender,
-        membership_epoch: epoch,
-        generation: MeshGeneration::new(2).expect("gen 2"),
-        allowed_recipient_scope: scope_a.clone(),
-        bounded_addrs: vec![
-            HintAddress::DirectSocket(core::net::SocketAddr::new(
-                core::net::IpAddr::V4(core::net::Ipv4Addr::new(10, 24, 0, 12)),
-                4433,
-            )),
-            HintAddress::AllowlistedRelay(
-                OperatorRelayUrl::parse("https://relay-a.cluster.internal:3340").expect("relay"),
-            ),
-        ],
-        issued_at_ms: TimestampMs::new(95_000),
-        expires_at_ms: TimestampMs::new(125_000),
-        signer_endpoint_id: MeshEndpointId::new("iroh:member1key").expect("signer"),
-    };
-
+    let hint = sample_hint(cluster.clone(), scope_a.clone(), member_sender, epoch);
     let mut envelope = EncryptedHintEnvelope {
         profile_id: MESH_RELAY_PROFILE_ID.to_string(),
         cluster_id: cluster,
@@ -112,7 +92,37 @@ pub(super) fn sample_registry_and_context()
         aad_digest: AckDigest::from_payload(b"placeholder"),
     };
     envelope.aad_digest = envelope_aad_digest(&envelope);
+    debug_assert_eq!(envelope.aad_digest, envelope_aad_digest(&envelope));
+    debug_assert!(registry.active_keys.contains_key(&context.expected_recipient_scope));
     (registry, context, hint, envelope)
+}
+
+fn sample_hint(
+    cluster_id: ClusterId,
+    allowed_recipient_scope: RecipientScopeId,
+    member_id: MemberId,
+    membership_epoch: MembershipEpoch,
+) -> SignedAddressHint {
+    SignedAddressHint {
+        profile_id: MESH_RELAY_PROFILE_ID.to_string(),
+        cluster_id,
+        member_id,
+        membership_epoch,
+        generation: MeshGeneration::new(2).expect("gen 2"),
+        allowed_recipient_scope,
+        bounded_addrs: vec![
+            HintAddress::DirectSocket(core::net::SocketAddr::new(
+                core::net::IpAddr::V4(core::net::Ipv4Addr::new(10, 24, 0, 12)),
+                4433,
+            )),
+            HintAddress::AllowlistedRelay(
+                OperatorRelayUrl::parse("https://relay-a.cluster.internal:3340").expect("relay"),
+            ),
+        ],
+        issued_at_ms: TimestampMs::new(95_000),
+        expires_at_ms: TimestampMs::new(125_000),
+        signer_endpoint_id: MeshEndpointId::new("iroh:member1key").expect("signer"),
+    }
 }
 
 #[test]

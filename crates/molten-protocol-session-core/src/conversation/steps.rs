@@ -43,6 +43,8 @@ pub fn start_dialog(install: &super::kinds::InstallReceipt, input: StartDialogIn
     crate::rules::validate_refs(&input.authority_refs, "protocol session authority ref")?;
     crate::rules::validate_refs(&input.resource_refs, "protocol session resource ref")?;
     let endpoint = endpoint_for_role(&install.endpoints, input.role)?;
+    debug_assert_eq!(install.decision, "pass");
+    debug_assert_eq!(endpoint.role, input.role);
     let local_value = super::admit::local_state_value(&endpoint.local_state)?;
     let state_value = super::admit::dialog_state_value(&super::kinds::DialogStateInput {
         protocol_ref: install.manifest.manifest_ref.clone(),
@@ -75,6 +77,8 @@ pub fn exchange_message_value(input: &super::kinds::ExchangeMessageInput) -> Res
         molten_preserves_core::view::FieldLabel("protocol message payload tag"),
     )?;
     crate::rules::validate_refs(&input.evidence_refs, "protocol message evidence ref")?;
+    debug_assert!(!input.protocol_ref.is_empty());
+    debug_assert!(!input.session_id.is_empty());
     Ok(record("protocol-message-v1", vec![
         string(PROTOCOL_MESSAGE_SCHEMA),
         record("protocol", vec![string(&input.protocol_ref)]),
@@ -107,6 +111,8 @@ pub fn parse_exchange_message(value: &Value) -> Result<ExchangeMessage> {
     let protocol_ref = record_ref(&fields[1], "protocol")?;
     let session_id = record_string(&fields[2], "session")?;
     crate::rules::validate_conversation_id(&session_id)?;
+    debug_assert_eq!(fields.len(), 11);
+    debug_assert!(!session_id.is_empty());
     Ok(ExchangeMessage {
         message_ref: canonical_hash(value),
         protocol_ref,
@@ -179,6 +185,8 @@ pub fn send_exchange_message(input: super::kinds::SendStepInput) -> Result<Opera
         return deny_operation("send", &state, Some(&message), gates, transition.diagnostics);
     }
     let next_state = advance_from(&state, transition, "send transition missing next local state")?;
+    debug_assert_eq!(next_state.sequence, state.sequence.saturating_add(1));
+    debug_assert_eq!(next_state.role, state.role);
     pass_operation("send", &state, Some(&message), &next_state, gates)
 }
 
@@ -203,6 +211,8 @@ pub fn receive_exchange_message(input: super::kinds::ReceiveStepInput) -> Result
         return deny_operation("receive", &state, Some(&message), gates, transition.diagnostics);
     }
     let next_state = advance_from(&state, transition, "receive transition missing next local state")?;
+    debug_assert_eq!(next_state.sequence, state.sequence.saturating_add(1));
+    debug_assert_eq!(next_state.role, state.role);
     pass_operation("receive", &state, Some(&message), &next_state, gates)
 }
 
@@ -247,6 +257,8 @@ fn branch_operation(
         return deny_operation(operation, &state, None, gates, transition.diagnostics);
     }
     let next_state = advance_from(&state, transition, missing_next)?;
+    debug_assert_eq!(next_state.sequence, state.sequence.saturating_add(1));
+    debug_assert_eq!(next_state.role, state.role);
     pass_operation(operation, &state, None, &next_state, gates)
 }
 

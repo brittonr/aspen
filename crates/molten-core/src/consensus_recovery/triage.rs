@@ -119,6 +119,8 @@ pub fn decide_entry_repair(input: &EntryRepairInput) -> EntryRepairDecision {
     if lacking < quorum(&input.voters) {
         return EntryRepairDecision::Wait;
     }
+    debug_assert!(committed.is_empty());
+    debug_assert!(lacking >= quorum(&input.voters));
     match input.local {
         LocalEntry::Missing => EntryRepairDecision::KeepLocal,
         LocalEntry::Present(_) | LocalEntry::Faulty => EntryRepairDecision::RemoveUncommitted,

@@ -163,6 +163,9 @@ impl AutoContainmentPolicyRequest {
                 molten_preserves_core::build::sequence(pins)
             ]),
         ]);
-        molten_preserves_core::build::canonical_hash(&value)
+        let digest = molten_preserves_core::build::canonical_hash(&value);
+        debug_assert!(!digest.is_empty());
+        debug_assert!(digest.starts_with("blake3:"));
+        digest
     }
 }

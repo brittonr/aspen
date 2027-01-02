@@ -41,6 +41,8 @@ pub(in crate::world_merge) fn prepare_values(
         value.keyed_values = result.keyed_values;
         evidence.push(result.evidence);
     }
+    debug_assert_eq!(evidence.len(), expected.len());
+    debug_assert!(!original_ref.is_empty());
     Ok((original_ref, evidence))
 }
 
@@ -52,7 +54,9 @@ pub(in crate::world_merge) fn restore_generated_outputs(
     migrations: &[super::JoinEvolutionEvidence],
     outputs: &mut [super::super::JoinMergedRoot],
 ) -> Result<(), super::super::JoinIssue> {
-    for output in outputs {
+    let initial_len = outputs.len();
+    let mut restored_count = 0_usize;
+    for output in outputs.iter_mut() {
         let super::super::JoinOutput::Selected(selected) = output.output.clone() else {
             continue;
         };
@@ -74,6 +78,9 @@ pub(in crate::world_merge) fn restore_generated_outputs(
             values: core::mem::take(&mut value.keyed_values),
             bytes: value.canonical_bytes.take(),
         });
+        restored_count = restored_count.saturating_add(1);
     }
+    debug_assert_eq!(outputs.len(), initial_len);
+    debug_assert!(restored_count <= outputs.len());
     Ok(())
 }

@@ -104,6 +104,8 @@ pub fn plan_gc<S: crate::port::Store + ?Sized>(
         gates: &gates,
         diagnostics: &diagnostics,
     })?;
+    debug_assert!(!gates.is_empty());
+    debug_assert_eq!(index.object_ref, input.object_ref);
     Ok(parse_gc_plan(&value)?)
 }
 
@@ -122,6 +124,8 @@ pub fn gc_plan_value(input: &GcPlanValueInput<'_>) -> crate::failure::Result<Pac
         .iter()
         .map(crate::sweep::barrier::plan_gate_value)
         .collect::<crate::failure::Result<Vec<_>>>()?;
+    debug_assert_eq!(gate_values.len(), input.gates.len());
+    debug_assert!(!input.object_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-gc-plan-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_PLAN_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
@@ -187,6 +191,8 @@ pub fn parse_gc_plan(value: &PackedValue) -> crate::failure::Result<GcPlan> {
         "remote-clearance-import-still-required",
         molten_preserves_core::view::FieldLabel("retention GC plan"),
     )?;
+    debug_assert_eq!(index.object_ref, heading.object_ref);
+    debug_assert_eq!(requester_ref, evidence.requester_ref);
     Ok(GcPlan {
         plan_ref: molten_preserves_core::build::canonical_hash(value),
         decision: heading.decision,

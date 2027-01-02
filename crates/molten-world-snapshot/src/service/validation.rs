@@ -72,6 +72,8 @@ pub(super) fn materialize_complete_inventory<M: SnapshotMaterializationPort>(
             ));
         }
     }
+    debug_assert_eq!(observations.len(), descriptor.components.len());
+    debug_assert!(observations.values().all(|item| item.available && item.identity_verified));
     Ok(observations)
 }
 

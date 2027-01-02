@@ -48,6 +48,8 @@ pub fn validate_gc_lease(lease: &MantleGcLease) -> Result<(), MantleCoordError> 
             lease.created_at_ms
         )));
     }
+    debug_assert!(!lease.pinned_store_paths.is_empty());
+    debug_assert!(lease.expires_at_ms > lease.created_at_ms);
     Ok(())
 }
 

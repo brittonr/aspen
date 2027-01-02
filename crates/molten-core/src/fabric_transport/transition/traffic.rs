@@ -71,6 +71,8 @@ pub(super) fn send_frame(
     submitted.payload_bytes = payload_bytes;
     submitted.delivery = DeliveryOutcome::Pending;
     submitted.retry = RetryDisposition::UnsafeWithoutReconciliation;
+    debug_assert!(next_session.inflight_bytes <= step.profile.limits.max_inflight_bytes);
+    debug_assert_eq!(submitted.sequence, Some(sequence));
     applied(next, submitted)
 }
 
@@ -123,6 +125,8 @@ pub(super) fn receive_frame(
     received.payload_ref = Some(payload.payload_ref.to_string());
     received.payload_bytes = payload.payload_bytes;
     received.delivery = DeliveryOutcome::Delivered;
+    debug_assert_eq!(next_stream.next_receive_sequence, next_sequence);
+    debug_assert_eq!(received.sequence, Some(timing.sequence));
     applied(next, received)
 }
 
@@ -164,6 +168,8 @@ pub(super) fn acknowledge_frame(
         event(TransportEventKind::FrameAcknowledged, step, &session.protocol_id, EventScope::stream(handle));
     acknowledged.payload_bytes = payload_bytes;
     acknowledged.delivery = DeliveryOutcome::Delivered;
+    debug_assert!(next_stream.send_credit_bytes <= step.profile.limits.max_inflight_bytes);
+    debug_assert_eq!(acknowledged.payload_bytes, payload_bytes);
     applied(next, acknowledged)
 }
 
@@ -193,5 +199,7 @@ pub(super) fn grant_credit(
     next_stream.send_credit_bytes = next_credit;
     let mut granted = event(TransportEventKind::CreditGranted, step, &session.protocol_id, EventScope::stream(handle));
     granted.payload_bytes = credit_bytes;
+    debug_assert!(next_stream.send_credit_bytes <= step.profile.limits.max_inflight_bytes);
+    debug_assert_eq!(granted.payload_bytes, credit_bytes);
     applied(next, granted)
 }

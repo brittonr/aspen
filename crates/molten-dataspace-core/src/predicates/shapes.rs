@@ -102,6 +102,8 @@ pub fn record_pattern_validate(label: &str, entries: &[RecordPatternEntry]) -> R
         previous = Some(entry.position);
         entry.pattern.validate()?;
     }
+    debug_assert!(!label.is_empty());
+    debug_assert!(previous.is_some());
     Ok(())
 }
 

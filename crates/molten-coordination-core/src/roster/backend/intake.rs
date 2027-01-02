@@ -26,6 +26,8 @@ pub fn admit_consensus_engine(
         "consensus engine admission diagnostics",
     )?;
     let decision = super::pass_or_deny(diagnostics.is_empty());
+    debug_assert!(diagnostics.len() <= crate::roster::MAX_RAFT_DIAGNOSTICS);
+    debug_assert!(!decision.is_empty());
     let value = consensus_engine_admission_receipt_value(input, descriptor, decision, &diagnostics)?;
     Ok(super::types::ConsensusEngineAdmissionReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(&value),
@@ -92,6 +94,8 @@ fn engine_admission_diagnostics(
         },
         "consensus engine required capabilities",
     )?;
+    debug_assert!(input.required_capabilities.len() <= crate::roster::MAX_RAFT_REFS);
+    debug_assert!(diagnostics.len() >= usize::from(!descriptor.enabled));
     Ok(diagnostics)
 }
 
@@ -106,6 +110,8 @@ fn consensus_engine_admission_receipt_value(
         &input.required_capabilities,
         "consensus engine required capability",
     )?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!input.requested_read_consistency.is_empty());
     let evidence = descriptor.map_or(&[][..], |entry| entry.required_evidence_refs.as_slice());
     let has_conformance = descriptor.is_some_and(|entry| !entry.conformance_receipt_refs.is_empty());
     Ok(molten_preserves_core::build::record("consensus-engine-admission-receipt-v1", vec![

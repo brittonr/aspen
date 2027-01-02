@@ -56,6 +56,8 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
         "live reliability status={} verdict={} receipt={} production-admitted=false",
         receipt.status, receipt.verdict, receipt.receipt_ref
     );
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(paths.receipt.exists());
     Ok(())
 }
 

@@ -82,6 +82,8 @@ pub fn plugin_hostcall_receipt_value(input: &HostcallReceiptInput<'_>) -> Result
     rule::optional_reference(input.input_schema_ref, "plugin hostcall input schema ref")?;
     rule::optional_reference(input.output_schema_ref, "plugin hostcall output schema ref")?;
     let admission = Admission::of(&manifest, input)?;
+    debug_assert!(!manifest.plugin_ref.is_empty());
+    debug_assert!(!input.operation.is_empty());
     Ok(record("plugin-hostcall-receipt-v1", vec![
         string(PLUGIN_HOSTCALL_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&admission.diagnostics)),
@@ -128,6 +130,8 @@ pub fn parse_plugin_hostcall_receipt(value: &PackedValue) -> Result<PluginHostca
     pick::tagged_whole(&fields[11], "evaluation-turn")?;
     let diagnostics = pick::tagged_texts(&fields[12], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginHostcallReceipt {
         receipt_ref: canonical_hash(value),
         decision,

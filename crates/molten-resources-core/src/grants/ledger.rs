@@ -20,6 +20,8 @@ pub fn resource_grant_value(input: &ResourceGrantInput) -> Result<PackedValue> {
     if let Some(parent_ref) = input.parent_ref.as_deref() {
         require_ref(parent_ref, FieldLabel("resource grant parent ref"))?;
     }
+    debug_assert!(!input.subject_ref.is_empty());
+    debug_assert!(!input.scope.is_empty());
     Ok(record(GRANT_LABEL, vec![
         string(molten_preserves_core::schema::RESOURCE_GRANT_SCHEMA),
         record("subject", vec![string(&input.subject_ref)]),
@@ -56,6 +58,8 @@ pub fn parse_resource_grant(value: &PackedValue) -> Result<ResourceGrant> {
     };
     let checks = parse_checks(&fields[12])?;
     require_check(&checks, "resource-grant-not-data-authority")?;
+    debug_assert_eq!(fields.len(), usize::try_from(GRANT_ARITY).unwrap_or(13));
+    debug_assert!(!checks.is_empty());
     Ok(ResourceGrant {
         grant_ref: canonical_hash(value),
         subject_ref: record_string(&fields[1], "subject")?,
@@ -110,6 +114,8 @@ pub fn consume_resource(input: &ConsumeInput<'_>) -> Result<ResourceDecision> {
         diagnostics: &[blocker.map_or("admitted", ConsumptionBlocker::diagnostic)],
         consumption_ref: Some(&consumption_ref),
     });
+    debug_assert!(consumed <= input.amount);
+    debug_assert_eq!(decision == "pass", blocker.is_none());
     Ok(ResourceDecision {
         decision: decision.to_string(),
         consumed,

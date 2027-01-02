@@ -32,6 +32,8 @@ pub(super) fn build_audit_receipt(
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&body)
         .map_err(|e| super::types::EffectDispatchError::Codec(e.to_string()))?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(body.is_record());
     Ok(super::types::EffectAuditReceipt {
         schema: super::types::EFFECT_AUDIT_RECEIPT_SCHEMA.to_string(),
         profile_id: super::types::EFFECT_PROFILE_ID.to_string(),

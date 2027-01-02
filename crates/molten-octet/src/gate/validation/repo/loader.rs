@@ -75,42 +75,13 @@ pub(in crate::verdict) fn read_current_lint_run(
     checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<CurrentLintRun> {
-    let command = read_required_file(
-        artifacts_dir,
-        RequiredFileSpec {
-            name: COMMAND_NAME,
-            check_name: "baseline-command-artifact-present",
-        },
-        checks,
-        diagnostics,
-    );
-    let status_file = read_required_file(
-        artifacts_dir,
-        RequiredFileSpec {
-            name: STATUS_NAME,
-            check_name: "baseline-status-artifact-present",
-        },
-        checks,
-        diagnostics,
-    );
-    let summary = read_required_file(
-        artifacts_dir,
-        RequiredFileSpec {
-            name: SUMMARY_NAME,
-            check_name: "baseline-summary-artifact-present",
-        },
-        checks,
-        diagnostics,
-    );
-    let object_corpus = read_required_file(
-        artifacts_dir,
-        RequiredFileSpec {
-            name: OBJECT_CORPUS_RECEIPT_NAME,
-            check_name: "baseline-object-corpus-artifact-present",
-        },
-        checks,
-        diagnostics,
-    );
+    let mut read = |name, check_name| {
+        read_required_file(artifacts_dir, RequiredFileSpec { name, check_name }, checks, diagnostics)
+    };
+    let command = read(COMMAND_NAME, "baseline-command-artifact-present");
+    let status_file = read(STATUS_NAME, "baseline-status-artifact-present");
+    let summary = read(SUMMARY_NAME, "baseline-summary-artifact-present");
+    let object_corpus = read(OBJECT_CORPUS_RECEIPT_NAME, "baseline-object-corpus-artifact-present");
     let Some(status_file) = status_file else {
         return Err(Failure::invalid_harness("octet baseline requires status.json"));
     };
@@ -135,6 +106,8 @@ pub(in crate::verdict) fn read_current_lint_run(
     if unkeyed_findings > 0 {
         push_diagnostic(diagnostics, format!("summary omitted stable keys for {unkeyed_findings} findings"));
     }
+    debug_assert!(has_valid_object_corpus);
+    debug_assert!(unkeyed_findings <= status.total_findings);
     Ok(CurrentLintRun {
         status_ref: status_file.artifact_ref,
         summary_ref: summary.artifact_ref,

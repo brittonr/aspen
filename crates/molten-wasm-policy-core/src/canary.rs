@@ -116,6 +116,8 @@ pub fn admit_shadow_upgrade(
         receipt_digest: alloc::string::String::new(),
     };
     receipt.receipt_digest = compute_receipt_digest(&receipt);
+    debug_assert_eq!(receipt.declared_profile_id, expected_profile_id);
+    debug_assert_eq!(receipt.receipt_digest.len(), 64);
     Ok(receipt)
 }
 
@@ -159,6 +161,8 @@ fn admit_capabilities(
         }
         required.insert(cap.clone());
     }
+    debug_assert!(required.len() <= MAX_SHADOW_WASM_CAPABILITIES);
+    debug_assert!(required.len() <= granted.len());
     Ok(required.into_iter().collect())
 }
 
@@ -215,6 +219,8 @@ pub fn verify_shadow_admission(receipt: &ShadowAdmissionReceipt) -> Result<(), S
             actual: receipt.receipt_digest.clone(),
         });
     }
+    debug_assert_eq!(receipt.schema, SHADOW_WASM_ADMISSION_SCHEMA_V1);
+    debug_assert!(receipt.fuel_budget > 0);
     Ok(())
 }
 

@@ -56,6 +56,8 @@ pub(super) fn send_message<S: RaftStorageBackend, T: RaftTransportBackend>(
         bootstrap_seed: driver.is_bootstrap_seed,
         genesis_seed,
     };
+    debug_assert_eq!(frame.sender_seeded, driver.seeded);
+    debug_assert_eq!(frame.bootstrap_seed, driver.is_bootstrap_seed);
     driver.transport.send(&frame);
 }
 
@@ -84,6 +86,8 @@ pub(super) fn hard_state_snapshot_for<S: RaftStorageBackend, T: RaftTransportBac
         | molten_raft_core::model::ReplicaRejoin::VoteFenced { .. } => None,
     };
     let active_fence = driver.term_fence.as_ref().filter(|f| f.term == term);
+    debug_assert!(active_fence.is_none_or(|f| f.term == term));
+    debug_assert!(!replica.node_id.is_empty());
     crate::storage::PersistedHardState {
         current_term: term,
         voted_for,

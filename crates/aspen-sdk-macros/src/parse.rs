@@ -109,6 +109,8 @@ impl Parse for ComponentArgs {
             }
         }
 
+        debug_assert!(input.is_empty());
+        debug_assert!(interfaces.len() <= MAX_INTERFACES);
         Ok(Self {
             name,
             interfaces,
@@ -173,6 +175,8 @@ pub(crate) fn extract_handle_signature(impl_block: &syn::ItemImpl) -> syn::Resul
     };
 
     let (output_ty, error_ty) = extract_result_types(&handle_method.sig.output)?;
+    debug_assert!(impl_block.trait_.is_none());
+    debug_assert_eq!(handle_method.sig.inputs.len(), 3);
     Ok(HandleSignature {
         input_ty,
         output_ty,
@@ -217,6 +221,8 @@ fn extract_result_types(output: &syn::ReturnType) -> syn::Result<(syn::Type, syn
     if type_args.next().is_some() {
         return Err(syn::Error::new(angle.span(), "`Result<Output, Error>` must have exactly two type arguments"));
     }
+    debug_assert!(!type_path.path.segments.is_empty());
+    debug_assert_eq!(angle.args.iter().filter(|arg| matches!(arg, syn::GenericArgument::Type(_))).count(), 2);
     Ok((ok_ty, err_ty))
 }
 

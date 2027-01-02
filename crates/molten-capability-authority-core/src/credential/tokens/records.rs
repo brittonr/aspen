@@ -20,6 +20,8 @@ pub fn grant_token_value(token: &GrantToken) -> Result<PackedValue> {
         &token.resource_ref,
     ];
     check_refs(refs.map(String::as_str), RefContext::Bare)?;
+    debug_assert_eq!(refs.len(), 5);
+    debug_assert!(!token.issuer_ref.is_empty());
     Ok(record("capability-token-v1", vec![
         string(CAPABILITY_TOKEN_SCHEMA),
         text_field(crate::wire::RecordTag("token-kind"), &token.token_kind),
@@ -86,11 +88,14 @@ pub fn admit_grant(proofset: &GrantProofset, request: &GrantRequest) -> Result<G
     let is_admitted = diagnostics.is_empty();
     let decision = if is_admitted { DECISION_PASS } else { DECISION_DENY };
     let value = admission_value(decision, &diagnostics, &admitted_token_refs, request);
+    let receipt_ref = canonical_hash(&value);
+    debug_assert_eq!(is_admitted, diagnostics.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(GrantAdmissionReceipt {
         decision: String::from(decision),
         diagnostics,
         admitted_token_refs,
-        receipt_ref: canonical_hash(&value),
+        receipt_ref,
         value,
     })
 }
@@ -117,11 +122,14 @@ pub fn imported_token_denial(input: ImportedTokenDenialInput<'_>) -> Result<Gran
         text_field(crate::wire::RecordTag("operation"), operation),
         text_field(crate::wire::RecordTag("evidence-only"), "pass"),
     ]);
+    let receipt_ref = canonical_hash(&value);
+    debug_assert_eq!(diagnostics.len(), 1);
+    debug_assert!(!receipt_ref.is_empty());
     Ok(GrantAdmissionReceipt {
         decision: String::from(DECISION_DENY),
         diagnostics,
         admitted_token_refs: Vec::new(),
-        receipt_ref: canonical_hash(&value),
+        receipt_ref,
         value,
     })
 }

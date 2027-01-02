@@ -31,7 +31,7 @@ pub(crate) enum Command {
 }
 
 pub(super) fn artifact_kind(text: &str) -> &'static str {
-    for (needle, kind) in [
+    [
         ("prod-soak-evidence-export-v1", "evidence-export"),
         ("prod-soak-durability-v1", "durability"),
         ("prod-soak-fault-case-v1", "fault-case"),
@@ -52,10 +52,8 @@ pub(super) fn artifact_kind(text: &str) -> &'static str {
         ("prod-security-readiness-report-v1", "security-readiness-report"),
         ("prod-release-pilot-decision-v1", "pilot-decision"),
         ("prod-release-candidate-gate-v2", "release-candidate-gate"),
-    ] {
-        if text.contains(needle) {
-            return kind;
-        }
-    }
-    "artifact"
+    ]
+    .into_iter()
+    .find_map(|(needle, kind)| text.contains(needle).then_some(kind))
+    .unwrap_or("artifact")
 }

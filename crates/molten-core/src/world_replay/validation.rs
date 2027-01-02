@@ -39,6 +39,8 @@ pub(crate) fn validate_playback_bounds(bounds: &PlaybackBounds) -> Vec<PlaybackI
     if bounds.max_diagnostics == 0 || bounds.max_diagnostics > MAX_WORLD_REPLAY_DIAGNOSTICS {
         issues.push(PlaybackIssue::InvalidBounds("max-diagnostics"));
     }
+    debug_assert!(!issues.is_empty() || bounds.max_steps > 0);
+    debug_assert!(!issues.is_empty() || bounds.max_total_bytes >= bounds.max_member_bytes);
     issues
 }
 
@@ -65,6 +67,8 @@ pub(crate) fn validate_playback_profile(profile: &PlaybackProfile) -> Vec<Playba
     if profile.snapshot_descriptor_ref.as_ref().is_some_and(|reference| !valid_reference(reference)) {
         issues.push(PlaybackIssue::InvalidReference("snapshot-descriptor-ref"));
     }
+    debug_assert!(!issues.is_empty() || profile.kind != PlaybackProfileKind::Logical || profile.cohort_ref.is_none());
+    debug_assert!(!issues.is_empty() || profile.kind != PlaybackProfileKind::Opaque || profile.cohort_ref.is_some());
     issues
 }
 

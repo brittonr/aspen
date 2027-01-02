@@ -38,6 +38,8 @@ pub fn parse_consensus_engine_production_policy(
         value: value.clone(),
     };
     validate_policy(&policy)?;
+    debug_assert!(!policy.policy_id.is_empty());
+    debug_assert!(!policy.environment.is_empty());
     Ok(policy)
 }
 
@@ -66,6 +68,8 @@ fn validate_policy(policy: &super::types::ConsensusEngineProductionPolicy) -> cr
         &policy.rollback_posture,
         crate::roster::screening::RegistryLabel("production policy rollback posture"),
     )?;
+    debug_assert!(!policy.policy_id.is_empty());
+    debug_assert!(!policy.rollback_posture.is_empty());
     Ok(())
 }
 

@@ -142,6 +142,8 @@ pub fn admit_auto_containment_policy(
         attestation_digest_ref: hw_witness.attestation_digest_ref(),
     });
     let witness_ref = molten_preserves_core::build::canonical_hash(&value);
+    debug_assert_eq!(cap_receipt.decision, crate::credential::tokens::DECISION_PASS);
+    debug_assert!(!witness_ref.is_empty());
 
     let witness = AutoContainmentPolicyWitness {
         policy_ref: request.policy_ref.clone(),

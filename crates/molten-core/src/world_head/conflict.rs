@@ -52,6 +52,8 @@ pub fn classify_tip_divergence(
         return Ok(None);
     }
     let conflict_ref = divergence_identity(first_before, &unique).map_err(|issue| vec![issue])?;
+    debug_assert!(unique.len() >= 2);
+    debug_assert!(unique.windows(2).all(|pair| pair[0] < pair[1]));
     Ok(Some(super::TipConflictSet {
         branch_id: first_before.branch_id.clone(),
         expected_head: first_before.head.clone(),

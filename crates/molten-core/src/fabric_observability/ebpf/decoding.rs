@@ -71,6 +71,8 @@ pub fn checked_ebpf_profile(
         required: export.required,
     };
     validate_ebpf_profile(profile, &adapter)?;
+    debug_assert_eq!(adapter.mappings.len(), descriptors.len());
+    debug_assert!(!adapter.mappings.is_empty());
     Ok(adapter)
 }
 
@@ -113,12 +115,16 @@ fn validate_export(export: &EbpfProfileExport, profile: &ObservationProfile) -> 
     if export.window_ticks > MAX_EBPF_WINDOW_TICKS || export.freshness_ticks > MAX_EBPF_WINDOW_TICKS {
         return Err(EbpfIssue::Bounds);
     }
+    debug_assert_eq!(export.profile_ref, profile.profile_ref);
+    debug_assert!(!export.mappings.is_empty() && export.mappings.len() <= export.max_series);
     Ok(())
 }
 pub fn ebpf_observation_profile(export: &EbpfProfileExport) -> Result<ObservationProfile, EbpfIssue> {
     if !crate::fabric::valid_blake3_ref(&export.profile_ref) {
         return Err(EbpfIssue::Canonical);
     }
+    debug_assert!(crate::fabric::valid_blake3_ref(&export.profile_ref));
+    debug_assert!(!REQUIRED_OBSERVABILITY_NON_CLAIMS.is_empty());
     Ok(ObservationProfile {
         schema: OBSERVATION_PROFILE_SCHEMA.into(),
         profile_id: "linux-ebpf".into(),
@@ -152,7 +158,7 @@ pub fn ebpf_metric_descriptors(export: &EbpfProfileExport) -> Result<Vec<MetricD
     {
         return Err(EbpfIssue::Mapping);
     }
-    Ok(export
+    let descriptors: Vec<_> = export
         .mappings
         .iter()
         .map(|mapping| {
@@ -177,5 +183,8 @@ pub fn ebpf_metric_descriptors(export: &EbpfProfileExport) -> Result<Vec<MetricD
                 description: "Current-task-cgroup scoped kernel event count; not application correctness or PSI".into(),
             }
         })
-        .collect())
+        .collect();
+    debug_assert_eq!(descriptors.len(), export.mappings.len());
+    debug_assert!(!descriptors.is_empty());
+    Ok(descriptors)
 }

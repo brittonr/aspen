@@ -60,6 +60,8 @@ fn ensure_no_symlink_parent_dirs(parent: &std::path::Path) -> crate::error::Resu
             Err(err) => return Err(crate::error::Failure::from(err)),
         }
     }
+    debug_assert_eq!(prefix, parent);
+    debug_assert!(!parent.as_os_str().is_empty());
     super::probe::validate_no_symlink_ancestors(parent, "compute offer")
 }
 
@@ -80,7 +82,11 @@ fn create_unique_offer_stage(
         let seq = next_seq();
         let tmp_name = format!(".{file_name}.tmp-{}-{seq}", std::process::id());
         match parent_dir.open_with(&tmp_name, &opts) {
-            Ok(file) => return Ok((tmp_name, file)),
+            Ok(file) => {
+                debug_assert!(tmp_name.starts_with('.'));
+                debug_assert!(!file_name.is_empty());
+                return Ok((tmp_name, file));
+            }
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(err) => return Err(crate::error::Failure::from(err)),
         }
@@ -168,6 +174,8 @@ pub(super) fn publish_compute_offer_atomic_with_seq(
     if let Err(err) = parent_dir.rename(&tmp_name, &parent_dir, file_name) {
         return Err(remove_stage_on_error(&parent_dir, &tmp_name, crate::error::Failure::from(err)));
     }
+    debug_assert!(!bytes.is_empty() && bytes.len() <= super::MAX_COMPUTE_OFFER_PUBLISH_BYTES);
+    debug_assert!(!file_name.is_empty());
     u64::try_from(bytes.len())
         .map_err(|_| crate::error::Failure::invalid_harness("compute offer payload length overflow"))
 }

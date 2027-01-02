@@ -208,6 +208,7 @@ fn capture_admission_denials(capture: &mut Capture) {
 }
 
 fn capture_denials(capture: &mut Capture, two: &IoValue, run: &Run) {
+    let before = capture.rows.len();
     let malformed = molten_preserves_shell::parse_text(
         "<service-manifest-v1 \"molten.service.manifest.v1\" <service-id \"svc:x\">>",
     )
@@ -231,6 +232,8 @@ fn capture_denials(capture: &mut Capture, two: &IoValue, run: &Run) {
     let tampered = tampered_report(two, run);
     capture.row("tampered.value", hash(&tampered));
     capture.row("tampered.error", replay_report(&tampered).expect_err("diverge").to_string());
+    assert!(!run.statuses.is_empty());
+    assert_eq!(capture.rows.len(), before + 4);
 }
 
 /// The report of `run` with its last status dropped, rebuilt with the shell's builders.

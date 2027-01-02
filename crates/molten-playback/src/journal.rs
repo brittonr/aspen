@@ -44,6 +44,8 @@ pub(super) fn parse_fixture_record_run_parts(value: &IoValue) -> Result<ReplayRu
         declared_ref: &after_state_ref,
         journal_ref: &parsed_turn.after_state_ref,
     })?;
+    debug_assert_eq!(output_ref, parsed_turn.output_ref);
+    debug_assert_eq!(after_state_ref, parsed_turn.after_state_ref);
     Ok(ReplayRunParts {
         identity,
         identity_ref,
@@ -84,6 +86,8 @@ fn parse_turn_journal_refs(value: &IoValue) -> Result<ParsedTurnJournalRefs> {
         DETERMINISTIC_TURN_JOURNAL_SCHEMA,
         molten_preserves_shell::FieldLabel("deterministic turn journal"),
     )?;
+    debug_assert_eq!(fields.fields_iter().count(), TURN_JOURNAL_FIELD_COUNT);
+    debug_assert!(value.is_record());
     Ok(ParsedTurnJournalRefs {
         scheduler_ref: required_content_ref_record(&fields[TURN_JOURNAL_SCHEDULER_REF_INDEX], "scheduler-key-ref")?,
         input_ref: required_content_ref_record(&fields[TURN_JOURNAL_INPUT_REF_INDEX], "input-ref")?,

@@ -207,6 +207,8 @@ impl LiveWorkload {
             return Err(issues);
         }
         let workload_ref = workload_ref(&steps);
+        debug_assert_eq!(sequences.len(), steps.len());
+        debug_assert!(!steps.is_empty() && steps.len() <= MAX_LIVE_WORKLOAD_STEPS);
         Ok(Self { workload_ref, steps })
     }
 }

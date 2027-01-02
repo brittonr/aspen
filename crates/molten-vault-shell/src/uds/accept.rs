@@ -134,6 +134,8 @@ fn stage_and_publish_listener(
             std::fs::remove_dir(&stage_dir).map_err(|cleanup_err| {
                 format!("cannot remove AF_UNIX staging dir {}: {cleanup_err}", stage_dir.display())
             })?;
+            debug_assert!(unix_socket_path.exists());
+            debug_assert!(!stage_dir.exists());
             Ok(listener)
         }
         Err(err) => {
@@ -191,6 +193,8 @@ async fn serve_unix_connection(
         }
     };
 
+    debug_assert!(auth_result.as_ref().is_ok_and(|p| !p.is_empty()) || auth_result.is_err());
+    debug_assert!(auth_result.as_ref().err().is_none_or(|r| !r.is_empty()));
     let io = hyper_util::rt::TokioIo::new(stream);
     let handler = hyper::service::service_fn(move |req| {
         let svc = service.clone();

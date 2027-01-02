@@ -60,6 +60,8 @@ pub fn plan_edits_with_bounds(
             (build, EditStrategy::RebuildFallback, leaves)
         }
     };
+    debug_assert!(!length_exceeds(edits.len(), profile.limits.max_entries));
+    debug_assert_eq!(next.snapshot.root.profile_ref, profile.profile_ref);
     edit_plan(EditPlanInput {
         profile,
         snapshot,
@@ -86,6 +88,8 @@ pub fn plan_edits_reference(
     let canonical = edited_entries(&prior.entries, edits)?;
     let next = construct_index(profile, &canonical)?;
     let leaves = leaf_count(profile, &next)?;
+    debug_assert!(!length_exceeds(edits.len(), profile.limits.max_entries));
+    debug_assert_eq!(next.snapshot.root.profile_ref, profile.profile_ref);
     edit_plan(EditPlanInput {
         profile,
         snapshot,
@@ -150,6 +154,8 @@ fn edit_plan(input: EditPlanInput<'_>) -> Result<EditPlan, Vec<MerkleError>> {
         .cloned()
         .collect::<Vec<_>>();
     let edit_count = u32::try_from(edits.len()).map_err(|_| vec![MerkleError::EditCountExceeded])?;
+    debug_assert!(staged_blocks.len() <= next.snapshot.blocks.len());
+    debug_assert_eq!(usize::try_from(edit_count).ok(), Some(edits.len()));
     Ok(EditPlan {
         profile_ref: profile.profile_ref.clone(),
         prior_root_ref: snapshot.root.root_ref.clone(),
@@ -187,6 +193,8 @@ pub fn benchmark_index(
     if gc.deletion_authorized || !is_restart_verified {
         return Err(vec![MerkleError::BenchmarkOverclaim]);
     }
+    debug_assert!(diff.complete && !diff.selects_merge_winner);
+    debug_assert!(!gc.deletion_authorized && is_restart_verified);
     Ok(MerkleBenchmarkResult {
         profile_ref: build.snapshot.root.profile_ref.clone(),
         entry_count: build.snapshot.root.entry_count,
@@ -227,6 +235,11 @@ fn apply_edit(
             }
         }
     }
+    debug_assert!(matches!(edit, IndexEdit::Delete(_)) || !entries.is_empty());
+    debug_assert!(match edit {
+        IndexEdit::Insert(entry) | IndexEdit::Update(entry) => entries.contains_key(&entry.key),
+        IndexEdit::Delete(key) => !entries.contains_key(key),
+    });
     Ok(())
 }
 

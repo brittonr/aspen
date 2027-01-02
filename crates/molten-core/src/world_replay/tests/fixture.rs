@@ -22,6 +22,8 @@ pub(crate) fn valid_request() -> PlaybackBlueprintRequest {
     let boundary = super::sealed::frozen_boundary(&trace);
     let capsule =
         valid_capsule(&trace, &commits, &super::sealed::with_boundary_closure(&additional_requirements, &boundary));
+    debug_assert_eq!(trace.steps.len(), EXPECTED_STEP_COUNT);
+    debug_assert_eq!(commits.len(), EXPECTED_STEP_COUNT.saturating_add(1));
     PlaybackBlueprintRequest {
         supported_profile_refs: vec![trace.profile.profile_ref.as_str().to_string()],
         trace,
@@ -112,6 +114,8 @@ fn valid_trace() -> PlaybackTransitionTrail {
         ],
     };
     trace.trace_ref = identify_playback_transition_trace(&trace).expect("trace identity");
+    debug_assert_eq!(trace.steps.len(), EXPECTED_STEP_COUNT);
+    debug_assert!(valid_reference(&trace.trace_ref));
     trace
 }
 
@@ -187,6 +191,8 @@ fn valid_capsule(
         non_claims: playback_non_claims(),
     };
     capsule.capsule_ref = identify_playback_capsule(&capsule).expect("capsule identity");
+    debug_assert!(!capsule.members.is_empty());
+    debug_assert!(valid_reference(&capsule.capsule_ref));
     capsule
 }
 

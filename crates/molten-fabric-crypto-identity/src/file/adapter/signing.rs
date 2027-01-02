@@ -1,12 +1,5 @@
 use super::*;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[octet::sealed_enum]
-pub enum FirstBootKeyGeneration {
-    Allowed,
-    Disabled,
-}
-
 impl<'a> IrohEd25519<'a> {
     pub fn new(
         namespace: &'a molten_node_host::node_state::Scope,
@@ -33,6 +26,8 @@ impl<'a> IrohEd25519<'a> {
                 )));
             }
         }
+        debug_assert!(profile.profile.backend_classes.contains(&KeyBackendClass::CapabilityFile));
+        debug_assert!(backend_ref.starts_with("blake3:"));
         Ok(Self {
             namespace,
             profile,
@@ -86,6 +81,8 @@ impl<'a> IrohEd25519<'a> {
         require_restricted_permission(observed.permission_status)?;
         let resolved = self.resolved_key(purpose, &observed.record, false, observed.permission_status)?;
         require_key_not_revoked(self.namespace, KeyRevocationSubject::of(&resolved.handle.handle))?;
+        debug_assert_eq!(resolved.handle.handle.purpose, purpose);
+        debug_assert_eq!(resolved.handle.handle.generation, observed.record.generation);
         Ok(CurrentKey {
             resolved,
             record: observed.record,
@@ -144,6 +141,8 @@ impl<'a> IrohEd25519<'a> {
         let encoded = encode_key_record(&record);
         self.namespace.write_new_restricted(path, &encoded, OWNER_ONLY_SECRET_FILE_MODE)?;
         let resolved = self.resolved_key(purpose, &record, true, KeyPermissionStatus::Restricted)?;
+        debug_assert_eq!(record.generation, FIRST_KEY_GENERATION);
+        debug_assert!(resolved.generated);
         Ok(CurrentKey { resolved, record })
     }
 
@@ -173,6 +172,8 @@ impl<'a> IrohEd25519<'a> {
             currentness: KeyCurrentness::Current,
             currentness_evidence_ref: &currentness_evidence_ref,
         })?;
+        debug_assert_eq!(handle.handle.purpose, purpose);
+        debug_assert_eq!(handle.handle.generation, record.generation);
         Ok(ResolvedProductionKey {
             handle,
             public_key: public_key.to_string(),
@@ -210,6 +211,8 @@ impl<'a> IrohEd25519<'a> {
         seam::fire("sign-after-observe", self);
         // The secret comes from the same observation that produced the handle the plan admitted.
         let signature = current.record.secret_key.sign(&domain.bytes).to_bytes().to_vec();
+        debug_assert_eq!(signature.len(), artifact_auth_ed25519::ED25519_SIGNATURE_BYTES);
+        debug_assert_eq!(plan.purpose, requested_handle.purpose);
         signature_outcome(&self.profile, &plan, domain, signature)
     }
 
@@ -290,6 +293,8 @@ impl<'a> IrohEd25519<'a> {
             signer_generation: input.signer_generation,
             policy_ref: input.policy_ref.to_string(),
         };
+        debug_assert!(public_key_ref.starts_with("blake3:"));
+        debug_assert!(!is_crypto_passed || parsed_signature.is_some());
         verification_outcome(evaluate_verification(&self.profile.profile, &request))
     }
 }

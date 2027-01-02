@@ -43,6 +43,20 @@ pub(super) fn authority_fence_issues(
     if assignment.authority_ref != authority.fencing_profile.authority_ref {
         issues.push_item(AssignmentIssue::FencingAuthorityMismatch);
     }
+    authority_fence_tokens(assignment, authority, issues);
+    if authority.fencing_profile.enforcement < authority.required_enforcement {
+        issues.push_item(AssignmentIssue::FencingStrengthInsufficient {
+            available: authority.fencing_profile.enforcement,
+            required: authority.required_enforcement,
+        });
+    }
+}
+
+fn authority_fence_tokens(
+    assignment: &RoleAssignment,
+    authority: &AssignmentAuthoritySnapshot,
+    issues: &mut impl VecSink<AssignmentIssue>,
+) {
     if assignment.assignment_epoch != authority.enforced_assignment_epoch {
         issues.push_item(AssignmentIssue::StaleAssignmentEpoch {
             expected: authority.enforced_assignment_epoch,
@@ -53,12 +67,6 @@ pub(super) fn authority_fence_issues(
         issues.push_item(AssignmentIssue::StaleFencingToken {
             expected: authority.enforced_fencing_token,
             actual: assignment.fencing_token,
-        });
-    }
-    if authority.fencing_profile.enforcement < authority.required_enforcement {
-        issues.push_item(AssignmentIssue::FencingStrengthInsufficient {
-            available: authority.fencing_profile.enforcement,
-            required: authority.required_enforcement,
         });
     }
 }
@@ -112,6 +120,8 @@ pub fn validate_fenced_operation(
             required: operation.required_enforcement,
         });
     }
+    debug_assert!(!issues.is_empty() || assignment.state == AssignmentState::Active);
+    debug_assert!(!issues.is_empty() || operation.fencing_token == enforced.fencing_token);
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
@@ -158,6 +168,8 @@ pub fn evaluate_drain(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(assignment.state, AssignmentState::Draining);
+    debug_assert!(progress.grace_deadline_ticks > 0);
     let is_handoff_satisfied = !progress.handoff_required || progress.handoff_complete;
     let is_ready_to_release =
         progress.new_work_stopped && is_handoff_satisfied && progress.role_stopped && progress.release_acknowledged;

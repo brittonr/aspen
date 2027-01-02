@@ -22,6 +22,8 @@ pub fn build_warning_baseline(input: &WarningBaselineInput) -> Result<WarningBas
         checks: &checks,
     });
     let baseline_ref = canonical_hash(&baseline_value)?;
+    debug_assert!(checks.iter().all(|check| check.status == "pass"));
+    debug_assert!(!baseline_ref.is_empty());
     Ok(WarningBaselineArtifact {
         baseline_ref,
         baseline_value,
@@ -73,6 +75,8 @@ pub fn import_lint_artifacts_to_ledger_with(
         &checks,
     );
     let receipt_ref = canonical_hash(&receipt_value)?;
+    debug_assert_eq!(imported_refs.len(), values.len());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(ArtifactLedgerImport {
         decision: decision.to_string(),
         imported_refs,

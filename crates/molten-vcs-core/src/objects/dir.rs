@@ -161,7 +161,10 @@ pub fn compute_tree_digest(entries: &[TreeEntry]) -> Result<super::ContentDigest
         hasher.update(&entry.size_bytes.to_le_bytes());
     }
 
-    Ok(super::ContentDigest::from_validated_hex(hasher.finalize().to_hex().as_str().to_string()))
+    debug_assert_eq!(seen.len(), entries.len());
+    let digest = super::ContentDigest::from_validated_hex(hasher.finalize().to_hex().as_str().to_string());
+    debug_assert_eq!(digest.as_str().len(), 64);
+    Ok(digest)
 }
 
 /// Canonical, sorted, duplicate-free Merkle tree of [`TreeEntry`] records.
@@ -209,6 +212,8 @@ impl TreeSnapshot {
                 actual,
             });
         }
+        debug_assert_eq!(actual, self.digest);
+        debug_assert!(self.entries.windows(2).all(|w| w[0].path < w[1].path));
         Ok(())
     }
 }

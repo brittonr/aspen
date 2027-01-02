@@ -46,6 +46,8 @@ impl MigrationReceiptV1 {
             &cobs_imported.to_le_bytes(),
             state_digest.as_str().as_bytes(),
         ]);
+        debug_assert!(!repo.is_empty());
+        debug_assert!(!receipt_digest.as_str().is_empty());
         Self {
             schema: "aspen.vcs.migration-receipt.v1".to_string(),
             repo,

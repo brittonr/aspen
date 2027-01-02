@@ -125,5 +125,7 @@ pub(super) fn measure_executable(
         ));
     }
     cache.measured.insert(identity.clone(), stamp);
+    debug_assert_eq!(measured_bytes, metadata.len());
+    debug_assert!(metadata.is_file());
     Ok(MeasuredExecutable { file })
 }

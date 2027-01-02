@@ -26,6 +26,8 @@ pub(super) fn run_entropy_conformance(
     let request = super::EntropyRequest::Bytes {
         count: over_bound_bytes,
     };
+    debug_assert_eq!(stream.profile_ref, profile.profile_ref);
+    debug_assert!(over_bound_bytes > profile.max_entropy_request_bytes);
     let is_rejected = match mode {
         super::EntropyMode::DeterministicSimulation => matches!(
             super::draw_deterministic_entropy(profile, generation, &stream, request),
@@ -165,6 +167,8 @@ pub fn poll_timer_with_fault(
             _ => {}
         }
     }
+    debug_assert_eq!(faulted.key, state.key);
+    debug_assert_eq!(faulted.profile_ref, state.profile_ref);
     super::poll_timer(&faulted, poll).map_err(|error| core_error("poll faulted timer", error))
 }
 
@@ -213,6 +217,8 @@ pub(super) fn conformance_timer_request(input: TimerRequestInput<'_>) -> super::
         deadline_ticks,
         sequence,
     } = input;
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(!service_id.is_empty());
     super::TimerScheduleRequest {
         profile_ref: profile.profile_ref.clone(),
         key: super::TimerKey {

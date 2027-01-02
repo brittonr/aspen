@@ -45,10 +45,14 @@ pub(in super::super) fn parse_warning_baseline(value: &IoValue) -> Result<Parsed
     let burn_down_fields = burn_down
         .collect_simple_record("burn-down", Some(3))
         .ok_or_else(|| Failure::invalid_harness("expected baseline burn-down record"))?;
+    let baseline_ref = canonical_hash(value)?;
+    let config_hash = record_string(&fields[4], "octet-config-hash")?;
+    debug_assert!(!baseline_ref.is_empty());
+    debug_assert!(!config_hash.is_empty());
     Ok(ParsedWarningBaseline {
-        baseline_ref: canonical_hash(value)?,
+        baseline_ref,
         expires_at: record_string(&fields[3], "expires-at")?,
-        config_hash: record_string(&fields[4], "octet-config-hash")?,
+        config_hash,
         profile_hash: record_string(&fields[5], "octet-profile-hash")?,
         findings,
         allowed_profiles,
@@ -90,6 +94,8 @@ pub(in super::super) fn structured_diagnostics_value(
             record("check", vec![string("artifact-ref-binding"), string("pass")]),
         ])]),
     ]);
+    debug_assert!(unkeyed_findings <= status.total_findings);
+    debug_assert!(critical_count <= findings.len() as u64);
     (value, unkeyed_findings)
 }
 
@@ -118,11 +124,15 @@ pub(in super::super) fn parse_summary_findings(
             record_summary_finding(&mut findings, [lint, crate_name, location], status);
         }
     }
+    debug_assert!((findings.len() as u64) <= parsed_count);
+    debug_assert!(!summary.artifact_ref.is_empty());
     (findings, parsed_count)
 }
 
 fn record_summary_finding(findings: &mut OrderedMap<String, FindingEntry>, fields: [&str; 3], status: &StatusArtifact) {
     let [lint, crate_name, location] = fields;
+    debug_assert!(!lint.is_empty());
+    debug_assert!(!location.is_empty());
     let key = finding_key(FindingKeyInput {
         lint,
         crate_name,
@@ -130,16 +140,14 @@ fn record_summary_finding(findings: &mut OrderedMap<String, FindingEntry>, field
         config_hash: &status.metadata.config_hash,
         tool_version: &status.metadata.tool_version,
     });
-    findings
-        .entry(key.clone())
-        .and_modify(|entry| entry.count = entry.count.saturating_add(1))
-        .or_insert_with(|| FindingEntry {
-            key,
-            lint: lint.to_string(),
-            crate_name: crate_name.to_string(),
-            location: location.to_string(),
-            count: 1,
-        });
+    let entry = FindingEntry {
+        key: key.clone(),
+        lint: lint.to_string(),
+        crate_name: crate_name.to_string(),
+        location: location.to_string(),
+        count: 1,
+    };
+    findings.entry(key).and_modify(|e| e.count = e.count.saturating_add(1)).or_insert(entry);
 }
 
 pub(in super::super) fn finding_key(input: FindingKeyInput<'_>) -> String {
@@ -239,20 +247,17 @@ pub(in super::super) fn record_finding_entries(
             .collect_simple_record("finding-key", Some(5))
             .ok_or_else(|| Failure::invalid_harness("expected finding-key record"))?;
         let key = required_string(&fields[0], "finding key")?;
-        insert_bounded(
-            &mut findings,
-            key.clone(),
-            FindingEntry {
-                key,
-                lint: required_string(&fields[1], "finding lint")?,
-                crate_name: required_string(&fields[2], "finding crate")?,
-                location: required_string(&fields[3], "finding location")?,
-                count: required_u64(&fields[4], "finding count")?,
-            },
-            MAX_OCTET_FINDING_ENTRIES,
-            label,
-        )?;
+        let entry = FindingEntry {
+            key: key.clone(),
+            lint: required_string(&fields[1], "finding lint")?,
+            crate_name: required_string(&fields[2], "finding crate")?,
+            location: required_string(&fields[3], "finding location")?,
+            count: required_u64(&fields[4], "finding count")?,
+        };
+        insert_bounded(&mut findings, key, entry, MAX_OCTET_FINDING_ENTRIES, label)?;
     }
+    debug_assert!(findings.len() <= items.len());
+    debug_assert!(findings.len() <= MAX_OCTET_FINDING_ENTRIES);
     Ok(findings)
 }
 
@@ -267,11 +272,9 @@ fn single_field(value: &Value<IoValue>, label: &str) -> Result<Value<IoValue>> {
 pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     required_string(&single_field(value, label)?, label)
 }
-
 pub(in super::super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
     required_u64(&single_field(value, label)?, label)
 }
-
 pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     single_sequence(value, label, MAX_OCTET_STRING_SEQUENCE)?
         .iter()

@@ -94,6 +94,8 @@ pub(super) fn transition_decision(
         is_authority_closed,
         diagnostics: &diagnostics,
     })?;
+    debug_assert_eq!(decision == PLUGIN_DECISION_PASS, is_admitted);
+    debug_assert!(!side_effect_class.is_empty());
     Ok(PluginLifecycleStateDecision {
         decision: decision.to_owned(),
         diagnostics,

@@ -43,6 +43,8 @@ impl super::cas::AspenRepositoryStore {
             context: "commit put_tree".to_string(),
             message: err.to_string(),
         })?;
+        debug_assert!(!bytes.is_empty());
+        debug_assert!(!tree.digest.as_str().is_empty());
         Ok(tree.digest.clone())
     }
 
@@ -85,6 +87,8 @@ impl super::cas::AspenRepositoryStore {
                 actual: tree.digest,
             });
         }
+        debug_assert_eq!(&tree.digest, tree_digest);
+        debug_assert!(!tree.digest.as_str().is_empty());
         Ok(tree)
     }
 
@@ -121,6 +125,8 @@ impl super::cas::AspenRepositoryStore {
             context: "commit put_commit".to_string(),
             message: err.to_string(),
         })?;
+        debug_assert!(!bytes.is_empty());
+        debug_assert!(!commit.commit_digest.as_str().is_empty());
         Ok(commit.commit_digest.clone())
     }
 
@@ -164,6 +170,8 @@ impl super::cas::AspenRepositoryStore {
                 actual: commit.commit_digest,
             });
         }
+        debug_assert_eq!(&commit.commit_digest, commit_digest);
+        debug_assert!(!commit.commit_digest.as_str().is_empty());
         Ok(commit)
     }
 
@@ -211,6 +219,8 @@ impl super::cas::AspenRepositoryStore {
             context: "commit record_git_mapping".to_string(),
             message: err.to_string(),
         })?;
+        debug_assert!(git_key.contains('\0'));
+        debug_assert!(aspen_key.contains('\0'));
         Ok(())
     }
 
@@ -230,6 +240,8 @@ impl super::cas::AspenRepositoryStore {
                 message: err.to_string(),
             }
         })?;
+        debug_assert!(!lookup_key.is_empty());
+        debug_assert!(lookup_key.contains('\0'));
         match table.get(lookup_key.as_str()).map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "get GIT_TO_ASPEN_TABLE".to_string(),
             message: err.to_string(),
@@ -256,6 +268,8 @@ impl super::cas::AspenRepositoryStore {
                 message: err.to_string(),
             }
         })?;
+        debug_assert!(!key.is_empty());
+        debug_assert!(key.contains('\0'));
         Ok(table
             .get(key.as_str())
             .map_err(|err| super::fault::RepositoryStoreError::Database {

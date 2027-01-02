@@ -120,6 +120,8 @@ pub fn evaluate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeSt
     let candidates = [state.far_ref.as_str(), state.session_ref.as_str()]
         .into_iter()
         .chain(state.replacement_ref.as_deref());
+    debug_assert!(!lifetime_ref.is_empty());
+    debug_assert!(!LIFETIME_CHECKS.is_empty());
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: DISTRIBUTED_REF_LIFETIME_PREDICATE,
         input_value,
@@ -154,6 +156,8 @@ fn validate_near_far_refs(state: &RuntimeNearFarRefState) -> Vec<String> {
         RuntimeReferenceKind::Far if is_synchronous => diagnostics.push("far-ref-synchronous-call-denied".to_string()),
         RuntimeReferenceKind::Far => {}
     }
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
+    debug_assert!(diagnostics.len() <= 8);
     normalized(diagnostics)
 }
 
@@ -191,6 +195,8 @@ fn validate_lifetime_refs(state: &RuntimeDistributedRefLifetimeState) -> Vec<Str
             field: "attempted-use",
         },
     ));
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
+    debug_assert!(diagnostics.capacity() >= diagnostics.len());
     diagnostics
 }
 
@@ -215,6 +221,8 @@ fn validate_distributed_ref_lifetime(state: &RuntimeDistributedRefLifetimeState)
     if state.is_handoff_admitted {
         diagnostics.extend(validate_handoff(state.replacement_ref.as_deref(), &attempted_refs));
     }
+    debug_assert!(pending_refs.len() <= state.pending_call_refs.len());
+    debug_assert!(attempted_refs.len() <= state.attempted_use_refs.len());
     diagnostics
 }
 

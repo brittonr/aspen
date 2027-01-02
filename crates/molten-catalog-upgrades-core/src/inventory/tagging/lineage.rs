@@ -23,6 +23,7 @@ struct ReceiptHead {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn provenance_labels(value: &PackedValue) -> Labels {
     if let Ok(record) = parse_record(value) {
+        debug_assert!(!record.artifact_ref.is_empty());
         return Ok(Some(vec![
             "provenance:record".to_string(),
             format!("provenance-trust-state:{}", record.trust_state),
@@ -31,6 +32,7 @@ pub fn provenance_labels(value: &PackedValue) -> Labels {
         ]));
     }
     if let Ok(record) = parse_build_record(value) {
+        debug_assert!(!record.expected_artifact_ref.is_empty());
         return Ok(Some(vec![
             "provenance:build-record".to_string(),
             format!("provenance-expected-artifact:{}", record.expected_artifact_ref),
@@ -39,6 +41,7 @@ pub fn provenance_labels(value: &PackedValue) -> Labels {
         ]));
     }
     if let Ok(receipt) = parse_build_verification_receipt(value) {
+        debug_assert!(!receipt.decision.is_empty());
         return Ok(Some(vec![
             "provenance:build-verify-receipt".to_string(),
             format!("provenance-build-decision:{}", receipt.decision),

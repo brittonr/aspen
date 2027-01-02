@@ -47,10 +47,14 @@ pub(crate) fn run(input: super::super::command::live::Gate) -> molten::failures:
         gated.diagnostics.len()
     );
     print_next_step(&gated);
+    debug_assert!(!gated.bundle_ref.is_empty());
+    debug_assert!(!gated.decision.is_empty());
     Ok(())
 }
 
 fn print_next_step(gated: &molten::daemon_core::ControlLiveWorkflowBundleGate) {
+    debug_assert!(!gated.decision.is_empty());
+    debug_assert!(!gated.bundle_ref.is_empty());
     if gated.decision == "pass" {
         println!("next-step=import-bundle command=\"molten node live-workflow-bundle-import ...\"");
         return;

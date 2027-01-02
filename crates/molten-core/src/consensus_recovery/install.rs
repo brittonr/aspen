@@ -57,6 +57,8 @@ pub fn decide_snapshot_repair(local: Option<&SnapshotFact>, peers: &[PeerSnapsho
     if at_best.iter().map(|report| &report.snapshot).collect::<alloc::collections::BTreeSet<_>>().len() > 1 {
         return SnapshotRepairDecision::ConflictingContent;
     }
+    debug_assert!(!at_best.is_empty());
+    debug_assert!(at_best.iter().all(|report| report.snapshot.last_included_index == best_index));
     match (local, at_best.first()) {
         (Some(local), _) if local.last_included_index >= best_index => SnapshotRepairDecision::KeepLocal,
         (_, Some(report)) => SnapshotRepairDecision::InstallFrom {
@@ -126,5 +128,7 @@ pub fn plan_recovery_effects(decisions: &[(u64, EntryRepairDecision)], peers: &[
             });
         }
     }
+    debug_assert!(ordered.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    debug_assert!(ordered.iter().all(|(_, decision)| *decision != EntryRepairDecision::ConflictingHistory));
     effects
 }

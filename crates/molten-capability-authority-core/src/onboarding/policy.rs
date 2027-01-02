@@ -137,6 +137,8 @@ pub fn reject_unsigned_iroh_ticket(raw: &str) -> core::result::Result<(), JoinTo
             ticket_kind: "iroh_blobs::ticket::BlobTicket",
         });
     }
+    debug_assert!(!is_endpoint_ticket);
+    debug_assert!(!is_blob_ticket);
     Ok(())
 }
 

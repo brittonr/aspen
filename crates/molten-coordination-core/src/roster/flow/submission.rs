@@ -62,6 +62,8 @@ fn pass_transition(
     let (state_after, registry_receipt) =
         super::finality::apply_admitted_command_kernel(&runtime.state, &envelope, command, &draft.log_entry)?;
     let next_last_log_ref = Some(draft.log_entry.entry_ref.clone());
+    debug_assert_eq!(draft.next_index, runtime.committed_index.saturating_add(1));
+    debug_assert_eq!(registry_receipt.decision, "pass");
     Ok(super::types::ControlRegistryTransition {
         proposal: super::types::ControlRegistryProposal {
             decision: "pass".to_owned(),
@@ -122,6 +124,8 @@ fn duplicate_proposal(
     };
     let commit_receipt =
         super::finality::deny_commit_receipt(runtime, &envelope, "duplicate-client-sequence", &diagnostics)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(super::types::ControlRegistryProposal {
         decision,
         duplicate: true,
@@ -213,6 +217,8 @@ fn proposal_diagnostics(
         },
         "raft proposal diagnostics",
     )?;
+    debug_assert!(diagnostics.len() <= super::MAX_RAFT_DIAGNOSTICS);
+    debug_assert!(!envelope.envelope_ref.is_empty());
     Ok(diagnostics)
 }
 

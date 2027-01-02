@@ -31,6 +31,8 @@ pub fn parse_handshake(value: &PackedValue) -> Result<HandshakeRecord> {
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "transport-identity-is-not-authority")?;
     require_check(&checks, "capability-offers-not-grants")?;
+    debug_assert_eq!(fields.len(), 9);
+    debug_assert_eq!(node_fields.len(), 4);
     Ok(HandshakeRecord {
         handshake_ref: canonical_hash(value),
         node_id: record_string(&node_fields[0], "id")?,

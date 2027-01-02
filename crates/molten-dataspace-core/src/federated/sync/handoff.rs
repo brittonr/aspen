@@ -53,7 +53,8 @@ pub(super) fn execute_facet_handoff(
         admitted_count = admitted_count.saturating_add(1);
         notifications.append(&mut notes);
     }
-
+    debug_assert!(new_generation > existing_fence.active_generation);
+    debug_assert_eq!(removed.len(), stale_keys.len());
     Ok(FacetHandoffReport {
         turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
         origin_node: facet.origin_node.to_owned(),
@@ -115,6 +116,8 @@ fn validate_handoff_request(
         }
         super::observe::check_tombstones(state, candidate)?;
     }
+    debug_assert!(new_generation > min_required);
+    debug_assert!(!origin_node.is_empty());
     Ok(existing_fence)
 }
 

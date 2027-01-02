@@ -135,6 +135,8 @@ pub(super) fn trace() -> Trace {
     let removal = removal_value(&manifest_value, &start.receipt_ref, &[r("assertion")]);
     let removal = parse_plugin_removal_receipt(&removal).expect("parse removal");
     let upgrade = upgrade(&manifest_value, &removal.receipt_ref);
+    assert_eq!(install.decision, PLUGIN_DECISION_PASS);
+    assert_eq!(upgrade.decision, PLUGIN_DECISION_PASS);
     Trace {
         manifest_value,
         manifest,

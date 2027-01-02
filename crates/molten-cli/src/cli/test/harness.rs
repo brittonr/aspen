@@ -31,6 +31,8 @@ pub(crate) fn run_harness_suite_command(suite: PathBuf, report_out: Option<PathB
         }
     };
     let report_text = to_text(&run.report_value)?;
+    debug_assert!(!run.report_ref.is_empty(), "harness suite report ref must be non-empty");
+    debug_assert!(!report_text.is_empty(), "encoded harness report must be non-empty");
     if let Some(path) = report_out {
         crate::app::shared::io::write_file(&path, &report_text)?;
         println!("report {} written to {}", run.report_ref, path.display());
@@ -56,6 +58,8 @@ pub(crate) fn run_harness_replay_command(report: PathBuf, failure_out: Option<Pa
             return Err(error);
         }
     };
+    debug_assert!(!replay.expected_report_ref.is_empty(), "replay expected report ref must be non-empty");
+    debug_assert!(!replay.final_state_hash.is_empty(), "replay final state hash must be non-empty");
     println!(
         "replay ok expected={} actual={} final_state={}",
         replay.expected_report_ref, replay.actual_report_ref, replay.final_state_hash

@@ -41,6 +41,11 @@ pub(super) fn finish_applied(input: FinishInput<'_>) -> EntityTransition {
         }
     };
     let after_state_ref = identify_entity_state(&planned.next);
+    debug_assert!(crate::fabric::valid_blake3_ref(&after_state_ref));
+    debug_assert_eq!(
+        planned.next.lifecycle_sequence,
+        input.state.lifecycle_sequence.saturating_add(ADDRESSABLE_ACTOR_SEQUENCE_INCREMENT)
+    );
     EntityTransition {
         schema: ACTOR_TRANSITION_SCHEMA.to_string(),
         decision: EntityDecision::Applied,
@@ -84,6 +89,8 @@ fn advance_planned_state(
     if !validate_entity_state(&planned.next).is_empty() {
         return Err(EntityError::StateIdentityMismatch);
     }
+    debug_assert!(planned.effects.len() <= MAX_ACTOR_EFFECTS_PER_TRANSITION);
+    debug_assert!(planned.next.applied_operations.contains_key(&request.operation_id));
     Ok(planned)
 }
 
@@ -119,6 +126,8 @@ fn build_effect_intent(
         wake_ref: draft.wake_ref.as_deref(),
         subject_ref: draft.subject_ref.as_deref(),
     });
+    debug_assert!(crate::fabric::valid_blake3_ref(&effect_ref));
+    debug_assert_ne!(effect_ref, request_ref);
     Ok(EntityEffectIntent {
         schema: ACTOR_EFFECT_INTENT_SCHEMA.to_string(),
         effect_ref,

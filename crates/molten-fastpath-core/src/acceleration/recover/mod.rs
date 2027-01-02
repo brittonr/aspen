@@ -169,6 +169,8 @@ pub fn verify_plan(
     {
         return Err(crate::succession::RecoveryIssue::MarkerMismatch);
     }
+    debug_assert_eq!(recovered.len(), evidence.base_log.len().saturating_add(plan.ordered.len()));
+    debug_assert_eq!(plan.marker.base_view, base_view);
     Ok(())
 }
 
@@ -194,6 +196,8 @@ fn reporting_view(
     if views.any(|other| other != view) {
         return Err(crate::succession::RecoveryIssue::ViewMismatch);
     }
+    debug_assert!(reporters.len() >= quorums.quorums.majority);
+    debug_assert_eq!(reporters.len(), reports.len());
     Ok(view)
 }
 

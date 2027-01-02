@@ -59,6 +59,8 @@ fn bundle() -> ProducerBundleFacts {
     let Ok(layout_identity) = executable_extent_core::identify_layout(&layout) else {
         return invalid_bundle();
     };
+    debug_assert_eq!(descriptor.length_bytes, PAGE_BYTES);
+    debug_assert_eq!(shared_extents.len(), 1);
     ProducerBundleFacts {
         code_root: code_root(),
         layout_identity: *layout_identity.as_bytes(),

@@ -158,10 +158,13 @@ impl RedbLogStore {
         write
             .commit()
             .map_err(|error| crate::member::NodeError::Storage(format!("commit init txn: {error}")))?;
-        Ok(Self {
+        let store = Self {
             db: std::sync::Mutex::new(db),
             atomic_commits: std::sync::atomic::AtomicU64::new(0),
-        })
+        };
+        debug_assert_eq!(store.commit_count(), 0);
+        debug_assert!(store.db.lock().is_ok());
+        Ok(store)
     }
 
     /// Total number of Redb write transactions committed on this store handle.

@@ -59,6 +59,8 @@ pub(super) fn walk_links<S: ChainArtifactStore>(
     let verified_links = state.reverse_segment.into_iter().rev().collect::<Vec<_>>();
     let mut diagnostics = state.diagnostics;
     diagnostics.extend(diagnose::validate_verified_segment(segment.index, segment.anchor_ref, &verified_links));
+    debug_assert!(link_count <= MAX_EVIDENCE_CHAIN_LINKS);
+    debug_assert!(verified_links.len() <= MAX_EVIDENCE_CHAIN_LINKS);
     Ok(Walked {
         verified_links,
         payload_refs: state.payload_refs.into_iter().collect(),
@@ -103,6 +105,8 @@ fn walk_next<S: ChainArtifactStore>(
         "evidence chain verified links",
     )
     .map_err(KernelError::from)?;
+    debug_assert_eq!(&link.chain, segment.chain);
+    debug_assert!(state.reverse_segment.len() <= MAX_EVIDENCE_CHAIN_LINKS);
     if segment.anchor_ref == Some(link.link_ref.as_str()) {
         return Ok((state, None));
     }

@@ -43,6 +43,8 @@ pub fn construct_index(profile: &MerkleSpec, entries: &[SemanticEntry]) -> Resul
         .iter()
         .map(|node| (node.block.node_ref.as_str().to_string(), node.block.clone()))
         .collect::<alloc::collections::BTreeMap<_, _>>();
+    debug_assert!(!level.is_empty());
+    debug_assert_eq!(level.len(), blocks.len());
     finish_construct(profile, entries, level, blocks)
 }
 
@@ -84,6 +86,8 @@ fn finish_construct(
             total.checked_add(block_len_bytes).ok_or(MerkleError::NodeSizeLimitExceeded)
         })
         .map_err(|issue| vec![issue])?;
+    debug_assert_eq!(level.len(), 1);
+    debug_assert!(height <= profile.limits.max_tree_height);
     Ok(IndexBuild {
         snapshot: IndexSnapshot { root, blocks },
         logical_bytes,
@@ -125,6 +129,8 @@ pub fn boundary_decision(profile: &MerkleSpec, key: &[u8], encoded_bytes: u32) -
     let score_array = <[u8; BOUNDARY_SCORE_BYTES]>::try_from(score_bytes)
         .map_err(|_| MerkleError::IdentityFailure("boundary score width mismatch".to_string()))?;
     let score = u64::from_le_bytes(score_array) % BOUNDARY_SCALE;
+    debug_assert!(encoded_bytes >= profile.min_node_bytes && encoded_bytes < profile.max_node_bytes);
+    debug_assert!(score < BOUNDARY_SCALE);
     Ok(score < threshold)
 }
 
@@ -155,6 +161,8 @@ fn chunk_entries(profile: &MerkleSpec, entries: &[SemanticEntry]) -> Result<Vec<
     if !current.is_empty() {
         chunks.push(current);
     }
+    debug_assert!(!chunks.is_empty());
+    debug_assert_eq!(chunks.iter().map(Vec::len).sum::<usize>(), entries.len());
     Ok(chunks)
 }
 
@@ -205,7 +213,10 @@ fn chunk_children(profile: &MerkleSpec, children: Vec<ChildRange>) -> Result<Vec
     if !current.is_empty() {
         groups.push(current);
     }
-    Ok(rebalance::compact_last_group(profile, groups)?.groups)
+    let balanced = rebalance::compact_last_group(profile, groups)?.groups;
+    debug_assert!(!balanced.is_empty());
+    debug_assert!(balanced.iter().all(|group| !group.is_empty()));
+    Ok(balanced)
 }
 
 fn range_for_entries(entries: &[SemanticEntry], block: &EncodedBlock) -> Result<ChildRange, Vec<MerkleError>> {
@@ -265,6 +276,8 @@ fn boundary_threshold(profile: &MerkleSpec, encoded_bytes: u32) -> Result<u64, M
         .checked_mul(remaining)
         .and_then(|value| value.checked_div(span))
         .ok_or(MerkleError::ProfileBoundInvalid("boundary-span"))?;
+    debug_assert!(encoded_bytes >= profile.target_node_bytes);
+    debug_assert!(span > 0);
     TARGET_BOUNDARY_THRESHOLD
         .checked_add(growth)
         .map(|threshold| threshold.min(BOUNDARY_SCALE))

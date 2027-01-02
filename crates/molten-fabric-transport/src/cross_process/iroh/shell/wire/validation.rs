@@ -35,6 +35,8 @@ pub(in crate::cross_process::quic) fn finalize_successful_session(
     })
     .map_err(|issues| validation_error("cross-process session cleanup completion", &issues))?
     .next;
+    debug_assert!(!cleanup_evidence_ref.is_empty());
+    debug_assert!(!descriptor_ref.is_empty());
     Ok(FrameEvidence {
         role,
         descriptor_ref: descriptor_ref.to_string(),
@@ -77,6 +79,8 @@ pub(in crate::cross_process::quic) fn finalize_failed_session(
     })
     .map_err(|issues| validation_error("cross-process failed-session cleanup completion", &issues))?
     .next;
+    debug_assert_eq!(session.terminal_class, Some(class));
+    debug_assert!(!session.identity.session_ref.is_empty());
     Ok(session)
 }
 
@@ -101,6 +105,8 @@ pub(in crate::cross_process::quic) fn validate_listener_input(
             "cross-process listener capability admission is not fully active",
         ));
     }
+    debug_assert!(has_core_caps);
+    debug_assert!(is_profile_ready);
     validate_admitted_peers(&input.admitted_peers)
 }
 
@@ -138,6 +144,8 @@ pub(in crate::cross_process::quic) fn validate_admitted_peers(
             ));
         }
     }
+    debug_assert_eq!(identities.len(), peers.len());
+    debug_assert!(peers.len() <= MAX_LISTENER_ADMITTED_PEERS);
     Ok(())
 }
 

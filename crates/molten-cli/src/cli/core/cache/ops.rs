@@ -20,6 +20,8 @@ pub(super) fn get(args: super::command::Get) -> molten::failures::Result<()> {
         compatibility_refs: Vec::new(),
         semantic: args.semantic_enabled,
     })?;
+    debug_assert!(!get.key.key_ref.is_empty(), "cache key ref must be non-empty");
+    debug_assert!(!get.value.value_ref.is_empty(), "cache value ref must be non-empty");
     if let Some(output) = get.output.as_ref() {
         let text = molten::codec::to_text(output)?;
         if let Some(path) = args.out.as_ref() {
@@ -83,7 +85,9 @@ pub(super) fn list(args: super::command::List) -> molten::failures::Result<()> {
 
 pub(super) fn show(args: super::command::Show) -> molten::failures::Result<()> {
     if let Ok(key) = molten::memo::read_key(&args.cache, &args.reference) {
-        println!("{}", molten::codec::to_text(&key.value)?);
+        let text = molten::codec::to_text(&key.value)?;
+        debug_assert!(!text.is_empty(), "encoded cache key must be non-empty");
+        println!("{text}");
         return Ok(());
     }
     for entry in molten::memo::list(&args.cache, &molten::memo::ListFilter {
@@ -103,7 +107,9 @@ pub(super) fn show(args: super::command::Show) -> molten::failures::Result<()> {
         }
     }
     let receipt = molten::memo::read_receipt(&args.cache, &args.reference)?;
-    println!("{}", molten::codec::to_text(&receipt.value)?);
+    let text = molten::codec::to_text(&receipt.value)?;
+    debug_assert!(!text.is_empty(), "encoded cache receipt must be non-empty");
+    println!("{text}");
     Ok(())
 }
 
@@ -119,6 +125,8 @@ pub(super) fn invalidate(args: super::command::Invalidate) -> molten::failures::
         retention_evidence: args.retention.into_retention_evidence(),
         apply_refs: args.apply_refs,
     })?;
+    debug_assert!(!invalidated.decision.is_empty(), "invalidation decision must be non-empty");
+    debug_assert!(!args.cache.as_os_str().is_empty(), "cache directory path must be non-empty");
     crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),
         "eval cache receipt",

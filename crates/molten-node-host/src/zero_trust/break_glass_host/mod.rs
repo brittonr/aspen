@@ -174,6 +174,8 @@ impl BreakGlassLocalAdapter {
         self.append_pending_reconciliation_line(&drill_witness, &outcome.audit_receipt.recovery_method)?;
         self.audit_chain = candidate_chain;
         self.pending_reconciliation_refs.push(receipt_ref);
+        debug_assert!(!self.audit_chain.is_empty());
+        debug_assert_eq!(drill_witness.cohort_id(), cohort_id);
 
         Ok(BreakGlassDrillExecution {
             vault_outcome: outcome,
@@ -219,6 +221,8 @@ impl BreakGlassLocalAdapter {
             recorded_at_secs: latest.recorded_at_ms / 1_000,
         };
         let verifier = check::VaultAuditChainBreakGlassVerifier::new(audit_chain, capability, capability_signing_key);
+        debug_assert!(!audit_chain.is_empty());
+        debug_assert_eq!(claim.cohort_id, cohort_id);
         molten_capability_authority_core::zero_trust::verify_break_glass_drill_receipt(&claim, &verifier, now_secs)
             .map_err(BreakGlassError::AuthorityWitness)
     }
@@ -254,6 +258,8 @@ impl BreakGlassLocalAdapter {
         )
         .map_err(|err| BreakGlassError::PersistenceFailed(err.to_string()))?;
         file.sync_all().map_err(|err| BreakGlassError::PersistenceFailed(err.to_string()))?;
+        debug_assert!(!witness.receipt_ref().is_empty());
+        debug_assert!(!witness.witness_ref().is_empty());
         Ok(())
     }
 }

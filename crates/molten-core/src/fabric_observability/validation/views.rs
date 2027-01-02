@@ -33,6 +33,8 @@ pub fn validate_snapshot_batch(
         }
         prior_tick = Some(snapshot.as_of_tick);
     }
+    debug_assert!(identities.len() <= snapshots.len());
+    debug_assert!(!issues.is_empty() || snapshots.len() <= profile.bounds.max_snapshots);
     issues
 }
 
@@ -82,6 +84,8 @@ pub fn validate_snapshot(
         fields::validate_refs(field, refs, &mut issues);
     }
     fields::validate_non_claims(&snapshot.non_claims, &mut issues);
+    debug_assert!(!issues.is_empty() || snapshot.profile_ref == profile.profile_ref);
+    debug_assert!(!issues.is_empty() || snapshot.generation > 0);
     issues
 }
 
@@ -103,19 +107,27 @@ fn validate_snapshot_series(
         fields::validate_token(crate::shared::FieldTag("snapshot-series-descriptor-id"), &item.descriptor_id, issues);
         fields::validate_token(crate::shared::FieldTag("snapshot-series-metric-name"), &item.metric_name, issues);
         fields::validate_token(crate::shared::FieldTag("snapshot-series-unit"), &item.unit, issues);
-        if item.identity.labels.len() > profile.bounds.max_labels_per_sample {
-            issues.push_item(ObservabilityIssue::CollectionLimitExceeded("snapshot-series-labels"));
-        }
-        for label in &item.identity.labels {
-            if !matches!(label.class, LabelClass::Public | LabelClass::Redacted)
-                || (label.class == LabelClass::Public && fields::looks_sensitive(&label.value))
-            {
-                issues.push_item(ObservabilityIssue::LabelRequiresRedaction(label.name.clone()));
-            }
-            if label.value.len() > profile.bounds.max_label_value_bytes {
-                issues.push_item(ObservabilityIssue::LabelValueTooLarge(label.name.clone()));
-            }
-        }
+        validate_series_labels(profile, &item.identity.labels, issues);
         fields::validate_refs("snapshot-source-sample-refs", &item.source_sample_refs, issues);
+    }
+}
+
+fn validate_series_labels(
+    profile: &ObservationProfile,
+    labels: &[MetricLabel],
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
+    if labels.len() > profile.bounds.max_labels_per_sample {
+        issues.push_item(ObservabilityIssue::CollectionLimitExceeded("snapshot-series-labels"));
+    }
+    for label in labels {
+        if !matches!(label.class, LabelClass::Public | LabelClass::Redacted)
+            || (label.class == LabelClass::Public && fields::looks_sensitive(&label.value))
+        {
+            issues.push_item(ObservabilityIssue::LabelRequiresRedaction(label.name.clone()));
+        }
+        if label.value.len() > profile.bounds.max_label_value_bytes {
+            issues.push_item(ObservabilityIssue::LabelValueTooLarge(label.name.clone()));
+        }
     }
 }

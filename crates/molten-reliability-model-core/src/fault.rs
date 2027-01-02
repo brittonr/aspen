@@ -142,6 +142,8 @@ pub fn admit(profile: &Profile, endpoints: &Endpoints) -> Result<(), Issue> {
         return Err(Issue::InvalidEndpointCohort);
     }
     admit_bounds(profile)?;
+    debug_assert!((3..=9).contains(&endpoints.len()));
+    debug_assert!(profile.stable_membership_ms <= profile.recovery_deadline_ms);
     match &profile.fault {
         Mechanism::NoFault => Ok(()),
         // The catch-up restart's hold is a real timer; only its heal deadline outgrows the bound.

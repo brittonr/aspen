@@ -68,6 +68,8 @@ impl ConsensusNode {
 
         let (cmd_tx, cmd_rx) = tokio::sync::mpsc::channel(super::COMMAND_CHANNEL_CAPACITY);
         let driver_task = tokio::spawn(super::looping::run_driver(driver, ingress_rx, cmd_rx));
+        debug_assert!(!isolated.load(std::sync::atomic::Ordering::Acquire));
+        debug_assert!(!shutdown.load(std::sync::atomic::Ordering::Acquire));
 
         Ok(Self {
             local_addr,
@@ -155,6 +157,8 @@ impl ConsensusNode {
                 reason: "ReadMode::Lease is denied fail-closed without admitted clock/timing assumptions".to_owned(),
             });
         }
+        debug_assert_ne!(mode, molten_raft_core::model::ReadMode::Lease);
+        debug_assert!(!request_ref.is_empty());
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
         self.cmd_tx
             .send(super::backend::DriverCommand::ReadIndex {
@@ -220,5 +224,7 @@ impl ConsensusNode {
                 guard.last_error = Some(format!("raft driver task join failed during shutdown: {err}"));
             }
         }
+        debug_assert!(self.shutdown.load(std::sync::atomic::Ordering::Acquire));
+        debug_assert!(self.driver_task.lock().map(|g| g.is_none()).unwrap_or(true));
     }
 }

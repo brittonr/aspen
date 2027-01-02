@@ -181,6 +181,8 @@ fn insert_or_reuse<Value>(
         return Err(StateError::Core(molten_core::fabric_durability::cache::Issue::ActiveCountExceedsCapacity));
     }
 
+    debug_assert_eq!(actual_count, plan.active_after_insert);
+    debug_assert!(actual_count <= policy.max_entries);
     Ok((
         Access {
             value: candidate,

@@ -79,6 +79,8 @@ pub fn apply_use(
     };
     let mut next = state.clone();
     publish_use(&mut next, (runnable_usage, queue_usage));
+    debug_assert_eq!(next.runnable_usage, runnable_usage);
+    debug_assert_eq!(next.queue_usage, queue_usage);
     UseDecision {
         kind: UseDecisionKind::Admit,
         next,
@@ -112,6 +114,8 @@ pub fn preview_use(
     if runnable_usage > plan.runnable_slots || queue_usage > plan.queue_slots {
         return Err(UseDecisionKind::Exhausted);
     }
+    debug_assert!(runnable_usage <= plan.runnable_slots);
+    debug_assert!(queue_usage <= plan.queue_slots);
     Ok((runnable_usage, queue_usage))
 }
 

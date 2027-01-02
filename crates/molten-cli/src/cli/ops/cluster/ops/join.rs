@@ -25,6 +25,7 @@ pub(super) fn issue_join_token(input: super::args::IssueJoinToken) -> molten::fa
         } else {
             println!("{wire}");
         }
+        debug_assert!(!wire.is_empty());
         return Ok(());
     }
 
@@ -51,6 +52,7 @@ pub(super) fn issue_join_token(input: super::args::IssueJoinToken) -> molten::fa
     };
     let encoded = serde_json::to_string_pretty(&wire)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+    debug_assert!(!encoded.is_empty());
     if let Some(out) = input.out.as_ref() {
         crate::app::shared::io::write_file(out, &encoded)?;
     } else {
@@ -96,37 +98,43 @@ pub(super) fn join(input: super::args::Join) -> molten::failures::Result<()> {
             now_epoch,
             promote_voter: input.promote_voter,
         })?;
-        if input.json {
-            let payload = serde_json::json!({
-                "token_id": receipt.token_id,
-                "audience": receipt.audience,
-                "target_endpoint": receipt.target_endpoint,
-                "node_id": receipt.node_id,
-                "role": receipt.admitted_role.as_str(),
-                "config_epoch": receipt.config_epoch,
-                "nonce_blake3": receipt.nonce_blake3,
-                "digest_blake3": receipt.token_digest_blake3,
-                "voter_promotion_admitted": receipt.is_voter_promotion_admitted,
-            });
-            let text = serde_json::to_string_pretty(&payload)
-                .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
-            println!("{text}");
-        } else {
-            println!(
-                "cluster join ok audience={} node={} role={} epoch={} token={} voter_promotion={} digest={}",
-                receipt.audience,
-                receipt.node_id,
-                receipt.admitted_role.as_str(),
-                receipt.config_epoch,
-                receipt.token_id,
-                receipt.is_voter_promotion_admitted,
-                receipt.token_digest_blake3,
-            );
-        }
-        return Ok(());
+        debug_assert!(!receipt.is_voter_promotion_admitted);
+        debug_assert!(!receipt.token_id.is_empty());
+        return emit_bound_join_receipt(&receipt, input.json);
     }
 
     join_legacy_json(input, &raw)
+}
+
+fn emit_bound_join_receipt(
+    receipt: &molten::delegation::nonce_store::JoinAdmissionReceipt,
+    json: bool,
+) -> molten::failures::Result<()> {
+    debug_assert!(!receipt.token_id.is_empty());
+    debug_assert!(!receipt.is_voter_promotion_admitted);
+    if json {
+        let payload = serde_json::json!({
+            "token_id": receipt.token_id, "audience": receipt.audience, "target_endpoint": receipt.target_endpoint,
+            "node_id": receipt.node_id, "role": receipt.admitted_role.as_str(), "config_epoch": receipt.config_epoch,
+            "nonce_blake3": receipt.nonce_blake3, "digest_blake3": receipt.token_digest_blake3,
+            "voter_promotion_admitted": receipt.is_voter_promotion_admitted,
+        });
+        let text = serde_json::to_string_pretty(&payload)
+            .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+        println!("{text}");
+    } else {
+        println!(
+            "cluster join ok audience={} node={} role={} epoch={} token={} voter_promotion={} digest={}",
+            receipt.audience,
+            receipt.node_id,
+            receipt.admitted_role.as_str(),
+            receipt.config_epoch,
+            receipt.token_id,
+            receipt.is_voter_promotion_admitted,
+            receipt.token_digest_blake3,
+        );
+    }
+    Ok(())
 }
 
 fn load_raw_join_token(
@@ -182,6 +190,7 @@ fn load_legacy_join_ledger(
                     saved.cluster_id
                 )));
             }
+            debug_assert_eq!(saved.cluster_id, cluster_id);
             for rec in saved.redemptions {
                 let rec_role = molten::delegation::JoinRole::parse(&rec.role)
                     .map_err(molten::delegation::authority_kernel_failure)?;
@@ -201,6 +210,7 @@ fn load_legacy_join_ledger(
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(molten::failures::Failure::from(err)),
     }
+    debug_assert!(!cluster_id.is_empty());
     Ok(ledger)
 }
 
@@ -209,6 +219,7 @@ fn persist_legacy_join_ledger(
     cluster_id: String,
     ledger: &molten::delegation::JoinTokenLedger,
 ) -> molten::failures::Result<()> {
+    debug_assert!(!cluster_id.is_empty());
     let persisted = super::book::JoinLedgerWire {
         cluster_id,
         redemptions: ledger
@@ -227,6 +238,7 @@ fn persist_legacy_join_ledger(
     };
     let encoded_ledger = serde_json::to_string_pretty(&persisted)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
+    debug_assert!(!encoded_ledger.is_empty());
     super::book::write_atomic_0600(ledger_path, encoded_ledger.as_bytes())
 }
 
@@ -258,6 +270,7 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
     let receipt = ledger
         .redeem(&token, &input.node_id, now_epoch)
         .map_err(molten::delegation::authority_kernel_failure)?;
+    debug_assert_eq!(receipt.node_id, input.node_id);
     persist_legacy_join_ledger(&ledger_path, input.cluster_id, &ledger)?;
 
     let node_root = input.state_root.join("nodes").join(&input.node_id);
@@ -276,5 +289,6 @@ fn join_legacy_json(input: super::args::Join, raw: &str) -> molten::failures::Re
         receipt.token_id,
         receipt.token_digest_blake3,
     );
+    debug_assert!(ledger_path.exists());
     Ok(())
 }

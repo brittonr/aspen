@@ -193,6 +193,8 @@ pub fn open_entropy_stream(
             (EntropyReplayClass::SecretInputRequired, None, None)
         }
     };
+    debug_assert_eq!(request.generation, active_generation);
+    debug_assert_eq!(deterministic_state.is_some(), deterministic_input_ref.is_some());
     Ok(EntropyStreamState {
         profile_ref: request.profile_ref.clone(),
         stream_id: request.stream_id.clone(),

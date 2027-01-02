@@ -99,5 +99,7 @@ fn expected_issues(declaration: &ScenarioDeclaration) -> Vec<ScenarioIssue> {
             issues.push(ScenarioIssue::DuplicateExpectedRequest(request.clone()));
         }
     }
+    debug_assert!(issues.contains(&ScenarioIssue::ExpectedHistoryEmpty) || !expected.is_empty());
+    debug_assert!(seen.len() <= expected.len());
     issues
 }

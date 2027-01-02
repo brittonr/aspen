@@ -73,6 +73,10 @@ pub(crate) fn run(command: Command) -> Outcome<()> {
             return molten::mesh::liveproof::role(&role, &state_root, &exchange_root);
         }
     };
-    println!("{}", molten::codec::to_text(&value)?);
+    let text = molten::codec::to_text(&value)?;
+    let value_ref = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!text.is_empty(), "federation output must be non-empty");
+    debug_assert!(!value_ref.is_empty(), "federation output canonical hash must be non-empty");
+    println!("{text}");
     Ok(())
 }

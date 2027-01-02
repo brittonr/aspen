@@ -37,6 +37,8 @@ impl AspenRepositoryStore {
 
         super::schema::initialize_tables(&db)?;
         let state = super::schema::load_state_snapshot(&db)?;
+        debug_assert!(blobs_dir.is_dir());
+        debug_assert!(tmp_dir.is_dir());
 
         Ok(Self {
             root_dir,
@@ -82,6 +84,8 @@ impl AspenRepositoryStore {
             message: err.to_string(),
         })?;
         let state = super::schema::load_state_snapshot(&db)?;
+        debug_assert!(root_meta.file_type().is_dir());
+        debug_assert!(db_meta.file_type().is_file());
 
         Ok(Self {
             root_dir,
@@ -158,6 +162,8 @@ impl AspenRepositoryStore {
             }
             return Err(err);
         }
+        debug_assert!(bytes.len() <= MAX_BLOB_BYTES);
+        debug_assert!(!digest.as_str().is_empty());
         Ok(digest)
     }
 
@@ -191,6 +197,8 @@ impl AspenRepositoryStore {
                 actual,
             });
         }
+        debug_assert_eq!(actual, *digest);
+        debug_assert!(bytes.len() <= MAX_BLOB_BYTES);
         Ok(bytes)
     }
 
@@ -248,6 +256,8 @@ fn write_and_publish_temp_blob(
         });
     }
 
+    debug_assert_eq!(&actual, digest);
+    debug_assert_eq!(written.len(), bytes.len());
     std::fs::rename(tmp_path, final_path).map_err(|err| super::fault::RepositoryStoreError::Io {
         context: format!("publish CAS blob {}", final_path.display()),
         message: err.to_string(),

@@ -113,14 +113,14 @@ where
         observations.push(observation);
     }
 
-    let receipt_input = restored_receipt(RestoredReceiptRefs {
+    let canonical_receipt = publish_restored_receipt(ports.receipts, RestoredReceiptRefs {
         descriptor_ref: &canonical_descriptor.artifact_ref,
         compatibility_ref: &canonical_compatibility.artifact_ref,
         restore_plan_ref: &canonical_plan.artifact_ref,
         current_admission_ref: final_admission.admission_ref,
-    });
-    let canonical_receipt = super::canonical_checkpoint_receipt(&receipt_input)?;
-    ports.receipts.publish_receipt(&canonical_receipt.artifact_ref, &canonical_receipt.bytes)?;
+    })?;
+    debug_assert_eq!(descriptor.class, CheckpointClass::Logical);
+    debug_assert_eq!(observations.len(), restore_plan.steps.len());
     Ok(LogicalCheckpointRestoreOutcome {
         descriptor: canonical_descriptor,
         compatibility: canonical_compatibility,
@@ -201,14 +201,14 @@ where
         active_obs,
         label("opaque snapshot activation observation"),
     )?);
-    let refs = RestoredReceiptRefs {
+    let canonical_receipt = publish_restored_receipt(ports.receipts, RestoredReceiptRefs {
         descriptor_ref: desc_ref,
         compatibility_ref: &canonical_compatibility.artifact_ref,
         restore_plan_ref: &canonical_plan.artifact_ref,
         current_admission_ref: final_admission.admission_ref,
-    };
-    let canonical_receipt = super::canonical_checkpoint_receipt(&restored_receipt(refs))?;
-    ports.receipts.publish_receipt(&canonical_receipt.artifact_ref, &canonical_receipt.bytes)?;
+    })?;
+    debug_assert_eq!(descriptor.class, CheckpointClass::Opaque);
+    debug_assert!(!observations.is_empty());
     Ok(OpaqueCheckpointRestoreOutcome {
         descriptor: canonical_descriptor,
         compatibility: canonical_compatibility,
@@ -236,6 +236,15 @@ struct RestoredReceiptRefs<'a> {
     compatibility_ref: &'a str,
     restore_plan_ref: &'a str,
     current_admission_ref: String,
+}
+
+fn publish_restored_receipt<P: SnapshotReceiptPort>(
+    receipts: &mut P,
+    refs: RestoredReceiptRefs<'_>,
+) -> molten_node_host::error::Result<super::CanonicalCheckpointArtifact> {
+    let canonical_receipt = super::canonical_checkpoint_receipt(&restored_receipt(refs))?;
+    receipts.publish_receipt(&canonical_receipt.artifact_ref, &canonical_receipt.bytes)?;
+    Ok(canonical_receipt)
 }
 
 fn restored_receipt(refs: RestoredReceiptRefs<'_>) -> CheckpointReceipt {
@@ -277,5 +286,7 @@ fn restore_state_component<R: LogicalSnapshotRestorePort>(
         &observation.observation_ref,
         molten_preserves_shell::FieldLabel("logical restore observation"),
     )?;
+    debug_assert_eq!(observation.step, state_step);
+    debug_assert_eq!(component.kind, kind);
     Ok(observation)
 }

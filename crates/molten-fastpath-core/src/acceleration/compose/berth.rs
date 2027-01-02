@@ -140,6 +140,8 @@ pub fn admit_service<P: crate::acceleration::warrant::BaseProductionAdmissionPor
     issues.extend(binding);
     issues.sort();
     issues.dedup();
+    debug_assert!(!issues.is_empty());
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
     super::decide(input.descriptor, input.group, issues)
 }
 
@@ -175,6 +177,8 @@ fn declared_issues(profile: &ServiceProfile) -> impl Iterator<Item = BindingIssu
         .iter()
         .filter(|capability| !profile.denied.contains(*capability))
         .map(|capability| BindingIssue::DenialUndeclared(*capability));
+    debug_assert!(!denied_capabilities().is_empty());
+    debug_assert_eq!(epoch.is_some(), replica.config_epoch == 0);
     empty.chain(schema).chain(epoch).chain(undeclared)
 }
 

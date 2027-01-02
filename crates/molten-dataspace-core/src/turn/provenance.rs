@@ -35,10 +35,8 @@ impl ActorIncarnation {
         if incarnation_id.is_empty() {
             return Err(RuntimeCauseIssue::EmptyActorIncarnation);
         }
-        let is_too_long = match u32::try_from(incarnation_id.len()) {
-            Ok(actual) => actual > MAX_ACTOR_INCARNATION_BYTES,
-            Err(_) => true,
-        };
+        let is_too_long = u32::try_from(incarnation_id.len()).is_err_and(|_| true)
+            || u32::try_from(incarnation_id.len()).is_ok_and(|actual| actual > MAX_ACTOR_INCARNATION_BYTES);
         if is_too_long {
             return Err(RuntimeCauseIssue::ActorIncarnationTooLong {
                 maximum: MAX_ACTOR_INCARNATION_BYTES,
@@ -272,6 +270,8 @@ pub(crate) fn decode_trailing_causal_index(trailing: &[PackedValue]) -> Result<T
     if index.is_empty() {
         return Err(RuntimeCauseIssue::EmptyCausalIndex);
     }
+    debug_assert!(!index.is_empty());
+    debug_assert!(!trailing.is_empty());
     Ok(index)
 }
 

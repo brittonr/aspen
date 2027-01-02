@@ -95,6 +95,8 @@ pub(super) fn admission(input: AdmissionInput<'_>) -> molten::failures::Result<p
             resource_refs.push(synthetic_ref(RefKind("admission-resource"), &format!("{}:{index}", dag.job_ref))?);
         }
     }
+    debug_assert!(!policy_refs.is_empty(), "admission request requires policy_refs");
+    debug_assert!(!resource_refs.is_empty(), "admission request requires resource_refs");
     molten::workload::job_admission_request_value(molten::workload::AdmissionRequestValueInput {
         job_ref: &dag.job_ref,
         sync_ref: &sync_ref,
@@ -118,6 +120,8 @@ pub(super) fn execution(input: ExecutionInput<'_>) -> molten::failures::Result<p
     if capability_refs.is_empty() {
         capability_refs.extend(admission.authority_receipt_refs.iter().cloned());
     }
+    debug_assert!(!admission.receipt_ref.is_empty(), "admission receipt_ref must be non-empty");
+    debug_assert!(!admission.job_ref.is_empty(), "admission job_ref must be non-empty");
     from_admission_ref(ExecutionFromAdmissionInput {
         target_registry: input.target_registry,
         job: input.job,
@@ -141,6 +145,8 @@ pub(super) fn from_admission_ref(
     let storage_profile = synthetic_ref(RefKind("target-storage-profile"), &dag.job_ref)?;
     let cache_profile = synthetic_ref(RefKind("target-cache-profile"), &dag.job_ref)?;
     let chunk_profile = synthetic_ref(RefKind("target-chunk-profile"), &dag.job_ref)?;
+    debug_assert!(!dag.job_ref.is_empty(), "loaded DAG job_ref must be non-empty");
+    debug_assert!(!admission_ref.is_empty(), "resolved admission_ref must be non-empty");
     molten::workload::job_execution_request_value(molten::workload::ExecutionRequestValueInput {
         job_ref: &dag.job_ref,
         admission_ref: &admission_ref,

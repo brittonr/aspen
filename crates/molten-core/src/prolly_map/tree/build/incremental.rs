@@ -118,6 +118,8 @@ impl<'a> RechunkPlan<'a> {
         let aligned_from = next_len.saturating_sub(suffix);
         let prior_starts = prior.leaf_spans.iter().enumerate().map(|(index, span)| (span.start, index)).collect();
         let block_index = prior.blocks.iter().map(|block| (block.node_ref.as_str(), block)).collect();
+        debug_assert!(first_leaf < prior.leaf_spans.len());
+        debug_assert!(start <= next_len);
         Some(Self {
             start,
             aligned_from,
@@ -193,6 +195,8 @@ fn rechunk_leaves(
             level.push(reused_leaf_node(prior, &plan.block_index, span, &mut blocks)?);
         }
     }
+    debug_assert!(!level.is_empty());
+    debug_assert!(rechunked_entries <= bounds.max_rechunked_entries);
     Ok(Some(Rechunk {
         level,
         blocks,

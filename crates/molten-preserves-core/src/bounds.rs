@@ -120,6 +120,8 @@ pub fn preflight(bytes: &[u8], maximum_tokens: u64) -> Result<(), PreflightDenie
             is_root_complete = stack.finish_value();
         }
     }
+    debug_assert_eq!(stack.depth, 0);
+    debug_assert!(tokens <= maximum_tokens);
     if position == bytes.len() {
         Ok(())
     } else {

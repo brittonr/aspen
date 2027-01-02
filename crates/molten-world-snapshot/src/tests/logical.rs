@@ -9,14 +9,14 @@ fn digest(byte: char) -> String {
 }
 
 fn portable_descriptor() -> CheckpointDescriptor {
-    let facts = LOGICAL_COHORT_FACTS
+    let facts: Vec<_> = LOGICAL_COHORT_FACTS
         .iter()
         .map(|kind| CohortFact {
             kind: *kind,
             identity: digest('c'),
         })
         .collect();
-    let components = LOGICAL_COMPONENTS
+    let components: Vec<_> = LOGICAL_COMPONENTS
         .iter()
         .map(|kind| CheckpointComponent {
             kind: *kind,
@@ -27,6 +27,8 @@ fn portable_descriptor() -> CheckpointDescriptor {
             owner: ComponentOwner::Molten,
         })
         .collect();
+    debug_assert_eq!(facts.len(), LOGICAL_COHORT_FACTS.len());
+    debug_assert_eq!(components.len(), LOGICAL_COMPONENTS.len());
     CheckpointDescriptor {
         class: CheckpointClass::Logical,
         commit_ref: molten_core::world_commit::WorldCommitRef::new(digest('a')).expect("valid commit"),

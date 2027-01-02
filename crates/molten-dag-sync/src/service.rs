@@ -88,6 +88,8 @@ where
     evidence_refs.push(canonical_receipt.record_ref.clone());
     evidence_refs.sort();
     evidence_refs.dedup();
+    debug_assert!(!evidence_refs.is_empty());
+    debug_assert!(!canonical_receipt.record_ref.is_empty());
     Ok(GraphTransferOutcome {
         plan,
         progress,
@@ -158,6 +160,8 @@ where
     let canonical_progress = canonical_graph_progress(&next)?;
     ports.observations.publish_progress(&canonical_progress)?;
     step_evidence.push(canonical_progress.record_ref);
+    debug_assert_eq!(step_evidence.len(), 5);
+    debug_assert!(next.verified.len() >= ctx.progress.verified.len());
     Ok((FetchStepOutcome::Verified(next), step_evidence))
 }
 
@@ -209,6 +213,8 @@ fn transfer_receipt(
     } else {
         GraphPullDecision::Partial
     };
+    debug_assert_eq!(decision == GraphPullDecision::Complete, missing.is_empty());
+    debug_assert!(missing.len() <= plan.missing.len());
     GraphPullReceipt {
         decision,
         plan_ref: Some(plan.plan_ref.clone()),

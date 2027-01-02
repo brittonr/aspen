@@ -30,5 +30,7 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     let json = serde_json::to_string(&result)
         .map_err(|error| molten::failures::Failure::invalid_harness(error.to_string()))?;
     println!("{json}");
+    debug_assert!(!health.is_empty());
+    debug_assert!(!json.is_empty());
     Ok(())
 }

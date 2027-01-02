@@ -33,6 +33,8 @@ pub fn fencing_token_value(
         input.commit_receipt_ref,
         crate::refcheck::FieldLabel("coordination token commit receipt ref"),
     )?;
+    debug_assert!(!input.key.is_empty());
+    debug_assert!(!input.owner.is_empty());
     Ok(molten_preserves_core::build::record("fencing-token-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_FENCING_TOKEN_SCHEMA),
         molten_preserves_core::build::record("key", vec![molten_preserves_core::build::string(input.key)]),
@@ -65,6 +67,8 @@ pub fn parse_fencing_token(value: &molten_preserves_core::model::PackedValue) ->
         "fencing-token-monotonic",
         crate::refcheck::FieldLabel("coordination fencing token"),
     )?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert!(!commit_receipt_ref.is_empty());
     Ok(FencingToken {
         token_ref: crate::values::canonical_hash(value),
         key,
@@ -122,6 +126,8 @@ pub fn install_token_claim(
             key: claim.key.clone(),
         });
     }
+    debug_assert!(!is_displaced);
+    debug_assert!(!token_ref.is_empty());
     Ok(())
 }
 

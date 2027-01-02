@@ -16,7 +16,7 @@ pub(super) fn publish_request() -> JoinRequest {
         canonical_bytes: None,
         keyed_values: entries.iter().map(|(key, value)| ((*key).to_string(), value.as_bytes().to_vec())).collect(),
     };
-    JoinRequest {
+    let request = JoinRequest {
         base_head: revision_ref("base"),
         source_heads: vec![revision_ref("left"), revision_ref("right")],
         common_ancestor_verified: true,
@@ -46,7 +46,10 @@ pub(super) fn publish_request() -> JoinRequest {
             handlers: std::collections::BTreeMap::new(),
         },
         bounds: JoinBounds::standard(),
-    }
+    };
+    assert_eq!(request.source_heads.len(), 2);
+    assert_eq!(request.roots.len(), 2);
+    request
 }
 
 pub(super) fn plan_with_generated_output() -> JoinPlan {

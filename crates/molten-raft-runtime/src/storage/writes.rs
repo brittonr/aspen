@@ -42,6 +42,8 @@ impl super::RedbLogStore {
             .commit()
             .map_err(|error| crate::member::NodeError::Storage(format!("commit hard_state: {error}")))?;
         self.atomic_commits.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        debug_assert!(!encoded.is_empty());
+        debug_assert!(self.commit_count() >= 1);
         Ok(())
     }
 
@@ -107,6 +109,8 @@ impl super::RedbLogStore {
                 .insert(super::KEY_HARD_STATE, hard_encoded.as_slice())
                 .map_err(|error| crate::member::NodeError::Storage(format!("write hard_state: {error}")))?;
         }
+        debug_assert_eq!(crate::naming::content_ref_bytes(bytes), application_state_ref);
+        debug_assert!(!meta_encoded.is_empty() && !hard_encoded.is_empty());
         write
             .commit()
             .map_err(|error| crate::member::NodeError::Storage(format!("commit genesis_seed: {error}")))
@@ -142,6 +146,7 @@ impl super::RedbLogStore {
             let mut payload_table = write
                 .open_table(super::PAYLOAD_TABLE)
                 .map_err(|error| crate::member::NodeError::Storage(format!("open payload table: {error}")))?;
+            let mut entries_written = 0_usize;
             for entry in entries {
                 let encoded = serde_json::to_vec(&super::model::StoredEntry::from(entry))
                     .map_err(|error| crate::member::NodeError::Storage(format!("encode entry: {error}")))?;
@@ -153,7 +158,10 @@ impl super::RedbLogStore {
                         .insert(entry.command_ref.as_str(), bytes.as_slice())
                         .map_err(|error| crate::member::NodeError::Storage(format!("write payload: {error}")))?;
                 }
+                entries_written = entries_written.saturating_add(1);
             }
+            debug_assert_eq!(entries_written, entries.len());
+            debug_assert!(self.db.try_lock().is_err());
         }
         write
             .commit()
@@ -216,6 +224,8 @@ impl super::RedbLogStore {
         let _ = db
             .compact()
             .map_err(|error| crate::member::NodeError::Storage(format!("compact snapshot: {error}")))?;
+        debug_assert_eq!(crate::naming::content_ref_bytes(bytes), snapshot.application_state_ref);
+        debug_assert!(self.commit_count() >= 1);
         Ok(())
     }
 }

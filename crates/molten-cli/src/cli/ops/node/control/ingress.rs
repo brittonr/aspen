@@ -32,6 +32,8 @@ pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molt
         envelope.request.request_ref,
         out.display()
     );
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -70,6 +72,8 @@ pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild
         envelope.request.request_ref,
         out.display()
     );
+    debug_assert!(!envelope.envelope_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -127,6 +131,8 @@ pub(crate) fn live_loopback(
         loopback.ingress_receipt_ref,
         if loopback.has_enqueued { "yes" } else { "no" }
     );
+    debug_assert!(!loopback.envelope_ref.is_empty());
+    debug_assert!(!loopback.receive_receipt_ref.is_empty());
     Ok(())
 }
 
@@ -191,6 +197,8 @@ fn send_live(
         .enable_all()
         .build()
         .map_err(molten::failures::Failure::from)?;
+    debug_assert!(!ticket.ticket_ref.is_empty());
+    debug_assert!(!profile_alpn_refs.is_empty());
     runtime.block_on(molten::daemon_core::send_control_live_ingress(&molten::daemon_core::ControlLiveSendInput {
         state_root: input.state_root.as_deref(),
         request_value: &values.request_value,
@@ -243,6 +251,8 @@ fn write_live_send_outputs(
         sent.retry_receipt_refs.len(),
         sent.duplicate_receipt_ref.as_deref().unwrap_or("none")
     );
+    debug_assert!(!sent.envelope_ref.is_empty());
+    debug_assert!(!sent.send_receipt_ref.is_empty());
     Ok(())
 }
 
@@ -257,18 +267,13 @@ fn write_optional_receipt(
 }
 
 pub(crate) fn publish(input: super::super::command::control::IngressPublish) -> molten::failures::Result<()> {
-    let super::super::command::control::IngressPublish {
-        state_root,
-        envelope,
-        receipt_out,
-    } = input;
-    let envelope_value = crate::app::shared::io::read_preserves_file(&envelope)?;
+    let envelope_value = crate::app::shared::io::read_preserves_file(&input.envelope)?;
     let published = molten::daemon_core::publish_control_ingress(&molten::daemon_core::ControlIngressPublishInput {
-        state_root: &state_root,
+        state_root: &input.state_root,
         envelope_value: &envelope_value,
     })?;
     crate::app::shared::io::emit_named_receipt(
-        receipt_out.as_ref(),
+        input.receipt_out.as_ref(),
         "node control ingress receipt",
         &published.receipt_value,
     )?;
@@ -278,6 +283,8 @@ pub(crate) fn publish(input: super::super::command::control::IngressPublish) -> 
         published.receipt_ref,
         published.envelope_path.display()
     );
+    debug_assert!(!published.envelope_ref.is_empty());
+    debug_assert!(!published.receipt_ref.is_empty());
     Ok(())
 }
 

@@ -105,7 +105,10 @@ pub fn admit(binding: &Binding, selected: &Selection, observed: &Observation<'_>
     if binding.profile_ref != selected.profile_ref {
         return Err(Issue::ProfileMismatch);
     }
-    validate_cohort(&binding.artifacts, observed.artifacts)
+    validate_cohort(&binding.artifacts, observed.artifacts)?;
+    debug_assert_eq!(binding.executable_ref, observed.executing_ref);
+    debug_assert_eq!(selected.binding_ref, observed.binding_ref);
+    Ok(())
 }
 
 fn validate_identities(binding: &Binding, selected: &Selection, observed: &Observation<'_>) -> Result<(), Issue> {
@@ -126,6 +129,8 @@ fn validate_identities(binding: &Binding, selected: &Selection, observed: &Obser
     if !identities.into_iter().all(is_content_ref) {
         return Err(Issue::InvalidIdentity);
     }
+    debug_assert!(is_content_ref(&binding.executable_ref));
+    debug_assert!(is_content_ref(observed.executing_ref));
     Ok(())
 }
 
@@ -149,6 +154,8 @@ fn validate_cohort(expected: &[Artifact], actual: &[Artifact]) -> Result<(), Iss
             return Err(Issue::ArtifactMismatch);
         }
     }
+    debug_assert_eq!(expected.len(), REQUIRED_ROLES.len());
+    debug_assert_eq!(actual.len(), REQUIRED_ROLES.len());
     Ok(())
 }
 

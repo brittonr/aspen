@@ -24,6 +24,8 @@ pub(super) fn collect_topology_profile_diagnostics(
         collect_required_text_diagnostic(field("topology-link-to"), &profile_link.to, diagnostics)?;
         collect_required_text_diagnostic(field("topology-link-topic"), &profile_link.topic, diagnostics)?;
     }
+    debug_assert!(role_nodes.len() <= profile.roles.len());
+    debug_assert!(profile.roles.is_empty() || !role_nodes.is_empty());
     Ok(())
 }
 
@@ -81,6 +83,8 @@ pub(super) fn reconciliation_diagnostics(input: &ReconciliationInput) -> Result<
             push_diagnostic(&mut diagnostics, format!("duplicate-semantic-commit:{operation_id}"))?;
         }
     }
+    debug_assert!(!input.node_summaries.is_empty() || !diagnostics.is_empty());
+    debug_assert!(!input.required_receipt_refs.is_empty() || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -121,6 +125,8 @@ pub(super) fn collect_node_summary_diagnostics(
             push_diagnostic(diagnostics, format!("duplicate-node-semantic-commit:{}", commit.operation_id))?;
         }
     }
+    debug_assert!(node_commits.len() <= summary.semantic_commits.len());
+    debug_assert!(summary.semantic_commits.is_empty() || !node_commits.is_empty());
     Ok(())
 }
 
@@ -163,6 +169,8 @@ pub(super) fn collect_process_plan_collisions(
             push_diagnostic(diagnostics, format!("local-plan-transport-collision:{existing}:{}", node.node_id))?;
         }
     }
+    debug_assert!(nodes.len() <= input.nodes.len());
+    debug_assert!(state_roots.len() <= input.nodes.len());
     Ok(())
 }
 
@@ -209,10 +217,38 @@ pub(super) fn collect_failure_repro_diagnostics(
     {
         push_diagnostic(diagnostics, "failure-repro-seal-mismatch".to_string())?;
     }
+    debug_assert_eq!(all_root_refs.len(), 6);
+    debug_assert!(!payload_ref.is_empty());
     Ok(())
 }
 
 pub(super) fn collect_vm_fault_support_diagnostics(
+    case: &VmFaultSupportCase,
+    diagnostics: &mut impl DiagnosticSink,
+) -> Result<()> {
+    collect_vm_fault_text_and_ref_diagnostics(case, diagnostics)?;
+    let is_pass_claim = case.expected_outcome == PASS_DECISION;
+    let rules = [
+        (is_pass_claim && case.host_support != SUPPORTED, "vm-fault-unsupported-pass"),
+        (is_pass_claim && case.injection_refs.is_empty(), "vm-fault-missing-injection"),
+        (is_pass_claim && case.child_refs.is_empty(), "vm-fault-missing-child"),
+        (
+            case.host_support == UNAVAILABLE && case.diagnostic_refs.is_empty(),
+            "vm-fault-unavailable-missing-diagnostic",
+        ),
+        (case.caveats.is_empty(), "vm-fault-missing-caveat"),
+    ];
+    debug_assert_eq!(rules.len(), 5);
+    debug_assert!(rules.iter().all(|(_, prefix)| !prefix.is_empty()));
+    for (is_failed, prefix) in rules {
+        if is_failed {
+            push_diagnostic(diagnostics, format!("{prefix}:{}", case.fault_kind))?;
+        }
+    }
+    Ok(())
+}
+
+fn collect_vm_fault_text_and_ref_diagnostics(
     case: &VmFaultSupportCase,
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
@@ -226,61 +262,5 @@ pub(super) fn collect_vm_fault_support_diagnostics(
     collect_invalid_ref_diagnostics("fault injection", &case.injection_refs, diagnostics)?;
     collect_invalid_ref_diagnostics("fault child", &case.child_refs, diagnostics)?;
     collect_invalid_ref_diagnostics("fault post", &case.post_fault_refs, diagnostics)?;
-    collect_invalid_ref_diagnostics("fault diagnostic", &case.diagnostic_refs, diagnostics)?;
-    let is_pass_claim = case.expected_outcome == PASS_DECISION;
-    if is_pass_claim && case.host_support != SUPPORTED {
-        push_diagnostic(diagnostics, format!("vm-fault-unsupported-pass:{}", case.fault_kind))?;
-    }
-    if is_pass_claim && case.injection_refs.is_empty() {
-        push_diagnostic(diagnostics, format!("vm-fault-missing-injection:{}", case.fault_kind))?;
-    }
-    if is_pass_claim && case.child_refs.is_empty() {
-        push_diagnostic(diagnostics, format!("vm-fault-missing-child:{}", case.fault_kind))?;
-    }
-    if case.host_support == UNAVAILABLE && case.diagnostic_refs.is_empty() {
-        push_diagnostic(diagnostics, format!("vm-fault-unavailable-missing-diagnostic:{}", case.fault_kind))?;
-    }
-    if case.caveats.is_empty() {
-        push_diagnostic(diagnostics, format!("vm-fault-missing-caveat:{}", case.fault_kind))?;
-    }
-    Ok(())
-}
-
-pub(super) fn scenario_fixture_value(fixture: &ScenarioFixture) -> Result<IoValue> {
-    crate::ensure_count_at_most(
-        fixture.expected_artifact_kinds.len(),
-        crate::MaxCount(MAX_MULTINODE_ITEMS),
-        "fixture artifacts",
-    )?;
-    crate::ensure_count_at_most(fixture.receipt_refs.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "fixture receipts")?;
-    crate::ensure_count_at_most(fixture.variance_refs.len(), crate::MaxCount(MAX_MULTINODE_ITEMS), "fixture variance")?;
-    crate::ensure_count_at_most(
-        fixture.diagnostic_log_refs.len(),
-        crate::MaxCount(MAX_MULTINODE_ITEMS),
-        "fixture logs",
-    )?;
-    Ok(record("multinode-scenario-fixture-v1", vec![
-        string(MULTINODE_SCENARIO_FIXTURE_SCHEMA),
-        record("id", vec![string(&fixture.scenario_id)]),
-        record("purpose", vec![string(&fixture.purpose)]),
-        record("evidence-scope", vec![string(&fixture.evidence_scope)]),
-        record("topology-profile", vec![string(&fixture.topology_profile_id)]),
-        record("execution-profile", vec![string(&fixture.execution_profile_id)]),
-        record("command", vec![string(&fixture.command_surface)]),
-        record("artifact-kinds", vec![strings_sequence(&fixture.expected_artifact_kinds)]),
-        record("topology", vec![string(&fixture.topology_ref)]),
-        record("seed", vec![string(&fixture.seed_ref)]),
-        record("fault-plan", vec![string(&fixture.fault_plan_ref)]),
-        record("receipts", vec![refs_sequence(&fixture.receipt_refs)]),
-        record("variance", vec![refs_sequence(&fixture.variance_refs)]),
-        record("diagnostic-logs", vec![refs_sequence(&fixture.diagnostic_log_refs)]),
-        record("unavailable-policy", vec![string(&fixture.unavailable_policy)]),
-        record("unsupported-claims-pass", vec![bool_value(fixture.unsupported_claims_pass)]),
-        record("caveats", vec![strings_sequence(&fixture.caveats)]),
-        checks_value(&[
-            ("fixture-declarative", PASS_DECISION),
-            ("ambient-runtime-state-excluded", PASS_DECISION),
-            ("logs-diagnostic-only", PASS_DECISION),
-        ]),
-    ]))
+    collect_invalid_ref_diagnostics("fault diagnostic", &case.diagnostic_refs, diagnostics)
 }

@@ -26,6 +26,8 @@ fn prepare_gc_state_dirs(
     } else {
         None
     };
+    debug_assert_eq!(lock.is_some(), args.claim, "state lock presence must match claim mode");
+    debug_assert!(leases.starts_with(&args.state_root), "leases dir must be under state_root");
     Ok((
         GcStateDirs {
             leases,
@@ -62,6 +64,8 @@ fn evaluate_gc_plan_envelope(
 
     let plan_envelope = molten::mantle_coord::encode_gc_plan_envelope(&plan)
         .map_err(|error| crate::app::shared::safefs::invalid(format!("encode GC plan v2 envelope: {error}")))?;
+    debug_assert!(!plan_envelope.canonical_bytes().is_empty(), "encoded GC plan envelope must be non-empty");
+    debug_assert!(protected_paths.len() >= args.protected_paths.len(), "protected paths must include caller paths");
     let lease_slices: Vec<&[u8]> = lease_envelopes.iter().map(|(_, bytes)| bytes.as_slice()).collect();
     molten::mantle_coord::evaluate_gc_plan_envelope_safety(&molten::mantle_coord::MantleGcEnvelopeRequest {
         plan_envelope_bytes: plan_envelope.canonical_bytes(),
@@ -91,6 +95,8 @@ pub(super) fn run_gc_plan_check(args: super::input::GcPlanCheckArgs) -> molten::
     } else {
         (false, None, None)
     };
+    debug_assert_eq!(claimed, fence_path.is_some(), "claimed GC plan must record fence_path");
+    debug_assert_eq!(claimed, receipt_path.is_some(), "claimed GC plan must record receipt_path");
 
     let output = super::input::GcPlanCheckOutput {
         envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
@@ -156,11 +162,15 @@ fn persist_gc_claim(
     };
     let fence_envelope = super::io::encode_host_gc_fence_envelope(&fence_state)?;
     crate::app::shared::safefs::write_atomic(&host_fence_path, fence_envelope.canonical_bytes())?;
+    debug_assert!(decision_receipt_path.exists(), "GC decision receipt must exist after atomic write");
+    debug_assert!(host_fence_path.exists(), "host GC fence must exist after atomic write");
 
     Ok((true, Some(host_fence_path.display().to_string()), Some(decision_receipt_path.display().to_string())))
 }
 
 fn print_gc_decision(output: &super::input::GcPlanCheckOutput, as_json: bool) -> molten::failures::Result<()> {
+    debug_assert!(!output.envelope_encoding.is_empty(), "GC decision output must include envelope_encoding");
+    debug_assert!(!output.envelope_digest_blake3.is_empty(), "GC decision output must include envelope digest");
     if as_json {
         let rendered = serde_json::to_string_pretty(output)
             .map_err(|error| crate::app::shared::safefs::invalid(format!("serialize gc-plan-check output: {error}")))?;
@@ -249,6 +259,8 @@ pub(super) fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molte
                     fence_path.display()
                 ))
             })?;
+            debug_assert!(state.generation_fence > 0, "validated host fence must be non-zero");
+            debug_assert_eq!(state.host, host, "validated host fence must match requested host");
             Ok(state.generation_fence)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),

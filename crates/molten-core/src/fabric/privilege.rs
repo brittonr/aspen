@@ -1,4 +1,3 @@
-use crate::accumulate::VecSink;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -150,7 +149,6 @@ pub fn validate_extension_tier(
     if !issues.is_empty() {
         return Err(issues);
     }
-
     let mut admitted_authorities = request.requested_authorities.clone();
     admitted_authorities.sort();
     let mut supporting_evidence = request.admission_evidence.clone();
@@ -162,51 +160,55 @@ pub fn validate_extension_tier(
     })
 }
 
-fn validate_tier_bounds(request: &ExtensionTierRequest, issues: &mut impl VecSink<ExtensionTierIssue>) {
-    if request.requested_authorities.len() > super::MAX_FABRIC_COLLECTION_ITEMS {
-        issues.push_item(ExtensionTierIssue::TooManyAuthorities {
+fn validate_tier_bounds(request: &ExtensionTierRequest, issues: &mut Vec<ExtensionTierIssue>) {
+    let before = issues.len();
+    let maximum = super::MAX_FABRIC_COLLECTION_ITEMS;
+    if request.requested_authorities.len() > maximum {
+        issues.push(ExtensionTierIssue::TooManyAuthorities {
             actual: request.requested_authorities.len(),
-            maximum: super::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum,
         });
     }
     if super::has_duplicates(&request.requested_authorities) {
-        issues.push_item(ExtensionTierIssue::DuplicateAuthority);
+        issues.push(ExtensionTierIssue::DuplicateAuthority);
     }
-    if request.admission_evidence.len() > super::MAX_FABRIC_COLLECTION_ITEMS {
-        issues.push_item(ExtensionTierIssue::TooManyEvidenceEntries {
+    if request.admission_evidence.len() > maximum {
+        issues.push(ExtensionTierIssue::TooManyEvidenceEntries {
             actual: request.admission_evidence.len(),
-            maximum: super::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum,
         });
     }
     if super::has_duplicates(&request.admission_evidence) {
-        issues.push_item(ExtensionTierIssue::DuplicateEvidence);
+        issues.push(ExtensionTierIssue::DuplicateEvidence);
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || request.requested_authorities.len() <= maximum);
 }
 
-fn validate_authority_tier(request: &ExtensionTierRequest, issues: &mut impl VecSink<ExtensionTierIssue>) {
+fn validate_authority_tier(request: &ExtensionTierRequest, issues: &mut Vec<ExtensionTierIssue>) {
     for authority in &request.requested_authorities {
         if authority.requires_system_extension() && request.tier != ExtensionTier::SystemExtension {
-            issues.push_item(ExtensionTierIssue::AuthorityRequiresSystemExtension {
+            issues.push(ExtensionTierIssue::AuthorityRequiresSystemExtension {
                 tier: request.tier,
                 authority: *authority,
             });
         }
         if *authority == FabricAuthority::PluginHostcall && request.tier != ExtensionTier::SandboxedPlugin {
-            issues.push_item(ExtensionTierIssue::PluginAuthorityOutsidePluginTier(request.tier));
+            issues.push(ExtensionTierIssue::PluginAuthorityOutsidePluginTier(request.tier));
         }
         if *authority == FabricAuthority::ApplicationServiceUse && request.tier != ExtensionTier::ApplicationWorkload {
-            issues.push_item(ExtensionTierIssue::ApplicationAuthorityOutsideApplicationTier(request.tier));
+            issues.push(ExtensionTierIssue::ApplicationAuthorityOutsideApplicationTier(request.tier));
         }
     }
 }
 
-fn validate_system_extension_evidence(request: &ExtensionTierRequest, issues: &mut impl VecSink<ExtensionTierIssue>) {
+fn validate_system_extension_evidence(request: &ExtensionTierRequest, issues: &mut Vec<ExtensionTierIssue>) {
     if request.tier != ExtensionTier::SystemExtension {
         return;
     }
     for required in REQUIRED_SYSTEM_EXTENSION_EVIDENCE {
         if !request.admission_evidence.contains(&required) {
-            issues.push_item(ExtensionTierIssue::MissingSystemExtensionEvidence(required));
+            issues.push(ExtensionTierIssue::MissingSystemExtensionEvidence(required));
         }
     }
 }
@@ -227,7 +229,6 @@ mod tests {
     #[test]
     fn reviewed_system_extension_receives_only_declared_authority() {
         let admission = validate_extension_tier(&valid_system_extension_request()).expect("reviewed extension passes");
-
         assert_eq!(admission.tier, ExtensionTier::SystemExtension);
         assert_eq!(admission.admitted_authorities, vec![
             FabricAuthority::ProtocolOwnership,
@@ -244,9 +245,7 @@ mod tests {
             requested_authorities: vec![FabricAuthority::DurableState, FabricAuthority::ProtocolOwnership],
             admission_evidence: Vec::new(),
         };
-
         let issues = validate_extension_tier(&request).expect_err("plugin system authority must deny");
-
         assert!(issues.contains(&ExtensionTierIssue::AuthorityRequiresSystemExtension {
             tier: ExtensionTier::SandboxedPlugin,
             authority: FabricAuthority::DurableState,

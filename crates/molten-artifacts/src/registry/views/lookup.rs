@@ -13,6 +13,8 @@ pub fn parse_name_view_value(value: &IoValue) -> Result<ArtifactNameView> {
     require_check(&checks, "name-view-is-not-authority", molten_preserves_shell::FieldLabel("artifact name view"))?;
     let target_value = value_to_iovalue(&fields[4]);
     let target = simple_record(&target_value, "target", 2)?;
+    debug_assert!(checks.iter().any(|check| check == "name-view-is-not-authority"));
+    debug_assert!(!checks.is_empty());
     Ok(ArtifactNameView {
         view_ref: canonical_hash(value)?,
         view_kind: record_string(&fields[1], "kind")?,
@@ -77,6 +79,8 @@ pub fn set_name_view_with_root(
         ],
     })?;
     store_receipt(root, &receipt_value)?;
+    debug_assert_eq!(view.name, input.name);
+    debug_assert_eq!(pointer.artifact_ref, input.target_ref);
     Ok(ArtifactNameViewUpdate {
         view,
         pointer,
@@ -128,6 +132,8 @@ pub fn resolve_name_view(input: &ArtifactNameResolutionInput) -> Result<Artifact
             ("name-view-is-not-authority", "pass"),
         ],
     })?;
+    debug_assert!(!resolution_ref.is_empty());
+    debug_assert!(decision == "deny" || resolved_ref.is_some() || candidates.is_empty());
     Ok(ArtifactNameResolution {
         resolution_ref,
         decision: decision.to_string(),
@@ -164,6 +170,8 @@ pub fn name_view_use_receipt(input: &ArtifactNameUseInput) -> Result<ArtifactNam
             ("policy-provenance-capability-bound", pass_fail(diagnostics.is_empty())),
         ],
     })?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!subject_ref.is_empty());
     Ok(ArtifactNameUseReceipt {
         receipt_ref: canonical_hash(&receipt_value)?,
         decision: decision.to_string(),

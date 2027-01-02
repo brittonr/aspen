@@ -70,6 +70,8 @@ pub fn encode_capsule_text(capsule: &molten_core::fabric_observability::FlightCa
             ]);
         }
     }
+    debug_assert!(out.0.starts_with(CAPSULE_CODEC_HEADER));
+    debug_assert!(out.0.ends_with('\n'));
     out.0
 }
 
@@ -151,6 +153,8 @@ fn decode_capsule_line(
         }
         other => return Err(super::FlightRecorderError::Codec(format!("unknown capsule record tag `{other}`"))),
     }
+    debug_assert!(!tag.is_empty());
+    debug_assert!(!line.is_empty());
     Ok(())
 }
 
@@ -171,6 +175,8 @@ fn parse_meta_line(line: &str) -> Result<molten_core::fabric_observability::Flig
     let earliest_retained_turn_index = parse_u64(req_field(&mut parts, "earliest_retained_turn_index")?)?;
     let starting_state_root = req_field(&mut parts, "starting_state_root")?.to_string();
     let is_closure_complete = parse_flag(req_field(&mut parts, "is_closure_complete")?)?;
+    debug_assert!(line.starts_with("META|"));
+    debug_assert!(parts.next().is_none());
     Ok(molten_core::fabric_observability::FlightCapsule {
         schema,
         capsule_id,
@@ -207,6 +213,8 @@ fn parse_turn_line(
     let causal_parent_ref = (parent_raw != "-").then(|| parent_raw.to_string());
     let before_state_root = req_field(parts, "before_state_root")?.to_string();
     let after_state_root = req_field(parts, "after_state_root")?.to_string();
+    debug_assert_eq!(actor_incarnation_id.is_some(), inc_raw != "-");
+    debug_assert_eq!(causal_parent_ref.is_some(), parent_raw != "-");
     Ok(molten_core::fabric_observability::CapsuleTurnRecord {
         turn_index,
         turn_ref,
@@ -262,10 +270,10 @@ fn parse_flag(raw: &str) -> Result<bool, super::FlightRecorderError> {
 
 fn encode_hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().saturating_mul(2));
-    for &b in bytes {
+    bytes.iter().for_each(|&b| {
         out.push(char::from(HEX_LOWER[usize::from(b >> 4)]));
         out.push(char::from(HEX_LOWER[usize::from(b & 0x0f)]));
-    }
+    });
     out
 }
 
@@ -274,24 +282,14 @@ fn decode_hex(hex: &str) -> Result<Vec<u8>, super::FlightRecorderError> {
     if !raw.len().is_multiple_of(2) {
         return Err(super::FlightRecorderError::Codec(String::from("odd hex length")));
     }
-    let mut out = Vec::with_capacity(raw.len() / 2);
-    for pair in raw.chunks_exact(2) {
-        let hi = nibble(pair[0])?;
-        let lo = nibble(pair[1])?;
-        out.push((hi << 4) | lo);
-    }
-    Ok(out)
+    let out: Option<Vec<u8>> = raw
+        .chunks_exact(2)
+        .map(|p| core::str::from_utf8(p).ok().and_then(|s| u8::from_str_radix(s, 16).ok()))
+        .collect();
+    out.ok_or_else(|| super::FlightRecorderError::Codec(String::from("non-hex nibble")))
 }
 
 fn decode_hex_utf8(hex: &str) -> Result<String, super::FlightRecorderError> {
-    String::from_utf8(decode_hex(hex)?)
-        .map_err(|err| super::FlightRecorderError::Codec(format!("invalid UTF-8 hex payload: {err}")))
-}
-
-fn nibble(byte: u8) -> Result<u8, super::FlightRecorderError> {
-    match byte {
-        b'0'..=b'9' => Ok(byte.saturating_sub(b'0')),
-        b'a'..=b'f' => Ok((byte.saturating_sub(b'a')).saturating_add(10)),
-        _ => Err(super::FlightRecorderError::Codec(String::from("non-hex nibble"))),
-    }
+    let bytes = decode_hex(hex)?;
+    String::from_utf8(bytes).map_err(|e| super::FlightRecorderError::Codec(format!("invalid UTF-8 hex payload: {e}")))
 }

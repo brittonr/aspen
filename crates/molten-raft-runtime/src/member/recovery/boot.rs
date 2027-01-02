@@ -50,26 +50,24 @@ fn build_validated_profile_and_membership(
         return Err(crate::member::NodeError::Config(format!("preferred_leader '{pref}' is not in voter set")));
     }
 
-    let group_binding_ref =
-        crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-group"), &config.group_name);
-    let membership_ref =
-        crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-membership"), &voter_list.join(","));
-    let command_schema_ref =
-        crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-command-schema"), &config.command_schema);
+    let label = |domain, value: &str| crate::naming::labeled_ref(crate::naming::RefDomain(domain), value);
+    let group_binding_ref = label("molten-raft-group", &config.group_name);
+    let membership_ref = label("molten-raft-membership", &voter_list.join(","));
+    let command_schema_ref = label("molten-raft-command-schema", &config.command_schema);
 
     let profile = molten_raft_core::model::ReplicaProfile {
-        profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("profile"), &config.group_name),
+        profile_ref: label("profile", &config.group_name),
         group_binding_ref,
         service_generation: crate::member::SERVICE_GENERATION,
-        protocol_ref: crate::naming::labeled_ref(crate::naming::RefDomain("protocol"), "molten-raft-runtime-v1"),
-        durable_log_ref: crate::naming::labeled_ref(crate::naming::RefDomain("durable-log"), &config.node_id),
-        snapshot_store_ref: crate::naming::labeled_ref(crate::naming::RefDomain("snapshot-store"), &config.node_id),
-        timer_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("timer"), &config.group_name),
-        entropy_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("entropy"), &config.node_id),
-        placement_ref: crate::naming::labeled_ref(crate::naming::RefDomain("placement"), &config.node_id),
-        fencing_ref: crate::naming::labeled_ref(crate::naming::RefDomain("fencing"), &config.group_name),
-        supervision_ref: crate::naming::labeled_ref(crate::naming::RefDomain("supervision"), &config.group_name),
-        resource_profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("resource"), &config.group_name),
+        protocol_ref: label("protocol", "molten-raft-runtime-v1"),
+        durable_log_ref: label("durable-log", &config.node_id),
+        snapshot_store_ref: label("snapshot-store", &config.node_id),
+        timer_profile_ref: label("timer", &config.group_name),
+        entropy_profile_ref: label("entropy", &config.node_id),
+        placement_ref: label("placement", &config.node_id),
+        fencing_ref: label("fencing", &config.group_name),
+        supervision_ref: label("supervision", &config.group_name),
+        resource_profile_ref: label("resource", &config.group_name),
         fencing_epoch: crate::member::FENCING_EPOCH,
         heartbeat_ticks: crate::member::HEARTBEAT_TICKS,
         election_min_ticks: crate::member::ELECTION_MIN_TICKS,
@@ -100,6 +98,8 @@ fn build_validated_profile_and_membership(
         &binding,
     )
     .map_err(|err| crate::member::NodeError::Config(format!("invalid membership: {err:?}")))?;
+    debug_assert!(voter_list.contains(&config.node_id));
+    debug_assert_eq!(membership.voters, voter_list);
     Ok((voter_list, command_schema_ref, profile, membership))
 }
 
@@ -145,6 +145,8 @@ fn populate_hard_state_fields(
         }),
         _ => None,
     };
+    debug_assert!(replica.last_applied >= replica.commit_index);
+    debug_assert!(term_fence.as_ref().is_none_or(|f| f.term == replica.current_term));
     RecoveredHardStateFlags {
         is_seeded,
         has_bootstrap_seed,
@@ -176,6 +178,7 @@ fn hydrate_replica_from_hard_state(
             molten_raft_core::transition::validate_recovered_replica_state(replica, identity)
                 .map_err(|err| crate::member::NodeError::Storage(format!("validate recovered state: {err:?}")))?;
         }
+        debug_assert!(!replica.active_election_timer_ref.is_empty());
         return Ok(flags);
     }
 
@@ -193,6 +196,7 @@ fn hydrate_replica_from_hard_state(
         )
         .map_err(|err| crate::member::NodeError::Storage(format!("begin empty rebuild: {err:?}")))?;
     }
+    debug_assert!(!has_bootstrap_seed || is_seeded);
     Ok(RecoveredHardStateFlags {
         is_seeded,
         has_bootstrap_seed,
@@ -230,6 +234,8 @@ fn rebuild_completed_requests_and_timer(
             sequence: replica.election_timer_sequence,
         })
         .map_err(|err| crate::member::NodeError::Storage(format!("timer ref: {err:?}")))?;
+    debug_assert!(!replica.active_election_timer_ref.is_empty());
+    debug_assert!(replica.completed_requests.values().all(|idx| *idx <= last_applied));
     Ok(())
 }
 
@@ -264,6 +270,8 @@ pub(in crate::member) fn recover_startup_state(
         &mut flags.highest_fencing_token,
     )?;
 
+    debug_assert!(voter_list.contains(&config.node_id));
+    debug_assert_eq!(replica.node_id, config.node_id);
     Ok(RecoveredStartupState {
         voter_list,
         command_schema_ref,

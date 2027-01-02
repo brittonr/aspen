@@ -197,6 +197,8 @@ pub(super) fn name_view_input(spec: NameViewFixture<'_>) -> ArtifactNameViewInpu
 
 pub(super) fn release_snapshot_draft(spec: ReleaseDraftSpec<'_>) -> ReleaseSnapshotDraftInput {
     let snapshot_id = spec.snapshot_id;
+    assert!(!spec.namespace_scope.is_empty());
+    assert!(!snapshot_id.is_empty());
     ReleaseSnapshotDraftInput {
         namespace_scope: spec.namespace_scope.to_string(),
         snapshot_id: snapshot_id.to_string(),

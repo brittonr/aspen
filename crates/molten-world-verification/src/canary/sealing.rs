@@ -50,6 +50,8 @@ pub fn verify_shadow_upgrade_gate_receipt(
             reason: "canonical Preserves bytes or record_ref mismatch".to_string(),
         });
     }
+    debug_assert_eq!(receipt.schema, super::SHADOW_UPGRADE_GATE_SCHEMA_V1);
+    debug_assert_eq!(receipt.receipt_digest, expected_digest);
     Ok(())
 }
 
@@ -89,6 +91,8 @@ pub(super) fn validate_candidate(
         field: "test_evidence_ref",
         value: &candidate.test_evidence_ref,
     })?;
+    debug_assert!(!candidate.rollback_recipe_ref.is_empty());
+    debug_assert!(!candidate.test_evidence_ref.is_empty());
     Ok(())
 }
 
@@ -133,6 +137,8 @@ pub(super) fn seal_gate_record(
     };
     receipt.receipt_digest = compute_record_digest(&receipt);
     receipt.canonical_record = encode_canonical_record(&receipt)?;
+    debug_assert_eq!(receipt.receipt_digest.len(), BLAKE3_HEX_LEN);
+    debug_assert!(!receipt.canonical_record.bytes.is_empty());
     Ok(receipt)
 }
 
@@ -181,6 +187,8 @@ fn encode_canonical_record(
             reason: String::from("shadow upgrade receipt byte limit overflow"),
         }
     })?;
+    debug_assert!(!receipt.schema.is_empty());
+    debug_assert!(!receipt.receipt_digest.is_empty());
     molten_preserves_shell::bounded_keyed_canonical_record(
         molten_preserves_shell::KeyedRecordScope {
             context: SHADOW_UPGRADE_PRESERVES_CONTEXT,

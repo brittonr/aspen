@@ -32,6 +32,8 @@ pub(super) fn ready_overload_action(
     if active >= profile.max_runnables {
         return Ok(Some(overload_action(policy)));
     }
+    debug_assert!(queued < profile.max_scheduler_queue_depth);
+    debug_assert!(active < profile.max_runnables);
     Ok(None)
 }
 

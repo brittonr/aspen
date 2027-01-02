@@ -28,6 +28,8 @@ pub(in super::super) fn release_channel_admission_diagnostics(
     push_missing_ref_diagnostic(&mut diagnostics, &input.source_gate_refs, "source-gate evidence")?;
     push_missing_ref_diagnostic(&mut diagnostics, &input.authority_refs, "authority evidence")?;
     push_missing_ref_diagnostic(&mut diagnostics, &input.resource_refs, "resource evidence")?;
+    debug_assert_eq!(has_missing_evidence, !diagnostics.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_ARTIFACT_DIAGNOSTICS);
     Ok(diagnostics)
 }
 

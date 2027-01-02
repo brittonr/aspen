@@ -84,10 +84,14 @@ pub(super) fn tokenize_rust(source: &str) -> Result<Vec<Token>, LexerBoundExceed
         index = next_index;
         line = line.saturating_add(added_lines);
     }
+    debug_assert!(index >= bytes.len());
+    debug_assert!(tokens.len() <= MAX_LEXED_TOKENS);
     Ok(tokens)
 }
 
 fn consume_next_token(source: &str, bytes: &[u8], index: usize) -> (TokenKind, usize, u64) {
+    debug_assert!(index < bytes.len());
+    debug_assert_eq!(source.len(), bytes.len());
     if let Some((next_index, added_lines)) = trivia::try_consume_literal(bytes, index) {
         return (TokenKind::Literal, next_index, added_lines);
     }

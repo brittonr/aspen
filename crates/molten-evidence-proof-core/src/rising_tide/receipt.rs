@@ -184,7 +184,10 @@ impl RisingTideReceipt {
         buf.extend_from_slice(&self.recorded_at_unix_secs.to_le_bytes());
         buf.extend_from_slice(&self.fabric_logical_tick.to_le_bytes());
         buf.extend_from_slice(&self.ttl_secs.to_le_bytes());
-        super::crypto::push_len_prefixed_str(buf, &self.signer_key_id)
+        let buf = super::crypto::push_len_prefixed_str(buf, &self.signer_key_id);
+        debug_assert!(buf.starts_with(super::RISING_TIDE_RECEIPT_SIGNING_DOMAIN));
+        debug_assert!(buf.len() > super::RISING_TIDE_RECEIPT_SIGNING_DOMAIN.len());
+        buf
     }
 
     /// Content-addressed BLAKE3 receipt identifier (64 lowercase hex chars), covering the full
@@ -237,6 +240,8 @@ impl RisingTideReceipt {
             &self.signer_key_id,
             molten_preserves_core::view::FieldLabel("signer_key_id"),
         )?;
+        debug_assert_eq!(self.schema, super::RISING_TIDE_RECEIPT_SCHEMA);
+        debug_assert!(!self.non_claims.is_empty());
         Ok(())
     }
 

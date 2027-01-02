@@ -22,25 +22,18 @@ impl<'a> LocalTipSignerAdapter<'a> {
         namespace: &'a molten_node_host::node_state::Scope,
         identity: SignerIdentity,
     ) -> molten_node_host::error::Result<Self> {
-        let SignerIdentity {
-            profile_ref,
-            entropy_profile_ref,
-            backend_ref,
-            producer_id,
-            allow_generation,
-        } = identity;
         let profile =
             molten_fabric_crypto_identity::profile(&molten_fabric_crypto_identity::production_ed25519_profile(
                 molten_fabric_crypto_identity::Ed25519ProfileRefs {
-                    profile_ref,
-                    entropy_profile_ref,
+                    profile_ref: identity.profile_ref,
+                    entropy_profile_ref: identity.entropy_profile_ref,
                 },
             ))?;
-        let adapter = molten_fabric_crypto_identity::IrohEd25519::new(namespace, profile, backend_ref)?;
+        let adapter = molten_fabric_crypto_identity::IrohEd25519::new(namespace, profile, identity.backend_ref)?;
         Ok(Self {
             adapter,
-            producer_id,
-            allow_generation,
+            producer_id: identity.producer_id,
+            allow_generation: identity.allow_generation,
         })
     }
 

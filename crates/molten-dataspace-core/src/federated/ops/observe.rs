@@ -70,6 +70,8 @@ pub(super) fn register_subscription(
         }
     }
     state.observers.insert(observer);
+    debug_assert!(state.observers.len() <= MAX_FEDERATED_OBSERVERS);
+    debug_assert!(notifications.len() <= MAX_FEDERATED_ASSERTIONS);
     Ok(notifications)
 }
 
@@ -109,5 +111,7 @@ pub(super) fn check_tombstones(state: &FederatedState, assertion: &FederatedAsse
             presented_epoch: assertion.lease_epoch,
         });
     }
+    debug_assert!(!assertion.origin_node.is_empty());
+    debug_assert!(!assertion.facet_id.is_empty());
     Ok(())
 }

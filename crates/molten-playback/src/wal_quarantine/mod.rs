@@ -134,6 +134,8 @@ pub fn build_wal_quarantine_record(input: &WalQuarantineInput<'_>) -> Result<Wal
         record("evidence", vec![sequence(input.evidence_refs.iter().map(string).collect())]),
     ]);
     let quarantine_ref = canonical_hash(&record_value)?;
+    debug_assert!(!quarantine_ref.is_empty());
+    debug_assert!(input.evidence_refs.len() <= MAX_WAL_QUARANTINE_EVIDENCE_REFS);
     Ok(WalQuarantineRecord {
         quarantine_ref,
         node_id: input.node_id.to_owned(),
@@ -169,6 +171,8 @@ pub fn parse_wal_quarantine_record(value: &IoValue) -> Result<WalQuarantineRecor
     let detail = require_tagged_non_empty(&fields[6], "detail")?;
     let failed_record_id = require_tagged_optional_string(&fields[7], "failed-record")?;
     let evidence_refs = require_tagged_ref_sequence(&fields[8], "evidence")?;
+    debug_assert_eq!(fields.fields_iter().count(), WAL_QUARANTINE_FIELD_COUNT);
+    debug_assert!(!quarantine_ref.is_empty());
     Ok(WalQuarantineRecord {
         quarantine_ref,
         node_id,
@@ -248,6 +252,8 @@ fn require_tagged_ref_sequence(value: &PreservesValue<IoValue>, tag: &str) -> Re
         validate_content_ref(&reference)?;
         out.push(reference);
     }
+    debug_assert!(out.len() <= MAX_WAL_QUARANTINE_EVIDENCE_REFS);
+    debug_assert!(out.iter().all(|reference| !reference.is_empty()));
     Ok(out)
 }
 

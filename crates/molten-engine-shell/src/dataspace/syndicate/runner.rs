@@ -53,6 +53,8 @@ pub fn run_reference_harness(
 
     let parity = parity_receipt(&molten_events, &syndicate_events)?;
     let trace = trace_evidence(&syndicate_events)?;
+    debug_assert!(flow_control.len() <= steps.len());
+    debug_assert!(!parity.receipt_ref.is_empty());
     Ok(ReferenceRun {
         molten_events,
         syndicate_events,
@@ -113,6 +115,8 @@ fn flow_control_receipt(step: &Step, fanout: usize, budget: ResourceBudget) -> R
         )]),
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!account_observation_ref.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(FlowControlReceipt {
         decision,
         step_ref,
@@ -156,6 +160,8 @@ fn parity_receipt(molten_events: &[Event], syndicate_events: &[Event]) -> Result
         )]),
     ]);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(molten_event_refs.len(), semantic_events.len());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(ParityReceipt {
         decision,
         molten_event_refs,
@@ -189,6 +195,8 @@ fn trace_evidence(events: &[Event]) -> Result<TraceEvidence> {
         )]),
     ]);
     let trace_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(event_refs.len(), events.len());
+    debug_assert!(!trace_ref.is_empty());
     Ok(TraceEvidence {
         replayability_status,
         event_refs,

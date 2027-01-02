@@ -46,6 +46,8 @@ pub fn parse_intent_payload(bytes: &[u8]) -> molten_node_host::error::Result<Rol
     if canonical.bytes != decoded.canonical_bytes || canonical.bytes != bytes {
         return Err(molten_node_host::error::Failure::invalid_harness("world intent material bytes are not canonical"));
     }
+    debug_assert_eq!(canonical.bytes, decoded.canonical_bytes);
+    debug_assert_eq!(canonical.bytes, bytes);
     Ok(RolloutEffectIntent {
         intent_ref: WorldEffectIntentRef::new(canonical.record_ref).map_err(reference_error)?,
         semantic_ref: material.semantic_ref,

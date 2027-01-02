@@ -40,6 +40,8 @@ pub(super) fn assess(report: &mut Report, expected: &Expectation) {
             .push("NASA context remained active or retained allocated bytes after cleanup".into());
     }
     report.passed = report.blockers.is_empty();
+    debug_assert_eq!(report.passed, report.blockers.is_empty());
+    debug_assert!(report.cleanup || !report.passed);
 }
 
 fn matches_expected(report: &Report, expected: &Expectation) -> bool {
@@ -70,6 +72,8 @@ fn matches_expected(report: &Report, expected: &Expectation) -> bool {
         }
         Scenario::HostPause | Scenario::Standard => {}
     }
+    debug_assert!(matches!(expected.scenario, Scenario::HostPause | Scenario::Standard));
+    debug_assert!(!report.name.is_empty());
     match report.name.as_str() {
         "molten-abi-roundtrip" | "molten-abi-hostcall" => report.outcome == Outcome::Finished,
         "molten-abi-invalid-pointer" => matches!(report.outcome, Outcome::Failed(crate::continuation::Failure::Memory)),

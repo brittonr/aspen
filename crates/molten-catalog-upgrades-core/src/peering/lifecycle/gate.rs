@@ -83,6 +83,8 @@ pub(super) fn transition_diagnostics(input: TransitionView<'_>) -> Result<Vec<St
         .map(|(_, diagnostic)| (*diagnostic).to_string())
         .collect();
     ensure_count_at_most(diagnostics.len(), MAX_PEER_SESSION_DIAGNOSTICS, "peer session diagnostics")?;
+    debug_assert_eq!(failed.len(), 9);
+    debug_assert!(diagnostics.len() <= MAX_PEER_SESSION_DIAGNOSTICS);
     Ok(diagnostics)
 }
 

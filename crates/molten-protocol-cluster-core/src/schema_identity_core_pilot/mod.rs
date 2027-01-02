@@ -52,13 +52,16 @@ pub fn admit_profile(
         ],
         None,
     );
-    schema_identity_core::admit_schema(
+    let admitted = schema_identity_core::admit_schema(
         descriptor,
         schema_identity_core::AdmissionLimits::new(
             schema_identity_core::NodeLimit::new(MAXIMUM_NODES)?,
             schema_identity_core::MemberLimit::new(MAXIMUM_MEMBERS)?,
         ),
-    )
+    )?;
+    debug_assert!(!input.owner.is_empty());
+    debug_assert!(!admitted.schema_id().to_hex().is_empty());
+    Ok(admitted)
 }
 
 #[cfg(test)]

@@ -64,6 +64,8 @@ impl super::SecretCatalog {
             actor: Some(alloc::string::String::from(input.actor)),
         });
 
+        debug_assert_eq!(version, expected_version);
+        debug_assert!((self.entries.len() as u64) <= crate::policy::MAX_SECRETS);
         Ok(crate::policy::RotationNotification {
             id: input.id,
             version,
@@ -112,6 +114,8 @@ impl super::SecretCatalog {
             unit: None,
             actor: Some(alloc::string::String::from(actor)),
         });
+        debug_assert!(self.revoked_machines.contains_key(machine));
+        debug_assert_eq!(record.machine, machine);
         Ok(record)
     }
 

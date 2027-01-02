@@ -51,6 +51,8 @@ impl Root {
                 ))),
             };
         }
+        debug_assert_eq!(payload_map.len(), plan.members.len());
+        debug_assert!(!stage_path.as_os_str().is_empty());
         Ok(Staged {
             root: std::sync::Arc::clone(&self.inner),
             plan_ref: plan.plan_ref.clone(),
@@ -130,6 +132,8 @@ impl Root {
                 }
             }
         }
+        debug_assert!(!plan.members.is_empty());
+        debug_assert!(plan.total_bytes <= HARD_MAX_MATERIALIZATION_TOTAL_BYTES);
         Ok(())
     }
 }

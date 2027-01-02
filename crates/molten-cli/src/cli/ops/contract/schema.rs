@@ -157,6 +157,8 @@ pub(crate) fn build_contract() -> molten::failures::Result<CommandContract> {
         surfaces: super::surfaces::build_surface_contracts()?,
     };
     let contract_blake3 = compute_payload_digest(&payload)?;
+    debug_assert_eq!(payload.binaries.len(), 2);
+    debug_assert_eq!(contract_blake3.len(), 64);
 
     Ok(CommandContract {
         schema: String::from(MOLTEN_CLI_CONTRACT_SCHEMA),
@@ -212,5 +214,7 @@ fn build_exit_codes() -> std::collections::BTreeMap<String, ExitCodeSpec> {
         name: String::from("cli_usage_error"),
         description: String::from("Clap argument parsing error, unknown flag/subcommand, or missing required arg."),
     });
+    debug_assert_eq!(map.len(), 3);
+    debug_assert!(map.contains_key("0"));
     map
 }

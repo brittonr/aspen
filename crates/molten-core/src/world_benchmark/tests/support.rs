@@ -122,6 +122,7 @@ pub(super) fn results(plan: &PerfPlan) -> Vec<PerfOutcome> {
             });
         }
     }
+    assert_eq!(results.len(), expected_results);
     results
 }
 

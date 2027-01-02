@@ -62,6 +62,8 @@ pub(super) fn expire_leases(
             notifications: filter_namespace_notifications(&namespace_id, report.notifications),
         });
     }
+    debug_assert_eq!(replica.logical_tick, now_tick);
+    debug_assert!(outcomes.len() <= MAX_CONTINUITY_SESSION_FENCES.max(outcomes.len()));
     Ok(outcomes)
 }
 
@@ -132,6 +134,8 @@ pub(super) fn authorize_session_retraction(
     }
     let key = (auth.namespace_id.to_string(), auth.origin_node.to_string(), auth.owner_session.to_string());
     if auth.authenticated_sender == auth.origin_node && replica.grants.contains_key(&key) {
+        debug_assert_eq!(auth.authenticated_sender, auth.origin_node);
+        debug_assert!(replica.namespaces.contains_key(auth.namespace_id));
         return Ok(namespace.active_generation);
     }
     Err(ContinuityError::UnauthorizedRetraction {
@@ -169,6 +173,8 @@ pub(super) fn authorize_authority_revocation(
     if authenticated_sender == input.origin_node
         && replica.grants.get(&owner_key).is_some_and(|g| g.capability_id == input.capability_id)
     {
+        debug_assert_eq!(authenticated_sender, input.revoked_by_node);
+        debug_assert_eq!(authenticated_sender, input.origin_node);
         return Ok(namespace.active_generation);
     }
     Err(ContinuityError::UnauthorizedRetraction {

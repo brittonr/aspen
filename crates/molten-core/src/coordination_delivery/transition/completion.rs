@@ -20,6 +20,8 @@ pub(super) fn acknowledge(
         acknowledged_at_tick: input.request.logical_tick,
         total_attempts,
     });
+    debug_assert!(!next.in_flight.contains_key(&item_ref));
+    debug_assert!(next.completed.contains_key(&item_ref));
     Ok(AppliedStep {
         kind: DispatchTransitionKind::Acknowledged,
         item_ref: Some(item_ref.clone()),
@@ -71,6 +73,8 @@ pub(super) fn negative_acknowledge(
             retention_deadline,
             input.request,
         ));
+        debug_assert!(!next.in_flight.contains_key(&token.item_ref));
+        debug_assert!(next.dead_letter.contains_key(&token.item_ref));
         return Ok(AppliedStep {
             kind: DispatchTransitionKind::DeadLettered,
             item_ref: Some(token.item_ref.clone()),
@@ -108,6 +112,8 @@ fn schedule_retry_dispatch(
         retry_deadline,
         input.request,
     ));
+    debug_assert!(next.ready.contains_key(&token.item_ref));
+    debug_assert!(retry_deadline >= input.request.logical_tick);
     Ok(AppliedStep {
         kind: DispatchTransitionKind::RetryScheduled,
         item_ref: Some(token.item_ref.clone()),
@@ -133,6 +139,8 @@ pub(super) fn extend_lease(
         item: active.item,
         token: next_token.clone(),
     });
+    debug_assert!(new_deadline > token.visibility_deadline_tick);
+    debug_assert_ne!(next_token.token_ref, token.token_ref);
     Ok(AppliedStep {
         kind: DispatchTransitionKind::LeaseExtended,
         item_ref: Some(token.item_ref.clone()),
@@ -198,6 +206,8 @@ pub(super) fn expire_lease(
         cycle: token.cycle,
         attempts_in_cycle: token.attempt,
     });
+    debug_assert!(!next.in_flight.contains_key(&token.item_ref));
+    debug_assert!(next.ready.contains_key(&token.item_ref));
     Ok(AppliedStep {
         kind: DispatchTransitionKind::RetryScheduled,
         item_ref: Some(token.item_ref.clone()),

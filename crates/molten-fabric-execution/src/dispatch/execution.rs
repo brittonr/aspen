@@ -52,6 +52,8 @@ impl super::broker::ClusterActorRouter {
             snapshot.last_seq.checked_add(1).ok_or_else(|| super::fault::ClusterRouterError::SequenceOverflow {
                 actor_id: actor_id.to_string(),
             })?;
+        debug_assert!(!current.is_expired_at(req.now_tick));
+        debug_assert_eq!(next_seq, snapshot.last_seq.saturating_add(1));
         match handler.apply(&snapshot.state_bytes, command_id, payload) {
             Ok(step) => Ok(self.record_applied_step(
                 req,
@@ -117,6 +119,8 @@ impl super::broker::ClusterActorRouter {
         };
         self.applied_commands
             .insert((req.actor_id.to_string(), req.command_id.to_string()), receipt.clone());
+        debug_assert_eq!(receipt.seq, next_seq);
+        debug_assert!(!receipt.deduplicated);
         receipt
     }
 
@@ -174,6 +178,8 @@ impl super::broker::ClusterActorRouter {
             replayed_log_len: log_len,
         });
         self.quarantines.insert(req.actor_id.to_string(), capsule.clone());
+        debug_assert!(self.quarantines.contains_key(req.actor_id));
+        debug_assert_eq!(capsule.failed_seq, next_seq);
         super::fault::ClusterRouterError::Quarantined(Box::new(capsule))
     }
 

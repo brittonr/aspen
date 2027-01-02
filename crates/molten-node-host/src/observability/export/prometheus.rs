@@ -157,6 +157,8 @@ pub fn render_prometheus_metrics_with_compute(
             max: super::MAX_PROMETHEUS_EXPOSITION_BYTES,
         });
     }
+    debug_assert!(!out.is_empty());
+    debug_assert!(out.len() <= super::MAX_PROMETHEUS_EXPOSITION_BYTES);
     Ok(out)
 }
 

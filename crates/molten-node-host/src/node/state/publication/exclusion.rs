@@ -64,6 +64,8 @@ pub(super) fn lock_leaf_reporting(
         super::super::publication_seam::before_lock(&name);
         file.lock().map_err(crate::error::Failure::from)?;
         if is_still_linked(parent, &name, &locked)? {
+            debug_assert!(locked.is_file());
+            debug_assert!(!name.is_empty());
             return Ok(LeafLock {
                 parent: parent.try_clone().map_err(crate::error::Failure::from)?,
                 name,
@@ -108,6 +110,8 @@ fn require_safe_existing_lock(
                 ),
             ));
         }
+        debug_assert!(is_owner_only);
+        debug_assert!(is_allowed_owner);
     }
     #[cfg(not(unix))]
     let _unchecked = (parent, name, locked);
@@ -136,6 +140,8 @@ pub(super) fn effective_owner(parent: &cap_std::fs::Dir, first_sequence: u64) ->
             Ok(file) => {
                 let owner = file.into_std().metadata().map_err(crate::error::Failure::from).map(|meta| meta.uid());
                 remove_if_present(parent, &probe)?;
+                debug_assert!(probe.starts_with(super::ARTIFACT_PREFIX));
+                debug_assert!(attempt < PROBE_ATTEMPTS);
                 return owner;
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => remove_if_present(parent, &probe)?,
@@ -185,6 +191,8 @@ fn open_lock_file(
     }
     let mut existing = cap_std::fs::OpenOptions::new();
     existing.read(true).write(true).follow(cap_fs_ext::FollowSymlinks::No);
+    debug_assert!(!name.is_empty());
+    debug_assert!(name.starts_with(super::ARTIFACT_PREFIX));
     match parent.open_with(name, &existing) {
         Ok(file) => Ok(Some((file.into_std(), false))),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),

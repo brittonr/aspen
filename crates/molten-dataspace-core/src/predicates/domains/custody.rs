@@ -175,5 +175,7 @@ fn validate_snapshot_authority(state: &RuntimeSnapshotAuthorityState) -> Vec<Str
     if !is_subset(&string_set(&state.requested_assertion_refs), &covered_refs) {
         diagnostics.push("snapshot-requested-assertion-uncovered".to_string());
     }
+    debug_assert!(covered_refs.len() >= readable_refs.len());
+    debug_assert!(covered_refs.len() >= redacted_refs.len());
     normalized(diagnostics)
 }

@@ -24,6 +24,8 @@ pub(crate) fn logical_call() -> OpsWorkflowCall {
         prior = Some(operation_id);
     }
     add_observations(&mut request, scope);
+    assert!(!request.operations.is_empty());
+    assert!(!request.observations.is_empty());
     request
 }
 
@@ -110,6 +112,8 @@ fn add_observation(request: &mut OpsWorkflowCall, kind: OpsExpectedObservationKi
     } else {
         reference(&format!("shell-observation:{}:{subject_ref}", kind.as_str()))
     };
+    assert!(!subject_ref.is_empty());
+    assert!(!observation_ref.is_empty());
     request.observations.push(OpsExpectedObservation {
         kind,
         observation_ref,

@@ -35,6 +35,8 @@ fn install_receipt_artifact(dir: &Path) -> ReceiptArtifactFixture {
     .expect("sign receipt artifact");
     let signed_value = read_preserves_file(&signed).expect("read signed receipt");
     let imported = molten::journal::import_artifact(&ledger_root, &signed_value).expect("import signed receipt");
+    assert!(signed.exists());
+    assert!(!imported.artifact_ref.is_empty());
     ReceiptArtifactFixture {
         ledger_root,
         artifact_ref: imported.artifact_ref,

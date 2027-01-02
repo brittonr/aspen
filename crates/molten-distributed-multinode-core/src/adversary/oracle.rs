@@ -50,6 +50,8 @@ pub(super) fn verify_ownership_monotonicity(
         }
         max_epoch = obs.epoch;
     }
+    debug_assert_eq!(by_tick.len(), ownership_log.len());
+    debug_assert_eq!(by_epoch.len(), ownership_log.len());
     Ok(())
 }
 
@@ -91,6 +93,8 @@ pub(super) fn verify_peer_linearizability(
             }
         }
     }
+    debug_assert!(nodes.iter().filter(|n| n.alive).all(|n| n.durable.current_value(actor_id) == expected_state));
+    debug_assert!(acked_writes.last().is_none_or(|ack| ack.expected_after_value == expected_state));
     Ok(())
 }
 

@@ -27,12 +27,15 @@ pub(super) struct TraceCursor {
 
 impl ChaosSim {
     pub(super) fn new(config: super::super::types::ChaosRunConfig) -> Self {
-        let nodes = config.cluster_size.node_names().into_iter().map(super::super::journal::SimNode::new).collect();
+        let nodes: Vec<_> =
+            config.cluster_size.node_names().into_iter().map(super::super::journal::SimNode::new).collect();
         let lease = super::super::journal::SimLease {
             owner: 1, // node-b
             epoch: 1,
             expires_at: config.lease_ticks,
         };
+        debug_assert!(nodes.len() >= 3);
+        debug_assert!(lease.owner < nodes.len());
         Self {
             config,
             rng: super::super::types::SplitMix64::new(config.seed),
@@ -143,6 +146,8 @@ impl ChaosSim {
             seq,
         };
         self.record_trace("write-committed", owner_idx, cursor, after);
+        debug_assert_eq!(self.nodes[owner_idx].durable.current_value(Self::actor_id()), after);
+        debug_assert_eq!(self.acked_writes.last().map(|w| w.seq), Some(seq));
         true
     }
 

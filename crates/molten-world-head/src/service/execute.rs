@@ -128,6 +128,8 @@ pub fn evaluate_tip_authentication<P: WorldHeadSignerAuthorityPort + ?Sized>(
     let is_policy_matches = policy.profile_id == scope.profile_id
         && scope.verifier_context.digest_hex
             == molten_preserves_shell::content_ref_hex(claim.claim.policy_ref.as_str())?;
+    debug_assert_eq!(statements.len(), carriers.len());
+    debug_assert_eq!(signers.len(), carriers.len());
     Ok(TipAuthenticationResult {
         observation: molten_core::world_head::TipAuthenticationObservation {
             statement_ref: statement_ref.clone(),
@@ -202,6 +204,8 @@ where
     if status == TipExecutionStatus::Uncertain {
         store.record_uncertain_transition(&plan, &receipt).map_err(port_error)?;
     }
+    debug_assert!(!receipt.bytes.is_empty());
+    debug_assert_eq!(plan.after.branch_id, request.claim.branch_id);
     Ok(TipExecutionResult {
         status,
         plan: Some(plan),

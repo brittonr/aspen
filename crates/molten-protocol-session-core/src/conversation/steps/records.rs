@@ -37,6 +37,8 @@ pub fn operation_receipt_value(input: &OperationReceiptValueInput<'_>) -> Result
     crate::rules::validate_refs(input.authority_refs, "protocol operation authority ref")?;
     crate::rules::validate_refs(input.resource_refs, "protocol operation resource ref")?;
     crate::rules::validate_refs(input.carrier_refs, "protocol operation carrier ref")?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.decision.is_empty());
     Ok(record("protocol-operation-receipt-v1", vec![
         string(PROTOCOL_OPERATION_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -72,9 +74,12 @@ pub fn parse_operation_receipt(value: &Value) -> Result<OperationReceipt> {
         PROTOCOL_OPERATION_RECEIPT_SCHEMA,
         molten_preserves_core::view::FieldLabel("protocol operation receipt schema"),
     )?;
+    let operation = record_string(&fields[1], "operation")?;
+    debug_assert_eq!(fields.len(), 15);
+    debug_assert!(!operation.is_empty());
     Ok(OperationReceipt {
         receipt_ref: canonical_hash(value),
-        operation: record_string(&fields[1], "operation")?,
+        operation,
         decision: record_string(&fields[2], "decision")?,
         protocol_ref: record_ref(&fields[3], "protocol")?,
         session_id: record_string(&fields[4], "session")?,
@@ -131,11 +136,14 @@ pub(crate) fn pass_operation(
         carrier_refs: gates.carrier_refs,
         diagnostics: &[],
     })?;
+    let receipt = parse_operation_receipt(&receipt_value)?;
+    debug_assert_eq!(receipt.decision, "pass");
+    debug_assert_eq!(receipt.next_state_ref.as_deref(), Some(next.state_ref.as_str()));
     Ok(OperationRun {
         decision: "pass".to_string(),
         message: message.cloned(),
         next_state: Some(next.clone()),
-        receipt: parse_operation_receipt(&receipt_value)?,
+        receipt,
     })
 }
 
@@ -161,11 +169,14 @@ pub(crate) fn deny_operation(
         carrier_refs: gates.carrier_refs,
         diagnostics: &diagnostics,
     })?;
+    let receipt = parse_operation_receipt(&receipt_value)?;
+    debug_assert_eq!(receipt.decision, "deny");
+    debug_assert!(receipt.next_state_ref.is_none());
     Ok(OperationRun {
         decision: "deny".to_string(),
         message: None,
         next_state: None,
-        receipt: parse_operation_receipt(&receipt_value)?,
+        receipt,
     })
 }
 

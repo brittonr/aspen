@@ -130,6 +130,8 @@ pub fn validate_mesh_relay_profile(
             return Err(MeshRelayIssue::SecondaryPlaintextChannelProhibited);
         }
     }
+    debug_assert_eq!(descriptor.profile_id, MESH_RELAY_PROFILE_ID);
+    debug_assert_eq!(descriptor.relay_mode, RelayModeSelection::OperatorAllowlistOnly);
     match descriptor.zero_rtt_policy {
         ZeroRttPolicy::Denied => Ok(()),
         ZeroRttPolicy::Attempted => Err(MeshRelayIssue::ZeroRttEarlyDataDenied),

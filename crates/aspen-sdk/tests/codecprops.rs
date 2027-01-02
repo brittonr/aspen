@@ -113,6 +113,7 @@ fn combine_pool_items(
 /// Non-recursive bottom-up nested `PackedValue` tree builder.
 fn gen_tree(rng: &mut DetRng) -> aspen_sdk::preserves::PackedValue {
     let leaf_count = rng.next_range(8).saturating_add(1);
+    debug_assert!(leaf_count > 0);
     let mut pool = Vec::with_capacity(leaf_count);
     for _ in 0..leaf_count {
         pool.push(gen_leaf(rng));
@@ -126,6 +127,7 @@ fn gen_tree(rng: &mut DetRng) -> aspen_sdk::preserves::PackedValue {
         let kind = rng.next_range(3);
         pool.push(combine_pool_items(kind, label, items));
     }
+    debug_assert!(!pool.is_empty());
     if pool.len() == 1
         && let Some(root) = pool.pop()
     {

@@ -30,6 +30,8 @@ pub(super) fn explain_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let bundle = crate::review::manifest::parse_candidate_bundle(value).ok()?;
+    debug_assert!(!bundle.bundle_ref.is_empty());
+    debug_assert!(!bundle.explain_ref.is_empty());
     Some(format!(
         "retention candidate bundle ref={} explain={} object={} kind={} class={} action={} subsystem={} artifacts={} plans={} applies={} executes={} audits={} receipts={} tombstones={} diagnostics={}",
         bundle.bundle_ref,
@@ -64,6 +66,8 @@ pub(super) fn profile_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let verify = crate::review::attest::parse_candidate_bundle_verify(value).ok()?;
+    debug_assert!(!verify.verify_ref.is_empty());
+    debug_assert!(!verify.bundle_ref.is_empty());
     Some(format!(
         "retention candidate bundle verify ref={} decision={} bundle={} explain={} object={} kind={} class={} action={} subsystem={} artifacts={} files={} diagnostics={}",
         verify.verify_ref,
@@ -96,6 +100,8 @@ pub(super) fn stored_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let tombstone = crate::holds::verdict::parse_tombstone(value).ok()?;
+    debug_assert!(!tombstone.tombstone_ref.is_empty());
+    debug_assert!(!tombstone.receipt_ref.is_empty());
     Some(format!(
         "retention tombstone ref={} object={} class={} action={} receipt={}",
         tombstone.tombstone_ref,

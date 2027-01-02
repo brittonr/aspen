@@ -105,31 +105,7 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
     request: &ShadowWasmRebaseRequest<'_>,
     shadow_backend: B,
 ) -> Result<ShadowWasmRebaseReceipt, ShadowRebaseError> {
-    validate_id(molten_preserves_shell::FieldLabel("shadow_actor_id"), request.shadow_actor_id)?;
-    validate_id(molten_preserves_shell::FieldLabel("probe_export"), request.probe_export)?;
-    validate_hex_64(
-        molten_preserves_shell::FieldLabel("source_prolly_root_digest"),
-        request.source_prolly_root_digest,
-    )?;
-    validate_hex_64(
-        molten_preserves_shell::FieldLabel("declared_candidate_module_digest"),
-        request.declared_candidate_module_digest,
-    )?;
-
-    if request.source_snapshot.linear_memory_pages > request.limits.max_memory_pages {
-        return Err(ShadowRebaseError::MemoryBoundsExceeded {
-            source_pages: request.source_snapshot.linear_memory_pages,
-            max_pages: request.limits.max_memory_pages,
-        });
-    }
-
-    let actual_module_digest = blake3::hash(request.candidate_wasm_bytes).to_hex().to_string();
-    if actual_module_digest != request.declared_candidate_module_digest {
-        return Err(ShadowRebaseError::CandidateModuleDigestMismatch {
-            declared: request.declared_candidate_module_digest.to_string(),
-            actual: actual_module_digest,
-        });
-    }
+    let actual_module_digest = validate_rebase_request(request)?;
 
     let wire_bytes = request.source_snapshot.to_canonical_bytes().map_err(map_host_err)?;
     let verified_source = crate::wasmtime_host::PortableActorSnapshotV1::from_canonical_bytes(
@@ -182,7 +158,38 @@ pub fn execute_shadow_wasm_rebase<B: EffectBackend + 'static>(
         receipt_digest: String::new(),
     };
     receipt.receipt_digest = compute_receipt_digest(&receipt);
+    debug_assert_eq!(receipt.probe_return_value, request.expected_probe_return);
+    debug_assert_eq!(receipt.receipt_digest.len(), BLAKE3_HEX_LEN);
     Ok(receipt)
+}
+
+fn validate_rebase_request(request: &ShadowWasmRebaseRequest<'_>) -> Result<String, ShadowRebaseError> {
+    validate_id(molten_preserves_shell::FieldLabel("shadow_actor_id"), request.shadow_actor_id)?;
+    validate_id(molten_preserves_shell::FieldLabel("probe_export"), request.probe_export)?;
+    validate_hex_64(
+        molten_preserves_shell::FieldLabel("source_prolly_root_digest"),
+        request.source_prolly_root_digest,
+    )?;
+    validate_hex_64(
+        molten_preserves_shell::FieldLabel("declared_candidate_module_digest"),
+        request.declared_candidate_module_digest,
+    )?;
+    if request.source_snapshot.linear_memory_pages > request.limits.max_memory_pages {
+        return Err(ShadowRebaseError::MemoryBoundsExceeded {
+            source_pages: request.source_snapshot.linear_memory_pages,
+            max_pages: request.limits.max_memory_pages,
+        });
+    }
+    let actual_module_digest = blake3::hash(request.candidate_wasm_bytes).to_hex().to_string();
+    if actual_module_digest != request.declared_candidate_module_digest {
+        return Err(ShadowRebaseError::CandidateModuleDigestMismatch {
+            declared: request.declared_candidate_module_digest.to_string(),
+            actual: actual_module_digest,
+        });
+    }
+    debug_assert_eq!(actual_module_digest.len(), BLAKE3_HEX_LEN);
+    debug_assert!(request.source_snapshot.linear_memory_pages <= request.limits.max_memory_pages);
+    Ok(actual_module_digest)
 }
 
 /// Fail-closed verification of a [`ShadowWasmRebaseReceipt`].
@@ -208,6 +215,8 @@ pub fn verify_shadow_wasm_rebase_receipt(receipt: &ShadowWasmRebaseReceipt) -> R
             actual: receipt.receipt_digest.clone(),
         });
     }
+    debug_assert_eq!(receipt.receipt_digest, expected);
+    debug_assert_eq!(expected.len(), BLAKE3_HEX_LEN);
     Ok(())
 }
 

@@ -9,6 +9,8 @@ pub(crate) fn validate_optional_ref_boundary_record(
 ) -> Result<()> {
     let record = boundary_record(value, field_spec.label, FIELD_ARITY_ONE, spec, schema_ref)?;
     let label = field_spec.label;
+    debug_assert_eq!(record.fields_iter().count(), FIELD_ARITY_ONE);
+    debug_assert!(!label.is_empty());
     match crate::bridge::refs::decode_optional_ref(&value_to_iovalue(&record[0])) {
         Ok(_) => Ok(()),
         Err(crate::bridge::refs::OptionalRefIssue::Shape) => {
@@ -57,6 +59,8 @@ pub(crate) fn validate_checks_boundary_record(
             ))
         })?;
     }
+    debug_assert_eq!(seen.len(), checks.len());
+    debug_assert_eq!(record.fields_iter().count(), FIELD_ARITY_ONE);
     Ok(())
 }
 

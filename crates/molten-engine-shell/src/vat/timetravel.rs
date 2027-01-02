@@ -46,7 +46,65 @@ pub fn run_vat_time_travel_fixture() -> Result<VatDebugFixture> {
         types::sequence(diagnostics.iter().map(types::string).collect()),
     ]);
     let fixture_ref = types::canonical_hash(&value)?;
+    debug_assert_eq!(receipts.len(), 2);
+    debug_assert!(!fixture_ref.is_empty());
     Ok(VatDebugFixture {
+        value,
+        fixture_ref,
+        receipts,
+        diagnostics,
+    })
+}
+
+pub fn run_vat_restore_fixture() -> Result<VatRestoreFixture> {
+    let old_object = versioned_object_value(VersionedObject {
+        object_id: "object:legacy",
+        schema_version: "schema:v1",
+        state: "legacy-state",
+    });
+    let old_object_ref = self::types::canonical_hash(&old_object)?;
+    let upgraded_object = versioned_object_value(VersionedObject {
+        object_id: "object:legacy",
+        schema_version: "schema:v2",
+        state: "legacy-state",
+    });
+    let upgraded_object_ref = self::types::canonical_hash(&upgraded_object)?;
+    let recipe = vat_upgrade_recipe_value(VatUpgradeRecipe {
+        source_schema: "schema:v1",
+        target_schema: "schema:v2",
+        transformer: "schema-rename",
+        evidence_ref: &old_object_ref,
+    })?;
+    let recipe_ref = self::types::canonical_hash(&recipe)?;
+    let pass_receipt = vat_restore_receipt_value(self::replay::VatRestoreReceiptInput {
+        decision: "pass",
+        snapshot_ref: &old_object_ref,
+        recipe_ref: Some(&recipe_ref),
+        restored_object_ref: Some(&upgraded_object_ref),
+        diagnostics: Vec::new(),
+    });
+    let deny_diagnostics = vec!["missing-compatible-upgrade-recipe".to_string()];
+    let deny_receipt = vat_restore_receipt_value(self::replay::VatRestoreReceiptInput {
+        decision: "deny",
+        snapshot_ref: &old_object_ref,
+        recipe_ref: None,
+        restored_object_ref: None,
+        diagnostics: deny_diagnostics.clone(),
+    });
+    let receipts = vec![pass_receipt, deny_receipt];
+    let diagnostics = restore_diagnostics(&receipts)?;
+    let value = self::types::record("vat-restore-fixture-v1", vec![
+        self::types::string("molten.runtime.vat-restore-fixture.v1"),
+        old_object,
+        upgraded_object,
+        recipe,
+        self::types::sequence(receipts.clone()),
+        self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
+    ]);
+    let fixture_ref = self::types::canonical_hash(&value)?;
+    debug_assert_eq!(receipts.len(), 2);
+    debug_assert!(!fixture_ref.is_empty());
+    Ok(VatRestoreFixture {
         value,
         fixture_ref,
         receipts,

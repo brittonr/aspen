@@ -27,6 +27,8 @@ pub fn plan_playback(request: &PlaybackBlueprintRequest) -> Result<PlaybackBluep
     if !plan_issues.is_empty() {
         return Err(plan_issues);
     }
+    debug_assert!(plan.current_admission_required);
+    debug_assert!(valid_reference(&plan.plan_ref));
     Ok(plan)
 }
 
@@ -80,6 +82,8 @@ fn build_operations(request: &PlaybackBlueprintRequest) -> Result<Vec<PlaybackOp
         position: None,
         subject_ref: request.capsule.capsule_ref.clone(),
     });
+    debug_assert_eq!(operations.len(), max_operations);
+    debug_assert!(operations.last().is_some_and(|op| op.kind == PlaybackOperationKind::PublishReceipt));
     Ok(operations)
 }
 

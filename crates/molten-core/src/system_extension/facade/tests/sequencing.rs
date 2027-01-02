@@ -171,6 +171,7 @@ fn running_lifecycle_state() -> crate::system_extension::LifecycleState {
         .expect("lifecycle transition");
     }
     assert_eq!(state.phase, crate::system_extension::LifecyclePhase::Running);
+    assert_eq!(state.restart_attempts, 0);
     state
 }
 

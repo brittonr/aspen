@@ -31,6 +31,10 @@ pub fn benchmark_input(
         Ledger::NonRegression => (Outcome::Met, Outcome::Missed),
         Ledger::Regression | Ledger::Inconclusive => (Outcome::Missed, Outcome::Missed),
     };
+    if benefit == Outcome::Met {
+        debug_assert_eq!(non_regression, Outcome::Met);
+    }
+    debug_assert_eq!(benchmark.verdict == Ledger::Benefit, benefit == Outcome::Met);
     Some(super::BenchmarkDecision {
         verdict_ref: alloc::string::String::from(refs.record_ref),
         descriptor_ref: alloc::string::String::from(refs.descriptor_ref),

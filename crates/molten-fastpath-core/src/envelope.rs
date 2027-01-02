@@ -189,6 +189,8 @@ pub fn validate_profile(profile: &FastPathModelProfile) -> ProfileAdmission {
         .collect();
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert_eq!(scalar_issues[11].is_some(), quorums.is_none());
     ProfileAdmission { quorums, issues }
 }
 

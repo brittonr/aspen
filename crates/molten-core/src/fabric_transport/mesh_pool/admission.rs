@@ -64,6 +64,8 @@ pub fn validate_mesh_pool_profile(
             maximum: protocol.framing.max_frame_bytes,
         });
     }
+    debug_assert_eq!(profile.profile_id, MESH_POOL_PROFILE_ID);
+    debug_assert!(bounds.idle_timeout_ms.get() <= bounds.total_timeout_ms.get());
     Ok(())
 }
 
@@ -90,6 +92,8 @@ pub fn admit_mesh_pool_peer(
             observed: handshake.generation.get(),
         });
     }
+    debug_assert_eq!(handshake.completion, HandshakeCompletion::FullHandshakeEstablished);
+    debug_assert_eq!(handshake.generation, active_generation);
     Ok(PoolConnectionKey {
         endpoint_id: handshake.endpoint_id.clone(),
         alpn: handshake.alpn.clone(),

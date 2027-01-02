@@ -119,6 +119,8 @@ pub fn validate_resource_envelope(envelope: &ResourceEnvelope) -> Vec<ResourceIs
     ] {
         validate_limit(field, crate::shared::U64Bound { actual, maximum }, &mut issues);
     }
+    debug_assert!(envelope.max_concurrent_callbacks > 0 || !issues.is_empty());
+    debug_assert!(envelope.max_inflight_bytes <= MAX_INFLIGHT_BYTES || !issues.is_empty());
     issues
 }
 
@@ -175,6 +177,8 @@ pub fn plan_resource_admission(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert!(next_bytes <= envelope.max_inflight_bytes);
+    debug_assert!(usage.concurrent_callbacks <= envelope.max_concurrent_callbacks);
 
     if usage.concurrent_callbacks < envelope.max_concurrent_callbacks {
         let next_callbacks = usage

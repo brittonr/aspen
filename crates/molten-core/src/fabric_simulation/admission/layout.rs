@@ -10,6 +10,13 @@ pub(super) fn validate_world_identity(manifest: &SimulatedWorldManifest, issues:
     if manifest.schema != FABRIC_SIMULATION_WORLD_SCHEMA {
         issues.push_item(WorldIssue::SchemaMismatch);
     }
+    validate_world_refs(manifest, issues);
+    for ambient in &manifest.ambient_inputs {
+        issues.push_item(WorldIssue::AmbientInput(ambient.clone()));
+    }
+}
+
+fn validate_world_refs(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
     for (field, value) in [
         ("runtime-ref", manifest.runtime_ref.as_str()),
         ("scheduler-input-ref", manifest.scheduler_input_ref.as_str()),
@@ -24,33 +31,10 @@ pub(super) fn validate_world_identity(manifest: &SimulatedWorldManifest, issues:
     ] {
         validate_ref(crate::shared::FieldTag(field), value, issues);
     }
-    if !manifest.ambient_inputs.is_empty() {
-        for ambient in &manifest.ambient_inputs {
-            issues.push_item(WorldIssue::AmbientInput(ambient.clone()));
-        }
-    }
 }
 
 pub(super) fn validate_bounds(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
-    for (field, value) in [
-        ("max-choices", manifest.bounds.max_choices),
-        ("max-events", manifest.bounds.max_events),
-        ("max-virtual-ticks", manifest.bounds.max_virtual_ticks),
-        ("max-trace-bytes", manifest.bounds.max_trace_bytes),
-        ("max-resource-units", manifest.bounds.max_resource_units),
-        ("max-shrink-attempts", manifest.bounds.max_shrink_attempts),
-    ] {
-        if value < MINIMUM_POSITIVE_BOUND {
-            issues.push_item(WorldIssue::Unbounded(field));
-        }
-    }
-    if manifest.bounds.max_shrink_attempts > MAX_SHRINK_ATTEMPTS {
-        issues.push_item(WorldIssue::StructuralBoundExceeded {
-            field: "max-shrink-attempts",
-            actual: manifest.bounds.max_shrink_attempts,
-            maximum: MAX_SHRINK_ATTEMPTS,
-        });
-    }
+    validate_positive_bounds(&manifest.bounds, issues);
     for (field, actual, maximum) in [
         ("nodes", manifest.nodes.len(), MAX_WORLD_NODES),
         ("port-profiles", manifest.port_profiles.len(), MAX_WORLD_PORT_PROFILES),
@@ -61,31 +45,47 @@ pub(super) fn validate_bounds(manifest: &SimulatedWorldManifest, issues: &mut im
     ] {
         check_count(field, crate::shared::UsizeBound { actual, maximum }, issues);
     }
-    match u64::try_from(manifest.workload.len()) {
-        Ok(actual) if actual > manifest.bounds.max_events => issues.push_item(WorldIssue::StructuralBoundExceeded {
-            field: "workload-events",
-            actual,
-            maximum: manifest.bounds.max_events,
-        }),
-        Ok(_) => {}
-        Err(_) => issues.push_item(WorldIssue::StructuralBoundExceeded {
-            field: "workload-events",
-            actual: u64::MAX,
-            maximum: manifest.bounds.max_events,
-        }),
+    check_u64_bound("workload-events", manifest.workload.len(), manifest.bounds.max_events, issues);
+    check_u64_bound("fault-choice-count", manifest.faults.len(), manifest.bounds.max_choices, issues);
+    validate_shrink_attempts_bound(&manifest.bounds, issues);
+}
+
+fn validate_shrink_attempts_bound(bounds: &SimulationBounds, issues: &mut impl VecSink<WorldIssue>) {
+    if bounds.max_shrink_attempts > MAX_SHRINK_ATTEMPTS {
+        issues.push_item(WorldIssue::StructuralBoundExceeded {
+            field: "max-shrink-attempts",
+            actual: bounds.max_shrink_attempts,
+            maximum: MAX_SHRINK_ATTEMPTS,
+        });
     }
-    match u64::try_from(manifest.faults.len()) {
-        Ok(actual) if actual > manifest.bounds.max_choices => issues.push_item(WorldIssue::StructuralBoundExceeded {
-            field: "fault-choice-count",
-            actual,
-            maximum: manifest.bounds.max_choices,
-        }),
-        Ok(_) => {}
-        Err(_) => issues.push_item(WorldIssue::StructuralBoundExceeded {
-            field: "fault-choice-count",
-            actual: u64::MAX,
-            maximum: manifest.bounds.max_choices,
-        }),
+}
+
+fn validate_positive_bounds(bounds: &SimulationBounds, issues: &mut impl VecSink<WorldIssue>) {
+    for (field, value) in [
+        ("max-choices", bounds.max_choices),
+        ("max-events", bounds.max_events),
+        ("max-virtual-ticks", bounds.max_virtual_ticks),
+        ("max-trace-bytes", bounds.max_trace_bytes),
+        ("max-resource-units", bounds.max_resource_units),
+        ("max-shrink-attempts", bounds.max_shrink_attempts),
+    ] {
+        if value < MINIMUM_POSITIVE_BOUND {
+            issues.push_item(WorldIssue::Unbounded(field));
+        }
+    }
+}
+
+fn check_u64_bound(field: &'static str, count: usize, maximum: u64, issues: &mut impl VecSink<WorldIssue>) {
+    if let Ok(actual) = u64::try_from(count) {
+        if actual > maximum {
+            issues.push_item(WorldIssue::StructuralBoundExceeded { field, actual, maximum });
+        }
+    } else {
+        issues.push_item(WorldIssue::StructuralBoundExceeded {
+            field,
+            actual: maximum.saturating_add(1),
+            maximum,
+        });
     }
 }
 
@@ -128,6 +128,8 @@ pub(super) fn validate_nodes(manifest: &SimulatedWorldManifest, issues: &mut imp
             issues.push_item(WorldIssue::DuplicatePortClass(classes[0]));
         }
     }
+    debug_assert!(node_ids.len() <= manifest.nodes.len());
+    debug_assert!(manifest.nodes.is_empty() || !node_ids.is_empty());
 }
 
 pub(super) fn validate_ports(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
@@ -168,11 +170,12 @@ pub(super) fn validate_ports(manifest: &SimulatedWorldManifest, issues: &mut imp
             }
         }
     }
+    debug_assert!(classes.len() <= manifest.port_profiles.len());
+    debug_assert!(manifest.port_profiles.is_empty() || !classes.is_empty());
 }
 
 fn validate_same_engine(node: &SimulatedNode, issues: &mut impl VecSink<WorldIssue>) {
-    let simulation = &node.same_core.simulation;
-    let live = &node.same_core.live;
+    let (simulation, live) = (&node.same_core.simulation, &node.same_core.live);
     for (field, matches) in [
         ("implementation-ref", simulation.implementation_ref == live.implementation_ref),
         ("manifest-ref", simulation.manifest_ref == live.manifest_ref),

@@ -44,6 +44,8 @@ pub fn canonical_value(profile: &super::model::RuntimeProfile) -> molten_preserv
     imports.sort();
     let mut wasi = allowed_wasi_interfaces.clone();
     wasi.sort();
+    debug_assert_eq!(imports.len(), allowed_imports.len());
+    debug_assert_eq!(wasi.len(), allowed_wasi_interfaces.len());
     molten_preserves_core::build::record(COMPONENT_PROFILE_RECORD_LABEL, alloc::vec![
         molten_preserves_core::build::record("profile-id", alloc::vec![molten_preserves_core::build::string(
             profile_id
@@ -81,30 +83,24 @@ pub fn r#ref(profile: &super::model::RuntimeProfile) -> alloc::string::String {
 }
 
 fn toolchain_value(toolchain: &super::model::ToolchainCohort) -> molten_preserves_core::model::PackedValue {
-    let super::model::ToolchainCohort {
-        wasmtime,
-        wasm_tools,
-        wasmparser,
-        wit_bindgen,
-        wasmtime_wasi,
-        wasi_package,
-    } = toolchain;
     molten_preserves_core::build::record("toolchain", alloc::vec![
-        molten_preserves_core::build::record("wasmtime", alloc::vec![molten_preserves_core::build::string(wasmtime)]),
+        molten_preserves_core::build::record("wasmtime", alloc::vec![molten_preserves_core::build::string(
+            &toolchain.wasmtime
+        )]),
         molten_preserves_core::build::record("wasm-tools", alloc::vec![molten_preserves_core::build::string(
-            wasm_tools
+            &toolchain.wasm_tools
         )]),
         molten_preserves_core::build::record("wasmparser", alloc::vec![molten_preserves_core::build::string(
-            wasmparser
+            &toolchain.wasmparser
         )]),
         molten_preserves_core::build::record("wit-bindgen", alloc::vec![molten_preserves_core::build::string(
-            wit_bindgen
+            &toolchain.wit_bindgen
         )]),
         molten_preserves_core::build::record("wasmtime-wasi", alloc::vec![molten_preserves_core::build::string(
-            wasmtime_wasi
+            &toolchain.wasmtime_wasi
         )]),
         molten_preserves_core::build::record("wasi-package", alloc::vec![molten_preserves_core::build::string(
-            wasi_package
+            &toolchain.wasi_package
         )]),
     ])
 }
@@ -125,103 +121,60 @@ fn wit_value(wit: &super::model::WitCohort) -> molten_preserves_core::model::Pac
 }
 
 fn features_value(features: &super::model::FeatureCohort) -> molten_preserves_core::model::PackedValue {
-    let super::model::FeatureCohort {
-        component_model,
-        multi_value,
-        bulk_memory,
-        reference_types,
-        simd,
-        relaxed_simd,
-        threads,
-        tail_call,
-        multi_memory,
-        exceptions,
-        gc,
-        memory64,
-        extended_const,
-        function_references,
-        custom_page_sizes,
-        wide_arithmetic,
-        component_async,
-    } = *features;
     molten_preserves_core::build::record("features", alloc::vec![
-        bool_field("component-model", component_model),
-        bool_field("multi-value", multi_value),
-        bool_field("bulk-memory", bulk_memory),
-        bool_field("reference-types", reference_types),
-        bool_field("simd", simd),
-        bool_field("relaxed-simd", relaxed_simd),
-        bool_field("threads", threads),
-        bool_field("tail-call", tail_call),
-        bool_field("multi-memory", multi_memory),
-        bool_field("exceptions", exceptions),
-        bool_field("gc", gc),
-        bool_field("memory64", memory64),
-        bool_field("extended-const", extended_const),
-        bool_field("function-references", function_references),
-        bool_field("custom-page-sizes", custom_page_sizes),
-        bool_field("wide-arithmetic", wide_arithmetic),
-        bool_field("component-async", component_async),
+        bool_field("component-model", features.component_model),
+        bool_field("multi-value", features.multi_value),
+        bool_field("bulk-memory", features.bulk_memory),
+        bool_field("reference-types", features.reference_types),
+        bool_field("simd", features.simd),
+        bool_field("relaxed-simd", features.relaxed_simd),
+        bool_field("threads", features.threads),
+        bool_field("tail-call", features.tail_call),
+        bool_field("multi-memory", features.multi_memory),
+        bool_field("exceptions", features.exceptions),
+        bool_field("gc", features.gc),
+        bool_field("memory64", features.memory64),
+        bool_field("extended-const", features.extended_const),
+        bool_field("function-references", features.function_references),
+        bool_field("custom-page-sizes", features.custom_page_sizes),
+        bool_field("wide-arithmetic", features.wide_arithmetic),
+        bool_field("component-async", features.component_async),
     ])
 }
 
 fn determinism_value(determinism: &super::model::DeterminismProfile) -> molten_preserves_core::model::PackedValue {
-    let super::model::DeterminismProfile {
-        fuel_interruption,
-        nan_canonicalization,
-        relaxed_simd_deterministic,
-        memory_growth,
-        table_growth,
-        host_inputs,
-    } = determinism;
     molten_preserves_core::build::record("determinism", alloc::vec![
-        bool_field("fuel-interruption", *fuel_interruption),
-        bool_field("nan-canonicalization", *nan_canonicalization),
-        bool_field("relaxed-simd-deterministic", *relaxed_simd_deterministic),
+        bool_field("fuel-interruption", determinism.fuel_interruption),
+        bool_field("nan-canonicalization", determinism.nan_canonicalization),
+        bool_field("relaxed-simd-deterministic", determinism.relaxed_simd_deterministic),
         molten_preserves_core::build::record("memory-growth", alloc::vec![molten_preserves_core::build::string(
-            memory_growth
+            &determinism.memory_growth
         )]),
         molten_preserves_core::build::record("table-growth", alloc::vec![molten_preserves_core::build::string(
-            table_growth
+            &determinism.table_growth
         )]),
         molten_preserves_core::build::record("host-inputs", alloc::vec![molten_preserves_core::build::string(
-            host_inputs
+            &determinism.host_inputs
         )]),
     ])
 }
 
 fn resources_value(resources: &super::model::ResourceLimits) -> molten_preserves_core::model::PackedValue {
-    let super::model::ResourceLimits {
-        fuel,
-        max_component_bytes,
-        max_wit_bytes,
-        max_memory_bytes,
-        max_table_elements,
-        max_instances,
-        max_memories,
-        max_tables,
-        max_stack_bytes,
-        max_hostcall_bytes,
-        max_result_bytes,
-        max_concurrency,
-        max_imports,
-        max_exports,
-    } = *resources;
     molten_preserves_core::build::record("resources", alloc::vec![
-        u64_field("fuel", fuel),
-        u64_field("max-component-bytes", max_component_bytes),
-        u64_field("max-wit-bytes", max_wit_bytes),
-        u64_field("max-memory-bytes", max_memory_bytes),
-        u64_field("max-table-elements", max_table_elements),
-        u64_field("max-instances", max_instances),
-        u64_field("max-memories", max_memories),
-        u64_field("max-tables", max_tables),
-        u64_field("max-stack-bytes", max_stack_bytes),
-        u64_field("max-hostcall-bytes", max_hostcall_bytes),
-        u64_field("max-result-bytes", max_result_bytes),
-        u64_field("max-concurrency", max_concurrency),
-        u64_field("max-imports", max_imports),
-        u64_field("max-exports", max_exports),
+        u64_field("fuel", resources.fuel),
+        u64_field("max-component-bytes", resources.max_component_bytes),
+        u64_field("max-wit-bytes", resources.max_wit_bytes),
+        u64_field("max-memory-bytes", resources.max_memory_bytes),
+        u64_field("max-table-elements", resources.max_table_elements),
+        u64_field("max-instances", resources.max_instances),
+        u64_field("max-memories", resources.max_memories),
+        u64_field("max-tables", resources.max_tables),
+        u64_field("max-stack-bytes", resources.max_stack_bytes),
+        u64_field("max-hostcall-bytes", resources.max_hostcall_bytes),
+        u64_field("max-result-bytes", resources.max_result_bytes),
+        u64_field("max-concurrency", resources.max_concurrency),
+        u64_field("max-imports", resources.max_imports),
+        u64_field("max-exports", resources.max_exports),
     ])
 }
 

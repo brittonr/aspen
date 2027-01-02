@@ -85,6 +85,8 @@ pub(in crate::world_merge) fn identify_plan(
             .map(|evidence| (evidence.conversion().conversion_ref(), evidence.result_ref()))
             .collect(),
     };
+    debug_assert_eq!(value.outputs.len(), input.outputs.len());
+    debug_assert_eq!(value.source_heads.len(), input.source_heads.len());
     super::super::WorldMergePlanRef::new(super::super::migration::identity::canonical_ref(
         &value,
         "world-merge-plan-identity-v3",

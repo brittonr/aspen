@@ -120,6 +120,8 @@ pub fn reference_local_violations(
             }
         }
     }
+    debug_assert!(violations.len() <= 3);
+    debug_assert!(violations.iter().all(|rule| !rule.is_empty()));
     violations
 }
 

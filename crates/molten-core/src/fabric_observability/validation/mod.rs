@@ -63,6 +63,8 @@ pub fn validate_metric_descriptor(
     if descriptor.kind == MetricKind::Counter && descriptor.aggregation != MetricAggregation::Sum {
         issues.push(ObservabilityIssue::CounterRequiresSum);
     }
+    debug_assert!(!issues.is_empty() || descriptor.profile_ref == profile.profile_ref);
+    debug_assert!(!issues.is_empty() || descriptor.allowed_label_names.len() <= profile.bounds.max_labels_per_sample);
     issues
 }
 
@@ -137,6 +139,8 @@ pub fn validate_metric_sample(
         }
     };
     if issues.is_empty() {
+        debug_assert_eq!(sample.descriptor_ref, descriptor.descriptor_ref);
+        debug_assert!(as_of_tick <= sample.context.valid_until_tick);
         let mut sanitized = sample.clone();
         sanitized.labels = labels;
         Ok(sanitized)
@@ -179,6 +183,8 @@ pub fn validate_event(
         }
     };
     if issues.is_empty() {
+        debug_assert!(event.detail.len() <= profile.bounds.max_event_detail_bytes);
+        debug_assert!(as_of_tick <= event.context.valid_until_tick);
         let mut sanitized = event.clone();
         sanitized.attributes = attributes;
         Ok(sanitized)
@@ -217,5 +223,7 @@ pub fn validate_adapter_profile(
     }
     fields::validate_refs("observation-adapter-evidence-refs", &adapter.evidence_refs, &mut issues);
     fields::validate_non_claims(&adapter.non_claims, &mut issues);
+    debug_assert!(!issues.is_empty() || adapter.profile_ref == observation_profile.profile_ref);
+    debug_assert!(!issues.is_empty() || adapter.max_queued_bytes > 0);
     issues
 }

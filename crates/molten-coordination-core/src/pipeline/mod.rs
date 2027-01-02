@@ -46,6 +46,8 @@ pub fn apply_control_request<C: CoordinationClockPort>(
         manifest: &runtime.manifest,
     };
     let transition = crate::mechanics::primitive_transition(committed, &request, &sample)?;
+    debug_assert!(diagnostics.is_empty());
+    debug_assert_ne!(request.operation, crate::vocab::OP_READ);
     if transition.decision == "pass" {
         return Ok(finalize::commit_prepared_mutation(runtime, request, current_snapshot, transition, screen)?);
     }

@@ -12,23 +12,18 @@ struct SampleOfferSpec<'a> {
 }
 
 fn sample_offer(spec: SampleOfferSpec<'_>) -> molten_core::compute_capacity::Offer {
-    let SampleOfferSpec {
-        host_id,
-        revision,
-        observed_at,
-    } = spec;
     molten_core::compute_capacity::Offer {
         schema: String::from(molten_core::compute_capacity::OFFER_SCHEMA),
-        host_id: String::from(host_id),
+        host_id: String::from(spec.host_id),
         host_incarnation: String::from("inc-1"),
         device_incarnation: String::from("dev-1"),
         provider_profile_ref: String::from("blake3:0000000000000000000000000000000000000000000000000000000000000001"),
         source_profile_ref: String::from("blake3:0000000000000000000000000000000000000000000000000000000000000002"),
-        revision,
+        revision: spec.revision,
         topology_generation: 1,
-        observed_at,
+        observed_at: spec.observed_at,
         observation_charge_cursor: None,
-        expires_at: observed_at.saturating_add(10),
+        expires_at: spec.observed_at.saturating_add(10),
         health: molten_core::compute_capacity::Health::Healthy,
         label_authority: molten_core::fabric_membership::LabelAuthority::Measured,
         compatibility: molten_core::compute_capacity::Compatibility {

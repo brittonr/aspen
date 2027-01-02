@@ -128,6 +128,8 @@ impl<'a> ServeLoopController<'a> {
             )
             .map_err(crate::error::Failure::from)?;
 
+        debug_assert!(!matches!(self.config.mode, super::ServeLoopMode::MaxTicks(0)));
+        debug_assert!(!matches!(wal_status, super::WalRecoveryStatus::Corrupted { .. }));
         Ok(ServeLoopSummary {
             mode: self.config.mode,
             ticks_executed,
@@ -171,6 +173,8 @@ impl<'a> ServeLoopController<'a> {
                 .with_field("status", format!("{status:?}")),
             )
             .map_err(crate::error::Failure::from)?;
+        debug_assert!(self.config.wal_check_enabled);
+        debug_assert!(!matches!(status, super::WalRecoveryStatus::Corrupted { .. }));
         Ok(status)
     }
 
@@ -210,6 +214,14 @@ impl<'a> ServeLoopController<'a> {
                 }
             }
         };
+        debug_assert!(match self.config.mode {
+            super::ServeLoopMode::Continuous => true,
+            super::ServeLoopMode::MaxTicks(limit) => ticks_executed <= limit,
+        });
+        debug_assert!(
+            exit_reason != ServeExitReason::MaxTicksReached
+                || matches!(self.config.mode, super::ServeLoopMode::MaxTicks(_))
+        );
         Ok((ticks_executed, total_processed, exit_reason))
     }
 

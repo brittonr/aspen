@@ -160,6 +160,8 @@ impl AttemptCollector {
             self.acknowledgements.values().partition(|acknowledgement| !self.is_same_view(acknowledgement));
         let leading = self.leading_group().map(|(_, members)| members).unwrap_or_default();
         let is_conflict_free = leading.len() == same_view.len() || leading.len() >= quorums.superquorum;
+        debug_assert!(leading.len() <= same_view.len());
+        debug_assert_eq!(other_views.len().saturating_add(same_view.len()), self.acknowledgements.len());
         crate::quorate::StableViewAttempt {
             operation: self.bound.identity.clone(),
             original_operation: self.scope.original.operation.identity.clone(),

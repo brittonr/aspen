@@ -98,6 +98,8 @@ pub fn seal_signed_hint(
     }
     envelope.ciphertext_len_bytes = ct_len_u32;
     envelope.ciphertext_blake3 = AckDigest::from_payload(&ciphertext);
+    debug_assert!(ciphertext.len() >= AUTH_TAG_BYTES);
+    debug_assert_eq!(envelope.scope_key_id, *scope_key.key_id());
     Ok(SealedAddressHint { envelope, ciphertext })
 }
 
@@ -135,6 +137,8 @@ pub fn open_signed_hint(
     let plaintext = xor_keystream(&enc_key, &sealed.envelope.nonce, ct_body);
     let (hint, signature) = codec::decode_signed_hint_plaintext(&plaintext)?;
     let sig_status = verify_ed25519_hint_signature(&hint, &signature);
+    debug_assert_eq!(expected_aad, sealed.envelope.aad_digest);
+    debug_assert_eq!(ct_len, sealed.envelope.ciphertext_len_bytes);
     Ok((hint, sig_status))
 }
 

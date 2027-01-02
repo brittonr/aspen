@@ -113,6 +113,8 @@ fn submission_fields<V>(submission: &BlobRefSubmission<V>) -> SubmissionFields<'
 pub fn blob_ref_submission_value(input: BlobRefSubmissionValueInput<'_>) -> Result<PackedValue> {
     validate_submission_fields(&input_fields(&input))?;
     let input_values = input.inputs.iter().map(content_ref_value).collect::<Result<Vec<_>>>()?;
+    debug_assert_eq!(input_values.len(), input.inputs.len());
+    debug_assert!(!input.job_id.is_empty());
     Ok(record("job-ref-submission-v1", vec![
         string(molten_preserves_core::schema::JOB_REF_SUBMISSION_SCHEMA),
         record("job-id", vec![string(input.job_id)]),
@@ -180,5 +182,7 @@ pub fn parse_blob_ref_submission_value(value: &PackedValue) -> Result<BlobRefSub
         value: value.clone(),
     };
     validate_submission_fields(&submission_fields(&submission))?;
+    debug_assert!(!submission.job_id.is_empty());
+    debug_assert!(!submission.submission_ref.is_empty());
     Ok(submission)
 }

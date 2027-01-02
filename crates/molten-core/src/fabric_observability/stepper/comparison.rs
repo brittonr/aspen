@@ -75,24 +75,18 @@ pub(super) fn compare_turn_outcome(
     expected: &CapsuleTurnRecord,
     actual: &ReplayTurnOutcome,
 ) -> Option<TimeTravelDivergence> {
+    let roots = RootPair {
+        expected: &expected.after_state_root,
+        actual: &actual.after_state_root,
+    };
     if actual.turn_index != expected.turn_index {
-        return Some(divergence_without_diff(
-            expected.turn_index,
-            TimeTravelDivergenceKind::TurnIndexMismatch,
-            RootPair {
-                expected: &expected.after_state_root,
-                actual: &actual.after_state_root,
-            },
-        ));
+        return Some(divergence_without_diff(expected.turn_index, TimeTravelDivergenceKind::TurnIndexMismatch, roots));
     }
     if has_causal_index_mismatch(expected, actual) {
         return Some(divergence_without_diff(
             expected.turn_index,
             TimeTravelDivergenceKind::CausalIndexMismatch,
-            RootPair {
-                expected: &expected.after_state_root,
-                actual: &actual.after_state_root,
-            },
+            roots,
         ));
     }
     let diff = compute_state_diff(
@@ -130,15 +124,10 @@ pub(super) fn compare_turn_outcome(
         });
     }
     if actual.effects != expected.effects {
-        return Some(divergence_without_diff(
-            expected.turn_index,
-            TimeTravelDivergenceKind::EffectMismatch,
-            RootPair {
-                expected: &expected.after_state_root,
-                actual: &actual.after_state_root,
-            },
-        ));
+        return Some(divergence_without_diff(expected.turn_index, TimeTravelDivergenceKind::EffectMismatch, roots));
     }
+    debug_assert_eq!(actual.turn_index, expected.turn_index);
+    debug_assert_eq!(actual.after_state_root, expected.after_state_root);
     None
 }
 
@@ -168,7 +157,7 @@ pub(super) fn compute_state_diff(from: StateSnapshotView<'_>, to: StateSnapshotV
             })
         })
         .collect();
-    StateDiff {
+    let diff = StateDiff {
         from_cursor: from.cursor,
         to_cursor: to.cursor,
         from_state_root: from.state_root.to_string(),
@@ -176,7 +165,10 @@ pub(super) fn compute_state_diff(from: StateSnapshotView<'_>, to: StateSnapshotV
         added,
         removed,
         changed,
-    }
+    };
+    debug_assert!(diff.added.len() <= to.entries.len());
+    debug_assert!(diff.removed.len() <= from.entries.len());
+    diff
 }
 
 fn has_causal_index_mismatch(expected: &CapsuleTurnRecord, actual: &ReplayTurnOutcome) -> bool {

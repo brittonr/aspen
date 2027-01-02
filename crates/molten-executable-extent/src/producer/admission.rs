@@ -62,7 +62,10 @@ fn validate_bundle(bundle: &super::model::Bundle) -> Result<(), super::Error> {
         extents: &bundle.extents,
         non_claims: &bundle.non_claims,
     };
-    require_identity(super::model::BUNDLE_IDENTITY_DOMAIN, &material, &bundle.bundle_identity_blake3)
+    require_identity(super::model::BUNDLE_IDENTITY_DOMAIN, &material, &bundle.bundle_identity_blake3)?;
+    debug_assert_eq!(bundle.schema, super::model::BUNDLE_SCHEMA);
+    debug_assert_eq!(bundle.source_artifact_blake3, member.content_blake3);
+    Ok(())
 }
 
 fn bundle_profile_matches(bundle: &super::model::Bundle) -> bool {
@@ -131,6 +134,8 @@ fn validate_receipt(receipt: &super::model::Receipt, bundle: &super::model::Bund
         non_claims: &receipt.non_claims,
     };
     require_identity(super::model::RECEIPT_IDENTITY_DOMAIN, &material, &receipt.receipt_identity_blake3)?;
+    debug_assert_eq!(receipt.schema, super::model::RECEIPT_SCHEMA);
+    debug_assert_eq!(receipt.bundle_identity_blake3, bundle.bundle_identity_blake3);
     super::conformance::validate(receipt)
 }
 

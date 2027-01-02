@@ -165,6 +165,8 @@ pub fn validate_detached_signing_attestation(
         observed: &receipt.receipt_blake3,
         expected: &compute_attestation_digest(receipt)?,
     })?;
+    debug_assert_eq!(receipt.schema, OPERATIONAL_RECEIPT_SCHEMA);
+    debug_assert!(receipt.legacy_authoritative && !receipt.standalone_authority_admitted);
     Ok(())
 }
 
@@ -215,6 +217,8 @@ pub fn write_receipt(
             "artifact-auth operational receipt write verification failed",
         ));
     }
+    debug_assert!(!bytes.is_empty());
+    debug_assert_eq!(reopened, *receipt);
     Ok(path)
 }
 
@@ -287,8 +291,10 @@ fn compute_attestation_digest(receipt: &DetachedSigningAttestation) -> molten_no
         rollback_available: receipt.rollback_available,
         non_claim: &receipt.non_claim,
     };
-    let bytes = serde_json::to_vec(&material).map_err(|e| {
-        molten_node_host::error::Failure::invalid_harness(format!("artifact-auth receipt hashing failed: {e}"))
-    })?;
-    Ok(molten_preserves_shell::content_ref_from_bytes(&bytes))
+    let bytes = serde_json::to_vec(&material)
+        .map_err(|e| molten_node_host::error::Failure::invalid_harness(format!("receipt hash: {e}")))?;
+    let digest = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty() && digest.starts_with("blake3:"));
+    debug_assert!(digest.len() > 7);
+    Ok(digest)
 }

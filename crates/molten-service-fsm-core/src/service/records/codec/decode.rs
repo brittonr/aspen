@@ -36,6 +36,8 @@ pub fn parse_unit_manifest(value: &PackedValue) -> Result<UnitManifest> {
         value: value.clone(),
     };
     validate_manifest_parsed(&manifest)?;
+    debug_assert!(!manifest.manifest_ref.is_empty());
+    debug_assert!(!manifest.service_id.is_empty());
     Ok(manifest)
 }
 
@@ -81,6 +83,8 @@ pub fn parse_unit_status(value: &PackedValue) -> Result<UnitStatus> {
     };
     validate_unit_id(&status.service_id, field("service status service id"))?;
     validate_state(&status.state)?;
+    debug_assert!(!status.status_ref.is_empty());
+    debug_assert!(!status.state.is_empty());
     Ok(status)
 }
 

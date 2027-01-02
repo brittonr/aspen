@@ -46,6 +46,8 @@ pub fn record_checkpoint_commit(
             &format!("mutable revision fence drifted during capture: {:?}", fence_cmp.issues),
         )));
     }
+    debug_assert!(fence_cmp.current);
+    debug_assert!(!mantle_blob_refs.is_empty());
     publish_canonical_commit(request, plan.core, prolly_root, cohort_ref, mantle_blob_refs)
 }
 
@@ -89,6 +91,8 @@ fn publish_canonical_commit(
         ))
     })?;
 
+    debug_assert!(!commit_bytes.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(CanonicalCheckpointCommit {
         kind: request.kind,
         commit_ref,
@@ -121,6 +125,8 @@ fn verify_prolly_closure(nodes: &[ProllyNodeObservation]) -> Result<(), Box<Chec
             )));
         }
     }
+    debug_assert!(!nodes.is_empty());
+    debug_assert!(nodes.iter().all(|node| node.is_present && node.is_identity_verified));
     Ok(())
 }
 
@@ -155,6 +161,8 @@ pub(super) fn verify_mantle_cas_closure(
     }
     refs.sort();
     refs.dedup();
+    debug_assert!(!refs.is_empty());
+    debug_assert!(refs.len() <= blobs.len());
     Ok(refs)
 }
 
@@ -193,8 +201,8 @@ fn parse_blake3_ref(
 }
 
 fn canonical_commit_core_value(core: &molten_core::world_commit::RevisionBase) -> preserves::IOValue {
-    let parents = core.parents.iter().map(|p| molten_preserves_shell::string(p.as_str())).collect();
-    let roots = core
+    let parents: Vec<_> = core.parents.iter().map(|p| molten_preserves_shell::string(p.as_str())).collect();
+    let roots: Vec<_> = core
         .roots
         .iter()
         .map(|r| {
@@ -210,6 +218,8 @@ fn canonical_commit_core_value(core: &molten_core::world_commit::RevisionBase) -
         .iter()
         .map(|k| molten_preserves_shell::string(k.as_str()))
         .collect();
+    debug_assert_eq!(parents.len(), core.parents.len());
+    debug_assert_eq!(roots.len(), core.roots.len());
     molten_preserves_shell::record("molten-world-commit-v1", vec![
         molten_preserves_shell::string(molten_core::world_commit::WORLD_COMMIT_SCHEMA),
         field("version", molten_preserves_shell::string(core.version.as_str())),
@@ -256,6 +266,8 @@ pub(super) fn build_checkpoint_denial(kind: CheckpointDenialKind, detail: &str) 
         )
         .into_string()
     });
+    debug_assert!(!kind.as_str().is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     CheckpointDenial {
         kind,
         detail: detail.to_string(),

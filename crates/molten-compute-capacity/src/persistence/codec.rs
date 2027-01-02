@@ -29,6 +29,8 @@ fn validate_encode_invariants(
     if state.retired_allocations.iter().any(|row| !retired_ids.insert(&row.id)) {
         return Err(molten_transport_fabric::fabric::BoundaryError::malformed("duplicate retired compute allocation"));
     }
+    debug_assert!(state.offers.len() <= molten_core::compute_capacity::MAX_ITEMS);
+    debug_assert_eq!(retired_ids.len(), state.retired_allocations.len());
     Ok(())
 }
 
@@ -86,6 +88,8 @@ pub(super) fn encode_state(
     if bytes.len() > MAX_STATE_BYTES {
         return Err(molten_transport_fabric::fabric::BoundaryError::malformed("compute state exceeds byte bound"));
     }
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(bytes.len() <= MAX_STATE_BYTES);
     Ok(bytes)
 }
 
@@ -153,6 +157,8 @@ pub(super) fn decode_state(
             "inconsistent compute charge cursor or allocation status",
         ));
     }
+    debug_assert!(bytes.len() <= MAX_STATE_BYTES);
+    debug_assert_eq!(retired_ids.len(), retired_allocations.len());
     Ok(molten_core::compute_capacity::CapacityState {
         offers,
         allocations,

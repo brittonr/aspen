@@ -80,7 +80,8 @@ pub fn evaluate_due_schedules(
 
     due.sort_by(|left, right| left.schedule_id.cmp(&right.schedule_id));
     skipped.sort_by(|left, right| left.schedule_id.cmp(&right.schedule_id));
-
+    debug_assert_eq!(due.len().saturating_add(skipped.len()), schedules.len());
+    debug_assert!(due.len() <= schedules.len());
     ScheduleEvaluation {
         host: host_caps.host.clone(),
         arch: host_caps.arch.clone(),
@@ -123,6 +124,8 @@ pub fn claim_schedule_window(
     claimed.generation_fence = next_fence;
     claimed.next_due_unix_secs = now_unix_secs.saturating_add(schedule.interval_secs);
     claimed.last_claimed_by = Some(host_caps.host.clone());
+    debug_assert!(claimed.generation_fence > schedule.generation_fence);
+    debug_assert_eq!(claimed.last_claimed_by.as_deref(), Some(host_caps.host.as_str()));
     Ok(claimed)
 }
 
@@ -185,5 +188,7 @@ pub(super) fn check_schedule_eligibility(
             ),
         ));
     }
+    debug_assert!(now_unix_secs >= schedule.next_due_unix_secs);
+    debug_assert!(!host_caps.host.trim().is_empty());
     Ok(())
 }

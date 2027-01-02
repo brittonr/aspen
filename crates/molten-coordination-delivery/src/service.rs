@@ -85,23 +85,17 @@ pub fn apply_request(
         Err(error) if error.outcome_unknown => reconcile_unknown_commit(commit_port, &commit_request, None)?,
         Err(error) => return Err(Error::Port(error)),
     };
-    let mut timer_observation = TimerObservation::empty();
-    let mut status_observation = StatusObservation {
-        published_status_ref: None,
-        outcome_unknown: false,
-    };
-    if status.commit_confirmed() {
-        timer_observation = observe_timers(timer_port, &transition.timer_intents);
-        let projected = project_dispatch_phase(&transition.next_state, &PhaseProjectionInput {
-            policy: service.policy,
-            requested_max_items: service.policy.status_max_items,
-            resource_refs: &service.request.resource_refs,
-            evidence_refs: &service.request.evidence_refs,
+    let (timer_observation, status_observation) = if status.commit_confirmed() {
+        observe_confirmed_effects(timer_port, status_port, service, &transition)?
+    } else {
+        (TimerObservation::empty(), StatusObservation {
+            published_status_ref: None,
+            outcome_unknown: false,
         })
-        .map_err(Error::Status)?;
-        status_observation = observe_status(status_port, &projected);
-    }
+    };
     let receipt = build_receipt(&transition, status, &commit_observation, &timer_observation, &status_observation)?;
+    debug_assert_eq!(transition.decision, DispatchDecisionKind::Applied);
+    debug_assert_eq!(receipt.status, status);
     Ok(Outcome {
         transition,
         receipt,
@@ -109,6 +103,23 @@ pub fn apply_request(
         timer_observation,
         status_observation,
     })
+}
+
+fn observe_confirmed_effects(
+    timer_port: &mut impl DeliveryTimerPort,
+    status_port: &mut impl DeliveryStatusPort,
+    service: &Request<'_>,
+    transition: &DispatchTransition,
+) -> Result<(TimerObservation, StatusObservation)> {
+    let timer_observation = observe_timers(timer_port, &transition.timer_intents);
+    let projected = project_dispatch_phase(&transition.next_state, &PhaseProjectionInput {
+        policy: service.policy,
+        requested_max_items: service.policy.status_max_items,
+        resource_refs: &service.request.resource_refs,
+        evidence_refs: &service.request.evidence_refs,
+    })
+    .map_err(Error::Status)?;
+    Ok((timer_observation, observe_status(status_port, &projected)))
 }
 
 fn stale_outcome(state: &DispatchLedger, service: &Request<'_>) -> Result<Outcome> {
@@ -134,6 +145,8 @@ fn stale_outcome(state: &DispatchLedger, service: &Request<'_>) -> Result<Outcom
         worker_dispatch_authorized: false,
         external_effect_exactly_once: false,
     };
+    debug_assert_eq!(transition.decision, DispatchDecisionKind::Denied);
+    debug_assert_eq!(transition.before_state_ref, transition.after_state_ref);
     no_commit_with_status(transition, service, ServiceStatus::Stale)
 }
 
@@ -164,6 +177,8 @@ fn no_commit_with_status(
         outcome_unknown: false,
     };
     let receipt = build_receipt(&transition, status, &observation, &timer_observation, &status_observation)?;
+    debug_assert!(!status.commit_confirmed());
+    debug_assert_eq!(receipt.status, status);
     Ok(Outcome {
         transition,
         receipt,

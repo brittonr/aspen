@@ -34,6 +34,8 @@ fn signed_receipt(
         signature_hex: alloc::string::String::new(),
     };
     receipt.sign_with_key(signing_key)?;
+    debug_assert!(!receipt.signer_key_id.is_empty());
+    debug_assert!(!receipt.signature_hex.is_empty());
     Ok(receipt)
 }
 

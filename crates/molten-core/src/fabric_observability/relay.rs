@@ -1,5 +1,4 @@
 use super::*;
-use crate::accumulate::VecSink;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -75,6 +74,8 @@ pub fn validate_adapter_status(
     if status.issues.len() > profile.bounds.max_diagnostics {
         issues.push(ObservabilityIssue::CollectionLimitExceeded("adapter-status-issues"));
     }
+    debug_assert!(!issues.is_empty() || status.adapter_ref == adapter.adapter_ref);
+    debug_assert!(!issues.is_empty() || status.queued_bytes <= adapter.max_queued_bytes);
     issues
 }
 
@@ -101,47 +102,50 @@ fn validate_dispatch_request(
     adapter: &ObservationAdapterProfile,
     request: &AdapterDeliveryRequest,
     last_export_tick: Option<u64>,
-    issues: &mut impl VecSink<ObservabilityIssue>,
+    issues: &mut Vec<ObservabilityIssue>,
 ) {
+    let before = issues.len();
     for (field, reference) in [
         ("adapter-operation-ref", request.operation_ref.as_str()),
         ("adapter-request-adapter-ref", request.adapter_ref.as_str()),
         ("adapter-payload-ref", request.payload_ref.as_str()),
     ] {
         if !crate::fabric::valid_blake3_ref(reference) {
-            issues.push_item(ObservabilityIssue::MalformedRef(field));
+            issues.push(ObservabilityIssue::MalformedRef(field));
         }
     }
     if request.adapter_ref != adapter.adapter_ref {
-        issues.push_item(ObservabilityIssue::AdapterMismatch);
+        issues.push(ObservabilityIssue::AdapterMismatch);
     }
     if request.payload_bytes == 0 {
-        issues.push_item(ObservabilityIssue::ZeroBound("adapter-payload-bytes"));
+        issues.push(ObservabilityIssue::ZeroBound("adapter-payload-bytes"));
     }
     if request.payload_bytes > adapter.max_queued_bytes
         || request.payload_bytes > observation_profile.bounds.max_queued_bytes
     {
-        issues.push_item(ObservabilityIssue::QueueBoundExceeded);
+        issues.push(ObservabilityIssue::QueueBoundExceeded);
     }
     if request.deadline_tick < request.submitted_tick {
-        issues.push_item(ObservabilityIssue::DeadlineExceeded);
+        issues.push(ObservabilityIssue::DeadlineExceeded);
     }
     match request.submitted_tick.checked_add(adapter.expiry_ticks) {
         Some(maximum_deadline) if request.deadline_tick > maximum_deadline => {
-            issues.push_item(ObservabilityIssue::DeadlineExceeded);
+            issues.push(ObservabilityIssue::DeadlineExceeded);
         }
         Some(_) => {}
-        None => issues.push_item(ObservabilityIssue::ArithmeticOverflow),
+        None => issues.push(ObservabilityIssue::ArithmeticOverflow),
     }
     if let Some(last_tick) = last_export_tick {
         match last_tick.checked_add(observation_profile.bounds.min_export_cadence_ticks) {
             Some(next_tick) if request.submitted_tick < next_tick => {
-                issues.push_item(ObservabilityIssue::ExportFrequencyExceeded);
+                issues.push(ObservabilityIssue::ExportFrequencyExceeded);
             }
             Some(_) => {}
-            None => issues.push_item(ObservabilityIssue::ArithmeticOverflow),
+            None => issues.push(ObservabilityIssue::ArithmeticOverflow),
         }
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || request.adapter_ref == adapter.adapter_ref);
 }
 
 /// Classifies the delivery against the issues found so far and returns the issues the
@@ -192,6 +196,8 @@ fn adapter_outcome_kind(
         Some(_) => {}
         None => return (AdapterOutcomeKind::Failed, vec![ObservabilityIssue::ArithmeticOverflow]),
     }
+    debug_assert!(runtime.available && !runtime.cancelled);
+    debug_assert!(runtime.completed_tick <= request.deadline_tick);
     if runtime.dropped_observations > 0 {
         (AdapterOutcomeKind::Dropped, vec![ObservabilityIssue::ObservationDropped])
     } else if prior_issues.contains(&ObservabilityIssue::QueueBoundExceeded)

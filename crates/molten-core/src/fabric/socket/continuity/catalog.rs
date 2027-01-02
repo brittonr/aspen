@@ -103,6 +103,8 @@ pub fn continuity_port_requirement(port_id: &str) -> Option<FabricPortRequiremen
         MESH_LENS_PORT_ID => lens_port_descriptor("", true),
         _ => return None,
     };
+    debug_assert_eq!(descriptor.port_id, port_id);
+    debug_assert!(descriptor.enabled);
     Some(FabricPortRequirement {
         port_id: descriptor.port_id,
         version: descriptor.version,

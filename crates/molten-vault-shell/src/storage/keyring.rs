@@ -174,6 +174,8 @@ pub fn write_shares_dir_with(
         share_files.push(write_single_share(out_dir, share)?);
     }
     drop(shares);
+    debug_assert_eq!(share_files.len(), usize::from(total_n));
+    debug_assert!(!commitment_hex.is_empty());
 
     Ok(SplitKekSummary {
         schema: String::from(molten_vault_core::KEK_SHARE_SCHEMA),

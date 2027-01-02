@@ -52,6 +52,8 @@ pub(super) fn authorize<C>(
     if !basalt::enforce(&policy, &request).map_err(|_| super::denied())?.is_allowed() {
         return Err(super::denied());
     }
+    debug_assert_eq!(token.issuer().as_str(), trust.issuer);
+    debug_assert_eq!(token.audience().as_str(), trust.holder);
     verify_holder(authority, claim, credential, Context {
         keys,
         proofs,
@@ -108,7 +110,10 @@ fn verify_holder<C>(
     );
     let admitted =
         basalt::ucan::verify_holder_signed_invocation(&request, &token, &policy).map_err(|_| super::denied())?;
-    Ok(format!("blake3:{}", blake3::Hash::from(*admitted.request_digest().as_bytes())))
+    let digest = format!("blake3:{}", blake3::Hash::from(*admitted.request_digest().as_bytes()));
+    debug_assert!(digest.starts_with("blake3:"));
+    debug_assert!(!resource.is_empty());
+    Ok(digest)
 }
 
 struct Keys<'a>(&'a super::wire::Trust);

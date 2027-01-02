@@ -90,6 +90,8 @@ pub(super) async fn run<S: ProtectedSocketService>(
         }
     }
     send.finish().map_err(|_| DirectStreamTerminal::Disconnected)?;
+    debug_assert!(transfer.is_local_eof);
+    debug_assert!(transfer.is_remote_eof);
     let finish = async {
         // A connection close may discard still-buffered stream bytes. Observe
         // the peer's EOF and its receipt of our final ACK/FIN before cleanup.
@@ -165,6 +167,8 @@ impl Transfer {
         context.progress.sent_frames = context.progress.sent_frames.saturating_add(1);
         self.pending = Some((self.next_sequence, bytes, digest));
         self.next_sequence = self.next_sequence.saturating_add(1);
+        debug_assert!(context.progress.sent_bytes <= context.bounds.max_total_bytes);
+        debug_assert!(context.progress.sent_frames <= context.bounds.max_frames);
         Ok(())
     }
 
@@ -255,6 +259,8 @@ impl Transfer {
             .map_err(|_| DirectStreamTerminal::Timeout)?
             .map_err(write_error)?;
         self.receive_sequence = self.receive_sequence.saturating_add(1);
+        debug_assert!(context.progress.received_bytes <= context.bounds.max_total_bytes);
+        debug_assert!(context.progress.received_frames <= context.bounds.max_frames);
         Ok(())
     }
 
@@ -284,6 +290,8 @@ impl Transfer {
         }
         context.progress.acknowledged_bytes = context.progress.acknowledged_bytes.saturating_add(bytes);
         self.pending = None;
+        debug_assert_eq!(argument, expected);
+        debug_assert!(self.pending.is_none());
         Ok(())
     }
 }

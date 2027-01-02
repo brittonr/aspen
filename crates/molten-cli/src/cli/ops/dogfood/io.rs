@@ -62,6 +62,8 @@ pub(super) fn cairn_spec_inventory(root: &cap_std::fs::Dir) -> molten::failures:
         }
     }
     paths.sort();
+    debug_assert!(visited <= MAX_SPEC_INVENTORY_ENTRIES);
+    debug_assert!(paths.len() <= MAX_SPEC_INVENTORY_ENTRIES);
     Ok(paths)
 }
 

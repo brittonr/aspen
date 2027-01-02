@@ -78,6 +78,8 @@ pub fn admit_biometric_continuity_lease(
         )));
     }
 
+    debug_assert!(witness.matches_request_digest(&request_digest_ref));
+    debug_assert!(witness.is_fresh_at(now_secs));
     Ok(codec::build_admitted_lease(&codec::LeaseGrantContext {
         parent,
         request,
@@ -141,5 +143,7 @@ pub fn verify_presented_continuity_lease(
             )));
         }
     }
+    debug_assert!(now_secs < lease.expires_at_secs);
+    debug_assert!(!active_revocations.contains(&lease.lease_ref));
     Ok(())
 }

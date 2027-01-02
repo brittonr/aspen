@@ -30,6 +30,11 @@ pub fn advance_generation(
         }
         molten_world_head::TipMutationOutcome::Applied | molten_world_head::TipMutationOutcome::AlreadyApplied => {}
     }
+    debug_assert_eq!(
+        input.currentness.selected_profile,
+        molten_core::world_witness::AssuranceProfile::LocalGenerationV1
+    );
+    debug_assert_eq!(input.currentness.operation_id, staged.operation_ref);
     publish(store, &staged, &input, authority)
 }
 
@@ -52,6 +57,8 @@ fn publish(
         },
         &mut recheck,
     )?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(!staged.operation_ref.is_empty());
     Ok(match outcome {
         molten_world_head::TipMutationOutcome::Applied => crate::Outcome::Committed { receipt_ref: reference },
         molten_world_head::TipMutationOutcome::AlreadyApplied => crate::Outcome::AlreadyComplete,

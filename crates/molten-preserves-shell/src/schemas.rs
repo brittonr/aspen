@@ -95,6 +95,8 @@ pub fn validate_boundary_schema(value: &IoValue, spec: &BoundarySchemaSpec) -> R
     for (index, field_spec) in spec.fields.iter().enumerate() {
         validate_boundary_field(&fields[index], field_spec, spec, &schema_ref)?;
     }
+    debug_assert_eq!(fields.fields_iter().count(), arity);
+    debug_assert!(!spec.family.is_empty());
     Ok(BoundarySchemaValidation {
         family: spec.family.to_string(),
         schema_ref,
@@ -122,8 +124,8 @@ pub fn validate_boundary_bytes(bytes: &[u8], spec: &BoundarySchemaSpec) -> Resul
     let schema_ref = boundary_schema_ref(spec)?;
     let input_bytes_ref = ContentRef::parse(content_ref_from_bytes(bytes))?;
     let typed_value_ref = boundary_typed_value_ref(spec, decoded.value_ref.as_str())?;
-    match validate_boundary_schema(&decoded.value, spec) {
-        Ok(validation) => Ok(BoundaryReport {
+    let report = match validate_boundary_schema(&decoded.value, spec) {
+        Ok(validation) => BoundaryReport {
             family: validation.family,
             schema_ref: validation.schema_ref,
             input_bytes_ref,
@@ -131,8 +133,8 @@ pub fn validate_boundary_bytes(bytes: &[u8], spec: &BoundarySchemaSpec) -> Resul
             typed_value_ref,
             decision: "pass".to_string(),
             diagnostics: Vec::new(),
-        }),
-        Err(error) => Ok(BoundaryReport {
+        },
+        Err(error) => BoundaryReport {
             family: spec.family.to_string(),
             schema_ref,
             input_bytes_ref,
@@ -140,8 +142,11 @@ pub fn validate_boundary_bytes(bytes: &[u8], spec: &BoundarySchemaSpec) -> Resul
             typed_value_ref,
             decision: "deny".to_string(),
             diagnostics: vec![error.to_string()],
-        }),
-    }
+        },
+    };
+    debug_assert_eq!(report.family, spec.family);
+    debug_assert_eq!(report.decision == "pass", report.diagnostics.is_empty());
+    Ok(report)
 }
 
 pub fn boundary_report_value(report: &BoundaryReport) -> IoValue {

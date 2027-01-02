@@ -43,23 +43,15 @@ pub(super) struct ExpansionValueInput<'a> {
 }
 
 pub(super) fn expansion_value(input: ExpansionValueInput<'_>) -> Result<IoValue> {
-    let ExpansionValueInput {
-        profile_ref,
-        requirements,
-        overrides,
-        expanded_refs,
-        decision,
-        diagnostics,
-    } = input;
     Ok(record("context-profile-expansion-v1", vec![
         string(CONTEXT_EXPANSION_SCHEMA),
-        field_string(molten_preserves_shell::FieldLabel("decision"), decision),
-        field_string(molten_preserves_shell::FieldLabel("profile-ref"), profile_ref),
-        field_string(molten_preserves_shell::FieldLabel("operation"), &requirements.operation),
-        requirement_value(requirements),
-        ref_set_value("overrides", &override_ref_set(overrides))?,
-        ref_set_value("expanded-refs", expanded_refs)?,
-        field_sequence("diagnostics", string_values(diagnostics)?),
+        field_string(molten_preserves_shell::FieldLabel("decision"), input.decision),
+        field_string(molten_preserves_shell::FieldLabel("profile-ref"), input.profile_ref),
+        field_string(molten_preserves_shell::FieldLabel("operation"), &input.requirements.operation),
+        requirement_value(input.requirements),
+        ref_set_value("overrides", &override_ref_set(input.overrides))?,
+        ref_set_value("expanded-refs", input.expanded_refs)?,
+        field_sequence("diagnostics", string_values(input.diagnostics)?),
         field_sequence("caveats", string_values(&[EVIDENCE_ONLY_CAVEAT.to_string()])?),
     ]))
 }

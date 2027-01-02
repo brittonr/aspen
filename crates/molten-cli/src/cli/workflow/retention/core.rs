@@ -21,6 +21,8 @@ pub(crate) fn class(args: super::command::base::Class) -> molten::failures::Resu
         can_compact: has_compaction,
     })?;
     let profile = molten::custody::parse_class_profile(&value)?;
+    debug_assert!(!profile.profile_ref.is_empty(), "class profile ref must be non-empty");
+    debug_assert_eq!(profile.class_name, class_name, "parsed class profile must match class_name");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -57,6 +59,8 @@ pub(crate) fn pin(args: super::command::base::Pin) -> molten::failures::Result<(
         evidence_refs,
         has_authority,
     })?;
+    debug_assert!(!operation.pin.pin_ref.is_empty(), "pin_ref must be non-empty");
+    debug_assert!(!operation.receipt.receipt_ref.is_empty(), "pin receipt_ref must be non-empty");
     super::io::write_optional_preserves(pin_out.as_ref(), &operation.pin.value)?;
     let is_receipt_written = super::io::write_optional_preserves(receipt_out.as_ref(), &operation.receipt.value)?;
     crate::app::shared::io::print_or_log_summary(
@@ -87,6 +91,8 @@ pub(crate) fn unpin(args: super::command::base::Unpin) -> molten::failures::Resu
         evidence_refs: &evidence_refs,
         has_authority,
     })?;
+    debug_assert!(!receipt.decision.is_empty(), "unpin decision must be non-empty");
+    debug_assert!(!receipt.receipt_ref.is_empty(), "unpin receipt_ref must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &receipt.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -130,6 +136,8 @@ pub(crate) fn admit(args: super::command::base::Admit) -> molten::failures::Resu
         revoked_refs: &revoked_refs,
         diagnostics: &diagnostics,
     })?;
+    debug_assert!(!admission.admission_ref.is_empty(), "admission_ref must be non-empty");
+    debug_assert!(!admission.decision.is_empty(), "admission decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &admission.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,

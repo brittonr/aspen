@@ -56,6 +56,8 @@ impl Policy {
         if promotion_threshold > FIFO_THRESHOLD {
             return Err(Issue::InvalidPromotionThreshold);
         }
+        debug_assert!(max_entries > 0 && max_entries <= MAX_CAPACITY);
+        debug_assert!(low_watermark < high_watermark && high_watermark <= max_entries);
         Ok(config)
     }
 }
@@ -173,6 +175,8 @@ pub fn plan_insertion(input: &InsertionInput<'_>) -> Result<InsertionPlan, Issue
     if evict_keys.len() != eviction_count {
         return Err(Issue::EvictionOrderCountMismatch);
     }
+    debug_assert_eq!(evict_keys.len(), eviction_count);
+    debug_assert!(retained_before_insert.saturating_add(1) <= input.policy.max_entries);
 
     Ok(InsertionPlan {
         evict_keys,

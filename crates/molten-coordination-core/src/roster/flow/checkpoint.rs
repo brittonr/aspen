@@ -13,6 +13,8 @@ pub fn snapshot_control_registry(
         crate::roster::screening::RegistryLabel("raft snapshot group ref"),
     )?;
     super::screening::validate_refs(&input.log_refs, "raft snapshot log ref")?;
+    debug_assert!(!input.group_ref.is_empty());
+    debug_assert!(!state.state_ref.is_empty());
     let content_ref = state.state_ref.clone();
     let session_refs =
         state.client_sessions.iter().map(|session| session.result_command_ref.clone()).collect::<Vec<_>>();
@@ -69,6 +71,8 @@ pub fn parse_raft_snapshot(
         "snapshot-state-integrity",
         crate::roster::screening::RegistryLabel("raft snapshot"),
     )?;
+    debug_assert_eq!(state.state_ref, state_ref);
+    debug_assert_eq!(state.state_ref, content_ref);
     Ok(super::types::RaftSnapshot {
         snapshot_ref: molten_preserves_core::build::canonical_hash(value),
         group_ref: super::columns::record_ref(&fields[1], "group")?,
@@ -100,6 +104,8 @@ pub fn recover_control_registry(
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let restored_state_ref = (decision == "pass").then(|| snapshot.state.state_ref.clone());
     let predicate = restore_predicate_ref(input, &snapshot, decision)?;
+    debug_assert!(input.log_entries.len() <= super::MAX_RAFT_ENTRIES);
+    debug_assert_eq!(restored_state_ref.is_some(), decision == "pass");
     let value = molten_preserves_core::build::record("raft-recovery-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_RECOVERY_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),

@@ -144,11 +144,11 @@ fn forged(spec: ForgedReceiptSpec<'_>) -> PackedValue {
     ));
     let tagged = |label: &str, value: PackedValue| record(label, vec![value]);
     let refs = |values: &[String]| molten_preserves_core::build::refs_sequence(values);
-    let decision = spec.decision;
-    let declared = spec.declared;
+    assert!(!spec.decision.is_empty());
+    assert!(!spec.declared.is_empty());
     record("plugin-hostcall-receipt-v1", vec![
         string(molten_preserves_core::schema::PLUGIN_HOSTCALL_RECEIPT_SCHEMA),
-        tagged("decision", string(decision)),
+        tagged("decision", string(spec.decision)),
         tagged("plugin", string(&manifest.plugin_ref)),
         tagged("manifest", string(&manifest.manifest_ref)),
         tagged("operation", string("storage.read")),
@@ -161,7 +161,7 @@ fn forged(spec: ForgedReceiptSpec<'_>) -> PackedValue {
         tagged("evaluation-turn", PLUGIN_INITIAL_TURN.into()),
         tagged("diagnostics", refs(&[])),
         molten_preserves_core::build::checks_value(&[
-            ("declared-hostcall", declared),
+            ("declared-hostcall", spec.declared),
             ("operation-ref-bound", "pass"),
             ("effect-handle-boundary", "pass"),
             ("capability-grant-match", "pass"),

@@ -45,6 +45,8 @@ pub fn parse_control_registry_command(
         "control-plane-only",
         crate::roster::screening::RegistryLabel("control registry command"),
     )?;
+    debug_assert_eq!(fields.len(), 6);
+    debug_assert!(!input.operation.is_empty());
     Ok(super::types::ControlRegistryCommand {
         command_ref: molten_preserves_core::build::canonical_hash(value),
         operation: input.operation,
@@ -104,6 +106,8 @@ pub fn raft_command_envelope_value(
         },
         "raft command evidence",
     )?;
+    debug_assert!(input.evidence_refs.len() <= super::MAX_RAFT_REFS);
+    debug_assert!(!input.group_ref.is_empty());
     Ok(molten_preserves_core::build::record("raft-command-envelope-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_COMMAND_ENVELOPE_SCHEMA),
         molten_preserves_core::build::record("group", vec![molten_preserves_core::build::string(&input.group_ref)]),
@@ -148,8 +152,11 @@ pub fn parse_raft_command_envelope(
         "control-plane-only",
         crate::roster::screening::RegistryLabel("raft command envelope"),
     )?;
+    let envelope_ref = molten_preserves_core::build::canonical_hash(value);
+    debug_assert_eq!(fields.len(), 10);
+    debug_assert!(!envelope_ref.is_empty());
     Ok(super::types::RaftCommandEnvelope {
-        envelope_ref: molten_preserves_core::build::canonical_hash(value),
+        envelope_ref,
         group_ref: super::columns::record_ref(&fields[1], "group")?,
         client_session: super::columns::record_string(&fields[2], "client-session")?,
         sequence: super::columns::record_u64(&fields[3], "sequence")?,

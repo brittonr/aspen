@@ -89,6 +89,8 @@ pub(super) fn sanitize_public_token(input: FallbackToken<'_>) -> String {
         is_prev_dot = mapped == '.';
         cleaned.push(mapped);
     }
+    debug_assert!(cleaned.len() <= super::MAX_FLEET_TOKEN_BYTES);
+    debug_assert!(!input.fallback.is_empty());
     if cleaned.is_empty() {
         String::from(input.fallback)
     } else {

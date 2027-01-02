@@ -33,6 +33,8 @@ pub(super) fn run_lease_pin(args: super::input::LeasePinArgs) -> molten::failure
     let lease_path = leases_dir.join(format!("{}.preserves", lease.lease_id));
     super::io::check_optional_regular_file(&lease_path, "lease")?;
     crate::app::shared::safefs::write_atomic(&lease_path, envelope.canonical_bytes())?;
+    debug_assert!(lease.expires_at_ms > lease.created_at_ms, "lease expiry must strictly follow creation time");
+    debug_assert!(lease_path.exists(), "lease file must exist after atomic write");
 
     if args.json {
         let output = super::input::LeasePinOutput {
@@ -99,5 +101,7 @@ pub(super) fn load_lease_envelopes(
         }
         leases.push((lease, raw_bytes));
     }
+    debug_assert_eq!(leases.len(), seen_ids.len(), "loaded leases must have unique lease_ids");
+    debug_assert!(leases.iter().all(|(_, raw)| !raw.is_empty()), "loaded lease envelopes must be non-empty");
     Ok(leases)
 }

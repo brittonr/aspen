@@ -36,7 +36,8 @@ pub fn validate_auto_containment_policy_update(
         }
     }
     super::checks::validate_pinned_rescue_digests(&update.pinned_rescue_digests)?;
-
+    debug_assert!(!update.is_override_builtin_rescue_requested);
+    debug_assert!(update.revocation_slo_ms > 0);
     Ok(super::model::AdmittedAutoContainmentPolicy {
         policy_ref: update.policy_ref.clone(),
         is_enabled: update.is_enabled,
@@ -86,6 +87,8 @@ pub fn match_verified_protected_rescue(
             continue;
         };
         if pinned.immutable_store_path == observation.executable_path && pinned.binary_digest_ref == observed_digest {
+            debug_assert!(super::checks::is_canonical_blake3_ref(observed_digest));
+            debug_assert_eq!(pinned.rescue_id, entry.rescue_id);
             return Some(entry);
         }
     }
@@ -159,6 +162,8 @@ pub fn evaluate_ebpf_containment(
     };
 
     let plan = build_action_plan(policy, grant, observation, trigger_kind);
+    debug_assert!(policy.is_enabled);
+    debug_assert!(!plan.plan_ref.is_empty());
     Ok(super::model::ContainmentDecision::QuarantineAndRevoke(alloc::boxed::Box::new(plan)))
 }
 
@@ -179,6 +184,8 @@ fn build_action_plan(
         field_string(label("trigger"), trigger_kind.as_str()),
     ]);
     let plan_ref = molten_preserves_core::build::canonical_hash(&canonical_value);
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert!(policy.revocation_slo_ms > 0);
     super::model::ContainmentActionPlan {
         schema: super::allowlist::CONTAINMENT_ACTION_PLAN_SCHEMA.to_string(),
         target_unit: obs.unit_name.clone(),

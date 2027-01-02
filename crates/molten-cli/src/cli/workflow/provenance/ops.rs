@@ -42,6 +42,8 @@ fn build_record(command: Command) -> Outcome<()> {
         evidence_refs: &evidence_refs,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty(), "build record ref must be non-empty");
+    debug_assert!(!expected_artifact_ref.is_empty(), "expected_artifact_ref must be non-empty");
     let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -66,6 +68,8 @@ fn verify_build(command: Command) -> Outcome<()> {
         actual_artifact_ref: &actual_artifact_ref,
         prior_diagnostics: &prior_diagnostics,
     })?;
+    debug_assert!(!verification.decision.is_empty(), "build verification decision must be non-empty");
+    debug_assert!(!verification.receipt_ref.is_empty(), "build verification receipt_ref must be non-empty");
     let is_written_to_file =
         crate::app::shared::io::write_optional_preserves(receipt_out.as_ref(), &verification.receipt_value)?;
     crate::app::shared::io::print_or_log_summary(
@@ -114,6 +118,8 @@ fn record(command: Command) -> Outcome<()> {
         build_record_refs: &build_record_refs,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty(), "provenance record ref must be non-empty");
+    debug_assert!(!artifact_ref.is_empty(), "provenance artifact_ref must be non-empty");
     let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -156,6 +162,8 @@ fn evaluate(command: Command) -> Outcome<()> {
         build_verification_values: &build_verification_values,
         prior_diagnostics: &prior_diagnostics,
     })?;
+    debug_assert!(!evaluation.decision.is_empty(), "provenance evaluation decision must be non-empty");
+    debug_assert!(!evaluation.receipt_ref.is_empty(), "provenance evaluation receipt_ref must be non-empty");
     let is_written_to_file =
         crate::app::shared::io::write_optional_preserves(receipt_out.as_ref(), &evaluation.receipt_value)?;
     crate::app::shared::io::print_or_log_summary(

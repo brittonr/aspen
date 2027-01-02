@@ -9,15 +9,6 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 pub fn live_raft_engine_descriptor() -> crate::roster::denial::Result<super::types::ConsensusEngineDescriptor> {
-    let mut caveats = crate::roster::tuning::default_consensus_caveats();
-    caveats.extend(
-        [
-            "static-membership-only",
-            "loopback-distinct-process-evidence-only",
-            "production-requires-environment-policy-bound-to-startup-source-binding",
-        ]
-        .map(str::to_owned),
-    );
     super::catalog::descriptor(&super::catalog::ConsensusEngineDescriptorInput {
         profile_id: crate::roster::CONSENSUS_PROFILE_RAFT,
         profile_version: crate::roster::CONSENSUS_PROFILE_VERSION_LIVE_RAFT,
@@ -44,6 +35,16 @@ pub fn live_raft_engine_descriptor() -> crate::roster::denial::Result<super::typ
             crate::roster::synthetic_ref("live-raft-loopback-failover-evidence"),
         ],
         conformance_receipt_refs: Vec::new(),
-        caveats,
+        caveats: crate::roster::tuning::default_consensus_caveats()
+            .into_iter()
+            .chain(
+                [
+                    "static-membership-only",
+                    "loopback-distinct-process-evidence-only",
+                    "production-requires-environment-policy-bound-to-startup-source-binding",
+                ]
+                .map(str::to_owned),
+            )
+            .collect(),
     })
 }

@@ -60,6 +60,8 @@ pub(super) fn project(snapshot: &ReleaseDependencyInput, collections: Collection
             insert(&mut database, COMPLETED, vec![Value::Text(relation.label().to_owned())]);
         }
     }
+    debug_assert_eq!(database.get(DEPENDENCY_EXPECTATION).map_or(0, |set| set.len()), snapshot.dependencies.len());
+    debug_assert_eq!(database.get(ARCHIVE_EXPECTATION).map_or(0, |set| set.len()), snapshot.archive_receipts.len());
     database
 }
 
@@ -73,7 +75,7 @@ pub(super) fn superseded_rules() -> Vec<Rule> {
         };
         rule(atom(head, vec![var(0)]), vec![row(0), row(2)], Vec::new(), vec![Constraint::Greater(2, 0)], 3)
     };
-    vec![
+    let rules = vec![
         superseded(DEPENDENCY_SUPERSEDED, DEPENDENCY_OBSERVATION, 2),
         superseded(REGISTRY_SUPERSEDED, REGISTRY_OBSERVATION, 3),
         superseded(ARCHIVE_SUPERSEDED, ARCHIVE_OBSERVATION, 1),
@@ -84,7 +86,10 @@ pub(super) fn superseded_rules() -> Vec<Rule> {
             Vec::new(),
             1,
         ),
-    ]
+    ];
+    debug_assert_eq!(rules.len(), 4);
+    debug_assert!(rules.iter().all(|item| item.variables >= 1));
+    rules
 }
 
 /// `eff(O, ..) :- obs(O, ..), not superseded(O).` — the last occurrence wins, as in the validator.

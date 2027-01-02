@@ -79,6 +79,8 @@ impl Locator {
         if relative.as_os_str().is_empty() {
             return Err(Failure::invalid_harness("local store path cannot be empty"));
         }
+        debug_assert!(component_count > 0 && component_count <= MAX_LOCAL_STORE_COMPONENTS);
+        debug_assert!(relative.is_relative());
         Ok(Self { relative })
     }
 

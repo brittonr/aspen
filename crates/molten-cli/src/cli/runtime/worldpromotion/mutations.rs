@@ -23,6 +23,8 @@ pub(super) fn deny(arguments: DenyArguments<'_>) -> molten::failures::Result<()>
         observed_unix_seconds: super::observed_unix_seconds()?,
     })?;
     let canonical = molten::world_promotion::canonical_reservation(&denied)?;
+    debug_assert_eq!(denied.reservation_ref, reservation_ref, "denied reservation must match requested ref");
+    debug_assert!(!canonical.bytes.is_empty(), "canonical denied reservation bytes must be non-empty");
     let mut receipts = molten::world_promotion::LocalRolloutReceiptLog::open(arguments.state_root)?;
     receipts.publish_promotion_receipt(&canonical)?;
     println!("reservation_ref={}", denied.reservation_ref);
@@ -56,6 +58,8 @@ pub(super) fn abandon(arguments: AbandonArguments<'_>) -> molten::failures::Resu
         observed_unix_seconds: super::observed_unix_seconds()?,
     })?;
     let canonical = molten::world_promotion::canonical_observation(&abandoned.attempt)?;
+    debug_assert_eq!(abandoned.attempt.attempt_ref, attempt_ref, "abandoned attempt must match requested ref");
+    debug_assert!(!canonical.bytes.is_empty(), "canonical abandoned attempt bytes must be non-empty");
     let mut receipts = molten::world_promotion::LocalRolloutReceiptLog::open(arguments.state_root)?;
     receipts.publish_promotion_receipt(&canonical)?;
     println!("reservation_ref={}", abandoned.reservation.reservation_ref);

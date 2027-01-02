@@ -64,6 +64,8 @@ impl RedbDurableStateAdapter {
             reopened.state = read_back;
             reopened.pending = None;
             reopened.is_reference_trusted = true;
+            debug_assert_eq!(reopened.health, AdapterHealth::Serving);
+            debug_assert!(reopened.pending.is_none());
         } else {
             reopened.health = AdapterHealth::Quarantined(QuarantineReason::OutcomeUnknown);
         }

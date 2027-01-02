@@ -120,7 +120,10 @@ fn submission() -> BlobRefSubmission {
         evidence_refs: &[],
     })
     .expect("submission");
-    parse_blob_ref_submission_value(&value).expect("parsed submission")
+    let parsed = parse_blob_ref_submission_value(&value).expect("parsed submission");
+    assert_eq!(parsed.job_id, "job-1");
+    assert_eq!(parsed.inputs.len(), 1);
+    parsed
 }
 
 fn workflow_receipt_input<'a>(input_refs: &'a [String], checks: &'a [(&'a str, &'a str)]) -> WorkflowReceiptInput<'a> {

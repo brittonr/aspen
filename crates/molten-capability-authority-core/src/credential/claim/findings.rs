@@ -30,6 +30,8 @@ pub(super) fn admission_diagnostics<V>(input: &AdmissionInput<V>, selector_ref: 
     diagnostics.extend(failed_findings(proof_checks(input)));
     diagnostics.extend(failed_findings([(is_request_mismatched, "claim-capability-request-mismatch")]));
     validate_admission_refs(input)?;
+    debug_assert_eq!(request.ability, CLAIM_ATTEST_ABILITY);
+    debug_assert!(!selector_ref.is_empty());
     Ok(diagnostics)
 }
 
@@ -47,6 +49,8 @@ fn grant_path_diagnostic<V>(input: &AdmissionInput<V>) -> Option<String> {
 fn proof_checks<V>(input: &AdmissionInput<V>) -> [(bool, &'static str); 10] {
     let is_unproven = input.capability_admission.is_none();
     let is_missing_ucan_or_basalt = input.ucan_verification_refs.is_empty() || input.basalt_enforcement_refs.is_empty();
+    debug_assert_eq!(is_unproven, input.capability_admission.is_none());
+    debug_assert!(!input.claim.issuer_ref.is_empty());
     [
         (
             is_broad_selector(&input.selector) && input.selector.caveats.is_empty(),

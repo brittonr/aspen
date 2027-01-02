@@ -18,6 +18,8 @@ pub fn reserve(state: &CapacityState, input: &ReservationInput) -> TransitionOut
     let mut next = state.clone();
     next.charge_cursor = charge_cursor;
     next.allocations.insert(id.clone(), allocation.clone());
+    debug_assert!(next.charge_cursor > state.charge_cursor);
+    debug_assert!(next.allocations.contains_key(&id));
     TransitionOutcome {
         state: next,
         decision: ReservationOutcome::Reserved {
@@ -36,6 +38,7 @@ fn unchanged(state: &CapacityState, decision: ReservationOutcome) -> TransitionO
 
 /// A repeated operation ID replays its live allocation only for the same owner and request.
 fn replay_decision(allocation: &Allocation, input: &ReservationInput) -> ReservationOutcome {
+    debug_assert_eq!(allocation.operation_id, input.operation_id);
     let is_same_owner = allocation.consumer_id == input.consumer_id
         && allocation.attempt_id == input.attempt_id
         && allocation.owner_generation == input.owner_generation
@@ -51,13 +54,18 @@ fn replay_decision(allocation: &Allocation, input: &ReservationInput) -> Reserva
         && allocation.claims == input.claims
         && allocation.kind == input.kind
         && allocation.serving_allocation_id == input.serving_allocation_id;
-    if is_same_owner && is_same_offer && is_same_claim {
+    let outcome = if is_same_owner && is_same_offer && is_same_claim {
         ReservationOutcome::Existing {
             allocation: allocation.clone(),
         }
     } else {
         ReservationOutcome::Rejected(CapacityIssue::WrongOwner)
-    }
+    };
+    debug_assert_eq!(
+        matches!(outcome, ReservationOutcome::Existing { .. }),
+        is_same_owner && is_same_offer && is_same_claim
+    );
+    outcome
 }
 
 /// Admits a fresh operation and builds its intent allocation under the next charge cursor.
@@ -107,5 +115,7 @@ fn charge(state: &CapacityState, input: &ReservationInput) -> Result<(u64, Alloc
         enforcement: EnforcementStrength::LogicalFenceOnly,
         activation_backend_ref: None,
     };
+    debug_assert_eq!(allocation.authority_ids.len(), input.claims.len());
+    debug_assert!(charge_cursor > state.charge_cursor);
     Ok((charge_cursor, allocation))
 }

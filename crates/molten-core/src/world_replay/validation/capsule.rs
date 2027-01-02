@@ -29,7 +29,10 @@ pub fn validate_playback_pod(capsule: &PlaybackPod, bounds: &PlaybackBounds) -> 
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
-    super::bounded_sorted_issues(issues, bounds.max_diagnostics)
+    let sorted = super::bounded_sorted_issues(issues, bounds.max_diagnostics);
+    debug_assert!(sorted.len() <= bounds.max_diagnostics);
+    debug_assert!(!sorted.is_empty() || capsule.schema == WORLD_REPLAY_CAPSULE_SCHEMA);
+    sorted
 }
 
 pub fn validate_playback_plan(plan: &PlaybackBlueprint) -> Vec<PlaybackIssue> {
@@ -57,7 +60,10 @@ pub fn validate_playback_plan(plan: &PlaybackBlueprint) -> Vec<PlaybackIssue> {
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
-    super::bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS)
+    let sorted = super::bounded_sorted_issues(issues, MAX_WORLD_REPLAY_DIAGNOSTICS);
+    debug_assert!(sorted.len() <= MAX_WORLD_REPLAY_DIAGNOSTICS);
+    debug_assert!(!sorted.is_empty() || plan.current_admission_required);
+    sorted
 }
 
 fn validate_members(capsule: &PlaybackPod, bounds: &PlaybackBounds) -> Vec<PlaybackIssue> {
@@ -87,6 +93,8 @@ fn validate_members(capsule: &PlaybackPod, bounds: &PlaybackBounds) -> Vec<Playb
     if total_bytes > bounds.max_total_bytes {
         issues.push(PlaybackIssue::TotalByteLimitExceeded);
     }
+    debug_assert!(seen.len() <= capsule.members.len());
+    debug_assert!(!issues.is_empty() || total_bytes <= bounds.max_total_bytes);
     issues
 }
 
@@ -116,6 +124,8 @@ fn validate_member(member: &PlaybackPodMember, bounds: &PlaybackBounds) -> Vec<P
         issues.push(PlaybackIssue::InvalidMemberProtection(member.object_ref.clone()));
     }
     issues.extend(validate_codec_role(member));
+    debug_assert!(canonical_roles.len() <= member.roles.len());
+    debug_assert!(!issues.is_empty() || (!member.roles.is_empty() && member.length_bytes <= bounds.max_member_bytes));
     issues
 }
 

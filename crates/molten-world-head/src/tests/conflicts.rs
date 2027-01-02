@@ -179,7 +179,11 @@ fn admitted_plan(fixture: PlanFixture<'_>) -> molten_core::world_head::TipTransi
         bounds: molten_core::world_head::TipBounds::standard(),
     };
     match molten_core::world_head::plan_tip_transition(&request) {
-        molten_core::world_head::TipDecision::Admitted(plan) => plan,
+        molten_core::world_head::TipDecision::Admitted(plan) => {
+            assert_eq!(plan.after.head, commit(fixture.successor));
+            assert_eq!(plan.after.branch_id, branch());
+            plan
+        }
         decision => panic!("expected plan, got {decision:?}"),
     }
 }

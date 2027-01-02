@@ -43,6 +43,8 @@ pub(super) fn runtime_limit_admission_value(input: LimitAdmissionValueInput<'_>)
         limits,
         diagnostics,
     } = input;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!profile_ref.is_empty());
     let caveat = if limits.used_default_budget {
         "present"
     } else {

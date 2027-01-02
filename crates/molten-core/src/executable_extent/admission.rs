@@ -211,5 +211,7 @@ const fn activation_decision(
             crate::executable_extent::ActivationDenial::ExecutionUnauthorized,
         );
     }
+    debug_assert!(facts.artifact_current && facts.runtime_current);
+    debug_assert!(facts.resources_available && facts.policy_current && facts.execution_authorized);
     crate::executable_extent::ActivationDecision::Admit
 }

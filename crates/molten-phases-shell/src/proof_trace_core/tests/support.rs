@@ -54,7 +54,7 @@ pub(super) fn lifecycle_step(states: StepStateRefs, input: crate::phases::Transi
 pub(super) fn valid_steps() -> Vec<Step> {
     let declared = state_ref("declared");
     let spawning = state_ref("spawning");
-    vec![
+    let steps = vec![
         lifecycle_step(
             StepStateRefs {
                 before_state_ref: declared,
@@ -73,5 +73,8 @@ pub(super) fn valid_steps() -> Vec<Step> {
             },
             lifecycle_input(crate::phases::State::Spawning, crate::phases::State::Ready, crate::phases::Action::Ready),
         ),
-    ]
+    ];
+    assert_eq!(steps.len(), 2);
+    assert_eq!(steps[0].after_state_ref, steps[1].before_state_ref);
+    steps
 }

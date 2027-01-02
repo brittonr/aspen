@@ -85,6 +85,8 @@ pub(super) fn build_retraction_receipt(mut input: RetractionReceiptInput<'_>) ->
         ),
     ]);
     let receipt_ref = molten_preserves_core::identity::ContentRef::of_value(&value).into_string();
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!input.post_retraction_state_hash.is_empty());
     ContinuityRetractionReceipt {
         receipt_ref,
         namespace_id: input.namespace_id.to_string(),

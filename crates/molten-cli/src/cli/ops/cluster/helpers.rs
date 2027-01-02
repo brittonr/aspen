@@ -5,6 +5,7 @@ pub(super) fn prepare_init(plan: &molten::cluster::Plan, force: bool) -> molten:
                 std::fs::remove_dir_all(&node.state_root).map_err(molten::failures::Failure::from)?;
             }
         }
+        debug_assert!(plan.nodes.iter().all(|node| !node.state_root.exists()));
         return Ok(());
     }
     let manifest_path = molten::cluster::manifest_path(&plan.state_root);
@@ -24,6 +25,7 @@ pub(super) fn prepare_init(plan: &molten::cluster::Plan, force: bool) -> molten:
             )));
         }
     }
+    debug_assert!(!manifest_path.exists());
     Ok(())
 }
 

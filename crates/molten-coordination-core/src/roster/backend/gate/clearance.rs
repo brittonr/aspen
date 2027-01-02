@@ -36,6 +36,8 @@ pub fn decide_consensus_engine_production_admission(input: &Input<'_>) -> crate:
     )?;
     let decision = super::pass_or_deny(diagnostics.is_empty());
     let value = decision_value(input, decision, &diagnostics);
+    debug_assert_eq!(diagnostics.is_empty(), decision == super::ENGINE_DECISION_PASS);
+    debug_assert!(diagnostics.len() <= crate::roster::MAX_RAFT_DIAGNOSTICS);
     Ok(Decision {
         receipt_ref: molten_preserves_core::build::canonical_hash(&value),
         decision: decision.to_owned(),
@@ -70,6 +72,8 @@ fn descriptor_diagnostics(descriptor: &Descriptor, environment: &str) -> Vec<Str
              environment"
         ));
     }
+    debug_assert!(!implementation.is_empty());
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     diagnostics
 }
 
@@ -105,6 +109,8 @@ fn policy_diagnostics(descriptor: &Descriptor, environment: &str, policy: &Polic
     if !super::SUPPORTED_SWITCHOVER_ROLLBACK_POSTURES.contains(&policy.rollback_posture.as_str()) {
         diagnostics.push(format!("unsupported production rollback posture {}", policy.rollback_posture));
     }
+    debug_assert!(!policy.policy_id.is_empty());
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     diagnostics
 }
 
@@ -136,6 +142,8 @@ fn decision_value(
         .policy
         .zip(input.source_binding_ref)
         .is_some_and(|(policy, running)| policy.source_binding_ref == running);
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!descriptor.descriptor_ref.is_empty());
     molten_preserves_core::build::record(DECISION_LABEL, vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_PRODUCTION_DECISION_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),

@@ -1,31 +1,5 @@
 use super::*;
 
-pub(super) fn subscriber_peer_profile() -> TopologyProfile {
-    TopologyProfile {
-        id: PROFILE_SUBSCRIBER_PEER.to_string(),
-        roles: vec![
-            role(RoleSpec {
-                node_id: "voter",
-                role: ROLE_VOTER,
-                membership: MEMBERSHIP_VOTER,
-            }),
-            role(RoleSpec {
-                node_id: "subscriber",
-                role: ROLE_SUBSCRIBER,
-                membership: MEMBERSHIP_SUBSCRIBER,
-            }),
-        ],
-        allowed_links: vec![link(LinkSpec {
-            from: "voter",
-            to: "subscriber",
-            topic: "observation",
-        })],
-        evidence_scope: "non-voting subscriber observation evidence".to_string(),
-        required_receipt_kinds: vec!["observe".to_string(), "membership-denial".to_string()],
-        caveats: vec!["subscriber evidence cannot satisfy voter membership".to_string()],
-    }
-}
-
 pub(super) fn three_node_quorum_profile() -> TopologyProfile {
     TopologyProfile {
         id: PROFILE_THREE_NODE_QUORUM.to_string(),
@@ -113,6 +87,8 @@ pub fn build_topology_matrix(profiles: &[TopologyProfile]) -> Result<TopologyMat
     let decision = decision_from_diagnostics(&diagnostics).to_string();
     let value = topology_matrix_value(&decision, profiles, &profile_refs, &diagnostics)?;
     let matrix_ref = canonical_hash(&value)?;
+    debug_assert_eq!(profile_refs.len(), profiles.len());
+    debug_assert!(!matrix_ref.is_empty());
     Ok(TopologyMatrix {
         decision,
         diagnostics,
@@ -150,6 +126,8 @@ pub fn derive_scenario_metadata(
         fixture,
     })?;
     let metadata_ref = canonical_hash(&value)?;
+    debug_assert!(!fixture_ref.is_empty());
+    debug_assert!(!metadata_ref.is_empty());
     Ok(ScenarioMetadata {
         decision,
         diagnostics,
@@ -205,6 +183,8 @@ pub fn evaluate_topology_membership_claim(
     let decision = decision_from_diagnostics(&diagnostics).to_string();
     let value = topology_membership_gate_value(&decision, profile, claim, &diagnostics)?;
     let gate_ref = canonical_hash(&value)?;
+    debug_assert!(declared_subscribers.len() <= declared_nodes.len());
+    debug_assert!(!gate_ref.is_empty());
     Ok(TopologyMembershipGate {
         decision,
         diagnostics,
@@ -250,6 +230,8 @@ pub fn build_local_multiprocess_plan(input: &LocalMultiprocessPlanInput) -> Resu
     let decision = decision_from_diagnostics(&diagnostics).to_string();
     let value = local_multiprocess_plan_value(input, &decision, &diagnostics)?;
     let plan_ref = canonical_hash(&value)?;
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert!(decision == PASS_DECISION || !diagnostics.is_empty());
     Ok(LocalMultiprocessPlan {
         decision,
         diagnostics,
@@ -275,6 +257,8 @@ pub fn build_local_multiprocess_run_receipt(input: &LocalMultiprocessRunInput) -
     let decision = decision_from_diagnostics(&diagnostics).to_string();
     let value = local_multiprocess_run_value(input, &decision, &diagnostics)?;
     let receipt_ref = canonical_hash(&value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(decision == PASS_DECISION || !diagnostics.is_empty());
     Ok(LocalMultiprocessRunReceipt {
         decision,
         diagnostics,

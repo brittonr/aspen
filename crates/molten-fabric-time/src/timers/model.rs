@@ -122,6 +122,8 @@ impl DurableScheduleV1 {
             required_capabilities: std::collections::BTreeSet::new(),
         };
         schedule.validate()?;
+        debug_assert_eq!(schedule.schema, DURABLE_SCHEDULE_SCHEMA);
+        debug_assert_eq!(schedule.next_due_tick, first_due_tick);
         Ok(schedule)
     }
 
@@ -166,6 +168,8 @@ impl DurableScheduleV1 {
             required_capabilities: std::collections::BTreeSet::new(),
         };
         schedule.validate()?;
+        debug_assert_eq!(schedule.schema, DURABLE_SCHEDULE_SCHEMA);
+        debug_assert!(schedule.next_due_tick >= start_tick);
         Ok(schedule)
     }
 
@@ -187,6 +191,8 @@ impl DurableScheduleV1 {
                 "lease_ttl_ticks must be greater than zero".into(),
             ));
         }
+        debug_assert_eq!(self.schema, DURABLE_SCHEDULE_SCHEMA);
+        debug_assert!(self.lease_ttl_ticks > 0);
         self.cadence.validate()
     }
 }

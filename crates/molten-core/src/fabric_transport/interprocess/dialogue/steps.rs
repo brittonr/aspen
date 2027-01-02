@@ -68,6 +68,8 @@ pub(super) fn transition_queue_frame(
     let mut next = state.clone();
     next.phase = CrossProcessSessionPhase::Queued;
     next.queued_bytes = next_queued;
+    debug_assert_eq!(next.phase, CrossProcessSessionPhase::Queued);
+    debug_assert!(next.queued_bytes <= state.resources.max_queued_bytes);
     Ok(CrossProcessSessionTransition {
         next,
         action: SessionShellAction::QueueFrame,
@@ -99,6 +101,8 @@ pub(super) fn transition_frame_submitted(
     next.frames_submitted = checked_increment(state.frames_submitted).map_err(|issue| vec![issue])?;
     next.delivery = DeliveryOutcome::Pending;
     next.retry = RetryDisposition::UnsafeWithoutReconciliation;
+    debug_assert_eq!(next.queued_bytes, 0);
+    debug_assert!(next.inflight_bytes <= state.resources.max_inflight_bytes);
     Ok(CrossProcessSessionTransition {
         next,
         action: SessionShellAction::WriteFrame,
@@ -197,6 +201,8 @@ pub(super) fn transition_cancel(
     next.queued_bytes = 0;
     next.inflight_bytes = 0;
     next.terminal_class = Some(SessionTerminalClass::Cancelled);
+    debug_assert_eq!(next.phase, CrossProcessSessionPhase::Closing);
+    debug_assert_eq!(next.queued_bytes, 0);
     Ok(CrossProcessSessionTransition {
         next,
         action: SessionShellAction::CloseConnection,
@@ -224,6 +230,8 @@ pub(super) fn transition_fail(
     next.queued_bytes = 0;
     next.inflight_bytes = 0;
     next.terminal_class = Some(class);
+    debug_assert_eq!(next.phase, CrossProcessSessionPhase::Closing);
+    debug_assert_eq!(next.terminal_class, Some(class));
     Ok(CrossProcessSessionTransition {
         next,
         action: SessionShellAction::CloseConnection,

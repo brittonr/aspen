@@ -88,6 +88,16 @@ pub fn evaluate_safety(
             }
         }
     }
+    debug_assert!(cohort.is_complete() || results.iter().all(|item| item.verdict != OracleVerdict::Pass));
+    debug_assert!(
+        results.len()
+            >= profile
+                .services
+                .iter()
+                .map(|s| s.safety.len())
+                .sum::<usize>()
+                .saturating_sub(profile.services.len())
+    );
     results
 }
 
@@ -142,6 +152,8 @@ fn local_failure(
         }
         *slot = Some(&admitted.projection);
     }
+    debug_assert_eq!(is_evaluated, !previous.is_empty());
+    debug_assert!(previous.values().all(Option::is_some));
     if is_evaluated {
         OracleVerdict::Pass
     } else {
@@ -199,6 +211,8 @@ fn agreement(
             return OracleVerdict::Incomplete;
         }
     }
+    debug_assert!(seen.len() >= first_at_position.len());
+    debug_assert!(first_at_position.values().all(Option::is_some));
     if is_compared {
         OracleVerdict::Pass
     } else {
@@ -230,6 +244,8 @@ fn durability(cohort: &ProtocolCohort, service: &ServiceProfile) -> OracleVerdic
         entry.0.insert(admitted.projection.state_ref.as_str());
         entry.1 = admitted;
     }
+    debug_assert!(!(is_compared || is_missing_reference) || !held.is_empty());
+    debug_assert!(held.values().all(|(states, _)| !states.is_empty()));
     if is_missing_reference {
         OracleVerdict::Incomplete
     } else if is_compared {

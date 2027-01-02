@@ -46,6 +46,8 @@ fn validate_production_dependencies(source: &str) -> Result<(), Vec<String>> {
             .map(|dependency| format!("missing required node-host dependency: {dependency}")),
     );
     if diagnostics.is_empty() {
+        assert!(!dependencies.is_empty());
+        assert!(required.iter().all(|dep| dependencies.contains(*dep)));
         Ok(())
     } else {
         Err(diagnostics)

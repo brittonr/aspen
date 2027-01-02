@@ -1,5 +1,9 @@
 use super::*;
 
+fn tag_refs(field: &'static str, tag: LocalRefTag<'_>) -> IoValue {
+    refs_record(field, &default_recipe_refs(tag))
+}
+
 pub fn migration_recipe_value(input: &MigrationRecipeInput) -> Result<IoValue> {
     require_ref(&input.source_schema_ref, lbl("migration source schema ref"))?;
     require_ref(&input.target_schema_ref, lbl("migration target schema ref"))?;
@@ -9,26 +13,8 @@ pub fn migration_recipe_value(input: &MigrationRecipeInput) -> Result<IoValue> {
     validate_refs(&input.policy_refs, "migration policy ref")?;
     validate_refs(&input.evidence_refs, "migration evidence ref")?;
     let effect_manifest_ref = migration_effect_manifest_ref(input)?;
-    let source_gate_refs = default_recipe_refs(LocalRefTag {
-        kind: "migration-source-gate",
-        label: &input.source_schema_ref,
-    });
-    let provenance_refs = default_recipe_refs(LocalRefTag {
-        kind: "migration-provenance",
-        label: &input.transformer_ref,
-    });
-    let test_evidence_refs = default_recipe_refs(LocalRefTag {
-        kind: "migration-test-evidence",
-        label: &input.transformer_ref,
-    });
-    let rollback_ref = local_ref(LocalRefTag {
-        kind: "migration-rollback",
-        label: &input.source_schema_ref,
-    });
-    let lineage_refs = default_recipe_refs(LocalRefTag {
-        kind: "migration-lineage",
-        label: &input.target_schema_ref,
-    });
+    debug_assert!(!effect_manifest_ref.is_empty());
+    debug_assert!(!input.source_schema_ref.is_empty());
     Ok(record("storage-migration-recipe-v1", vec![
         string(molten_preserves_shell::TYPED_STORAGE_MIGRATION_RECIPE_SCHEMA),
         record("source-schema-ref", vec![string(&input.source_schema_ref)]),
@@ -38,11 +24,26 @@ pub fn migration_recipe_value(input: &MigrationRecipeInput) -> Result<IoValue> {
         record("effect-manifest-ref", vec![string(effect_manifest_ref)]),
         record("handler-profile", vec![string(STORAGE_HANDLER_PROFILE_REDB)]),
         refs_record("policy", &input.policy_refs),
-        refs_record("provenance", &provenance_refs),
-        refs_record("source-gate", &source_gate_refs),
-        refs_record("test-evidence", &test_evidence_refs),
-        record("rollback", vec![string(rollback_ref)]),
-        refs_record("lineage", &lineage_refs),
+        tag_refs("provenance", LocalRefTag {
+            kind: "migration-provenance",
+            label: &input.transformer_ref,
+        }),
+        tag_refs("source-gate", LocalRefTag {
+            kind: "migration-source-gate",
+            label: &input.source_schema_ref,
+        }),
+        tag_refs("test-evidence", LocalRefTag {
+            kind: "migration-test-evidence",
+            label: &input.transformer_ref,
+        }),
+        record("rollback", vec![string(local_ref(LocalRefTag {
+            kind: "migration-rollback",
+            label: &input.source_schema_ref,
+        }))]),
+        tag_refs("lineage", LocalRefTag {
+            kind: "migration-lineage",
+            label: &input.target_schema_ref,
+        }),
         refs_record("evidence", &input.evidence_refs),
         checks_value(&[
             "migration-recipe-artifact",
@@ -93,15 +94,21 @@ pub fn parse_migration_recipe_value(value: &IoValue) -> Result<MigrationRecipe> 
     require_non_empty_refs(&evidence_refs, "migration evidence refs")?;
     let checks = parse_checks(&recipe[14])?;
     let recipe_label = lbl("storage migration recipe");
-    require_check(&checks, "migration-recipe-artifact", recipe_label)?;
-    require_check(&checks, "effect-manifest-binding", recipe_label)?;
-    require_check(&checks, "handler-profile-binding", recipe_label)?;
-    require_check(&checks, "source-gate-binding", recipe_label)?;
-    require_check(&checks, "test-evidence-binding", recipe_label)?;
-    require_check(&checks, "rollback-binding", recipe_label)?;
-    require_check(&checks, "lineage-binding", recipe_label)?;
-    require_check(&checks, "migration-trace-required", recipe_label)?;
-    require_check(&checks, "no-function-serialization", recipe_label)?;
+    for name in [
+        "migration-recipe-artifact",
+        "effect-manifest-binding",
+        "handler-profile-binding",
+        "source-gate-binding",
+        "test-evidence-binding",
+        "rollback-binding",
+        "lineage-binding",
+        "migration-trace-required",
+        "no-function-serialization",
+    ] {
+        require_check(&checks, name, recipe_label)?;
+    }
+    debug_assert!(!checks.is_empty());
+    debug_assert!(!policy_refs.is_empty());
     Ok(MigrationRecipe {
         recipe_ref: canonical_hash(value)?,
         source_schema_ref: record_ref(&recipe[1], "source-schema-ref")?,
@@ -122,16 +129,6 @@ pub fn parse_migration_recipe_value(value: &IoValue) -> Result<MigrationRecipe> 
         value: value.clone(),
     })
 }
-
-pub(super) const ENTRY_REF_REQUIRED_CHECKS: [&str; 7] = [
-    "typed-durable-ref",
-    "schema-identity-binding",
-    "producer-artifact-binding",
-    "retention-binding",
-    "provenance-binding",
-    "decoder-artifact-admission",
-    "handle-not-authority",
-];
 
 pub fn parse_entry_ref_value(value: &IoValue) -> Result<EntryRef> {
     validate_no_executable_authority(value, "typed storage ref")?;
@@ -171,6 +168,8 @@ pub fn parse_entry_ref_value(value: &IoValue) -> Result<EntryRef> {
     require_non_empty_refs(&retention_refs, "typed storage retention refs")?;
     require_non_empty_refs(&provenance_refs, "typed storage provenance refs")?;
     let storage_ref = canonical_hash(value)?;
+    debug_assert!(!storage_ref.is_empty());
+    debug_assert!(!policy_refs.is_empty());
     Ok(EntryRef {
         storage_ref,
         namespace,
@@ -219,6 +218,8 @@ pub fn parse_receipt_value(value: &IoValue, expected_receipt_ref: Option<&str>) 
             "typed storage receipt hash mismatch: got {receipt_ref}, expected {expected}"
         )));
     }
+    debug_assert!(decision == "pass" || decision == "deny");
+    debug_assert!(expected_receipt_ref.is_none_or(|expected| receipt_ref == expected));
     Ok(Receipt {
         receipt_ref,
         operation,

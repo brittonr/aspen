@@ -66,7 +66,7 @@ impl Session {
                 .map(|request| molten::node_service_host::command::request_value(&request)),
             (_, control::Action::ScopeObserve { service, read }) => host.observe_scope(&service, &read, request.tick),
         };
-        match value {
+        let result = match value {
             Ok(value) => molten::codec::record("node-service-host-control-result-v1", vec![
                 molten::codec::string(request.mode),
                 molten::codec::string(request.command),
@@ -78,7 +78,10 @@ impl Session {
                 tick: request.tick,
                 detail: control::failure_detail(&error),
             }),
-        }
+        };
+        debug_assert!(result.is_record());
+        debug_assert!(!request.command.is_empty());
+        result
     }
 }
 

@@ -81,6 +81,8 @@ fn stage_profile_values(dag: &WorkflowTopology, plan: &ExecutionPlan, cache_entr
         });
         push_bounded(&mut values, value, MAX_JOB_STAGE_VALUES, "job profile stage values")?;
     }
+    debug_assert_eq!(values.len(), plan.order_ids.len());
+    debug_assert_eq!(dag.nodes.len(), plan.order_ids.len());
     Ok(StageProfiles { config_bytes, values })
 }
 
@@ -123,6 +125,8 @@ pub fn profile_workflow<R>(
     let stages = stage_profile_values(input.dag, &plan, counts.cache_entries)?;
     let value = profile_value(input, stages, &counts);
     let profile_ref = canonical_hash(&value);
+    debug_assert!(!profile_ref.is_empty());
+    debug_assert_eq!(plan.order_ids.len(), input.dag.nodes.len());
     let receipt_value = analysis_receipt_value(AnalysisReceiptValueInput {
         label: "job-profile-receipt-v1",
         schema: molten_preserves_core::schema::JOB_PROFILE_RECEIPT_SCHEMA,

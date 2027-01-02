@@ -48,6 +48,8 @@ pub fn control_status_assertion_value(
     } else {
         "diagnostic"
     };
+    debug_assert!(!input.service.is_empty());
+    debug_assert!(!input.key.is_empty());
     Ok(molten_preserves_core::build::record("coordination-status-assertion-v3", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_STATUS_ASSERTION_SCHEMA),
         molten_preserves_core::build::record("service", vec![molten_preserves_core::build::string(input.service)]),
@@ -88,6 +90,8 @@ pub fn parse_control_status_assertion(
         "dataspace-observation-only",
         crate::refcheck::FieldLabel("coordination assertion"),
     )?;
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(!read_consistency_mode.is_empty());
     Ok(ControlStatusAssertion {
         assertion_ref: crate::values::canonical_hash(value),
         service,

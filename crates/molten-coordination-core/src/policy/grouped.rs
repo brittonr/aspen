@@ -51,6 +51,8 @@ pub fn control_batch_envelope_value(
     } else {
         "diagnostic"
     };
+    debug_assert!(!input.requests.is_empty());
+    debug_assert!(!input.batch_id_ref.is_empty());
     Ok(molten_preserves_core::build::record("coordination-batch-envelope-v1", vec![
         molten_preserves_core::build::string(COORDINATION_BATCH_ENVELOPE_SCHEMA),
         molten_preserves_core::build::record("batch-id", vec![molten_preserves_core::build::string(
@@ -108,6 +110,8 @@ pub fn parse_control_batch_envelope(
             "coordination batch operation ids do not match embedded requests",
         ));
     }
+    debug_assert_eq!(request_refs.len(), requests.len());
+    debug_assert_eq!(operation_ids.len(), requests.len());
     Ok(ControlBatchEnvelope {
         batch_ref: crate::values::canonical_hash(value),
         batch_id_ref,
@@ -159,6 +163,8 @@ pub fn apply_control_batch<C: CoordinationClockPort>(
         evidence_values: &evidence_values,
     })?;
     evidence_values.push(report_value);
+    debug_assert_eq!(results.len(), envelope.requests.len());
+    debug_assert_eq!(receipt_refs.len(), results.len());
     Ok(ControlBatchApplyResult {
         decision: decision.to_owned(),
         batch_ref: envelope.batch_ref,
@@ -225,6 +231,8 @@ fn batch_preflight<C>(
             &mut diagnostics,
         )?;
     }
+    debug_assert!(!snapshot.state_ref.is_empty());
+    debug_assert!(operation_ids.len() <= envelope.requests.len());
     Ok(BatchPreflight { snapshot, diagnostics })
 }
 

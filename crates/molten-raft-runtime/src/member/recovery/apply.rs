@@ -80,6 +80,10 @@ pub(super) fn replay_recovered_state_machine(
     if term_fence.is_none() {
         *term_fence = replay_term_fence;
     }
+    debug_assert!(replica.snapshot.as_ref().is_none_or(|snap| restored_through == snap.last_included_index));
+    debug_assert!(
+        term_fence.is_some() || replica.log.iter().all(|e| !e.is_leader_noop() || e.index > replica.commit_index)
+    );
     Ok(())
 }
 
@@ -115,9 +119,11 @@ pub(in crate::member) fn restore_snapshot_fence(
     }) else {
         return;
     };
+    debug_assert!(term_start_index >= 1 || snapshot.last_included_index == 0);
     if token > *highest_fencing_token {
         *highest_fencing_token = token;
     }
+    debug_assert!(*highest_fencing_token >= token);
     if snapshot.last_included_term == current_term
         && term_fence.as_ref().is_none_or(|existing| existing.term < snapshot.last_included_term)
     {

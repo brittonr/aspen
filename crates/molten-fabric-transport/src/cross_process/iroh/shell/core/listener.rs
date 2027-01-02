@@ -71,19 +71,17 @@ impl Listener {
         state = apply_cross_process_listener_command(&state, &CrossProcessListenerCommand::Start)
             .map_err(|issues| validation_error("cross-process listener start", &issues))?
             .next;
-        state = apply_cross_process_listener_command(
-            &state,
-            &CrossProcessListenerCommand::MarkReady(ListenerReadinessObservation {
-                endpoint_setup: true,
-                exact_alpn_active: true,
-                registration_owned: input.admission.registration_active,
-                transport_capability_active: input.admission.transport_capability_active,
-                protocol_capability_active: input.admission.protocol_capability_active,
-                profile_active: input.admission.profile_active,
-            }),
-        )
-        .map_err(|issues| validation_error("cross-process listener readiness", &issues))?
-        .next;
+        let readiness = ListenerReadinessObservation {
+            endpoint_setup: true,
+            exact_alpn_active: true,
+            registration_owned: input.admission.registration_active,
+            transport_capability_active: input.admission.transport_capability_active,
+            protocol_capability_active: input.admission.protocol_capability_active,
+            profile_active: input.admission.profile_active,
+        };
+        state = apply_cross_process_listener_command(&state, &CrossProcessListenerCommand::MarkReady(readiness))
+            .map_err(|issues| validation_error("cross-process listener readiness", &issues))?
+            .next;
         let _export = plan_endpoint_export(EndpointExportInput {
             profile: &input.profile.profile,
             protocol: &input.protocol,
@@ -94,6 +92,8 @@ impl Listener {
         })
         .map_err(|issues| validation_error("cross-process endpoint publication", &issues))?;
         let endpoint_status = endpoint_status(&endpoint_artifact.descriptor)?;
+        debug_assert!(state.is_ready());
+        debug_assert!(!endpoint_artifact.descriptor_ref.is_empty());
         Ok(Self {
             endpoint,
             profile: input.profile,

@@ -53,6 +53,8 @@ pub fn plan_gc(
     let all = all_nodes.iter().map(PageRef::as_str).collect::<alloc::collections::BTreeSet<_>>();
     let candidate_unreachable =
         all.difference(&reachable).map(|value| PageRef::new((*value).to_string())).collect::<Vec<_>>();
+    debug_assert!(is_complete || !diagnostics.is_empty());
+    debug_assert!(candidate_unreachable.len() <= all_nodes.len());
     Ok(GcPlan {
         profile_ref: profile.profile_ref.clone(),
         roots: sorted_refs(roots),

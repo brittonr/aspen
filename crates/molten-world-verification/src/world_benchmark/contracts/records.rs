@@ -8,7 +8,7 @@ pub type CanonicalSuiteRecord = molten_preserves_shell::CanonicalRecord;
 
 pub fn canonical_suite_plan(plan: &PerfPlan) -> molten_node_host::error::Result<CanonicalSuiteRecord> {
     require_non_claims(&plan.non_claims)?;
-    canonical(
+    let encoded = canonical(
         "plan",
         record(PLAN_RECORD, vec![
             field("plan-ref", string(&plan.plan_ref)),
@@ -25,7 +25,10 @@ pub fn canonical_suite_plan(plan: &PerfPlan) -> molten_node_host::error::Result<
             field("thresholds", sequence(plan.thresholds.iter().map(threshold_value).collect())),
             non_claims(),
         ]),
-    )
+    )?;
+    debug_assert!(!encoded.bytes.is_empty());
+    debug_assert!(!encoded.record_ref.is_empty());
+    Ok(encoded)
 }
 
 pub fn canonical_suite_receipt(receipt: &PerfReceipt) -> molten_node_host::error::Result<CanonicalSuiteRecord> {
@@ -33,7 +36,7 @@ pub fn canonical_suite_receipt(receipt: &PerfReceipt) -> molten_node_host::error
     if !validate_perf_voucher(receipt, &receipt.source_revision).is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("world benchmark receipt is invalid"));
     }
-    canonical(
+    let encoded = canonical(
         "receipt",
         record(RECEIPT_RECORD, vec![
             field("receipt-ref", string(&receipt.receipt_ref)),
@@ -58,7 +61,10 @@ pub fn canonical_suite_receipt(receipt: &PerfReceipt) -> molten_node_host::error
             field("release-authorized", boolean(false)),
             non_claims(),
         ]),
-    )
+    )?;
+    debug_assert!(!encoded.bytes.is_empty());
+    debug_assert!(!encoded.record_ref.is_empty());
+    Ok(encoded)
 }
 
 fn result_value(result: &PerfOutcome) -> preserves::IOValue {

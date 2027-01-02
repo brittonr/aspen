@@ -64,6 +64,8 @@ impl super::SecretCatalog {
             actor: None,
         });
 
+        debug_assert_eq!(reveal_receipt.decision, crate::attest::RevealDecision::Pass);
+        debug_assert!(record.acl.max_lease_secs > 0);
         Ok(super::AuthorizedFetch {
             id: input.id.clone(),
             envelope: record.envelope,
@@ -143,6 +145,8 @@ impl super::SecretCatalog {
                 input.unit
             )));
         }
+        debug_assert!(is_machine_allowed);
+        debug_assert!(record.acl.allowed_units.contains(input.unit));
         Ok(record)
     }
 
@@ -167,7 +171,11 @@ impl super::SecretCatalog {
             expected_unit: input.unit,
             now_ms: input.now_ms,
         }) {
-            Ok(verified) => Ok(Some(verified)),
+            Ok(verified) => {
+                debug_assert!(!verified.claim_ref.is_empty());
+                debug_assert_eq!(verified.claims.machine, input.machine);
+                Ok(Some(verified))
+            }
             Err(err) => {
                 self.record_fetch_denial(input, "capability_token_invalid");
                 Err(err)

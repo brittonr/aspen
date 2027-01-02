@@ -36,6 +36,8 @@ fn render_cpu_and_memory(out: &mut JsonBuffer, inv: &super::super::HostAccelerat
     out.push_kv_u64("unified_gpu_used_bytes", inv.memory.unified_gpu_used_bytes, false);
     out.push_kv_u64("unified_gpu_headroom_bytes", inv.memory.unified_gpu_headroom_bytes, false);
     out.push('}');
+    debug_assert!(!inv.cpu.architecture.is_empty());
+    debug_assert!(inv.memory.available_bytes <= inv.memory.total_bytes);
 }
 
 fn render_accelerators(out: &mut JsonBuffer, accelerators: &[super::super::AcceleratorDevice]) {
@@ -62,6 +64,8 @@ fn render_accelerators(out: &mut JsonBuffer, accelerators: &[super::super::Accel
         out.push('}');
     }
     out.push(']');
+    debug_assert!(accelerators.iter().all(|dev| !dev.id.is_empty()));
+    debug_assert!(accelerators.iter().all(|dev| !dev.vendor.is_empty()));
 }
 
 fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAcceleratorInventory) {
@@ -108,6 +112,8 @@ fn render_io_and_encoders(out: &mut JsonBuffer, inv: &super::super::HostAccelera
     out.push_str(&inv.free_storage_mib.to_string());
     out.push_kv_bool("cgroup_v2_delegated", inv.cgroup_v2_delegated);
     out.push('}');
+    debug_assert!(!inv.schema.is_empty());
+    debug_assert!(!inv.host_id.is_empty());
 }
 
 /// Render a deterministic canonical JSON representation of

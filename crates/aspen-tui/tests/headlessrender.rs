@@ -28,6 +28,7 @@ fn build_sample_recorder() -> molten_node_host::observability::FlightRecorder {
     let mut after_t0 = std::collections::BTreeMap::new();
     after_t0.insert(String::from("counter"), b"1".to_vec());
     after_t0.insert(String::from("status"), b"warm".to_vec());
+    assert_eq!(after_t0.len(), 2);
     recorder.record_turn(molten_core::fabric_observability::CapsuleTurnRecord {
         turn_index: 0,
         turn_ref: digest(10),
@@ -50,6 +51,7 @@ fn build_sample_recorder() -> molten_node_host::observability::FlightRecorder {
 
     let mut after_t1 = std::collections::BTreeMap::new();
     after_t1.insert(String::from("counter"), b"2".to_vec());
+    assert_eq!(after_t1.len(), 1);
     recorder.record_turn(molten_core::fabric_observability::CapsuleTurnRecord {
         turn_index: 1,
         turn_ref: digest(20),
@@ -98,6 +100,8 @@ fn seal_capsule(
         grant: &grant,
         now_ms: 1_000,
     };
+    assert_eq!(grant.generation, 1);
+    assert!(request.now_ms < grant.expires_at_ms);
     recorder.seal_capsule(&request, &fence).map_err(|err| format!("{err:?}"))
 }
 

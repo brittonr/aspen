@@ -77,6 +77,8 @@ pub(super) fn listener_diagnostics(
     if !issues.is_empty() {
         return issues;
     }
+    debug_assert_eq!(observation.published.len(), event_count);
+    debug_assert_eq!(observation.delivered_before_restart.len(), buffer_bound);
     validate_bindings(case, observation, &mut issues);
     validate_published(case, observation, &mut issues);
     if observation.delivered_before_restart != observation.published[..buffer_bound] {

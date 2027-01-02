@@ -28,6 +28,7 @@ fn reviewed_provenance_passes(dir: &Path, artifact_ref: &str) {
         artifact: fixture_out.clone(),
     })
     .expect("show provenance fixture");
+    assert!(fixture_out.exists());
     let pass_receipt = dir.join("provenance-pass.preserves");
     evaluate_provenance_record(EvalRecordInput {
         operation: "install",
@@ -35,6 +36,7 @@ fn reviewed_provenance_passes(dir: &Path, artifact_ref: &str) {
         provenance_path: fixture_out,
         receipt_out: pass_receipt.clone(),
     });
+    assert!(pass_receipt.exists());
     assert_provenance_summary(&pass_receipt, "decision=pass");
 }
 
@@ -56,6 +58,7 @@ fn sandbox_provenance_denies(dir: &Path) {
         out: Some(sandbox_out.clone()),
     })
     .expect("write sandbox provenance record");
+    assert!(sandbox_out.exists());
     let deny_receipt = dir.join("provenance-deny.preserves");
     evaluate_provenance_record(EvalRecordInput {
         operation: "run",
@@ -63,6 +66,7 @@ fn sandbox_provenance_denies(dir: &Path) {
         provenance_path: sandbox_out,
         receipt_out: deny_receipt.clone(),
     });
+    assert!(deny_receipt.exists());
     assert_provenance_summary(&deny_receipt, "decision=deny");
 }
 
@@ -85,8 +89,10 @@ fn write_and_verify_build_record(dir: &Path, artifact_ref: &str) -> ProvenanceBu
         artifact: build_record.clone(),
     })
     .expect("show provenance build record");
+    assert!(build_record.exists());
     let build_pass = dir.join("build-pass.preserves");
     verify_build_record(&build_record, artifact_ref, &build_pass);
+    assert!(build_pass.exists());
     assert_provenance_summary(&build_pass, "decision=pass");
     ProvenanceBuildFixture {
         build_record,
@@ -98,6 +104,7 @@ fn write_and_verify_build_record(dir: &Path, artifact_ref: &str) -> ProvenanceBu
 fn reproducible_provenance_passes(dir: &Path, artifact_ref: &str, build: &ProvenanceBuildFixture) {
     let build_record_ref = canonical_hash(&read_preserves_file(&build.build_record).expect("read build record"))
         .expect("build record ref");
+    assert!(!build_record_ref.is_empty());
     let reproducible_record = dir.join("reproducible.preserves");
     run_provenance_command(ProvenanceCommand::Record {
         artifact_ref: artifact_ref.to_string(),
@@ -122,6 +129,7 @@ fn reproducible_provenance_passes(dir: &Path, artifact_ref: &str, build: &Proven
         build_verification_path: build.build_pass.clone(),
         receipt_out: receipt.clone(),
     });
+    assert!(receipt.exists());
     assert_provenance_summary(&receipt, "decision=pass");
 }
 

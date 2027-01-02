@@ -47,6 +47,8 @@ pub fn compare_replay(expected: &[SchedulerChoiceRecord], actual: &[SchedulerCho
             }),
         };
     }
+    debug_assert_eq!(expected.len(), actual.len());
+    debug_assert_eq!(shared, expected.len());
     ReplayComparison {
         matches: true,
         first_divergence: None,
@@ -100,6 +102,8 @@ fn mismatched_field(expected: &SchedulerChoiceRecord, actual: &SchedulerChoiceRe
     if expected.eligible != actual.eligible {
         return Some("eligible-metadata");
     }
+    debug_assert_eq!(expected.position, actual.position);
+    debug_assert_eq!(expected.eligible, actual.eligible);
     None
 }
 
@@ -130,11 +134,14 @@ pub fn failure_fingerprint(summary: &SimulationRunSummary) -> Option<FailureFing
         framed.text(invariant);
     }
     framed.optional_number(first_failure_sequence);
+    let fingerprint_ref = framed.content_ref();
+    debug_assert_ne!(summary.decision, SimulationDecision::Pass);
+    debug_assert!(!fingerprint_ref.is_empty());
     Some(FailureFingerprint {
         decision: summary.decision,
         failed_invariants,
         first_failure_sequence,
-        fingerprint_ref: framed.content_ref(),
+        fingerprint_ref,
     })
 }
 
@@ -158,7 +165,6 @@ pub fn shrink_simulation_failure(
     let mut current = original.clone();
     let mut attempts = 0_u64;
     let mut removed_workload_steps = 0_u64;
-
     loop {
         let mut has_changed = false;
         if current.workload.len() > 1 {
@@ -208,9 +214,10 @@ pub fn shrink_simulation_failure(
             break;
         }
     }
-
     let admitted = admit_simulated_world(&current).map_err(ShrinkIssue::InvalidOriginalWorld)?;
     let is_failure_preserved = rerun_candidate(&admitted) == Some(original_fingerprint);
+    debug_assert!(attempts <= maximum);
+    debug_assert!(current.workload.len() <= original.workload.len());
     Ok(ShrinkResult {
         world: current,
         attempts,

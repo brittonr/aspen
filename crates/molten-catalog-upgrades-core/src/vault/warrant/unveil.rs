@@ -90,6 +90,8 @@ pub fn reveal_receipt_value(input: &RevealReceiptInput) -> Result<PackedValue> {
     let diagnostics = gate_diagnostics(evidence)?;
     let decision = decision_of(&diagnostics);
     let plaintext_ref = input.plaintext_ref.as_deref().filter(|_| decision == "pass");
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(decision == "pass" || plaintext_ref.is_none());
     Ok(record(LABEL, vec![
         string(SECRET_REVEAL_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
@@ -142,6 +144,8 @@ pub fn parse_reveal_receipt(value: &PackedValue) -> Result<RevealReceipt> {
     if encrypted_ref.is_some() {
         require_checks(checks, &[ENCRYPTED_CHECK])?;
     }
+    debug_assert!(fields.len() == 9 || fields.len() == 10);
+    debug_assert!(!decision.is_empty());
     Ok(RevealReceipt {
         receipt_ref: canonical_hash(value),
         decision,

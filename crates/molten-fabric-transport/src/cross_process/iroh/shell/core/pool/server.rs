@@ -123,6 +123,8 @@ impl MeshPoolServer {
                 connection.close(0_u32.into(), b"serve-complete-timeout");
             }
         }
+        debug_assert_eq!(connection.remote_id(), expected_client_id);
+        debug_assert!(received_frames.len() as u64 <= max_frames);
         Ok(received_frames)
     }
 

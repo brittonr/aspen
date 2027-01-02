@@ -45,6 +45,8 @@ pub(super) fn send_datagram(
     submitted.payload_bytes = payload.payload_bytes;
     submitted.delivery = DeliveryOutcome::Pending;
     submitted.retry = RetryDisposition::UnsafeWithoutReconciliation;
+    debug_assert!(next_session.inflight_bytes <= step.profile.limits.max_inflight_bytes);
+    debug_assert_eq!(submitted.delivery, DeliveryOutcome::Pending);
     applied(next, submitted)
 }
 
@@ -76,5 +78,7 @@ pub(super) fn complete_datagram(
         RetryDisposition::HigherLevelPolicyRequired
     };
     completed.terminal = true;
+    debug_assert!(payload_bytes > 0 && payload_bytes <= session.inflight_bytes);
+    debug_assert!(completed.terminal);
     applied(next, completed)
 }

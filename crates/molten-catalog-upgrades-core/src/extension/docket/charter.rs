@@ -129,6 +129,8 @@ pub fn parse_plugin_manifest(value: &PackedValue) -> Result<PluginManifest> {
         context,
     )?;
     admit(&declared.input())?;
+    debug_assert!(!declared.plugin_id.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(declared.into_manifest(value, checks))
 }
 

@@ -35,6 +35,8 @@ pub fn parse_canonical_revision(
             "world commit input is canonical Preserves but not normalized world-commit order",
         ));
     }
+    debug_assert_eq!(canonical.bytes, bytes);
+    debug_assert_eq!(schema, molten_core::world_commit::WORLD_COMMIT_SCHEMA);
     Ok(canonical)
 }
 
@@ -78,11 +80,14 @@ fn parse_profile(
         .map_err(|issue| {
             molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot cohort ref: {issue:?}"))
         })?;
+    let profile_ref = molten_core::world_commit::SnapshotProfileRef::new(profile_ref).map_err(|issue| {
+        molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot profile ref: {issue:?}"))
+    })?;
+    debug_assert!(!kind_text.is_empty());
+    debug_assert!(!profile_ref.as_str().is_empty());
     Ok(molten_core::world_commit::SnapshotProfile {
         kind,
-        profile_ref: molten_core::world_commit::SnapshotProfileRef::new(profile_ref).map_err(|issue| {
-            molten_node_host::error::Failure::invalid_harness(format!("invalid snapshot profile ref: {issue:?}"))
-        })?,
+        profile_ref,
         cohort_ref,
     })
 }

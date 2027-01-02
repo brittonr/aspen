@@ -23,6 +23,8 @@ pub fn reference_diagnostics_with_root(root: &CapabilityArtifactRoot, target_ref
     if registry_contains_structural_ref(root, target_ref)? {
         push_diag(format!("registry receipts or metadata retain {target_ref}"))?;
     }
+    debug_assert!(!target_ref.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_ARTIFACT_DIAGNOSTICS);
     Ok(diagnostics)
 }
 
@@ -75,6 +77,8 @@ pub fn rebuild_index_with_root(root: &CapabilityArtifactRoot) -> Result<Artifact
     })?;
     store_receipt_in_tx(&write_txn, &receipt_value)?;
     write_txn.commit().map_err(index_error)?;
+    debug_assert_eq!(refs.len(), artifacts.len());
+    debug_assert!(!rebuild_ref.is_empty());
     Ok(ArtifactIndexRebuild {
         artifacts: artifacts.len(),
         names: names.len(),
@@ -130,6 +134,8 @@ pub fn dependency_edges_for_artifact(artifact: &ArtifactRecord) -> Result<Vec<Ar
             evidence_refs: &[],
         })?;
     }
+    debug_assert!(edges.len() >= artifact.dependency_refs.len());
+    debug_assert!(edges.len() <= MAX_ARTIFACT_RECORDS);
     Ok(edges)
 }
 
@@ -221,6 +227,8 @@ pub fn impact_query_with_root(
             ("planning-evidence-only", "pass"),
         ],
     })?;
+    debug_assert!(!query_ref.is_empty());
+    debug_assert_eq!(!redacted.is_empty(), !diagnostics.is_empty());
     Ok(ArtifactImpactQueryReceipt {
         query_ref,
         decision: "pass".to_string(),

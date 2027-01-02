@@ -41,6 +41,8 @@ pub(super) fn build_lookup(
 ) -> TestResult<molten_fabric_transport::mesh_shell::EncryptedSignedHintLookup> {
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let (allowlist, _) = operator_allowlist()?;
+    debug_assert!(!spec.reader.is_empty());
+    debug_assert!(!spec.scope.is_empty());
     molten_fabric_transport::mesh_shell::EncryptedSignedHintLookup::new(
         molten_fabric_transport::mesh_shell::HintResolverConfig {
             profile: relay_descriptor()?,
@@ -106,5 +108,7 @@ pub(super) fn provision_and_rotate(
             Some(rotated_key.clone()),
         )
         .map_err(|e| e.to_string())?;
+    debug_assert_ne!(old_key.key_id(), rotated_key.key_id());
+    debug_assert!(rotated_key.key_id().as_str().starts_with("blake3:"));
     Ok(())
 }

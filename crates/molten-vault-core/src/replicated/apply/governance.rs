@@ -73,6 +73,8 @@ pub(super) fn revoke_principal(
         unit: None,
         actor: Some(actor),
     });
+    debug_assert_eq!(record.revoked_at_index, log_index);
+    debug_assert_eq!(record.revoked_at_term, term);
     Ok(super::super::CatalogApplyOutcome::PrincipalRevoked(record))
 }
 
@@ -107,6 +109,8 @@ pub(super) fn record_break_glass(
         unit: None,
         actor: Some(actor),
     });
+    debug_assert!(machine.mandatory_kek_rotation_required);
+    debug_assert!(machine.break_glass_receipts.len() <= super::super::MAX_BREAK_GLASS_RECEIPTS);
     Ok(super::super::CatalogApplyOutcome::BreakGlassRecorded {
         receipt_id,
         mandatory_kek_rotation_required: true,

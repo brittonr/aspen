@@ -47,6 +47,8 @@ pub fn evaluate_health_readiness(
     supporting_refs.sort();
     supporting_refs.dedup();
     let readiness = readiness_decision(state, policy.allow_degraded, &issues);
+    debug_assert!(supporting_refs.len() <= policy.required_source_ids.len());
+    debug_assert!(issues.is_empty() || readiness != ReadinessDecision::Pass);
     HealthDecision {
         prior_state,
         state,
@@ -73,6 +75,15 @@ pub fn validate_readiness_policy(
     if !crate::fabric::valid_blake3_ref(&policy.policy_ref) {
         issues.push_item(ObservabilityIssue::MalformedRef("readiness-policy-ref"));
     }
+    validate_required_source_ids(profile, policy, issues);
+    validate_scope_evidence(policy, issues);
+}
+
+fn validate_required_source_ids(
+    profile: &ObservationProfile,
+    policy: &ReadinessPolicy,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
     if policy.required_source_ids.is_empty() {
         issues.push_item(ObservabilityIssue::EmptyField("readiness-required-sources"));
     }
@@ -87,7 +98,6 @@ pub fn validate_readiness_policy(
             issues.push_item(ObservabilityIssue::MalformedToken("readiness-required-source"));
         }
     }
-    validate_scope_evidence(policy, issues);
 }
 
 fn validate_scope_evidence(policy: &ReadinessPolicy, issues: &mut impl VecSink<ObservabilityIssue>) {
@@ -134,6 +144,14 @@ pub fn validate_health_input(
         issues.push_item(ObservabilityIssue::MalformedRef("health-input-ref"));
     }
     issues.extend_items(validate_context(profile, &input.context));
+    validate_health_diagnostics(profile, input, issues);
+}
+
+fn validate_health_diagnostics(
+    profile: &ObservationProfile,
+    input: &HealthInput,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
     if input.diagnostic_refs.len() > profile.bounds.max_diagnostics {
         issues.push_item(ObservabilityIssue::CollectionLimitExceeded("health-diagnostics"));
     }

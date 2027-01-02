@@ -13,28 +13,31 @@ pub(crate) fn validate_manifest_identity(
             expected: super::SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),
         });
     }
-    if !super::valid_token(&input.extension_id) {
-        issues.push_item(super::ManifestIssue::MalformedIdentifier {
-            field: "extension-id",
-            value: input.extension_id.clone(),
+    validate_identity_identifiers(input, issues);
+    if input.initial_generation != super::INITIAL_SYSTEM_EXTENSION_GENERATION {
+        issues.push_item(super::ManifestIssue::InitialGenerationMismatch {
+            actual: input.initial_generation,
+            expected: super::INITIAL_SYSTEM_EXTENSION_GENERATION,
         });
     }
-    if !super::valid_token(&input.service_id) {
-        issues.push_item(super::ManifestIssue::MalformedIdentifier {
-            field: "service-id",
-            value: input.service_id.clone(),
-        });
+}
+
+fn validate_identity_identifiers(
+    input: &super::SystemExtensionManifestInput,
+    issues: &mut impl VecSink<super::ManifestIssue>,
+) {
+    for (field, value) in [("extension-id", &input.extension_id), ("service-id", &input.service_id)] {
+        if !super::valid_token(value) {
+            issues.push_item(super::ManifestIssue::MalformedIdentifier {
+                field,
+                value: value.clone(),
+            });
+        }
     }
     if !super::valid_ref(&input.implementation_ref) {
         issues.push_item(super::ManifestIssue::MalformedRef {
             field: "implementation-ref",
             value: input.implementation_ref.clone(),
-        });
-    }
-    if input.initial_generation != super::INITIAL_SYSTEM_EXTENSION_GENERATION {
-        issues.push_item(super::ManifestIssue::InitialGenerationMismatch {
-            actual: input.initial_generation,
-            expected: super::INITIAL_SYSTEM_EXTENSION_GENERATION,
         });
     }
 }
@@ -112,6 +115,16 @@ pub(crate) fn validate_state(
             value: input.state_schema.clone(),
         });
     }
+    validate_compatible_state_schemas(input, issues);
+    if !input.compatible_state_schemas.contains(&input.state_schema) {
+        issues.push_item(super::ManifestIssue::StateSchemaNotSelfCompatible(input.state_schema.clone()));
+    }
+}
+
+fn validate_compatible_state_schemas(
+    input: &super::SystemExtensionManifestInput,
+    issues: &mut impl VecSink<super::ManifestIssue>,
+) {
     validate_count("compatible-state-schemas", input.compatible_state_schemas.len(), issues);
     if super::duplicates(&input.compatible_state_schemas) {
         issues.push_item(super::ManifestIssue::DuplicateItem("compatible-state-schemas"));
@@ -123,9 +136,6 @@ pub(crate) fn validate_state(
                 value: schema.clone(),
             });
         }
-    }
-    if !input.compatible_state_schemas.contains(&input.state_schema) {
-        issues.push_item(super::ManifestIssue::StateSchemaNotSelfCompatible(input.state_schema.clone()));
     }
 }
 
@@ -186,6 +196,8 @@ pub(crate) fn validate_ports(
     }
     required.sort_by(|left, right| left.key.cmp(&right.key));
     optional.sort_by(|left, right| left.key.cmp(&right.key));
+    debug_assert!(required.len() <= input.required_ports.len());
+    debug_assert!(optional.len() <= input.optional_ports.len());
     (required, optional)
 }
 

@@ -36,13 +36,17 @@ impl BoundClient {
         })
         .await;
         match dialed {
-            Ok(connection) => Ok(DialedExchange {
-                bound: self.clone(),
-                payload_bytes: payload.len(),
-                input,
-                session,
-                connection,
-            }),
+            Ok(connection) => {
+                debug_assert!(self.client.is_bound_input(&input));
+                debug_assert!(!payload.is_empty());
+                Ok(DialedExchange {
+                    bound: self.clone(),
+                    payload_bytes: payload.len(),
+                    input,
+                    session,
+                    connection,
+                })
+            }
             Err(failure) => {
                 self.client.forget_closed_endpoint(&self.endpoint).await;
                 let _failed = finalize_failed_session(session, SessionTerminalClass::AdapterFailure)?;
@@ -95,6 +99,8 @@ impl DialedExchange {
                 "cross-process exchange payload differs from the payload its dial admitted",
             ));
         }
+        debug_assert_eq!(payload.len(), payload_bytes);
+        debug_assert!(!input.request_ref.is_empty());
         let network = run_client_frame(ClientFrameInput {
             connection,
             session: &mut session,

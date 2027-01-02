@@ -98,10 +98,14 @@ pub fn decode_completed_slot_receipt_envelope(
         completed_at_tick: record_u64_field(&fields[5], "completed-at-tick")?,
         receipt_ref,
     };
+    debug_assert!(!receipt.completed_by_node.is_empty());
+    debug_assert!(!receipt.schedule_id.is_empty());
     Ok((receipt, envelope))
 }
 
 fn durable_schedule_to_iovalue(schedule: &crate::durable_schedule::DurableScheduleV1) -> preserves::IOValue {
+    debug_assert!(!schedule.schedule_id.is_empty());
+    debug_assert!(!schedule.target_job.is_empty());
     let cadence = match &schedule.cadence {
         crate::durable_schedule::ScheduleCadence::Interval {
             every_ticks,
@@ -177,7 +181,7 @@ fn durable_schedule_from_iovalue(
         }
     };
     let required_capabilities = decode_string_set(&named_field_value(&fields[14], "required-capabilities")?)?;
-    Ok(crate::durable_schedule::DurableScheduleV1 {
+    let schedule = crate::durable_schedule::DurableScheduleV1 {
         schema: record_string_field(&fields[0], "schema")?,
         schedule_id: record_string_field(&fields[1], "schedule-id")?,
         target_job: record_string_field(&fields[2], "target-job")?,
@@ -196,7 +200,10 @@ fn durable_schedule_from_iovalue(
         fence_term: record_u64_field(&fields[12], "fence-term")?,
         fence_index: record_u64_field(&fields[13], "fence-index")?,
         required_capabilities,
-    })
+    };
+    debug_assert!(!schedule.schedule_id.is_empty());
+    debug_assert!(!schedule.target_job.is_empty());
+    Ok(schedule)
 }
 
 fn decode_cadence(
@@ -213,9 +220,13 @@ fn decode_cadence(
             .as_sequence()
             .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected active-slots sequence"))?;
         let mut active_slots = std::collections::BTreeSet::new();
+        let mut item_count = 0usize;
         for item in items {
+            item_count = item_count.saturating_add(1);
             active_slots.insert(decode_u64(&item, "active-slot")?);
         }
+        debug_assert!(active_slots.len() <= item_count);
+        debug_assert_eq!(active_slots.is_empty(), item_count == 0);
         return Ok(crate::durable_schedule::ScheduleCadence::CalendarSlot {
             slot_width_ticks: decode_u64(&fields[0], "slot-width-ticks")?,
             cycle_slots: decode_u64(&fields[1], "cycle-length-slots")?,
@@ -238,7 +249,7 @@ fn decode_optional_claim(
     let fields = some_fields[0]
         .collect_simple_record("claim", Some(8))
         .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected claim record"))?;
-    Ok(Some(crate::durable_schedule::ScheduleTriggerClaim {
+    let claim = crate::durable_schedule::ScheduleTriggerClaim {
         schedule_id: required_string(&fields[0], "claim.schedule-id")?,
         slot_epoch: decode_u64(&fields[1], "claim.slot-epoch")?,
         fence_term: decode_u64(&fields[2], "claim.fence-term")?,
@@ -247,50 +258,8 @@ fn decode_optional_claim(
         claimed_at_tick: decode_u64(&fields[5], "claim.claimed-at-tick")?,
         lease_until_tick: decode_u64(&fields[6], "claim.lease-until-tick")?,
         attempt: decode_u64(&fields[7], "claim.attempt")?,
-    }))
-}
-
-fn decode_optional_u64(value: &preserves::Value<preserves::IOValue>) -> molten_node_host::error::Result<Option<u64>> {
-    if value.collect_simple_record("none", Some(0)).is_some() {
-        return Ok(None);
-    }
-    let fields = value
-        .collect_simple_record("some", Some(1))
-        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected optional u64"))?;
-    decode_u64(&fields[0], "optional-u64").map(Some)
-}
-
-fn decode_optional_string(
-    value: &preserves::Value<preserves::IOValue>,
-    label: &str,
-) -> molten_node_host::error::Result<Option<String>> {
-    if value.collect_simple_record("none", Some(0)).is_some() {
-        return Ok(None);
-    }
-    let fields = value
-        .collect_simple_record("some", Some(1))
-        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected optional {label}")))?;
-    required_string(&fields[0], label).map(Some)
-}
-
-fn decode_string_set(
-    value: &preserves::Value<preserves::IOValue>,
-) -> molten_node_host::error::Result<std::collections::BTreeSet<String>> {
-    let items = value
-        .as_sequence()
-        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected string sequence"))?;
-    let mut out = std::collections::BTreeSet::new();
-    for item in items {
-        out.insert(required_string(&item, "required-capability")?);
-    }
-    Ok(out)
-}
-
-fn decode_u64(value: &preserves::Value<preserves::IOValue>, label: &str) -> molten_node_host::error::Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected u64 for {label}")))?
-        .map_err(|error| {
-            molten_node_host::error::Failure::invalid_harness(format!("u64 out of range for {label}: {error}"))
-        })
+    };
+    debug_assert!(!claim.schedule_id.is_empty());
+    debug_assert!(!claim.holder_node.is_empty());
+    Ok(Some(claim))
 }

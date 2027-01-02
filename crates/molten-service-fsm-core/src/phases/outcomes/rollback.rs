@@ -47,6 +47,8 @@ pub fn turn_failure_receipt(input: &TurnFailureInput<'_>) -> Result<TurnFailureR
     ];
     fields.extend(receipt_trailer(decision, &diagnostics, input.logical_step));
     let value = record("lifecycle-turn-failure-v1", fields);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!pending_turn_ref.is_empty());
     Ok(TurnFailureReceipt {
         receipt_ref: canonical_hash(&value),
         decision: decision.to_owned(),
@@ -86,6 +88,8 @@ pub fn scope_cleanup_receipt(input: &ScopeCleanupInput<'_>) -> Result<ScopeClean
     ];
     fields.extend(receipt_trailer(decision, &diagnostics, input.logical_step));
     let value = record("lifecycle-scope-cleanup-v1", fields);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!before_ref.is_empty());
     Ok(ScopeCleanupReceipt {
         receipt_ref: canonical_hash(&value),
         decision: decision.to_owned(),

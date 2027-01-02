@@ -74,6 +74,8 @@ pub(super) fn scheduler_retention_scenario<P: SchedulerWakePort>(
     }
     events.push(scheduler_transition(&profile.profile_ref, &transition)?);
     reject_evicted_callbacks(owner, &stale)?;
+    debug_assert_ne!(stale, fresh);
+    debug_assert!(!events.is_empty());
     Ok((stale, fresh, events))
 }
 
@@ -108,6 +110,8 @@ pub(super) fn reject_evicted_callbacks<P: SchedulerWakePort>(
             "stale callbacks changed committed scheduler state or accounting",
         ));
     }
+    debug_assert_eq!(owner.state(), &before);
+    debug_assert_eq!(owner.capacity_state(), &usage);
     Ok(())
 }
 
@@ -148,6 +152,8 @@ pub(in super::super) fn scheduler_retention_events(profile: &Profile) -> molten_
     }
     owner.cleanup_generation(FIXTURE_GENERATION)?;
     events.push(scheduler_cleanup(&profile.profile_ref, owner.state(), FIXTURE_GENERATION)?);
+    debug_assert_eq!(current.occurrence, token.occurrence);
+    debug_assert!(!events.is_empty());
     Ok(events)
 }
 
@@ -181,6 +187,8 @@ pub(super) fn live_scheduler_retention_events(profile: &Profile) -> molten_node_
     }
     owner.cleanup_generation(FIXTURE_GENERATION)?;
     events.push(scheduler_cleanup(&profile.profile_ref, owner.state(), FIXTURE_GENERATION)?);
+    debug_assert_ne!(stale, fresh);
+    debug_assert!(!events.is_empty());
     Ok(events)
 }
 

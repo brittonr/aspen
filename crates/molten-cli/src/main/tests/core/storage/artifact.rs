@@ -42,6 +42,8 @@ fn install_artifact_pair(dir: &Path, registry: &Path) -> (String, String) {
     .expect("install dependent artifact");
     let dep_value = read_preserves_file(&dep_out).expect("read dependent artifact");
     let dep = molten::objects::parse_artifact_value(&dep_value).expect("parse dependent artifact");
+    assert!(!base.artifact_ref.is_empty());
+    assert_ne!(base.artifact_ref, dep.artifact_ref);
     (base.artifact_ref, dep.artifact_ref)
 }
 
@@ -108,4 +110,6 @@ fn exercise_artifact_name_and_graph(dir: &Path, registry: PathBuf, refs: GraphRe
         receipt_out: Some(dir.join("rebuild-receipt.preserves")),
     })
     .expect("artifact index rebuild");
+    assert!(dir.join("closure-receipt.preserves").exists());
+    assert!(dir.join("rebuild-receipt.preserves").exists());
 }

@@ -30,6 +30,8 @@ pub fn validate_and_normalize_base(
         .roots
         .sort_by(|left, right| left.kind().cmp(&right.kind()).then_with(|| left.as_str().cmp(right.as_str())));
     normalized.completeness.required_roots.sort();
+    debug_assert!(normalized.parents.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(normalized.completeness.required_roots.windows(2).all(|pair| pair[0] <= pair[1]));
     Ok(normalized)
 }
 
@@ -120,6 +122,8 @@ fn validate_roots(core: &super::RevisionBase, issues: &mut Vec<super::RecordErro
             issues.push(super::RecordError::MissingRequiredRoot(*kind));
         }
     }
+    debug_assert!(seen_kinds.len() <= core.roots.len());
+    debug_assert!(seen_refs.len() <= core.roots.len());
 }
 
 fn duplicate_root_ref_issue(root: &super::RevisionRootRef) -> super::RecordError {
@@ -219,6 +223,8 @@ pub fn identify_revision(canonical_preserves_bytes: &[u8]) -> Result<super::Worl
     hasher.update(FRAME_SEPARATOR);
     hasher.update(&len_bytes.to_be_bytes());
     hasher.update(canonical_preserves_bytes);
+    debug_assert!(len_bytes > 0);
+    debug_assert!(canonical_preserves_bytes.len() <= super::MAX_WORLD_COMMIT_CANONICAL_BYTES);
     super::WorldCommitRef::new(format!("blake3:{}", hasher.finalize().to_hex()))
         .map_err(|_| RevisionIdentityIssue::InvalidDerivedReference)
 }

@@ -44,5 +44,17 @@ pub(super) fn list_entries(
         });
     }
     entries.sort_by(|left, right| left.name.cmp(&right.name));
+    debug_assert!(entries.len() <= super::MAX_NODE_STATE_ENTRIES);
+    debug_assert!(entries.windows(2).all(|pair| pair[0].name <= pair[1].name));
     Ok(entries)
+}
+
+pub(super) fn validate_write_size(bytes: &[u8], max_bytes: u64) -> crate::error::Result<()> {
+    let byte_count =
+        u64::try_from(bytes.len()).map_err(|_| super::invalid("node state write length conversion overflow"))?;
+    if byte_count > max_bytes {
+        Err(super::invalid(format!("node state write size {byte_count} exceeds maximum {max_bytes}")))
+    } else {
+        Ok(())
+    }
 }

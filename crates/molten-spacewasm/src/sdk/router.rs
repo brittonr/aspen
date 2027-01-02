@@ -90,34 +90,11 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
         let (next_effects, fuel_cost, next_fuel_spent) = self.check_and_price(&ctx, capability)?;
         self.fuel_spent = next_fuel_spent;
         self.effects_dispatched = next_effects;
+        debug_assert!(self.allowlist.contains(&capability));
+        debug_assert!(self.fuel_spent <= self.budget.max_fuel);
 
         match self.backend.execute_effect(&self.actor_id, &request) {
-            Ok(response) => {
-                let encoded_resp = response.encode_canonical()?;
-                let resp_bytes = crate::usize_to_u64(encoded_resp.len());
-                if resp_bytes > self.budget.max_payload_bytes {
-                    self.record_receipt(&ctx, ReceiptDetails {
-                        capability: Some(capability),
-                        response_ref: None,
-                        fuel_charged: fuel_cost,
-                        payload_bytes: resp_bytes,
-                        outcome: super::types::EffectAuditOutcome::DeniedPayloadLimit,
-                    })?;
-                    return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
-                        observed: resp_bytes,
-                        max_bytes: self.budget.max_payload_bytes,
-                    });
-                }
-                let response_ref = molten_preserves_shell::content_ref_from_bytes(&encoded_resp);
-                self.record_receipt(&ctx, ReceiptDetails {
-                    capability: Some(capability),
-                    response_ref: Some(response_ref),
-                    fuel_charged: fuel_cost,
-                    payload_bytes: ctx.payload_bytes,
-                    outcome: super::types::EffectAuditOutcome::Allowed,
-                })?;
-                Ok(response)
-            }
+            Ok(response) => self.record_backend_response(&ctx, capability, fuel_cost, response),
             Err(detail) => {
                 self.record_receipt(&ctx, ReceiptDetails {
                     capability: Some(capability),
@@ -132,6 +109,41 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 })
             }
         }
+    }
+
+    fn record_backend_response(
+        &mut self,
+        ctx: &DispatchContext,
+        capability: super::types::EffectCapability,
+        fuel_cost: u64,
+        response: super::envelope::EffectResponse,
+    ) -> Result<super::envelope::EffectResponse, super::types::EffectDispatchError> {
+        let encoded_resp = response.encode_canonical()?;
+        let resp_bytes = crate::usize_to_u64(encoded_resp.len());
+        if resp_bytes > self.budget.max_payload_bytes {
+            self.record_receipt(ctx, ReceiptDetails {
+                capability: Some(capability),
+                response_ref: None,
+                fuel_charged: fuel_cost,
+                payload_bytes: resp_bytes,
+                outcome: super::types::EffectAuditOutcome::DeniedPayloadLimit,
+            })?;
+            return Err(super::types::EffectDispatchError::PayloadLimitExceeded {
+                observed: resp_bytes,
+                max_bytes: self.budget.max_payload_bytes,
+            });
+        }
+        let response_ref = molten_preserves_shell::content_ref_from_bytes(&encoded_resp);
+        self.record_receipt(ctx, ReceiptDetails {
+            capability: Some(capability),
+            response_ref: Some(response_ref),
+            fuel_charged: fuel_cost,
+            payload_bytes: ctx.payload_bytes,
+            outcome: super::types::EffectAuditOutcome::Allowed,
+        })?;
+        debug_assert!(resp_bytes <= self.budget.max_payload_bytes);
+        debug_assert!(!self.receipts.is_empty());
+        Ok(response)
     }
 
     fn check_and_price(
@@ -177,6 +189,8 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
                 remaining: fuel_remaining,
             });
         }
+        debug_assert!(next_effects <= self.budget.max_effects_per_turn);
+        debug_assert!(next_fuel_spent <= self.budget.max_fuel);
         Ok((next_effects, fuel_cost, next_fuel_spent))
     }
 
@@ -242,6 +256,8 @@ impl<B: EffectBackend> TypedEffectDispatcher<B> {
             outcome: details.outcome,
         })?;
         self.receipts.push(receipt);
+        debug_assert!(!self.receipts.is_empty());
+        debug_assert_eq!(self.receipts.last().map(|r| r.sequence), Some(sequence));
         Ok(())
     }
 }

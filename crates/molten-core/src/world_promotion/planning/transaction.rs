@@ -78,6 +78,8 @@ pub(super) fn transactional_plan(
     let persistence_binding =
         transactional_reconciliation_core::PersistenceBinding::new(publication, publication_reservation, predecessor)
             .map_err(tx_error)?;
+    debug_assert_eq!(release_operations.len(), reservations.len());
+    debug_assert!(!shared_plan.operations().is_empty());
     Ok(TransactionalRolloutBlueprint {
         shared_plan,
         publication,
@@ -136,7 +138,7 @@ fn tx_drafts(
             identity(&super::derived_reference(TRANSACTION_SYNTHETIC_CONTEXT, &[request.policy_ref.as_str()])?)?,
         )]);
     }
-    reservations
+    let drafts: Vec<_> = reservations
         .iter()
         .map(|reservation| {
             Ok(transactional_reconciliation_core::OperationDraft::new(
@@ -146,7 +148,10 @@ fn tx_drafts(
                 identity(reservation.handler_ref.as_str())?,
             ))
         })
-        .collect()
+        .collect::<Result<Vec<_>, Vec<RolloutIssue>>>()?;
+    debug_assert_eq!(drafts.len(), reservations.len());
+    debug_assert!(!drafts.is_empty());
+    Ok(drafts)
 }
 
 fn transactional_release_operations(
@@ -178,6 +183,8 @@ fn build_release_operation(
     let initial_attempt =
         transactional_reconciliation_core::reserve_attempt(plan, shared.idempotency_identity(), attempt_identity)
             .map_err(tx_error)?;
+    debug_assert_eq!(shared.subject(), semantic);
+    debug_assert_eq!(shared.input(), intent);
     Ok(TransactionalReleaseOperation {
         reservation_ref: reservation.reservation_ref.clone(),
         shared_operation_identity: shared.idempotency_identity(),

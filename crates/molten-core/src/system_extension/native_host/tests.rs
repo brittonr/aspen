@@ -115,6 +115,8 @@ fn ingress() -> GuestIngressEnvelope {
     let payload = CALLBACK_PAYLOAD.to_vec();
     let payload_ref = format!("blake3:{}", blake3::hash(&payload).to_hex());
     let accounted_bytes = u64::try_from(payload.len()).expect("core ingress payload length");
+    debug_assert!(!payload.is_empty());
+    debug_assert!(payload_ref.starts_with("blake3:"));
     GuestIngressEnvelope {
         schema: NATIVE_INGRESS_SCHEMA.to_string(),
         request_ref: HASH_A.to_string(),

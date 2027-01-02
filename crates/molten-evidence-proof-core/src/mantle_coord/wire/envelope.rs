@@ -147,6 +147,8 @@ pub fn decode_flake_replay_record_envelope(
             actual: record.schema,
         });
     }
+    debug_assert_eq!(envelope.domain_tag(), MANTLE_COORD_ENVELOPE_DOMAIN);
+    debug_assert_eq!(record.schema, envelope.schema_id());
     Ok((record, envelope))
 }
 
@@ -214,6 +216,8 @@ mod eval {
                     .map_err(|_| MantleCoordError::MalformedEnvelopePayload("invalid flake_replay_index_digest"))?,
             ),
         };
+        debug_assert_eq!(lease_envelope_digests.len(), lease_hexes.len());
+        debug_assert_eq!(decision_envelope.schema_id(), MANTLE_GC_DECISION_SCHEMA);
         Ok(MantleGcEnvelopeReceipt {
             decision,
             decision_envelope,
@@ -270,7 +274,8 @@ mod eval {
             envelope_scope(MANTLE_GC_DECISION_SCHEMA),
             decision_payload,
         )?;
-
+        debug_assert!(plan.generation_fence >= request.required_min_fence);
+        debug_assert_eq!(leases.len(), lease_digests.len());
         Ok(MantleGcEnvelopeReceipt {
             decision,
             decision_envelope,

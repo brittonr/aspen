@@ -179,6 +179,8 @@ impl FederatedState {
             start: RangeBound::Included(pivot),
             end: remote.bounds.end.clone(),
         };
+        debug_assert!(depth_usize < MAX_RECONCILE_DEPTH);
+        debug_assert!(mid > 0);
         Ok(RangeDiffAction::Split {
             left: self.range_summary(&left_bounds),
             right: self.range_summary(&right_bounds),
@@ -256,6 +258,8 @@ pub fn reconcile_pair_deterministic(
     report.converged = final_left.root_fingerprint == final_right.root_fingerprint
         && final_left.tombstones_fingerprint == final_right.tombstones_fingerprint
         && final_left.fences_fingerprint == final_right.fences_fingerprint;
+    debug_assert!(report.rounds > 0);
+    debug_assert!(queue.is_empty());
     Ok(report)
 }
 

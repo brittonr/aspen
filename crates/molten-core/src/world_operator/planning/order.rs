@@ -36,6 +36,8 @@ pub(super) fn sequence_operations(request: &OpsWorkflowCall) -> Result<Vec<OpsOp
         release_dependents(&operation_id, &operations, &outgoing, &mut incoming, &mut ready)?;
     }
     if ordered.len() == request.operations.len() {
+        debug_assert_eq!(ordered.len(), request.operations.len());
+        debug_assert!(ready.is_empty());
         Ok(ordered)
     } else {
         Err(vec![OpsWorkflowIssue::DependencyCycle])
@@ -78,5 +80,7 @@ fn release_dependents(
             ready.insert((operation.kind, target.clone()));
         }
     }
+    debug_assert!(outgoing.contains_key(operation_id));
+    debug_assert!(ready.len() <= operations.len());
     Ok(())
 }

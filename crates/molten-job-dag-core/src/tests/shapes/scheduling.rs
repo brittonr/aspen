@@ -26,7 +26,10 @@ fn diamond() -> WorkflowTopology {
         edge(EdgeSpec { from: "b", to: "d" }),
         edge(EdgeSpec { from: "c", to: "d" }),
     ];
-    parse(&workflow_value_fixture(nodes, edges, &["d".into()])).expect("diamond")
+    let dag = parse(&workflow_value_fixture(nodes, edges, &["d".into()])).expect("diamond");
+    assert_eq!(dag.nodes.len(), 4);
+    assert_eq!(dag.edges.len(), 4);
+    dag
 }
 
 #[test]

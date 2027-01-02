@@ -52,6 +52,8 @@ pub(super) fn first_decision(
     })?;
     let entry = parse_dedup_entry(&entry_value)?;
     store_first_decision(db, &updated_window, &entry, &receipt, publication_metadata)?;
+    debug_assert_eq!(updated_window.next_sequence, next_sequence);
+    debug_assert_eq!(receipt.decision, "first");
     Ok(Decision {
         operation,
         window: updated_window,
@@ -101,6 +103,8 @@ pub(super) fn duplicate_or_conflict_decision(
     })?;
     let receipt = parse_receipt(&receipt_value)?;
     store_receipt(db, &receipt)?;
+    debug_assert!(!law.should_commit_side_effect);
+    debug_assert_eq!(receipt.decision, decision);
     Ok(Decision {
         operation,
         window,
@@ -108,5 +112,88 @@ pub(super) fn duplicate_or_conflict_decision(
         entry: Some(entry),
         should_commit_side_effect: law.should_commit_side_effect,
         prior_semantic_result_ref: law.prior_semantic_result_ref.clone(),
+    })
+}
+
+/// A repeat of one operation is a duplicate when every binding field matches,
+/// and a conflict when any of them changed.
+pub(super) fn prior_entry_law(
+    entry: &DedupEntry,
+    operation: &OperationId,
+    evidence_refs: &[String],
+) -> IdempotencyDecisionLaw {
+    let has_same_operation = entry.operation_ref == operation.operation_ref;
+    let has_same_payload = entry.payload_ref == operation.payload_ref;
+    let has_same_evidence = entry.evidence_refs == evidence_refs;
+    let law = if has_same_operation && has_same_payload && has_same_evidence {
+        IdempotencyDecisionLaw {
+            kind: IdempotencyDecisionKind::Duplicate,
+            prior_receipt_ref: Some(entry.first_receipt_ref.clone()),
+            prior_semantic_result_ref: entry.semantic_result_ref.clone(),
+            diagnostics: Vec::new(),
+            should_commit_side_effect: false,
+        }
+    } else {
+        IdempotencyDecisionLaw {
+            kind: IdempotencyDecisionKind::Conflict,
+            prior_receipt_ref: Some(entry.first_receipt_ref.clone()),
+            prior_semantic_result_ref: None,
+            diagnostics: vec!["delivery operation sequence reused with different payload or evidence".to_string()],
+            should_commit_side_effect: false,
+        }
+    };
+    debug_assert!(!law.should_commit_side_effect);
+    debug_assert!(law.prior_receipt_ref.is_some());
+    law
+}
+
+pub(super) fn suppressed_decision_from_law(
+    db: &redb::Database,
+    operation: OperationId,
+    window: Window,
+    law: &IdempotencyDecisionLaw,
+) -> Result<Decision> {
+    let result = suppressed_decision(db, operation, window, law.kind.as_str(), law.diagnostics.clone())?;
+    if matches!(law.kind, IdempotencyDecisionKind::Retry) {
+        let retry_value = retry_receipt_value(&result.operation, &result.window, &result.receipt.diagnostics)?;
+        let retry_ref = molten_preserves_shell::canonical_hash(&retry_value)?;
+        store_raw_receipt(db, &retry_ref, &retry_value)?;
+    }
+    Ok(result)
+}
+
+pub(super) fn suppressed_decision(
+    db: &redb::Database,
+    operation: OperationId,
+    window: Window,
+    decision: &str,
+    diagnostics: Vec<String>,
+) -> Result<Decision> {
+    let receipt_value = idempotency_receipt_value(IdempotencyReceiptValueInput {
+        decision,
+        operation_ref: &operation.operation_ref,
+        scope_ref: &operation.scope_ref,
+        window_ref: &window.window_ref,
+        prior_receipt_ref: None,
+        semantic_result_ref: None,
+        side_effect: "suppress",
+        diagnostics: &diagnostics,
+        checks: &[
+            ("dedup-before-commit", "pass"),
+            ("sequence-window-bound", "pass"),
+            ("no-side-effects", "pass"),
+        ],
+    })?;
+    let receipt = parse_receipt(&receipt_value)?;
+    store_receipt(db, &receipt)?;
+    debug_assert_eq!(receipt.decision, decision);
+    debug_assert_eq!(receipt.side_effect, "suppress");
+    Ok(Decision {
+        operation,
+        window,
+        receipt,
+        entry: None,
+        should_commit_side_effect: false,
+        prior_semantic_result_ref: None,
     })
 }

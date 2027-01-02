@@ -39,6 +39,8 @@ pub(super) fn complete_dispatch(
         Some(input.delivery_token_ref.to_string()),
     )];
     let _ = input.delivery_item_ref;
+    debug_assert_eq!(next.phase, EntityPhase::Running);
+    debug_assert!(next.mailbox_revision > state.mailbox_revision);
     Ok(super::common::change(EntityTransitionKind::DeliveryComplete, next, effects))
 }
 

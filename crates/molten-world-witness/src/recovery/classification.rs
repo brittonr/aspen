@@ -53,6 +53,8 @@ pub(super) fn classify(
     // Completed operations use actual historical receipt roles, not a new
     // grant checked against an invented predecessor state.
     currentness.local_generation = request.stage.staged.transition.before.as_ref().map_or(0, |head| head.generation);
+    debug_assert_eq!(proof.subject.claim_ref, request.stage.staged.transition.claim_ref);
+    debug_assert_eq!(binding.stage_ref, request.stage.operation_ref);
     Ok(molten_core::world_witness::reconcile(&molten_core::world_witness::ReconciliationInput {
         finalization: molten_core::world_witness::FinalizationInput {
             staged: request.stage.staged.clone(),
@@ -79,6 +81,8 @@ fn publication(
     current: Option<&molten_core::world_head::TipState>,
 ) -> transactional_reconciliation_core::PublicationObservation {
     let transition = &request.stage.staged.transition;
+    debug_assert_eq!(binding.stage_ref, request.stage.operation_ref);
+    debug_assert!(!transition.after.branch_id.as_str().is_empty());
     if current == Some(&transition.after) {
         transactional_reconciliation_core::PublicationObservation::Applied {
             predecessor: binding.publication.expected_revision(),
@@ -126,5 +130,7 @@ fn observed_authority(
     if !fresh.authentication_passed {
         return Err(crate::store::failure("recovery claim authentication denied"));
     }
+    debug_assert!(fresh.authentication_passed);
+    debug_assert_ne!(current, Some(&request.stage.staged.transition.after));
     Ok(fresh.authority)
 }

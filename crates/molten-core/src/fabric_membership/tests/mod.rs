@@ -82,28 +82,23 @@ struct DescriptorSpec<'a> {
 }
 
 fn descriptor(spec: DescriptorSpec<'_>) -> NodeDescriptor {
-    let DescriptorSpec {
-        node_id,
-        zone,
-        descriptor_label,
-    } = spec;
     NodeDescriptor {
         schema: NODE_DESCRIPTOR_SCHEMA.to_string(),
-        node_id: node_id.to_string(),
-        descriptor_ref: test_ref(descriptor_label),
+        node_id: spec.node_id.to_string(),
+        descriptor_ref: test_ref(spec.descriptor_label),
         compatibility_ref: test_ref("compatibility-v1"),
         labels: vec![
             label(LabelSpec {
                 key: "region",
                 value: "east",
                 authority: LabelAuthority::OperatorDeclared,
-                evidence_label: &format!("{descriptor_label}-region"),
+                evidence_label: &format!("{}-region", spec.descriptor_label),
             }),
             label(LabelSpec {
                 key: "zone",
-                value: zone,
+                value: spec.zone,
                 authority: LabelAuthority::Authoritative,
-                evidence_label: &format!("{descriptor_label}-zone"),
+                evidence_label: &format!("{}-zone", spec.descriptor_label),
             }),
         ],
         runtime_features: vec!["system-extension-v1".to_string()],

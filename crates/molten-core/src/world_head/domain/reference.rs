@@ -107,5 +107,7 @@ fn validate_branch_id(value: &str) -> Result<(), TipPointerError> {
     {
         return Err(TipPointerError::InvalidCharacter);
     }
+    debug_assert!(!value.is_empty() && value.len() <= super::MAX_WORLD_BRANCH_ID_BYTES);
+    debug_assert!(!value.starts_with('/') && !value.ends_with('/'));
     Ok(())
 }

@@ -55,6 +55,8 @@ pub fn project_binding(
         port_bindings: delivery.port_bindings.clone(),
     };
     validate_binding(&facts, delivery)?;
+    debug_assert_eq!(facts.extension_id, delivery.extension_id);
+    debug_assert!(facts.lifecycle_running);
     Ok(facts)
 }
 

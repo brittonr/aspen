@@ -17,6 +17,8 @@ pub fn resource_envelope_value(input: &ResourceEnvelopeInput<'_>) -> Result<IoVa
     validate_pass_category(FieldLabel("resource pressure"), input.pressure_refs, Decision(input.decision))?;
     validate_pass_category(FieldLabel("resource denial"), input.denial_refs, Decision(input.decision))?;
     validate_pass_caveats(input.caveats, input.decision)?;
+    debug_assert!(input.queue_depth <= input.max_queue_depth);
+    debug_assert!(input.store_bytes <= input.max_store_bytes);
     Ok(record("prod-soak-resource-envelope-v1", vec![
         string(RESOURCE_ENVELOPE_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -66,6 +68,8 @@ pub fn fault_case_value(input: &FaultCaseInput<'_>) -> Result<IoValue> {
     validate_pass_category(FieldLabel("fault evidence"), input.evidence_refs, Decision(input.decision))?;
     validate_pass_fault_denials(input.expected_outcome, input.denial_refs, Decision(input.decision))?;
     validate_pass_caveats(input.caveats, input.decision)?;
+    debug_assert!(!input.scenario.trim().is_empty());
+    debug_assert!(!input.fault_kind.trim().is_empty());
     Ok(record("prod-soak-fault-case-v1", vec![
         string(FAULT_CASE_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -102,6 +106,8 @@ pub fn fault_matrix_value(input: &FaultMatrixInput<'_>) -> Result<IoValue> {
     validate_pass_category(FieldLabel("fault case"), input.fault_case_refs, Decision(input.decision))?;
     validate_fault_matrix_coverage(input.fault_kinds, input.decision)?;
     validate_pass_caveats(input.caveats, input.decision)?;
+    debug_assert!(!input.scenario.trim().is_empty());
+    debug_assert!(!input.decision.trim().is_empty());
     Ok(record("prod-soak-fault-matrix-v1", vec![
         string(FAULT_MATRIX_SCHEMA),
         record("decision", vec![string(input.decision)]),

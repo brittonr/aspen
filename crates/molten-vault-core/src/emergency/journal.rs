@@ -57,7 +57,10 @@ impl BreakGlassLocalAuditReceipt {
             }
         }
         hasher.update(&self.recorded_at_ms.to_le_bytes());
-        alloc::string::String::from(hasher.finalize().to_hex().as_str())
+        let hex = alloc::string::String::from(hasher.finalize().to_hex().as_str());
+        debug_assert_eq!(hex.len(), 64);
+        debug_assert!(hex.bytes().all(|b| b.is_ascii_hexdigit()));
+        hex
     }
 
     /// Verify tamper-evidence and zero-network / zero-Raft / mandatory-rotation invariants.
@@ -136,6 +139,8 @@ pub(super) fn build_local_audit_receipt(
     let short = provisional_digest.get(..24).unwrap_or(provisional_digest.as_str());
     receipt.receipt_id = alloc::format!("bglog-{short}");
     receipt.receipt_digest_blake3 = receipt.compute_digest_hex();
+    debug_assert!(!receipt.requires_network && !receipt.requires_raft_quorum);
+    debug_assert_eq!(receipt.receipt_digest_blake3.len(), 64);
     receipt
 }
 

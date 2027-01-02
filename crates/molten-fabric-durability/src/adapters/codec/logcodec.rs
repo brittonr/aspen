@@ -48,6 +48,8 @@ pub(in crate::adapters) fn decode_log_record(
             maximum,
         }]));
     }
+    debug_assert!(value_bytes <= input.profile.max_operation_bytes);
+    debug_assert!(next_durable_bytes <= maximum);
     Ok((
         LogRecord {
             sequence: input.sequence,

@@ -45,6 +45,8 @@ fn access_gates(inputs: &crate::sweep::barrier::muster::GateInputs<'_>) -> crate
     let evidence = inputs.input.evidence;
     let admissions = &inputs.admissions;
     let is_destructive = is_destructive_action(inputs.input.action);
+    debug_assert!(!inputs.input.action.is_empty());
+    debug_assert!(!inputs.input.object_ref.is_empty());
     Ok([
         requester_gate(evidence.requester_ref.as_deref())?,
         plan_gate(PlanGateBuildInput {
@@ -97,6 +99,8 @@ fn index_gates(
         ],
         "retention GC plan reference-index diagnostics",
     )?;
+    debug_assert!(is_complete || !diagnostics.is_empty());
+    debug_assert!(!index.index_ref.is_empty());
     Ok([
         plan_gate(PlanGateBuildInput {
             name: "reference-index",
@@ -117,6 +121,8 @@ fn external_gates(inputs: &crate::sweep::barrier::muster::GateInputs<'_>) -> cra
     let is_clearance_missing = evidence.remote_clearance_refs.is_empty();
     let has_missing_refs = is_destructive && has_remotes && is_clearance_missing;
     let has_missing_peers = is_destructive && has_peers && is_clearance_missing;
+    debug_assert_eq!(has_remotes, !evidence.remote_refs.is_empty());
+    debug_assert_eq!(has_peers, !evidence.remote_peer_refs.is_empty());
     Ok([
         plan_gate(PlanGateBuildInput {
             name: "remote-gc",
@@ -197,6 +203,8 @@ fn local_gate(
     } else {
         Vec::new()
     };
+    debug_assert_eq!(required_refs.len(), 1);
+    debug_assert_eq!(admitted_refs.is_empty(), !diagnostics.is_empty());
     plan_gate(PlanGateBuildInput {
         name: "local-retention",
         is_required: true,

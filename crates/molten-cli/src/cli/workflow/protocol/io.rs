@@ -51,6 +51,8 @@ pub(super) fn write_lifecycle(
             next_states.push(state.value.clone());
         }
     }
+    debug_assert_eq!(receipts.len(), lifecycle.operations.len(), "operation receipts must match operations count");
+    debug_assert!(messages.len() <= lifecycle.operations.len(), "messages cannot exceed operations count");
     crate::app::shared::io::write_indexed_packed_values(out, "message", &messages)?;
     crate::app::shared::io::write_indexed_packed_values(out, "operation", &receipts)?;
     crate::app::shared::io::write_indexed_packed_values(out, "next-state", &next_states)

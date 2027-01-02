@@ -83,7 +83,8 @@ impl<P: EffectPort> Owner<P> {
     // r[impl molten.fabric_time.batch_item_atomicity_and_fenced_renew]
     pub fn reserve_batch(&mut self, request: &BatchRequest) -> molten_node_host::error::Result<Vec<ItemOutcome>> {
         let admitted = admit_batch(&self.state, request).map_err(batch_denial_error)?;
-        let mut outcomes = Vec::with_capacity(admitted.items.len());
+        let expected_count = admitted.items.len();
+        let mut outcomes = Vec::with_capacity(expected_count);
         for (item, decided) in request.items.iter().zip(admitted.items) {
             let decision = match decided.reservation {
                 Some(decided_reservation) => {
@@ -109,6 +110,8 @@ impl<P: EffectPort> Owner<P> {
                 decision,
             });
         }
+        debug_assert_eq!(outcomes.len(), expected_count);
+        debug_assert_eq!(outcomes.len(), request.items.len());
         Ok(outcomes)
     }
 

@@ -50,6 +50,8 @@ fn binds(pair: PluginRefPair<'_>, manifest: &PluginManifest) -> bool {
 
 fn install_passes(input: &PluginLifecycleStateInput<'_>, diagnostics: &mut impl PushLimited<String>) -> Result<bool> {
     let manifest = input.manifest;
+    debug_assert!(!manifest.plugin_ref.is_empty());
+    debug_assert!(!manifest.artifact_ref.is_empty());
     let Some(install) = input.install else {
         push(diagnostics, PLUGIN_LIFECYCLE_INSTALL_MISSING)?;
         return Ok(false);
@@ -74,6 +76,8 @@ fn hostcall_passes(
     manifest: &PluginManifest,
     diagnostics: &mut impl PushLimited<String>,
 ) -> Result<bool> {
+    debug_assert!(!manifest.plugin_ref.is_empty());
+    debug_assert!(!manifest.manifest_ref.is_empty());
     let evidence = hostcall.map(|hostcall| Evidence {
         decision: &hostcall.decision,
         is_bound: binds(
@@ -126,6 +130,8 @@ fn contract_passes(
     if manifest.extension_contract_refs.is_empty() {
         return Ok((true, true));
     }
+    debug_assert!(!manifest.manifest_ref.is_empty());
+    debug_assert!(!manifest.extension_contract_refs.is_empty());
     let negotiation = input.negotiation.map(|negotiation| Evidence {
         decision: &negotiation.decision,
         is_bound: negotiation.manifest_ref == manifest.manifest_ref
@@ -149,6 +155,8 @@ pub(super) fn guard_facts(
     diagnostics: &mut impl PushLimited<String>,
 ) -> Result<GuardFacts> {
     let manifest = input.manifest;
+    debug_assert!(!manifest.plugin_ref.is_empty());
+    debug_assert!(!manifest.manifest_ref.is_empty());
     let is_install_ok = install_passes(input, diagnostics)?;
     let permission = input.permission.map(|permission| Evidence {
         decision: &permission.decision,
@@ -269,5 +277,7 @@ pub(super) fn push_request_gaps(
     for (_, diagnostic) in gaps.into_iter().filter(|(is_gap, _)| *is_gap) {
         push(diagnostics, diagnostic)?;
     }
+    debug_assert!(!input.manifest.manifest_ref.is_empty());
+    debug_assert_eq!(gaps.len(), 6);
     Ok(())
 }

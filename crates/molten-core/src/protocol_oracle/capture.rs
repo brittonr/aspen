@@ -201,5 +201,9 @@ pub fn admit_projection(
     if projection.state_ref != domain_ref(STATE_DOMAIN, &state_bytes) {
         return Err(ProjectionIssue::NonCanonicalStateIdentity);
     }
-    u64::try_from(encode_canonical(&projection_value(projection)).len()).map_err(|_| ProjectionIssue::UnboundedPayload)
+    let encoded_len = u64::try_from(encode_canonical(&projection_value(projection)).len())
+        .map_err(|_| ProjectionIssue::UnboundedPayload)?;
+    debug_assert_eq!(participant.service, projection.service);
+    debug_assert!(u64::try_from(state_bytes.len()).is_ok_and(|len| encoded_len >= len));
+    Ok(encoded_len)
 }

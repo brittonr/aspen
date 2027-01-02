@@ -66,6 +66,8 @@ pub(in crate::verdict) fn parse_effective_command(
     let cargo_check_args = cargo_check_slice
         .map(|slice| slice.iter().map(|arg| (*arg).to_string()).collect())
         .unwrap_or_else(|| workspace_config.cargo_check_args.clone());
+    debug_assert!(tokens.len() >= 3);
+    debug_assert!(!output_format.is_empty());
     Ok(EffectiveLintCommand {
         scope_args,
         cargo_check_args,

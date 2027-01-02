@@ -50,6 +50,8 @@ pub(super) fn sample_metrics_handler()
         expires_at_ms: 20_000,
         revoked: false,
     };
+    assert_eq!(handler.bind_addr(), bind);
+    assert_eq!(valid_cap.scope, crate::observability::OBSERVE_METRICS_SCRAPE_SCOPE);
     (handler, valid_cap)
 }
 
@@ -201,10 +203,10 @@ pub(super) fn sample_ebpf_inputs() -> (
         evidence_refs: vec![b3(4)],
         non_claims: molten_core::fabric_observability::REQUIRED_OBSERVABILITY_NON_CLAIMS.to_vec(),
     };
-    (
-        sample_observation_profile(),
-        sample_ebpf_profile(binding.clone()),
-        sample_ebpf_window(binding),
-        context,
-    )
+    let profile = sample_observation_profile();
+    let ebpf_profile = sample_ebpf_profile(binding.clone());
+    let window = sample_ebpf_window(binding);
+    assert_eq!(context.profile_ref, profile.profile_ref);
+    assert_eq!(window.generation, context.generation);
+    (profile, ebpf_profile, window, context)
 }

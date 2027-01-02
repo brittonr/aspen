@@ -63,6 +63,8 @@ pub(super) fn validate_replica_state(
     if !is_valid_vote_target {
         return Err(crate::denial::ReplicaError::Denied("Raft vote target is outside admitted membership"));
     }
+    debug_assert!(state.last_applied <= state.commit_index);
+    debug_assert!(state.commit_index <= last);
     Ok(())
 }
 
@@ -97,6 +99,8 @@ fn validate_completed_requests(state: &ReplicaState) -> crate::denial::Result<()
             "Raft idempotency state differs from the applied request window",
         ));
     }
+    debug_assert_eq!(expected.len(), state.completed_requests.len());
+    debug_assert!(floor <= state.last_applied);
     Ok(())
 }
 
@@ -118,6 +122,8 @@ fn validate_pending_reads(state: &ReplicaState) -> crate::denial::Result<()> {
             return Err(crate::denial::ReplicaError::Denied("Raft pending read state is inconsistent"));
         }
     }
+    debug_assert!(state.pending_reads.len() <= MAX_PENDING_REPLICA_READS);
+    debug_assert!(state.pending_reads.is_empty() || state.role == ReplicaRole::Leader);
     Ok(())
 }
 
@@ -155,6 +161,8 @@ fn validate_snapshot(
             "Raft snapshot boundary must be positive and no newer than commit",
         ));
     }
+    debug_assert!(snapshot.last_included_index > INITIAL_COMMIT_INDEX);
+    debug_assert!(snapshot.last_included_index <= state.commit_index);
     Ok(())
 }
 

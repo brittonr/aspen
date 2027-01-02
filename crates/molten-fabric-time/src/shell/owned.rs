@@ -119,6 +119,8 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
             };
             self.effects.deliver(prepared, committed).map_err(SchedulerRuntimeError::CommittedEffectUncertain)?;
         }
+        debug_assert_eq!(self.capacity.state.runnable_usage, staged.0);
+        debug_assert_eq!(self.capacity.state.queue_usage, staged.1);
         Ok(action)
     }
 
@@ -146,6 +148,8 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
         decision.apply(&mut self.capacity.scheduler);
         molten_core::fabric_time::capacity::publish_use(&mut self.capacity.state, staged);
         self.update_ready(choice.index, -1);
+        debug_assert_eq!(self.capacity.state.runnable_usage, staged.0);
+        debug_assert_eq!(self.capacity.state.queue_usage, staged.1);
         Ok(choice)
     }
 
@@ -173,6 +177,8 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
                 .is_some_and(|runnable| runnable.phase == RunnablePhase::Ready)
         });
         molten_core::fabric_time::capacity::publish_use(&mut self.capacity.state, staged);
+        debug_assert_eq!(self.capacity.state.runnable_usage, staged.0);
+        debug_assert_eq!(self.capacity.state.queue_usage, staged.1);
         Ok(())
     }
 
@@ -243,6 +249,8 @@ impl<P: SchedulerWakePort> SchedulerRuntime<P> {
                 "scheduler capacity disagrees with phases",
             )));
         }
+        debug_assert_eq!(ready, self.capacity.ready.len());
+        debug_assert_eq!(self.state().terminal_retention_cap, self.capacity.plan().terminal_retention_slots);
         Ok(())
     }
 

@@ -118,13 +118,16 @@ fn statement(selector_ref: &str) -> claim::Statement {
 }
 
 fn admission_input(selector_ref: &str) -> claim::AdmissionInput {
+    assert!(!selector_ref.is_empty());
     let proofset = proofset(selector_ref);
-    let capability = molten_capabilities_shell::admit_capability(&proofset, &request(selector_ref, 1));
+    let capability = molten_capabilities_shell::admit_capability(&proofset, &request(selector_ref, 1))
+        .expect("capability admission");
+    assert!(capability.value.is_record());
     claim::AdmissionInput {
         selector: selector(),
         claim: statement(selector_ref),
         at_tick: 1,
-        capability_admission: Some(capability.expect("capability admission")),
+        capability_admission: Some(capability),
         ucan_verification_refs: rs(&["ucan"]),
         basalt_enforcement_refs: rs(&["basalt"]),
         local_policy_refs: rs(&["policy"]),
@@ -164,14 +167,17 @@ fn claim_cases() -> Vec<(&'static str, IoValue)> {
         selector_ref,
     })
     .expect("peer diagnostic");
-    vec![
+    let rows = vec![
         ("claim-selector", selector_value),
         ("claim-statement", claim::value(&statement(&r("selector"))).expect("claim value")),
         ("claim-admission-pass", admission.value),
         ("claim-admission-selector-mismatch", mismatch.value),
         ("claim-use-decision", decision.value),
         ("claim-peer-diagnostic", peer.value),
-    ]
+    ];
+    assert_eq!(rows.len(), 6);
+    assert!(rows.iter().all(|(_, value)| value.is_record()));
+    rows
 }
 
 fn cases() -> Vec<(&'static str, IoValue)> {
@@ -203,6 +209,8 @@ fn cases() -> Vec<(&'static str, IoValue)> {
         ("imported-token-denial", imported.expect("imported denial").value),
     ];
     cases.extend(claim_cases());
+    assert!(!resource.is_empty());
+    assert_eq!(cases.len(), EXPECTED.len());
     cases
 }
 

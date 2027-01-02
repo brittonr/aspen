@@ -52,6 +52,8 @@ fn input(
         .into_iter()
         .map(|(index, fact)| (index, molten_core::consensus_recovery::LocalEntry::Present(fact)))
         .collect();
+    debug_assert!(peers.len() <= state.membership.voters.len());
+    debug_assert!(!state.node_id.is_empty());
     Ok(molten_core::consensus_recovery::ReconcileInput {
         participant_id: state.node_id.clone(),
         voters: state.membership.voters.iter().cloned().collect(),
@@ -113,6 +115,8 @@ pub(super) fn reconcile(transition: &mut MessagePlan<'_>) -> crate::denial::Resu
     if outcome.is_reconciled {
         admit(transition)?;
     }
+    debug_assert!(reporters > 0);
+    debug_assert_eq!(transition.next.role, ReplicaRole::Follower);
     Ok(())
 }
 
@@ -128,6 +132,8 @@ fn remove_suffix(transition: &mut MessagePlan<'_>, index: u64) -> crate::denial:
     transition.effects.push(ReplicaEffect::FlushLog {
         through_index: support::last_log_index(&transition.next),
     });
+    debug_assert!(index > transition.next.commit_index);
+    debug_assert!(transition.effects.len() >= 2);
     Ok(())
 }
 
@@ -176,6 +182,8 @@ fn fetch(
     transition.effects.push(ReplicaEffect::FlushLog {
         through_index: support::last_log_index(&transition.next),
     });
+    debug_assert!(index > transition.next.commit_index);
+    debug_assert!(transition.effects.len() >= 2);
     Ok(())
 }
 
@@ -223,6 +231,8 @@ fn admit(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> {
     };
     let timer = support::arm_election_timer(&mut transition.next, transition.identity)?;
     transition.effects.push(timer);
+    debug_assert!(transition.persist_hard_state);
+    debug_assert!(matches!(transition.next.rejoin, ReplicaRejoin::VoteFenced { .. }));
     Ok(())
 }
 

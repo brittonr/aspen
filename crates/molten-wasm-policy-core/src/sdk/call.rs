@@ -110,6 +110,8 @@ impl EffectRequest {
                 alloc::vec![molten_preserves_core::model::PackedValue::ByteString(payload.clone())]
             }
         };
+        debug_assert!(!self.effect_id().is_empty());
+        debug_assert!(variant_fields.len() <= 2);
         molten_preserves_core::build::record(REQUEST_RECORD_LABEL, alloc::vec![
             molten_preserves_core::build::string(super::EFFECT_REQUEST_SCHEMA),
             molten_preserves_core::build::string(self.effect_id()),
@@ -221,6 +223,10 @@ fn decode_unknown_request(effect_id: &str, args: &[molten_preserves_core::model:
             | PackedValue::Embedded(_) => None,
         })
         .unwrap_or_default();
+    debug_assert!(!effect_id.is_empty());
+    if args.is_empty() {
+        debug_assert!(payload.is_empty());
+    }
     EffectRequest::Unknown {
         effect_id: effect_id.to_string(),
         payload,

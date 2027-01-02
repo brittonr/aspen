@@ -66,6 +66,8 @@ fn validate_incoming_entry<'a>(
             "Raft append reuses a request ref within its duplicate window",
         ));
     }
+    debug_assert_eq!(entry.index, expected_index);
+    debug_assert!(entry.term <= batch.leader_term);
     Ok(())
 }
 
@@ -119,6 +121,8 @@ pub(super) fn validate_log(state: &ReplicaState) -> crate::denial::Result<()> {
             .checked_add(NEXT_LOG_INDEX_STEP)
             .ok_or(crate::denial::ReplicaError::Overflow("Raft log index overflow"))?;
     }
+    debug_assert!(expected >= INITIAL_LOG_INDEX);
+    debug_assert!(state.log.is_empty() || previous_term > INITIAL_TERM);
     Ok(())
 }
 

@@ -145,14 +145,18 @@ fn encode_accel(dev: &super::AcceleratorDevice) -> preserves::IOValue {
 
 fn decode_accel(value: &Field) -> Result<super::AcceleratorDevice> {
     let f = molten_preserves_shell::simple_record_fields(value.into(), ACCEL_RECORD, 14)?;
+    let id = text(&f[0], "accel id")?;
+    let device_path = text(&f[5], "device_path")?;
+    debug_assert!(!id.is_empty());
+    debug_assert!(!device_path.is_empty());
     Ok(super::AcceleratorDevice {
-        id: text(&f[0], "accel id")?,
+        id,
         kind: super::AcceleratorKind::parse(&text(&f[1], "accel kind")?)
             .ok_or_else(|| invalid("unknown accelerator kind"))?,
         vendor: text(&f[2], "vendor")?,
         model: text(&f[3], "model")?,
         arch_target: opt(&f[4], |v| text(v, "arch_target"))?,
-        device_path: text(&f[5], "device_path")?,
+        device_path,
         render_node: opt(&f[6], |v| text(v, "render_node"))?,
         vram_total_bytes: num_u64(&f[7], "vram_total_bytes")?,
         vram_used_bytes: num_u64(&f[8], "vram_used_bytes")?,

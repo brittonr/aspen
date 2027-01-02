@@ -79,6 +79,8 @@ impl<A: CommitAdapter> CommitEngine<A> {
             .create_file(file)
             .map_err(|err| A::error(A::SPEC.redb_code, err.to_string()))?;
         Self::initialize(&database)?;
+        debug_assert_eq!(storage.kind(), molten_node_host::node_state::NamespaceKind::Storage);
+        debug_assert_ne!(engine_epoch, 0);
         Ok(Self {
             database,
             engine_epoch,
@@ -132,6 +134,8 @@ impl<A: CommitAdapter> CommitEngine<A> {
             table.insert(args.key, bytes.as_slice()).map_err(Self::redb_err)?;
         }
         write.commit().map_err(Self::redb_err)?;
+        debug_assert_eq!(args.requested_engine_epoch, self.engine_epoch);
+        debug_assert!(bytes.len() <= A::SPEC.max_state_bytes);
         Ok(A::observation(CommitKind::Applied, self.engine_epoch, Some(next_ref.to_string())))
     }
 

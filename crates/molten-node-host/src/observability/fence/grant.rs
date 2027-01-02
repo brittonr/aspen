@@ -173,6 +173,8 @@ impl ObserveGrantFence {
                 current_generation: guard.current_generation,
             });
         }
+        debug_assert_eq!(grant.scope, required_scope);
+        debug_assert!(now_ms < grant.expires_at_ms);
         Ok(guard.current_generation)
     }
 }

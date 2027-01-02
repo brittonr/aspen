@@ -23,6 +23,8 @@ pub fn identity_value(input: IdentityValueInput<'_>) -> Result<PackedValue> {
     validate_refs(input.key_refs, "authority identity key ref")?;
     validate_refs(input.parent_refs, "authority identity parent ref")?;
     validate_refs(input.metadata_refs, "authority identity metadata ref")?;
+    debug_assert!(!input.id.is_empty());
+    debug_assert!(!input.display_name.is_empty());
     Ok(record("authority-identity-v1", vec![
         string(AUTHORITY_IDENTITY_SCHEMA),
         record("identity", vec![
@@ -64,7 +66,9 @@ pub fn context_value(input: ContextValueInput<'_>) -> Result<PackedValue> {
     validate_refs(input.key_refs, "authority context key ref")?;
     validate_refs(input.policy_refs, "authority context policy ref")?;
     validate_refs(input.evidence_refs, "authority context evidence ref")?;
-    let capabilities = input.capabilities.iter().map(grant_value).collect();
+    let capabilities: Vec<_> = input.capabilities.iter().map(grant_value).collect();
+    debug_assert!(!input.subject_ref.is_empty());
+    debug_assert_eq!(capabilities.len(), input.capabilities.len());
     Ok(record("authority-context-v1", vec![
         string(AUTHORITY_CONTEXT_SCHEMA),
         text_field(crate::wire::RecordTag("subject"), input.subject_ref),
@@ -92,6 +96,8 @@ pub fn parse_context(value: &PackedValue) -> Result<Context> {
     require_schema(&fields[0], AUTHORITY_CONTEXT_SCHEMA, crate::wire::FieldLabel("authority context schema"))?;
     let validity = fields_or(&fields[4], crate::wire::RecordTag("validity"), 2, "authority context missing validity")?;
     require_check(&checks(&fields[9])?, "revocation-checked-at-admission")?;
+    debug_assert_eq!(fields.len(), 10);
+    debug_assert_eq!(validity.len(), 2);
     Ok(Context {
         context_ref: canonical_hash(value),
         subject_ref: record_string(&fields[1], "subject")?,
@@ -137,6 +143,8 @@ pub fn parse_revocation(value: &PackedValue) -> Result<Revocation> {
     require_schema(&fields[0], AUTHORITY_REVOCATION_SCHEMA, crate::wire::FieldLabel("authority revocation schema"))?;
     let target = fields_or(&fields[1], crate::wire::RecordTag("target"), 2, "authority revocation missing target")?;
     require_check(&checks(&fields[6])?, "authority-cleanup-required")?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert_eq!(target.len(), 2);
     Ok(Revocation {
         revocation_ref: canonical_hash(value),
         target_kind: record_string(&target[0], "kind")?,

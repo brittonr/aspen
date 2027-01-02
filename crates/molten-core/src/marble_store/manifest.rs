@@ -81,6 +81,8 @@ pub fn decode_catalog(bytes: &[u8]) -> Result<MarbleCatalog, MarbleStoreIssue> {
     if !reader.rest.is_empty() {
         return Err(MarbleStoreIssue::InvalidCatalog("trailing-bytes"));
     }
+    debug_assert_eq!(heads.len(), expected_heads);
+    debug_assert_eq!(u32::try_from(pins.len()).ok(), Some(pin_count));
     Ok(MarbleCatalog {
         heads,
         pins,

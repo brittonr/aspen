@@ -35,6 +35,8 @@ pub fn plan_cross_process_listener(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert!(active_listener_count < profile.limits.max_listeners);
+    debug_assert!(issues.is_empty());
     Ok(CrossProcessListenerState {
         identity: CrossProcessListenerIdentity {
             listener_identity_ref: descriptor.listener_identity_ref.clone(),

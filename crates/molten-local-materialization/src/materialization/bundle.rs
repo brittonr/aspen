@@ -50,6 +50,8 @@ impl SourceDirectoryRoot {
             verify_payload_bytes(member, &bytes)?;
             payloads.push(Payload::new(member.logical_path.as_str(), bytes));
         }
+        debug_assert_eq!(payloads.len(), plan.members.len());
+        debug_assert!(payloads.len() <= policy.max_members);
         Ok(payloads)
     }
 
@@ -104,6 +106,8 @@ impl SourceDirectoryRoot {
             }
         }
         files.sort();
+        debug_assert!(files.len() <= policy.max_members);
+        debug_assert!(observed_entries <= policy.max_members);
         Ok(files)
     }
 }
@@ -134,6 +138,8 @@ pub fn write_archive<W: Write>(writer: W, policy: &Policy, payloads: &[Payload])
             .append_data(&mut header, member.logical_path.as_str(), std::io::Cursor::new(*bytes))
             .map_err(molten_node_host::error::Failure::from)?;
     }
+    debug_assert_eq!(payload_map.len(), plan.members.len());
+    debug_assert_eq!(plan.members.len(), payloads.len());
     builder.into_inner().map_err(molten_node_host::error::Failure::from)
 }
 
@@ -180,6 +186,8 @@ pub fn verify_archive<R: Read>(reader: R, policy: &Policy) -> molten_node_host::
         payloads.push(Payload::new(logical_path.as_str(), bytes));
     }
     let plan = plan_payloads(policy, &payloads)?;
+    debug_assert_eq!(plan.members.len(), payloads.len());
+    debug_assert_eq!(plan.total_bytes, total_bytes);
     Ok(VerifiedArchive { plan, payloads })
 }
 

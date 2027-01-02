@@ -27,7 +27,7 @@ impl RetentionAuthorityVerifierPort for TestRetentionVerifier {
 
 pub(super) fn sample_policy()
 -> core::result::Result<molten_service_fsm_core::auto_containment::AdmittedAutoContainmentPolicy, String> {
-    let pins = molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST
+    let pins: Vec<_> = molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST
         .iter()
         .map(|entry| molten_service_fsm_core::auto_containment::PinnedRescueBinaryDigest {
             rescue_id: entry.rescue_id.to_owned(),
@@ -38,6 +38,8 @@ pub(super) fn sample_policy()
             binary_digest_ref: REF_RESCUE_BIN.to_owned(),
         })
         .collect();
+    assert!(!pins.is_empty());
+    assert_eq!(pins.len(), molten_service_fsm_core::auto_containment::PROTECTED_RESCUE_ALLOWLIST.len());
     molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(
         &molten_service_fsm_core::auto_containment::AutoContainmentPolicyUpdate {
             policy_ref: REF_POLICY.to_owned(),
@@ -162,7 +164,8 @@ fn mint_register_hold_witness(
     let auth_grant_ref = parse_blob(REF_AUTH)?.blob_ref;
     let policy_ref = parse_blob(REF_POLICY)?.blob_ref;
     let evidence_ref = parse_blob(REF_EVIDENCE)?.blob_ref;
-    molten_retention_core::continuity_holds::admit_hold_authority(
+    assert!(!hold_name.is_empty());
+    let witness = molten_retention_core::continuity_holds::admit_hold_authority(
         &molten_retention_core::continuity_holds::HoldAuthorityClaim {
             action: molten_retention_core::continuity_holds::HoldAuthorityAction::RegisterHold,
             actor_ref: owner_ref,
@@ -177,7 +180,9 @@ fn mint_register_hold_witness(
         &TestRetentionVerifier,
         100,
     )
-    .map_err(|err| format!("retention authority witness: {err}"))
+    .map_err(|err| format!("retention authority witness: {err}"))?;
+    assert!(!witness.evidence_refs().is_empty());
+    Ok(witness)
 }
 
 pub(super) fn assert_spoofed_getty_does_not_evade(
@@ -203,5 +208,6 @@ pub(super) fn assert_spoofed_getty_does_not_evade(
     let evader_capsule = seal_default(policy, &evader, &evader_plan, 8)
         .map_err(|err| format!("spoofed getty@tty9 unit MUST NOT evade forensic capture: {err}"))?;
     assert_eq!(evader_capsule.redacted_unit_name, "getty@tty9.service");
+    assert!(!evader_capsule.contains_raw_secrets_or_cmdline);
     Ok(())
 }

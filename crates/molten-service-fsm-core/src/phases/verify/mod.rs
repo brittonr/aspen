@@ -70,6 +70,8 @@ pub fn validate_transition_receipt(
     if receipt.decision != decision_for(&expected_diagnostics, "pass") {
         return Err(denial("lifecycle receipt decision mismatch"));
     }
+    debug_assert_eq!(receipt.transition_ref, transition_ref);
+    debug_assert_eq!(receipt.diagnostics, expected_diagnostics);
     Ok(receipt)
 }
 
@@ -102,6 +104,8 @@ fn parse_transition_value(value: &PackedValue) -> Result<TransitionInput> {
         return Err(denial("lifecycle transition checks mismatch"));
     }
     validate_transition_input(&input)?;
+    debug_assert!(!input.cause.trim().is_empty());
+    debug_assert!(!input.entity_id.trim().is_empty());
     Ok(input)
 }
 
@@ -132,6 +136,8 @@ fn parse_transition_receipt_value(
     if expected_receipt_ref.is_some_and(|expected| receipt_ref != expected) {
         return Err(denial("lifecycle receipt hash mismatch"));
     }
+    debug_assert!(matches!(decision.as_str(), "pass" | "deny"));
+    debug_assert!(diagnostics.len() <= MAX_DIAGNOSTICS);
     Ok(TransitionReceiptValidation {
         receipt_ref,
         transition_ref,

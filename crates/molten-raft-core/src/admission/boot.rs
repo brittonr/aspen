@@ -39,6 +39,8 @@ pub fn initial_state_with_role(
         sequence: INITIAL_ELECTION_TIMER_SEQUENCE,
     })?;
     let engine_profile = EngineProfile::Static(membership.voter_count().unwrap_or(StaticVoterCount::Three));
+    debug_assert!(!active_election_timer_ref.is_empty());
+    debug_assert!(!node_id.is_empty());
     Ok(ReplicaState {
         profile,
         engine_profile,

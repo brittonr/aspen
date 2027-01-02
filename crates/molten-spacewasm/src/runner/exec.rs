@@ -30,6 +30,8 @@ impl super::Engine {
         let observation = plan.observe(consumed, end)?;
         self.fuel = observation.post_spent();
         self.record_event(crate::receipt::EventKind::Segment(observation));
+        debug_assert!(self.fuel <= self.plan.profile.limits.total_fuel);
+        debug_assert!(self.machine.is_some());
         match result {
             ::spacewasm::InterpreterResult::OutOfFuel if self.fuel == self.plan.profile.limits.total_fuel => {
                 Err(crate::continuation::Failure::TotalFuel)
@@ -120,6 +122,8 @@ impl super::Engine {
         self.machine = Some(crate::vm::Machine::capture(state));
         self.phase = next;
         self.check_retention()?;
+        debug_assert!(self.machine.is_some());
+        debug_assert!(!self.binding_ref.is_empty());
         Ok(crate::continuation::Progress::Yield {
             host_pause: false,
             continuation: self.binding_ref.clone(),
@@ -154,6 +158,8 @@ impl super::Engine {
         if retained > self.plan.profile.limits.continuation_bytes as u128 {
             Err(crate::continuation::Failure::Allocation("continuation-retention-bound".into()))
         } else {
+            debug_assert!(retained <= self.plan.profile.limits.continuation_bytes as u128);
+            debug_assert!(retained >= std::mem::size_of::<Self>() as u128);
             Ok(())
         }
     }
@@ -193,6 +199,8 @@ fn capture_run_output(
         return Err(crate::continuation::Failure::InvalidOutput);
     }
     *output = crate::receipt::Output::Canonical(captured);
+    debug_assert!(u64::from(output_len_u32) <= spec.max_output_bytes);
+    debug_assert!(matches!(output, crate::receipt::Output::Canonical(_)));
     Ok(())
 }
 

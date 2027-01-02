@@ -69,10 +69,13 @@ pub fn admit_counters(
     if !issues.is_empty() {
         return Err(issues);
     }
-    Ok(last
+    let totals: CounterTotals = last
         .into_iter()
         .filter_map(|(name, (_, previous))| previous.map(|(_, value)| (name.to_owned(), value)))
-        .collect())
+        .collect();
+    debug_assert!(totals.len() <= schema.len());
+    debug_assert!(totals.len() <= observations.len());
+    Ok(totals)
 }
 
 /// The identities a counter comparison must share exactly.
@@ -133,7 +136,7 @@ pub fn compare_counters(
     if let Some(name) = candidate.1.keys().find(|name| !baseline.1.contains_key(*name)) {
         return Err(CounterComparisonIssue::CounterSetMismatch(name.clone()));
     }
-    Ok(baseline
+    let deltas: Vec<_> = baseline
         .1
         .iter()
         .zip(candidate.1.values())
@@ -143,5 +146,8 @@ pub fn compare_counters(
             candidate: *other,
             delta: i128::from(*other) - i128::from(*value),
         })
-        .collect())
+        .collect();
+    debug_assert_eq!(deltas.len(), baseline.1.len());
+    debug_assert_eq!(baseline.1.len(), candidate.1.len());
+    Ok(deltas)
 }

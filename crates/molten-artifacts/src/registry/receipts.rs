@@ -121,6 +121,8 @@ pub(in super::super) fn store_derived_indexes_in_tx(
     for evidence_ref in &artifact.evidence_refs {
         idx(INDEX_EVIDENCE, "evidence", evidence_ref)?;
     }
+    debug_assert!(!artifact.artifact_ref.is_empty());
+    debug_assert!(!artifact.kind.is_empty());
     Ok(())
 }
 
@@ -213,6 +215,8 @@ pub(in super::super) fn compute_closure_refs(
             push_bounded(&mut stack, dependency, MAX_ARTIFACT_REF_LIST, "artifact closure traversal stack")?;
         }
     }
+    debug_assert!(stack.is_empty());
+    debug_assert!(closure.is_disjoint(&missing));
     Ok((closure.into_iter().collect(), missing.into_iter().collect()))
 }
 

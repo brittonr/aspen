@@ -23,6 +23,7 @@ impl Registered {
         cancel: tokio::sync::watch::Receiver<bool>,
     ) -> molten_transport_fabric::fabric::BoundaryResult<super::direct::Evidence> {
         self.validate_stream_request(effect, &request)?;
+        debug_assert_eq!(effect.request_ref, request.operation.request_ref);
         let (operation_id, session_id, stream_id) = self.admit_open_stream(binding, effect)?;
         // Consume before any socket effects. A lost result cannot authorize a
         // second attempt over bytes the application may already have consumed.
@@ -58,6 +59,7 @@ impl Registered {
             session_id,
             stream_id,
         })?;
+        debug_assert!(self.routed_requests.contains(&effect.request_ref));
         result
     }
 
@@ -96,6 +98,8 @@ impl Registered {
                 "direct stream opening was not admitted",
             ));
         }
+        debug_assert_eq!(effect.request_ref, request.operation.request_ref);
+        debug_assert_eq!(operation_id, &request.operation.operation_ref);
         Ok(())
     }
 
@@ -121,6 +125,8 @@ impl Registered {
                 "direct stream opening was not admitted",
             ));
         }
+        debug_assert!(!operation_id.is_empty());
+        debug_assert_eq!(transition.decision, TransportTransitionDecision::Applied);
         Ok((operation_id, session_id, stream_id))
     }
 }

@@ -25,23 +25,19 @@ pub fn repository_observation(
     let manifest = parse_toml_file(&root.join("Cargo.toml"))?;
     let lock = parse_toml_file(&root.join("Cargo.lock"))?;
     let flake_lock = parse_json_file(&root.join("flake.lock"))?;
-    let dependencies = dependency_observations(profile, &manifest, &lock, &flake_lock);
     let registry_dependencies = profile
         .registry_dependencies
         .iter()
         .map(|row| registry_dependency_observation(row, &manifest, &lock))
         .collect();
-    let resolved_package_identities = resolved_git_identities(&lock);
-    let unprofiled_git_dependencies = unprofiled_git_dependencies(profile, &manifest);
     let archive_receipts = archive_observations(profile, &flake_lock, evidence_sources)?;
-    let distribution = distribution_observation(root, profile);
     Ok(RepositoryObservation {
-        dependencies,
+        dependencies: dependency_observations(profile, &manifest, &lock, &flake_lock),
         registry_dependencies,
-        resolved_package_identities,
-        unprofiled_git_dependencies,
+        resolved_package_identities: resolved_git_identities(&lock),
+        unprofiled_git_dependencies: unprofiled_git_dependencies(profile, &manifest),
         archive_receipts,
-        distribution,
+        distribution: distribution_observation(root, profile),
     })
 }
 
@@ -89,6 +85,8 @@ fn dependency_observation(
     let package_name = lock_identity
         .as_ref()
         .map_or_else(|| row.package_name.clone(), |identity| identity.package_name.clone());
+    debug_assert!(manifest_revision.is_none() || manifest_entry.is_some());
+    debug_assert!(manifest_source_coordinate.is_none() || manifest_entry.is_some());
     molten_core::release_dependency::DependencyObservation {
         manifest_dependency: row.manifest_dependency.clone(),
         package_name,
@@ -145,6 +143,8 @@ fn registry_dependency_observation(
         package_version: &row.package_version,
     });
     let lock_string = |key: &str| lock_package.and_then(|package| package.get(key)).and_then(toml::Value::as_str);
+    debug_assert!(manifest_version_requirement.is_none() || manifest_entry.is_some());
+    debug_assert!(!is_manifest_optional || manifest_entry.is_some());
     molten_core::release_dependency::RegistryDependencyObservation {
         manifest_dependency: row.manifest_dependency.clone(),
         manifest_table: manifest_entry.map(|(table, _)| table),

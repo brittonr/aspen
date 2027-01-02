@@ -1,5 +1,4 @@
 use super::*;
-use crate::accumulate::VecSink;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -49,6 +48,8 @@ pub fn evaluate_live_differential(
     if !divergences.is_empty() || !ordering.is_empty() {
         return LiveDifferentialDecision::PermittedDivergence { divergences, ordering };
     }
+    debug_assert!(incomplete.is_empty() && divergences.is_empty());
+    debug_assert!(ordering.is_empty());
     LiveDifferentialDecision::Agreement {
         steps: workload.steps.len(),
     }
@@ -60,29 +61,31 @@ fn comparable_classes(
     step: usize,
     simulated_class: Option<OutcomeClass>,
     live_class: Option<OutcomeClass>,
-    incomplete: &mut impl VecSink<IncompleteStep>,
+    incomplete: &mut Vec<IncompleteStep>,
 ) -> Option<(OutcomeClass, OutcomeClass)> {
+    let before = incomplete.len();
     let is_live_unsupported = live_class == Some(OutcomeClass::Unsupported);
     let is_simulated_unsupported = simulated_class == Some(OutcomeClass::Unsupported);
     if is_live_unsupported {
-        incomplete.push_item(IncompleteStep {
+        incomplete.push(IncompleteStep {
             step,
             side: DifferentialSide::Live,
             reason: IncompleteReason::Unsupported,
         });
     }
     if is_simulated_unsupported {
-        incomplete.push_item(IncompleteStep {
+        incomplete.push(IncompleteStep {
             step,
             side: DifferentialSide::Simulated,
             reason: IncompleteReason::Unsupported,
         });
     }
     if is_live_unsupported || is_simulated_unsupported {
+        debug_assert!(incomplete.len() > before);
         return None;
     }
     let (Some(simulated_class), Some(live_class)) = (simulated_class, live_class) else {
-        incomplete.push_item(IncompleteStep {
+        incomplete.push(IncompleteStep {
             step,
             side: if simulated_class.is_none() {
                 DifferentialSide::Simulated
@@ -97,6 +100,7 @@ fn comparable_classes(
         });
         return None;
     };
+    debug_assert_eq!(incomplete.len(), before);
     Some((simulated_class, live_class))
 }
 
@@ -121,12 +125,16 @@ fn ordering_divergences(
         entry.0.push(simulated_class);
         entry.1.push(live_class);
     }
-    keys.into_iter()
+    let divergences: Vec<_> = keys
+        .into_iter()
         .filter(|(_, (simulated, live))| simulated != live)
         .map(|(key, (simulated, live))| OrderingDivergence {
             key: key.to_string(),
             simulated,
             live,
         })
-        .collect()
+        .collect();
+    debug_assert!(divergences.len() <= workload.steps.len());
+    debug_assert!(divergences.iter().all(|item| item.simulated != item.live));
+    divergences
 }

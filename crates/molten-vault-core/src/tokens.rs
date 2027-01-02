@@ -130,6 +130,8 @@ impl CapabilityClaims {
             expires_ms,
         };
         claims.validate().map_err(|_| unauthorized("capability token failed claim validation"))?;
+        debug_assert!(claims.expires_ms > 0);
+        debug_assert!(!claims.token_id.is_empty());
         Ok(claims)
     }
 }
@@ -233,5 +235,7 @@ pub fn verify_capability_token(
     }
 
     let claim_ref = alloc::format!("blake3:{}", blake3::hash(input.token.as_bytes()).to_hex());
+    debug_assert!(input.now_ms < claims.expires_ms);
+    debug_assert!(claim_ref.starts_with("blake3:"));
     Ok(VerifiedCapabilityClaims { claims, claim_ref })
 }

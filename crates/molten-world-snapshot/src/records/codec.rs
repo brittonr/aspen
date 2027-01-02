@@ -29,6 +29,8 @@ pub(super) fn parse_synchronization(
     })?;
     let observation_ref =
         molten_preserves_shell::required_content_ref_string(&fields[2], "snapshot synchronization observation")?;
+    debug_assert!(!logical_commit_ref.as_str().is_empty());
+    debug_assert!(!observation_ref.is_empty());
     Ok(Some(CheckpointSynchronization {
         logical_commit_ref,
         opaque_snapshot_ref,
@@ -141,6 +143,8 @@ pub(super) fn issue_value(issue: &CheckpointIssue) -> preserves::IOValue {
         CheckpointIssue::CohortMismatch(kind) => ("cohort-mismatch", Some(kind.as_str())),
         issue => (simple_issue_code(issue), None),
     };
+    debug_assert!(!code.is_empty());
+    debug_assert!(detail.is_none_or(|value| !value.is_empty()));
     record("snapshot-issue", vec![
         string(code),
         detail.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)])),

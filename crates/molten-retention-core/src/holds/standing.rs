@@ -42,6 +42,8 @@ fn invalid(message: &str) -> crate::failure::KernelError {
 pub fn class_profile_value(input: &ClassProfileInput) -> crate::failure::Result<PackedValue> {
     validate_profile_input(input)?;
     let diagnostics = profile_diagnostics(input)?;
+    debug_assert!(!input.policy_refs.is_empty());
+    debug_assert!(input.maximum_age_seconds.is_none_or(|max| max >= input.minimum_age_seconds));
     Ok(molten_preserves_core::build::record("retention-class-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_CLASS_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("class"), &input.class_name),
@@ -106,6 +108,8 @@ pub fn parse_class_profile(value: &PackedValue) -> crate::failure::Result<ClassP
         "mutable-name-not-gc-proof",
         molten_preserves_core::view::FieldLabel("retention class profile"),
     )?;
+    debug_assert!(!class_name.is_empty());
+    debug_assert!(!deletion_authority_ref.is_empty());
     Ok(ClassProfile {
         profile_ref: molten_preserves_core::build::canonical_hash(value),
         class_name,

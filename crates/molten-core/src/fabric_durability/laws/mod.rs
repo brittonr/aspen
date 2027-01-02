@@ -80,6 +80,15 @@ fn validate_payload(
         issues.push_item(DurabilityIssue::MalformedContentRef("value-ref"));
     }
     let value_bytes = length_u64(value.len());
+    validate_payload_size(profile, state, value_bytes, issues);
+}
+
+fn validate_payload_size(
+    profile: &DurableStateProfile,
+    state: &DurableState,
+    value_bytes: u64,
+    issues: &mut impl VecSink<DurabilityIssue>,
+) {
     if value_bytes > profile.max_operation_bytes {
         issues.push_item(DurabilityIssue::ByteLimitExceeded {
             actual: value_bytes,

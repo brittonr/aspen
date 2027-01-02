@@ -107,7 +107,7 @@ pub fn decode_reference_state(value: &crate::protocol_oracle::CanonicalValue) ->
     let crate::protocol_oracle::CanonicalValue::Record { label, fields } = value else {
         return None;
     };
-    match (label.as_str(), fields.as_slice()) {
+    let decoded = match (label.as_str(), fields.as_slice()) {
         ("transactional-key-value", [version, values, recovered]) => {
             let decoded = sequence(values)?
                 .iter()
@@ -160,7 +160,10 @@ pub fn decode_reference_state(value: &crate::protocol_oracle::CanonicalValue) ->
             Some(ReferenceServiceState::DistributedScheduler(DistributedSchedulerState { jobs: decoded }))
         }
         _ => None,
-    }
+    }?;
+    debug_assert!(!label.is_empty());
+    debug_assert!(!fields.is_empty());
+    Some(decoded)
 }
 
 fn record<'a>(

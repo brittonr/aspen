@@ -30,6 +30,8 @@ pub(in super::super) fn commit_membership_epoch(
         router.node_replicas.retain(|(n, _), _| n != node);
     }
     router.committed_epoch = Some(token);
+    debug_assert!(router.committed_epoch.is_some());
+    debug_assert!(!router.nodes.is_empty());
     Ok(())
 }
 
@@ -73,6 +75,8 @@ pub(in super::super) fn admit_committed_actor(
         },
     );
     router.actor_placements.insert(canonical_uri, placement);
+    debug_assert!(!lease.fence_digest.is_empty());
+    debug_assert!(router.leases.contains_key(&lease.actor_id));
     Ok(lease)
 }
 
@@ -130,6 +134,8 @@ pub(in super::super) fn wake_dormant_actor(
         },
     );
     router.dormant_actors.remove(&canonical);
+    debug_assert!(!router.dormant_actors.contains(&canonical));
+    debug_assert!(next_fence.incarnation_id > 0);
     Ok(super::types::DormantWakeReceipt {
         actor_uri: canonical,
         owner_node: placement.owner_node,

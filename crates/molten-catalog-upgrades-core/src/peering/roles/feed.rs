@@ -119,6 +119,8 @@ fn request_diagnostics(grant: &SubscriptionGrant, request: &ProjectionRequest) -
         ),
     ];
     diagnostics.extend(failed.iter().filter(|(is_failed, _)| *is_failed).map(|(_, diagnostic)| diagnostic.to_string()));
+    debug_assert_eq!(failed.len(), 4);
+    debug_assert!(grant.holder_ref == request.holder_ref || !diagnostics.is_empty());
     diagnostics
 }
 
@@ -151,6 +153,8 @@ fn membership_diagnostics(grant: &SubscriptionGrant, request: &ProjectionRequest
             &grant.scopes,
         ));
     }
+    debug_assert!(diagnostics.len() <= 5);
+    debug_assert!(grant.scopes.contains(&request.requested_scope) || !diagnostics.is_empty());
     diagnostics
 }
 

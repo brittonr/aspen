@@ -150,6 +150,7 @@ fn preview_rewrite(dir: &Path, registry: &Path) -> PathBuf {
         receipt_out: Some(dir.join("rewrite-preview-receipt.preserves")),
     })
     .expect("rewrite preview");
+    assert!(plan_out.exists());
     run_rewrite_command(RewriteCommand::Show {
         artifact: plan_out.clone(),
     })

@@ -90,6 +90,8 @@ fn sighting_commit_request() -> RolloutSightingCommitRequest {
         ),
     );
     let attempt = acknowledge_attempt(&observed).expect("acknowledged attempt");
+    debug_assert_eq!(attempt.state, RolloutReleaseState::Acknowledged);
+    debug_assert!(attempt.external_completion_proven);
     RolloutSightingCommitRequest {
         reservation,
         attempt,

@@ -28,6 +28,8 @@ impl super::ReplicatedControlState {
     }
 
     fn has_live_holder_with_fence(&self, resource_key: &str, fence: super::types::RaftFenceToken) -> bool {
+        debug_assert!(!resource_key.is_empty());
+        debug_assert!(fence.sequence > 0);
         if let Some(lock_key) = resource_key.strip_prefix("lock:") {
             return self
                 .locks
@@ -153,6 +155,8 @@ impl super::ReplicatedControlState {
             self.elections.remove(&group);
             summary.expired_elections.push(group);
         }
+        debug_assert_eq!(summary.now_tick, now_tick);
+        debug_assert!(self.locks.values().all(|entry| entry.lease_expires_tick > now_tick));
 
         summary
     }

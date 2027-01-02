@@ -33,6 +33,8 @@ pub(super) fn current_active(
     if is_strict && input.request.logical_tick >= token.visibility_deadline_tick {
         return Err(DispatchError::LeaseExpired);
     }
+    debug_assert_eq!(active.token, *token);
+    debug_assert!(!is_strict || input.request.logical_tick < token.visibility_deadline_tick);
     Ok(active.clone())
 }
 
@@ -138,7 +140,10 @@ pub(super) fn retry_deadline(input: &DispatchStepInput<'_>, token: &DispatchToke
         entropy_jitter_ticks: None,
     })
     .map_err(|_| DispatchError::ArithmeticOverflow)?;
-    Ok(plan.deadline.target.ticks())
+    let target = plan.deadline.target.ticks();
+    debug_assert!(target >= input.request.logical_tick);
+    debug_assert_eq!(plan.deadline.subject_id, token.item_ref);
+    Ok(target)
 }
 
 struct LogicalOffset {

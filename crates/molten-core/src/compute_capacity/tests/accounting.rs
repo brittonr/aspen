@@ -68,6 +68,8 @@ fn tenstorrent_request(spec: TenstorrentSpec<'_>) -> ReservationInput {
             quantity: 1,
         })
         .collect();
+    debug_assert_eq!(request.view_id, view);
+    debug_assert_eq!(request.claims.len(), claims.len());
     request
 }
 

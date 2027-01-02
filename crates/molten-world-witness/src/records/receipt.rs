@@ -80,11 +80,15 @@ pub fn validate(receipt: &super::Receipt) -> molten_node_host::error::Result<()>
     {
         return Err(super::wire::invalid("local receipt overclaims independent witnessing"));
     }
+    debug_assert!(has_distinct_refs && has_valid_claims);
+    debug_assert!(!receipt.witness_grants_authority);
     Ok(())
 }
 
 pub fn canonical(receipt: &super::Receipt) -> molten_node_host::error::Result<Vec<u8>> {
     validate(receipt)?;
+    debug_assert!(!receipt.operation_id.is_empty());
+    debug_assert!(!receipt.witness_grants_authority);
     molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record(RECEIPT_RECORD, vec![
         molten_preserves_shell::string(&receipt.operation_id),
         molten_preserves_shell::string(receipt.claim_ref.as_str()),
@@ -143,5 +147,7 @@ pub fn parse(bytes: &[u8]) -> molten_node_host::error::Result<super::Receipt> {
         non_claims: super::wire::texts(&fields[12])?,
     };
     validate(&receipt)?;
+    debug_assert!(!receipt.operation_id.is_empty());
+    debug_assert!(!receipt.witness_grants_authority);
     Ok(receipt)
 }

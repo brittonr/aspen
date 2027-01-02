@@ -73,6 +73,8 @@ pub(crate) fn content_arg(
     } else {
         None
     };
+    debug_assert!((3..=4).contains(&parts.len()), "content_arg must have 3 or 4 @-separated parts");
+    debug_assert_eq!(schema_ref.is_some(), parts.len() == 4, "schema_ref presence must match 4-part input");
     Ok(molten::workload::ArtifactContentRef {
         content_ref: parts[0].to_string(),
         size_bytes,

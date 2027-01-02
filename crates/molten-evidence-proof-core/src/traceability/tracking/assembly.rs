@@ -30,6 +30,8 @@ pub fn requirements_from_sources(sources: &[SpecSource]) -> Result<Vec<Requireme
             requirements.entry(id).or_insert(requirement);
         }
     }
+    debug_assert!(sources.len() <= MAX_REQUIREMENTS);
+    debug_assert!(requirements.values().all(|req| !req.id.is_empty()));
     Ok(requirements.into_values().collect())
 }
 
@@ -70,6 +72,8 @@ pub fn build_traceability_manifest(input: &TraceabilityInput) -> Result<Traceabi
     let summary = summarize_entries(&manifest_entries)?;
     let decision = traceability_decision(&summary).to_owned();
     let value = manifest_value(&decision, &manifest_entries, &summary, input.require_receipt_backed)?;
+    debug_assert!(manifest_entries.len() >= requirement_map.len());
+    debug_assert!(matches!(decision.as_str(), "pass" | "deny"));
     Ok(TraceabilityManifest {
         manifest_ref: molten_preserves_core::build::canonical_hash(&value),
         decision,
@@ -86,6 +90,8 @@ pub fn traceability_gate_value<V>(
     crate::refs::validate_content_ref(&manifest.manifest_ref)?;
     validate_decision(&manifest.decision)?;
     let summary = &manifest.summary;
+    debug_assert!(crate::refs::is_content_ref(&manifest.manifest_ref));
+    debug_assert!(matches!(manifest.decision.as_str(), "pass" | "deny"));
     Ok(molten_preserves_core::build::record("requirement-traceability-gate-v1", vec![
         molten_preserves_core::build::string(TRACEABILITY_GATE_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(
@@ -149,6 +155,8 @@ fn summarize_entries(entries: &[TraceabilityEntry]) -> Result<TraceabilitySummar
             summary.compatibility_only.push(entry.requirement_id.clone());
         }
     }
+    debug_assert!(entries.len() <= MAX_SUMMARY_LINES);
+    debug_assert!(summary.compatibility_only.len() <= entries.len());
     Ok(summary)
 }
 

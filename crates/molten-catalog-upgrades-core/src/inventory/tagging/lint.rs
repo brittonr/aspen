@@ -21,6 +21,7 @@ fn counts(fields: &[PackedValue], index: usize, arity: u64) -> crate::failure::R
 pub fn octet_evidence_labels(value: &PackedValue) -> Labels {
     if let Some(fields) = value.symbol_record_fields("octet-structured-findings-v1", 7) {
         let count_fields = counts(fields, 4, 4)?;
+        debug_assert_eq!(count_fields.len(), 4);
         return Ok(Some(vec![
             "octet-structured-findings:summary-index".to_string(),
             format!("octet-findings-total:{}", record_u64(&count_fields[0], "total")?),
@@ -36,6 +37,7 @@ pub fn octet_evidence_labels(value: &PackedValue) -> Labels {
     let Some(fields) = fingerprint else {
         return Ok(None);
     };
+    debug_assert!(fields.len() == 7 || fields.len() == 8);
     let source_paths = record_sequence_len(&fields[3], "source-paths")?;
     let object_count = record_u64(&fields[4], "object-count")?;
     let pure_cache_blocked = record_u64(&fields[5], "pure-cache-blocked")?;
@@ -50,9 +52,11 @@ pub fn octet_evidence_labels(value: &PackedValue) -> Labels {
 /// Octet warning baselines, baseline receipts, and review manifests.
 pub fn octet_baseline_labels(value: &PackedValue) -> Labels {
     if let Some(fields) = value.symbol_record_fields("octet-warning-baseline-v1", 14) {
+        debug_assert_eq!(fields.len(), 14);
         return warning_baseline_labels(fields).map(Some);
     }
     if let Some(fields) = value.symbol_record_fields("octet-baseline-receipt-v1", 12) {
+        debug_assert_eq!(fields.len(), 12);
         return baseline_receipt_labels(fields).map(Some);
     }
     let Some(fields) = value.symbol_record_fields("octet-review-manifest-v1", 6) else {
@@ -70,11 +74,13 @@ pub fn octet_baseline_labels(value: &PackedValue) -> Labels {
 }
 
 fn warning_baseline_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<String>> {
+    debug_assert_eq!(fields.len(), 14);
     let expires_at = record_string(&fields[3], "expires-at")?;
     let finding_count = record_sequence_len(&fields[8], "finding-keys")?;
     let critical_count = record_sequence_len(&fields[9], "critical-finding-keys")?;
     let review_refs = record_string_sequence(&fields[12], "review-refs")?;
     let burn_down = simple_record(&fields[11], "burn-down", 3)?;
+    debug_assert_eq!(burn_down.len(), 3);
     let total = record_u64(&burn_down[0], "total")?;
     let target_next = record_u64(&burn_down[1], "target-next")?;
     let deadline = record_string(&burn_down[2], "deadline")?;
@@ -142,6 +148,7 @@ fn gate_receipt_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<Str
 
 fn source_gate_labels(value: &PackedValue) -> Labels {
     if let Some(fields) = value.symbol_record_fields("octet-source-gate-requirement-v1", 10) {
+        debug_assert_eq!(fields.len(), 10);
         let consumer = record_string(&fields[1], "consumer")?;
         let source_scope = record_sequence_len(&fields[4], "source-scope")?;
         return Ok(Some(vec![
@@ -155,6 +162,7 @@ fn source_gate_labels(value: &PackedValue) -> Labels {
     };
     let decision = record_string(&fields[1], "decision")?;
     let count_fields = counts(fields, 10, 6)?;
+    debug_assert_eq!(count_fields.len(), 6);
     let findings = record_u64(&count_fields[0], "findings")?;
     let critical = record_u64(&count_fields[4], "critical")?;
     Ok(Some(vec![

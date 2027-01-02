@@ -22,6 +22,8 @@ pub fn validate_effects_v1_inactive(snapshot: &super::EffectsV1Snapshot) -> crat
             "molten.wasm.component.effects.v1 must not admit WASI interfaces",
         ));
     }
+    debug_assert!(!snapshot.execution_admitted);
+    debug_assert!(snapshot.allowed_wasi_interfaces.is_empty());
     Ok(())
 }
 
@@ -90,6 +92,8 @@ fn validate_identity_and_surface(profile: &super::Runtime) -> crate::fabric::Res
             "fabric profile imports/exports differ from closed aspen:fabric@1.0.0 surface",
         ));
     }
+    debug_assert!(is_identity_valid);
+    debug_assert!(profile.allowed_wasi_interfaces.is_empty());
     Ok(())
 }
 
@@ -117,6 +121,8 @@ fn check_tier(spec: &super::BudgetTierSpec, tier: crate::fabric::budget::Tier) -
             alloc::format!("budget tier {} drifted from reviewed ceilings", tier.as_str()),
         ));
     }
+    debug_assert_eq!(spec.tier_id, tier.as_str());
+    debug_assert_eq!(spec.fuel, expected.max_fuel);
     expected.validate()
 }
 
@@ -142,6 +148,8 @@ fn validate_capability_matrix(specs: &[super::CapabilitySpec]) -> crate::fabric:
             ));
         }
     }
+    debug_assert_eq!(specs.len(), crate::fabric::operations::Operation::ALL.len());
+    debug_assert!(!specs.is_empty());
     Ok(())
 }
 
@@ -178,5 +186,7 @@ fn validate_safety_and_non_claims(profile: &super::Runtime) -> crate::fabric::Re
             "fabric profile required inputs or non-claims drifted",
         ));
     }
+    debug_assert!(is_safe);
+    debug_assert!(has_non_claims);
     Ok(())
 }

@@ -55,6 +55,8 @@ pub fn evaluate_endpoint_transition(input: Input<'_>) -> Result<Decision> {
     } else {
         "deny"
     };
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty() && next_local_state.is_some());
+    debug_assert!(!input.operation.is_empty());
     Ok(Decision {
         decision: decision.to_string(),
         diagnostics,
@@ -91,11 +93,10 @@ fn transition_send(input: Input<'_>) -> Result<Moved> {
     {
         diagnostics.push(super::super::PROTOCOL_TRANSITION_SEND_MISMATCH.to_string());
     }
-    Ok((
-        Some(consume_first_action(&input.prior.local_state)?),
-        input.prior.seen_message_refs.clone(),
-        diagnostics,
-    ))
+    let next = consume_first_action(&input.prior.local_state)?;
+    debug_assert_eq!(action.direction, "send");
+    debug_assert_eq!(next.actions.len().saturating_add(1), input.prior.local_state.actions.len());
+    Ok((Some(next), input.prior.seen_message_refs.clone(), diagnostics))
 }
 
 fn transition_receive(input: Input<'_>) -> Moved {
@@ -126,6 +127,8 @@ fn transition_receive(input: Input<'_>) -> Moved {
         actions: input.prior.local_state.actions[1..].to_vec(),
         terminal: input.prior.local_state.terminal.clone(),
     };
+    debug_assert_eq!(seen.len(), input.prior.seen_message_refs.len().saturating_add(1));
+    debug_assert_eq!(next.actions.len().saturating_add(1), input.prior.local_state.actions.len());
     (Some(next), seen, Vec::new())
 }
 

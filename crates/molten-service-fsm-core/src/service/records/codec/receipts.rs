@@ -57,6 +57,8 @@ pub fn parse_unit_restart_decision(value: &PackedValue) -> Result<UnitRestartDec
         value: value.clone(),
     };
     validate_restart_decision_parsed(&decision)?;
+    debug_assert!(!decision.decision_ref.is_empty());
+    debug_assert!(!decision.service_id.is_empty());
     Ok(decision)
 }
 
@@ -81,6 +83,8 @@ pub fn parse_unit_lifecycle_receipt(value: &PackedValue) -> Result<UnitLifecycle
         value: value.clone(),
     };
     validate_lifecycle_parsed(&receipt)?;
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(!receipt.service_id.is_empty());
     Ok(receipt)
 }
 
@@ -108,6 +112,8 @@ pub fn parse_unit_cleanup_receipt(value: &PackedValue) -> Result<UnitCleanupRece
         value: value.clone(),
     };
     validate_cleanup_parsed(&receipt)?;
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(!receipt.service_id.is_empty());
     Ok(receipt)
 }
 

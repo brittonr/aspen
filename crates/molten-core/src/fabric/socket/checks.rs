@@ -33,6 +33,8 @@ pub fn build_fabric_port_registry(
 
     let mut normalized = descriptors.iter().cloned().map(normalize_descriptor).collect::<Vec<_>>();
     normalized.sort_by_key(FabricPortDescriptor::key);
+    debug_assert_eq!(normalized.len(), descriptors.len());
+    debug_assert!(!normalized.is_empty());
     Ok(FabricPortRegistry {
         descriptors: normalized,
     })
@@ -75,6 +77,8 @@ pub fn resolve_fabric_port_binding(
         return Err(issues);
     }
 
+    debug_assert_eq!(descriptor.port_id, requirement.port_id);
+    debug_assert_eq!(descriptor.version, requirement.version);
     Ok(FabricPortBinding {
         key: descriptor.key(),
         class: descriptor.class,
@@ -167,6 +171,8 @@ fn validate_binding_compatibility(
             actual: descriptor.implementation_profile.clone(),
         });
     }
+    debug_assert_eq!(descriptor.port_id, requirement.port_id);
+    debug_assert_eq!(descriptor.version, requirement.version);
 }
 
 fn validate_token_field(field: crate::shared::FieldTag, value: &str, issues: &mut impl VecSink<FabricPortIssue>) {
@@ -209,6 +215,8 @@ fn validate_token_list(
             });
         }
     }
+    debug_assert!(!field.is_empty());
+    debug_assert!(crate::fabric::MAX_FABRIC_COLLECTION_ITEMS > 0);
 }
 
 fn validate_enum_list<T: Ord>(field: &'static str, values: &[T], issues: &mut impl VecSink<FabricPortIssue>) {
@@ -228,16 +236,7 @@ fn validate_conformance_refs(refs: &[String], issues: &mut impl VecSink<FabricPo
     if refs.is_empty() {
         issues.push_item(FabricPortIssue::EmptyField("conformance-refs"));
     }
-    if refs.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
-        issues.push_item(FabricPortIssue::TooManyFieldValues {
-            field: "conformance-refs",
-            actual: refs.len(),
-            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
-        });
-    }
-    if crate::fabric::has_duplicates(refs) {
-        issues.push_item(FabricPortIssue::DuplicateFieldValue("conformance-refs"));
-    }
+    validate_enum_list("conformance-refs", refs, issues);
     for reference in refs {
         if !crate::fabric::valid_blake3_ref(reference) {
             issues.push_item(FabricPortIssue::MalformedConformanceRef(reference.clone()));

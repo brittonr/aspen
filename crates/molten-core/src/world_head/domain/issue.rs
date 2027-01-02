@@ -136,6 +136,8 @@ impl TipError {
             Self::ConflictLimitExceeded => "conflict-limit-exceeded",
             Self::ConflictStateMismatch => "conflict-state-mismatch",
         };
+        debug_assert!(!tag.is_empty());
+        debug_assert!(!tag.contains(' '));
         tag.to_string()
     }
 }

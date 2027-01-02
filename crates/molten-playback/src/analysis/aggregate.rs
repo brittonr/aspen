@@ -47,6 +47,8 @@ fn parse_replay_rollup_fields(
     };
     let divergence_counts = record_divergence_counts_value(&fields[divergence_index])?;
     let first_divergence_refs = record_ref_list_value(&fields[first_divergence_index], "first-divergence-refs")?;
+    debug_assert!(!rollup_ref.is_empty());
+    debug_assert!(has_identity_refs || identity_refs.is_empty());
     Ok(ParsedReplayRollup {
         rollup_ref: rollup_ref.to_string(),
         decision,

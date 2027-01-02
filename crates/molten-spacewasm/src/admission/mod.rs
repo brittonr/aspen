@@ -153,6 +153,8 @@ pub fn admit(request: Request<'_>) -> Result<Plan, Vec<Blocker>> {
     }
     let facts = observed.ok_or_else(|| vec![Blocker::Module("inspection unavailable".into())])?;
     let evidence = request.evidence.ok_or_else(|| vec![Blocker::MissingEvidence])?;
+    debug_assert_eq!(facts.artifact_ref, request.artifact_ref);
+    debug_assert_eq!(evidence.artifact_ref(), request.artifact_ref);
     Ok(Plan {
         profile: profile.clone(),
         profile_ref: profile.content_ref().map_err(|error| vec![Blocker::Profile(error)])?,

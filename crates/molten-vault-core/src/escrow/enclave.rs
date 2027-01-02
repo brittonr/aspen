@@ -154,6 +154,8 @@ pub fn verify_hardware_attestation(
     hasher.update(&evidence.attestation_payload_bytes);
     let attestation_digest_blake3 = alloc::string::String::from(hasher.finalize().to_hex().as_str());
 
+    debug_assert!(evidence.attested_at_ms <= now_ms);
+    debug_assert_eq!(attestation_digest_blake3.len(), 64);
     Ok(VerifiedHardwareAttestation {
         root_kind: evidence.root_kind,
         cohort_ref: evidence.cohort_ref.clone(),
@@ -206,6 +208,8 @@ pub fn validate_ephemeral_lease_request(
             "ephemeral capability lease requires verifiable hardware attestation evidence",
         )));
     };
+    debug_assert!(!request.is_standing_credential);
+    debug_assert!(request.requested_ttl_secs <= super::MAX_EPHEMERAL_LEASE_TTL_SECS);
     verify_hardware_attestation(attestation_verifier, attestation, &request.request_digest_blake3, request.now_ms)
 }
 

@@ -54,6 +54,8 @@ struct NodeSpec<'a> {
 
 fn node(spec: NodeSpec<'_>) -> SimulatedNode {
     let identity = engine_identity();
+    debug_assert!(!spec.node_id.is_empty());
+    debug_assert!(!spec.service_id.is_empty());
     SimulatedNode {
         node_id: spec.node_id.to_string(),
         extension_id: format!("molten.reference.{}", spec.node_id),
@@ -156,6 +158,8 @@ fn valid_world() -> SimulatedWorldManifest {
             service_id: "molten.reference.distributed-scheduler",
         }),
     ];
+    debug_assert_eq!(nodes.len(), EXPECTED_NODE_COUNT);
+    debug_assert_eq!(REQUIRED_SIMULATION_PORT_CLASSES.len(), EXPECTED_PORT_COUNT);
     SimulatedWorldManifest {
         schema: FABRIC_SIMULATION_WORLD_SCHEMA.to_string(),
         runtime_ref: content_ref('a'),

@@ -105,6 +105,8 @@ pub fn build_receipt(input: ReceiptBuildInput<'_>) -> crate::failure::Result<Rec
             ("remote-cache-considered", "pass"),
         ]),
     ]);
+    debug_assert!(input.decision == "pass" || input.decision == "deny");
+    debug_assert!(!input.object_ref.is_empty());
     parse_receipt(&value)
 }
 
@@ -136,6 +138,8 @@ pub fn build_tombstone(input: TombstoneBuildInput<'_>) -> crate::failure::Result
             ("deletion-not-hidden", "pass"),
         ]),
     ]);
+    debug_assert!(!input.receipt_ref.is_empty());
+    debug_assert!(!input.object_ref.is_empty());
     parse_tombstone(&value)
 }
 
@@ -186,6 +190,8 @@ pub fn parse_receipt(value: &PackedValue) -> crate::failure::Result<Receipt> {
     )?;
     validate_action(&action)?;
     validate_class(&retention_class)?;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(!index_ref.is_empty());
     Ok(Receipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(value),
         decision,
@@ -230,6 +236,8 @@ pub fn parse_tombstone(value: &PackedValue) -> crate::failure::Result<Tombstone>
     )?;
     validate_class(&retention_class)?;
     validate_action(&action)?;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(Tombstone {
         tombstone_ref: molten_preserves_core::build::canonical_hash(value),
         object_ref,

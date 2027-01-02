@@ -29,6 +29,8 @@ impl ExtensionPlacementContext {
                 "system extension has no admitted membership or placement fabric port binding",
             ));
         }
+        debug_assert!(!bound_ports.is_empty());
+        debug_assert!(bound_ports.len() <= MEMBERSHIP_PORT_COUNT);
         Ok(Self {
             service_id: host.service_id().to_string(),
             generation: host.generation(),
@@ -109,6 +111,8 @@ impl ExtensionPlacementContext {
                 "membership or placement operation uses a stale service generation",
             ));
         }
+        debug_assert_eq!(self.profile_id, profile.profile.profile_id);
+        debug_assert_eq!(self.generation, check.generation);
         Ok(())
     }
 }
@@ -143,7 +147,7 @@ fn check_bound_port<H: MembershipHostDescriptor>(
 // r[impl molten.fabric_membership.live_sim_parity]
 pub fn port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
     let (provider_determinism, provider_replay) = provider_replay_classes(profile.profile.provider_kind);
-    roster_port_definitions(provider_determinism, provider_replay)
+    let descriptors: Vec<_> = roster_port_definitions(provider_determinism, provider_replay)
         .into_iter()
         .map(|(port_id, class, operations, output_schema, determinism, replay, authorities)| {
             molten_transport_fabric::fabric::FabricPortDescriptor {
@@ -167,7 +171,10 @@ pub fn port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabri
                 enabled: true,
             }
         })
-        .collect()
+        .collect();
+    debug_assert_eq!(descriptors.len(), MEMBERSHIP_PORT_COUNT);
+    debug_assert!(descriptors.iter().all(|descriptor| descriptor.enabled));
+    descriptors
 }
 
 /// A membership port's id, class, operations, output schema, determinism, replay, and authorities.

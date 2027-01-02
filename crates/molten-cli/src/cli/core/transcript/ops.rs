@@ -34,7 +34,10 @@ pub(super) fn parse(args: super::command::ParseArgs) -> molten::failures::Result
         expected_refs,
         resolution_refs,
     })?;
-    crate::app::shared::io::write_file(&out, &molten::codec::to_text(&transcript.value)?)?;
+    let text = molten::codec::to_text(&transcript.value)?;
+    debug_assert!(!transcript.transcript_ref.is_empty(), "parsed transcript ref must be non-empty");
+    debug_assert!(!text.is_empty(), "encoded transcript artifact must be non-empty");
+    crate::app::shared::io::write_file(&out, &text)?;
     println!(
         "transcript parse ok transcript={} stanzas={} out={}",
         transcript.transcript_ref,
@@ -74,6 +77,8 @@ pub(super) fn run(command: super::Command) -> molten::failures::Result<()> {
         },
         allocate_state_root,
     )?;
+    debug_assert!(!run.decision.is_empty(), "transcript run decision must be non-empty");
+    debug_assert!(!run.receipt_ref.is_empty(), "transcript run receipt ref must be non-empty");
     if let Some(path) = out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::narratives::render_transcript(&artifact, Some(&run))?)?;
     }
@@ -137,7 +142,10 @@ pub(super) fn render(command: super::Command) -> molten::failures::Result<()> {
             })
         })
         .transpose()?;
-    crate::app::shared::io::write_file(&out, &molten::narratives::render_transcript(&artifact, run.as_ref())?)?;
+    let rendered = molten::narratives::render_transcript(&artifact, run.as_ref())?;
+    debug_assert!(!artifact.transcript_ref.is_empty(), "rendered transcript ref must be non-empty");
+    debug_assert!(!rendered.is_empty(), "rendered transcript text must be non-empty");
+    crate::app::shared::io::write_file(&out, &rendered)?;
     println!("transcript render ok transcript={} out={}", artifact.transcript_ref, out.display());
     Ok(())
 }

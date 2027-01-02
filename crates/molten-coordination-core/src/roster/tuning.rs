@@ -180,6 +180,8 @@ pub(crate) fn validate_consensus_algorithm_profile(
         .as_deref()
         .ok_or(super::denial::RegistryError::Denied("consensus manifest requires placement ref"))?;
     super::screening::require_ref(placement, crate::roster::screening::RegistryLabel("consensus placement ref"))?;
+    debug_assert!(!profile.algorithm_profile.is_empty());
+    debug_assert!(!placement.is_empty());
     match profile.algorithm_profile.as_str() {
         super::CONSENSUS_PROFILE_RAFT => validate_raft_consensus_profile(profile),
         super::CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL => validate_leaderless_consensus_profile(profile),

@@ -87,6 +87,10 @@ fn validate_policy(manifest: &Manifest, issues: &mut alloc::collections::BTreeSe
     if !has_valid_transfers || !has_valid_queues {
         issues.insert(Issue::InvalidResourceLimit);
     }
+    debug_assert!(
+        issues.contains(&Issue::InvalidPolicy) || (has_valid_replicas && has_valid_domains && has_valid_repair)
+    );
+    debug_assert!(issues.contains(&Issue::InvalidResourceLimit) || (has_valid_transfers && has_valid_queues));
 }
 
 fn validate_contents(manifest: &Manifest, issues: &mut alloc::collections::BTreeSet<Issue>) {
@@ -108,6 +112,8 @@ fn validate_contents(manifest: &Manifest, issues: &mut alloc::collections::BTree
             issues.insert(Issue::InvalidReference);
         }
     }
+    debug_assert!(issues.contains(&Issue::TooManyContents) || manifest.contents.len() <= MAX_CONTENTS);
+    debug_assert!(issues.contains(&Issue::DuplicateContent) || refs.len() == manifest.contents.len());
 }
 
 fn validate_peers(input: &ReconcileInput, issues: &mut alloc::collections::BTreeSet<Issue>) {

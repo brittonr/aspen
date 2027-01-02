@@ -47,10 +47,9 @@ fn validate_embedded_sender(envelope: &ReplicaMessageEnvelope) -> crate::denial:
         Message::RecoveryQuery { requester_id, .. } => requester_id,
         Message::RecoveryReport { peer_id, .. } => peer_id,
     };
-    if embedded != &envelope.from {
-        return Err(crate::denial::ReplicaError::Denied("Raft wire sender does not match the embedded sender"));
-    }
-    Ok(())
+    (embedded == &envelope.from)
+        .then_some(())
+        .ok_or(crate::denial::ReplicaError::Denied("Raft wire sender does not match the embedded sender"))
 }
 
 fn validate_entries(message: &Message, identity: &dyn crate::identity::ReplicaIdentity) -> crate::denial::Result<()> {
@@ -110,6 +109,8 @@ fn validate_append(header: AppendHeader, entries: &[ReplicatedEntry]) -> crate::
             .checked_add(NEXT_LOG_INDEX_STEP)
             .ok_or(crate::denial::ReplicaError::Overflow("Raft wire entry index overflow"))?;
     }
+    debug_assert!(entries.len() <= MAX_REPLICA_MESSAGE_ENTRIES);
+    debug_assert!(expected > header.prev_log_index);
     Ok(())
 }
 
@@ -144,6 +145,8 @@ fn validate_snapshot(
             return Err(crate::denial::ReplicaError::Denied("Raft wire snapshot request index is invalid"));
         }
     }
+    debug_assert!(snapshot.last_included_index > INITIAL_COMMIT_INDEX);
+    debug_assert!(snapshot.last_included_term > INITIAL_TERM);
     Ok(())
 }
 
@@ -203,6 +206,8 @@ fn validate_recovery(
         Some(snapshot) => validate_recovery_snapshot(envelope, snapshot, identity)?,
         None => 0,
     };
+    debug_assert!(commit_index <= last_log_index);
+    debug_assert!(from_index > 0);
     validate_recovery_page(&RecoveryPage {
         term: *term,
         from_index,
@@ -238,6 +243,8 @@ fn validate_recovery_snapshot(
             "Raft recovery snapshot binding, epochs, or boundary is invalid",
         ));
     }
+    debug_assert_eq!(snapshot.group_binding_ref, envelope.group_binding_ref);
+    debug_assert!(snapshot.last_included_index <= *commit_index);
     Ok(snapshot.last_included_index)
 }
 
@@ -284,5 +291,7 @@ fn validate_recovery_page(page: &RecoveryPage<'_>) -> crate::denial::Result<()> 
         validate_entry_refs(entry)?;
         expected = expected.saturating_add(1);
     }
+    debug_assert_eq!(page.entries.len(), expected_len);
+    debug_assert!(expected >= start);
     Ok(())
 }

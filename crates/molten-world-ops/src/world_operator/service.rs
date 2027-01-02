@@ -46,6 +46,8 @@ pub fn preview_workflow_with_handlers(
             break;
         }
     }
+    debug_assert!(links.len() <= plan.operations.len());
+    debug_assert!(!plan.plan_ref.is_empty());
     build_run(request, plan, links, shell_blocker)
 }
 
@@ -118,6 +120,8 @@ fn execute_plan(
             break;
         }
     }
+    debug_assert!(links.len() <= plan.operations.len().saturating_mul(MAX_LINKS_PER_EXECUTED_OPERATION));
+    debug_assert!(!plan.plan_ref.is_empty());
     build_run(request, plan, links, shell_blocker)
 }
 
@@ -162,6 +166,8 @@ fn build_run(
     let plan_record = canonical_workflow_plan(&plan)?;
     let receipt_record = canonical_workflow_receipt(&receipt)?;
     let summary_record = canonical_workflow_summary(&summary)?;
+    debug_assert_eq!(receipt.plan_ref, plan.plan_ref);
+    debug_assert_eq!(summary.plan_ref, plan.plan_ref);
     Ok(WorkflowRun {
         plan,
         request_record,

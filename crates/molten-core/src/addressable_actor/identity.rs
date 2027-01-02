@@ -50,7 +50,10 @@ pub fn identify_entity_profile(profile: &EntitySpec) -> String {
     for non_claim in &profile.non_claims {
         framed.field("non-claim").text(non_claim);
     }
-    framed.finish()
+    let digest = framed.finish();
+    debug_assert!(crate::fabric::valid_blake3_ref(&digest));
+    debug_assert_ne!(digest, profile.profile_id);
+    digest
 }
 
 #[must_use]
@@ -80,7 +83,10 @@ pub fn identify_entity_state(state: &EntityLedger) -> String {
         framed.field("operation-ref").text(&operation.operation_ref);
         framed.field("operation-kind").text(&operation.operation_kind);
     }
-    framed.finish()
+    let digest = framed.finish();
+    debug_assert!(crate::fabric::valid_blake3_ref(&digest));
+    debug_assert_ne!(digest, state.actor_key_ref);
+    digest
 }
 
 #[must_use]
@@ -177,7 +183,10 @@ fn hash_admission(
 }
 
 fn hash_operation(mut framed: crate::shared::FramedHasher, operation: &EntityOperation) -> crate::shared::FramedHasher {
-    framed.field("operation-kind").text(operation.kind());
+    let kind = operation.kind();
+    debug_assert!(!kind.is_empty());
+    debug_assert!(kind.is_ascii());
+    framed.field("operation-kind").text(kind);
     match operation {
         EntityOperation::Wake { reason } => return hash_wake(framed, reason),
         EntityOperation::StartSucceeded { wake_ref } => framed.field("wake-ref").text(wake_ref),

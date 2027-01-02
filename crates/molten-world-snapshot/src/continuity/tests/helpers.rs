@@ -78,6 +78,8 @@ pub fn mint_restore_witnesses(
         &TestRestoreSchemaVerifier,
     )
     .expect("mint restore schema witness");
+    debug_assert_eq!(auth.commit_ref(), commit.commit_ref.as_str());
+    debug_assert_eq!(schema.commit_ref(), commit.commit_ref.as_str());
     (auth, schema)
 }
 
@@ -141,7 +143,7 @@ fn logical_observations(prolly_root_ref: &str, durable_rev: u64) -> Vec<molten_c
 pub fn valid_capture_request(kind: CheckpointKind, recheck_rev: u64) -> CheckpointSealRequest {
     let prolly_root = b3('a');
     let observations = logical_observations(&prolly_root, 7);
-    CheckpointSealRequest {
+    let request = CheckpointSealRequest {
         kind,
         namespace_id: "continuity.personal.alice".to_string(),
         prolly_root_ref: prolly_root,
@@ -176,5 +178,8 @@ pub fn valid_capture_request(kind: CheckpointKind, recheck_rev: u64) -> Checkpoi
             current_revision: recheck_rev,
             inventory_complete: true,
         }],
-    }
+    };
+    debug_assert!(!request.prolly_nodes.is_empty());
+    debug_assert!(!request.mantle_blobs.is_empty());
+    request
 }

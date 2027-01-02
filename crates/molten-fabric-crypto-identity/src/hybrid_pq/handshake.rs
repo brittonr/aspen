@@ -105,6 +105,11 @@ impl HybridPqSessionNegotiator {
             store.persist_high_water(&exchange.lms_hss_root_anchor_id, exchange.lms_hss_leaf_index)?;
         }
         self.record_lms_leaf_high_water(&exchange.lms_hss_root_anchor_id, exchange.lms_hss_leaf_index)?;
+        debug_assert!(!transcript_ref.is_empty());
+        debug_assert_eq!(
+            self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id),
+            Some(&exchange.lms_hss_leaf_index)
+        );
 
         Ok(super::types::HybridPqEstablishedSession {
             receipt,
@@ -142,6 +147,8 @@ impl HybridPqSessionNegotiator {
         };
         let (tx_bytes, rx_bytes) =
             molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), role);
+        debug_assert_ne!(tx_bytes, rx_bytes);
+        debug_assert_ne!(tx_bytes, *master.as_bytes());
         Ok((
             super::intake::RedactedSessionKey32::from_bytes(tx_bytes),
             super::intake::RedactedSessionKey32::from_bytes(rx_bytes),
@@ -165,6 +172,8 @@ impl HybridPqSessionNegotiator {
         } else {
             (&exchange.responder_endpoint_id, &exchange.initiator_endpoint_id)
         };
+        debug_assert!(!ctx.transcript_ref.is_empty());
+        debug_assert_eq!(previous_leaf.is_some(), mem_prev.is_some() || ctx.persisted_prev.is_some());
         molten_core::fabric_transport::HybridPqHandshakeOffer {
             suite_id: exchange.offered_suite_id.clone(),
             protocol_alpn: exchange.protocol_alpn.clone(),

@@ -77,6 +77,8 @@ pub(super) fn parent_refs(value: &molten_preserves_core::model::PackedValue) -> 
         })?;
         parents.push(parent);
     }
+    debug_assert_eq!(parents.len(), parent_values.len());
+    debug_assert!(parents.len() <= super::MAX_SIGNED_RECEIPT_PARENTS);
     Ok(parents)
 }
 
@@ -107,6 +109,8 @@ pub(super) fn parse_signed_checks(value: &molten_preserves_core::model::PackedVa
         })?;
         checks.push(pair);
     }
+    debug_assert_eq!(checks.len(), check_values.len());
+    debug_assert!(checks.len() <= super::MAX_SIGNED_RECEIPT_PARENTS);
     Ok(checks)
 }
 

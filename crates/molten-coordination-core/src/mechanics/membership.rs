@@ -25,6 +25,8 @@ pub(super) fn prepare_election(
         owner: &leader,
         lease_expires_at: lease,
     })?;
+    debug_assert!(claim.token > 0);
+    debug_assert_eq!(claim.lease_expires_at, lease);
     Ok(super::PreparedMutation {
         state,
         status_fact: molten_preserves_core::build::record("leader", vec![
@@ -66,6 +68,8 @@ pub(super) fn prepare_election_resign(
     }
     let mut state = committed.state.clone();
     state.elections.remove(&request.key);
+    debug_assert_eq!(token, election.token);
+    debug_assert!(!state.elections.contains_key(&request.key));
     let fact = molten_preserves_core::build::record("leader-resigned", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::string(&election.leader),
@@ -100,6 +104,8 @@ pub(super) fn prepare_barrier(
     barrier.participants.insert(participant);
     barrier.is_released =
         super::len_u64(barrier.participants.len(), "coordination set length overflow")? >= barrier.required;
+    debug_assert!(!barrier.participants.is_empty());
+    debug_assert!(barrier.required > 0);
     let fact = molten_preserves_core::build::record("barrier", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::string(crate::capture::barrier_status(if barrier.is_released {

@@ -60,6 +60,8 @@ fn joint_anti_affinity_descriptors() -> Vec<NodeDescriptor> {
     }
     // sort descriptors by node_id for view ordering
     descriptors.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+    debug_assert_eq!(descriptors.len(), (NARROW_PAIRS + WIDE_PAIRS) * NODES_PER_PAIR);
+    debug_assert!(descriptors.iter().all(|d| d.labels.len() == 3));
     descriptors
 }
 

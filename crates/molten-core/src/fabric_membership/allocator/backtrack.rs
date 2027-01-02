@@ -56,6 +56,8 @@ impl<'a> PlacementSearch<'a> {
                 }
             }
         }
+        debug_assert!(occupied_nodes.len() <= request.current_assignments.len());
+        debug_assert!(anti_values.len() <= request.requirements.anti_affinity_label_keys.len());
         Self {
             admitted,
             request,
@@ -87,6 +89,7 @@ impl<'a> PlacementSearch<'a> {
         });
         while let Some(frame) = frames.last_mut() {
             if frame.ordinal == self.request.requirements.replica_count {
+                debug_assert_eq!(u32::try_from(self.selected.len()).ok(), Some(frame.ordinal));
                 return Ok(true);
             }
             if let Some(applied) = frame.applied.take() {
@@ -119,6 +122,7 @@ impl<'a> PlacementSearch<'a> {
                 }
             }
         }
+        debug_assert!(self.selected.is_empty());
         Ok(false)
     }
 

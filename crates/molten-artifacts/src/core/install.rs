@@ -38,6 +38,8 @@ pub(in super::super) fn prepare_install_payload(
             Some(canonical_hash(&put.receipt_value)?),
         )
     };
+    debug_assert!(!payload_bytes.is_empty());
+    debug_assert_eq!(chunk_receipt_ref.is_some(), payload_bytes.len() > INLINE_PAYLOAD_LIMIT);
     Ok(InstallPayload {
         payload_bytes,
         payload_ref,

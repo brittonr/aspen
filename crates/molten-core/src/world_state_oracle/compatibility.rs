@@ -38,6 +38,8 @@ pub fn validate_compatibility_rows(
     issues.extend(validate_limits(&summary, limits));
     issues.sort();
     issues.dedup();
+    debug_assert!(ids.len() <= rows.len());
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
     if issues.is_empty() { Ok(summary) } else { Err(issues) }
 }
 
@@ -61,6 +63,8 @@ fn validate_row(row: &InteropRow, prior: Option<&str>, is_duplicate: bool) -> Ve
     if row.status.requires_issue() && row.issue.as_deref().is_none_or(str::is_empty) {
         issues.push(ExternalError::CompatibilityIssueMissing(row.id.clone()));
     }
+    debug_assert!(!issues.is_empty() || !is_duplicate);
+    debug_assert!(!issues.is_empty() || (!row.fixture.is_empty() && !row.explanation.is_empty()));
     issues
 }
 

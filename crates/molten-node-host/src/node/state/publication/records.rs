@@ -10,7 +10,7 @@ pub(in super::super) fn replace_regular_file(
     path: &std::path::Path,
     bytes: &[u8],
 ) -> crate::error::Result<()> {
-    super::super::filesystem::validate_write_size(bytes, super::super::MAX_NODE_STATE_FILE_BYTES)?;
+    super::super::enumeration::validate_write_size(bytes, super::super::MAX_NODE_STATE_FILE_BYTES)?;
     super::publish_staged(dir, path, bytes, options(super::Replacement::Replace), typed_open_failure)
 }
 
@@ -22,7 +22,7 @@ pub(in super::super) fn publish_new_regular_file(
     path: &std::path::Path,
     bytes: &[u8],
 ) -> crate::error::Result<()> {
-    super::super::filesystem::validate_write_size(bytes, super::super::MAX_NODE_STATE_FILE_BYTES)?;
+    super::super::enumeration::validate_write_size(bytes, super::super::MAX_NODE_STATE_FILE_BYTES)?;
     super::publish_staged(dir, path, bytes, options(super::Replacement::NoReplace), typed_open_failure)
 }
 

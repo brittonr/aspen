@@ -48,7 +48,10 @@ pub fn compute_hybrid_pq_transcript_ref(
     hash_len_prefixed(&mut hasher, input.responder_x25519_public_key);
     hash_len_prefixed(&mut hasher, input.ml_kem_1024_ciphertext);
     hash_len_prefixed(&mut hasher, input.bundle_proof_ref.as_bytes());
-    Ok(alloc::format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = alloc::format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(crate::shared::is_canonical_blake3_ref(&digest));
+    debug_assert_ne!(digest, input.bundle_proof_ref);
+    Ok(digest)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,7 +114,10 @@ pub fn derive_hybrid_pq_session_key(input: &HybridPqSessionKeyInput<'_>) -> Resu
     hash_len_prefixed(&mut ikm_hasher, input.transcript_ref.as_bytes());
     hash_len_prefixed(&mut ikm_hasher, input.bundle_proof_ref.as_bytes());
     let ikm = ikm_hasher.finalize();
-    Ok(blake3::derive_key(HYBRID_PQ_KDF_DOMAIN, ikm.as_bytes()))
+    let key = blake3::derive_key(HYBRID_PQ_KDF_DOMAIN, ikm.as_bytes());
+    debug_assert!(!is_all_zero_32(input.x25519_shared_secret) && !is_all_zero_32(input.ml_kem_1024_shared_secret));
+    debug_assert_ne!(key, *input.x25519_shared_secret);
+    Ok(key)
 }
 
 pub(super) fn is_valid_endpoint_id(value: &str) -> bool {

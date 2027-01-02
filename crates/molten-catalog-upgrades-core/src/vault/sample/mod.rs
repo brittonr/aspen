@@ -76,6 +76,8 @@ pub fn secrets_fixture() -> Result<SecretsFixture> {
         transform_receipt_ref: transform.receipt_ref.clone(),
         is_gate_preserving: true,
     })?)?;
+    debug_assert!(!labels.is_empty());
+    debug_assert_eq!(reveal_pass.decision, "pass");
     Ok(SecretsFixture {
         secret,
         requester_ref: fixture_ref("requester"),
@@ -135,6 +137,8 @@ fn evidence_values(
     for value in fixture.labels.iter().map(|label| &label.value).chain(records) {
         molten_preserves_core::bounded::push(&mut values, value.clone(), MAX_SECRET_MARKERS, EVIDENCE_LABEL)?;
     }
+    debug_assert_eq!(values.len(), fixture.labels.len().saturating_add(records.len()));
+    debug_assert_eq!(records.len(), 13);
     Ok(values)
 }
 
@@ -158,6 +162,8 @@ pub fn complete_secrets_fixture(
     });
     let mut evidence_values = evidence_values(&fixture, &cleanup, receipt, tombstone)?;
     molten_preserves_core::bounded::push(&mut evidence_values, report.clone(), MAX_SECRET_MARKERS, EVIDENCE_LABEL)?;
+    debug_assert!(!cleanup.receipt_ref.is_empty());
+    debug_assert!(!evidence_values.is_empty());
     Ok(SecretsFixtureRun {
         report_ref: molten_preserves_core::build::canonical_hash(&report),
         value: report,

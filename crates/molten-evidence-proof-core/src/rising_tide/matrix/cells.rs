@@ -45,6 +45,8 @@ pub(super) fn build_provenance_cell(
         }
     }
 
+    debug_assert!(!entries.is_empty());
+    debug_assert!(stale_reasons.len() <= max_reasons);
     if !fresh_verified.is_empty() && stale_entries.is_empty() {
         return summarize_entries(super::MatrixCellState::Verified, &fresh_verified, alloc::vec::Vec::new());
     }
@@ -97,6 +99,12 @@ impl PromotionSummary {
         } else if cell.state == super::MatrixCellState::Verified {
             self.has_unit_or_cassette_verified = true;
         }
+        if cell.state == super::MatrixCellState::Stale {
+            debug_assert!(self.has_any_stale);
+        }
+        if cell.state != super::MatrixCellState::NotRecorded {
+            debug_assert!(self.has_any_recorded);
+        }
         self
     }
 
@@ -120,6 +128,12 @@ impl PromotionSummary {
             }
             (true, false, false, false, false) => super::MatrixCellState::NotRecorded,
         };
+        if !self.has_any_recorded {
+            debug_assert_eq!(state, super::MatrixCellState::NotRecorded);
+        }
+        if self.has_any_stale {
+            debug_assert_eq!(state, super::MatrixCellState::Stale);
+        }
         super::MatrixCell {
             state,
             receipt_blake3_refs: self.refs.into_iter().collect(),
@@ -152,6 +166,8 @@ pub(super) fn build_world_promotion_cell(
             summary = summary.fold_column(cell, live_columns.contains(&col));
         }
     }
+    debug_assert_eq!(live_columns.len(), 3);
+    debug_assert_eq!(all_provenance.len(), 5);
     summary.into_cell()
 }
 
@@ -175,7 +191,8 @@ fn summarize_entries(
     for reason in stale_reasons {
         dedup_stale.insert(reason);
     }
-
+    debug_assert!(refs.len() <= entries.len());
+    debug_assert!(hosts.len() <= entries.len());
     super::MatrixCell {
         state,
         receipt_blake3_refs: refs.into_iter().map(alloc::string::String::from).collect(),
@@ -216,6 +233,10 @@ fn receipt_staleness_reasons(
             receipt.host,
             receipt.recorded_at_unix_secs.saturating_add(receipt.ttl_secs)
         ));
+    }
+    debug_assert!(reasons.len() <= 3);
+    if receipt.is_ttl_expired(now_unix_secs) {
+        debug_assert!(!reasons.is_empty());
     }
     reasons
 }

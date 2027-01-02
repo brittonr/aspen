@@ -113,6 +113,8 @@ impl<T: super::Transport, P: super::Ports> super::Index<T, P> {
         {
             return Err(super::types::Error::invalid("orphan operation changed committed or retained highest state"));
         }
+        debug_assert!(is_valid_pending);
+        debug_assert_eq!(after.snapshot.committed, before.snapshot.committed);
         Ok(after)
     }
 }

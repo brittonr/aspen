@@ -72,7 +72,6 @@ pub(super) fn ci_test_run_value(
     decision: &str,
     diagnostics: &[String],
 ) -> Result<molten_preserves_core::model::PackedValue> {
-    let counts = &input.counts;
     Ok(molten_preserves_core::build::record("ci-test-run-receipt-v1", vec![
         molten_preserves_core::build::string(CI_TEST_RUN_RECEIPT_SCHEMA),
         field_string(molten_preserves_core::view::FieldLabel("decision"), decision),
@@ -84,10 +83,10 @@ pub(super) fn ci_test_run_value(
         field_string(molten_preserves_core::view::FieldLabel("binaries-metadata-ref"), &input.binaries_metadata_ref),
         field_string(molten_preserves_core::view::FieldLabel("junit-ref"), &input.junit_ref),
         molten_preserves_core::build::record("counts", vec![
-            field_u64("total", counts.total),
-            field_u64("passed", counts.passed),
-            field_u64("failed", counts.failed),
-            field_u64("skipped", counts.skipped),
+            field_u64("total", input.counts.total),
+            field_u64("passed", input.counts.passed),
+            field_u64("failed", input.counts.failed),
+            field_u64("skipped", input.counts.skipped),
         ]),
         field_sequence("diagnostics", string_values(diagnostics)?),
         field_sequence("caveats", string_values(&input.caveats)?),

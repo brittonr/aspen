@@ -71,6 +71,8 @@ fn validate_start_binding(bytes: &[u8], start: &Start) -> Result<String, super::
     if molten_preserves_shell::content_ref_from_bytes(bytes) != start.plan.artifact_ref {
         return Err(super::continuation::Failure::Denied("artifact changed after admission".into()));
     }
+    debug_assert_eq!(start.binding.artifact, start.plan.artifact_ref);
+    debug_assert!(!binding_ref.is_empty());
     Ok(binding_ref)
 }
 
@@ -106,6 +108,8 @@ fn compile_streamed_module(
     }
     store.push_module(module);
     drop(stream);
+    debug_assert!((code.len() as u64).saturating_mul(512) <= ir_bytes);
+    debug_assert!(!store.modules().is_empty());
     Ok(code)
 }
 
@@ -168,6 +172,8 @@ impl Engine {
             phase: "instantiation",
             detail: "exact-streamed-module",
         });
+        debug_assert!(engine.machine.is_some());
+        debug_assert_eq!(engine.events.len(), 1);
         Ok(engine)
     }
 
@@ -198,12 +204,15 @@ impl Engine {
             linear_bytes,
             instruction_bound: self.fuel,
         };
+        let next_sequence = self.events.len() as u64;
         self.events.push(super::receipt::Event {
             kind,
             binding: self.binding_ref.clone(),
-            sequence: self.events.len() as u64,
+            sequence: next_sequence,
             resource,
         });
+        debug_assert_eq!(self.events.last().map(|event| event.sequence), Some(next_sequence));
+        debug_assert!(!self.binding_ref.is_empty());
     }
 
     pub fn resume(&mut self, context: &super::continuation::ResumeContext) -> super::continuation::Progress {

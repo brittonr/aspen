@@ -95,6 +95,8 @@ impl IrohPeerTransport {
             return Err(crate::member::NodeError::Transport(format!("unknown peer '{}'", frame.envelope.to)));
         };
         let encoded = crate::protocol::encode_frame(&self.key, frame)?;
+        debug_assert!(!encoded.is_empty());
+        debug_assert!(!frame.envelope.to.is_empty());
         let (conn, was_reused) = self
             .pool
             .acquire(&self.endpoint, &peer.endpoint_addr, super::MESH_POOL_ALPN, super::CONNECT_TIMEOUT)
@@ -128,6 +130,8 @@ impl IrohPeerTransport {
     /// Iroh QUIC endpoint.
     pub async fn close(self) {
         self.shutdown.store(true, std::sync::atomic::Ordering::Release);
+        debug_assert!(self.shutdown.load(std::sync::atomic::Ordering::Acquire));
+        debug_assert!(self.local_addr.port() > 0);
         for peer in self.peers.values() {
             peer.snapshot_slot.notify.notify_waiters();
         }

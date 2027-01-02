@@ -86,7 +86,7 @@ pub(super) fn seed() -> Case {
         build_record_refs: &build_record_refs,
     })
     .expect("reproducible provenance");
-    Case {
+    let case = Case {
         artifact_ref,
         source_refs,
         dependency_ref,
@@ -94,7 +94,10 @@ pub(super) fn seed() -> Case {
         builder_ref,
         build_record,
         provenance,
-    }
+    };
+    debug_assert!(!case.source_refs.is_empty());
+    debug_assert!(!case.toolchain_refs.is_empty());
+    case
 }
 
 pub(super) fn wrong_value(case: &Case) -> IoValue {

@@ -93,6 +93,8 @@ pub(super) fn traceability_manifest() -> molten_evidence_cluster_shell::trace_co
             exemption: None,
         })
         .collect::<Vec<_>>();
+    debug_assert_eq!(requirements.len(), requirement_ids.len());
+    debug_assert_eq!(coverage.len(), requirement_ids.len());
     molten_evidence_cluster_shell::trace_core::build_traceability_manifest(
         &molten_evidence_cluster_shell::trace_core::TraceabilityInput {
             requirements,

@@ -50,6 +50,8 @@ pub(super) fn create_dir_components(dir: &cap_std::fs::Dir, path: &std::path::Pa
         }
         current = current.open_dir_nofollow(segment).map_err(crate::error::Failure::from)?;
     }
+    debug_assert!(path.is_relative());
+    debug_assert!(current.dir_metadata().is_ok());
     Ok(())
 }
 
@@ -122,6 +124,8 @@ pub(super) fn write_regular_file(
         )));
     }
     file.write_all(bytes).map_err(crate::error::Failure::from)?;
+    debug_assert!(!leaf.is_empty());
+    debug_assert!(file.metadata().is_ok_and(|meta| meta.is_file()));
     file.flush().map_err(crate::error::Failure::from)
 }
 
@@ -143,7 +147,6 @@ pub(super) fn observe_file(
     if kind != super::authority::EntryKind::RegularFile {
         return Ok(super::authority::FileObservation::NonRegular(kind));
     }
-
     let mut options = cap_std::fs::OpenOptions::new();
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
     let file = parent.open_with(leaf, &options).map_err(crate::error::Failure::from)?;
@@ -161,6 +164,8 @@ pub(super) fn observe_file(
     };
     #[cfg(not(unix))]
     let unix_mode = None;
+    debug_assert!(metadata.is_file());
+    debug_assert!(!leaf.is_empty());
     Ok(super::authority::FileObservation::Regular(super::authority::FileHandle {
         file,
         byte_len: metadata.len(),
@@ -252,6 +257,8 @@ fn open_parent_optional<'a>(
             Err(error) => return Err(crate::error::Failure::from(error)),
         }
     }
+    debug_assert!(!leaf.is_empty());
+    debug_assert!(parent_path.is_relative());
     Ok(Some((current, leaf)))
 }
 
@@ -281,17 +288,9 @@ pub(super) fn open_database_file(
             path.display()
         )));
     }
+    debug_assert!(!leaf.is_empty());
+    debug_assert!(file.metadata().is_ok_and(|meta| meta.is_file()));
     Ok(file.into_std())
-}
-
-pub(super) fn validate_write_size(bytes: &[u8], max_bytes: u64) -> crate::error::Result<()> {
-    let byte_count =
-        u64::try_from(bytes.len()).map_err(|_| super::invalid("node state write length conversion overflow"))?;
-    if byte_count > max_bytes {
-        Err(super::invalid(format!("node state write size {byte_count} exceeds maximum {max_bytes}")))
-    } else {
-        Ok(())
-    }
 }
 
 #[cfg(test)]

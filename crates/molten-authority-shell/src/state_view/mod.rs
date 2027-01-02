@@ -250,6 +250,8 @@ impl NodeStateView {
             )?)?;
         let has_shutdown_receipt =
             self.try_exists(&molten_node_host::node_state::RelativePath::parse("receipts/shutdown.preserves")?)?;
+        debug_assert_eq!(present_namespaces.len(), namespace_entry_counts.len());
+        debug_assert!(present_namespaces.len() <= molten_node_host::node_state::NamespaceKind::ALL.len());
         Ok(NodeStateSummary {
             present_namespaces,
             namespace_entry_counts,

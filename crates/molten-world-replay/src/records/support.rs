@@ -91,6 +91,8 @@ pub(super) fn canonical(
         },
         &bytes,
     )?;
+    debug_assert!(bytes.len() <= MAX_WORLD_REPLAY_CANONICAL_BYTES);
+    debug_assert!(record_ref.starts_with("blake3:"));
     Ok(super::CanonicalPlaybackEntry {
         kind: kind.record_kind,
         record_ref,

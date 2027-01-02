@@ -123,6 +123,8 @@ pub fn plan(policy: &Policy, inputs: &[MemberInput]) -> molten_node_host::error:
     members.sort_by(|left, right| left.logical_path.cmp(&right.logical_path));
     let value = plan_value(&policy, &members, total_bytes)?;
     let plan_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(members.len(), inputs.len());
+    debug_assert!(total_bytes <= policy.max_total_bytes);
     Ok(Plan {
         profile: policy.profile.clone(),
         replacement: policy.replacement,
@@ -164,6 +166,8 @@ fn validate_member_input(
             policy.max_member_bytes
         )));
     }
+    debug_assert_eq!(input.kind, MemberKind::RegularFile);
+    debug_assert!(input.expected_bytes <= policy.max_member_bytes);
     Ok(())
 }
 
@@ -171,6 +175,58 @@ pub fn validate_plan(plan: &Plan) -> molten_node_host::error::Result<()> {
     let parsed = parse_plan_value(&plan.value)?;
     if parsed != *plan {
         return Err(invalid("materialization plan fields do not match canonical plan value"));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_policy(policy: &Policy) -> molten_node_host::error::Result<()> {
+    validate_profile(&policy.profile)?;
+    validate_bounds(policy.checked_limits())?;
+    let mut reserved = std::collections::BTreeSet::new();
+    for name in &policy.reserved_top_level_names {
+        validate_reserved_name(name)?;
+        if !reserved.insert(name) {
+            return Err(invalid("materialization policy contains duplicate reserved names"));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_bounds(limits: CheckedLimits) -> molten_node_host::error::Result<()> {
+    if [limits.max_members, limits.max_path_bytes].contains(&0)
+        || [limits.max_member_bytes, limits.max_total_bytes].contains(&0)
+    {
+        return Err(invalid("materialization bounds must be non-zero"));
+    }
+    if limits.max_total_bytes < limits.max_member_bytes {
+        return Err(invalid("materialization total-byte bound cannot be smaller than member-byte bound"));
+    }
+    let has_excess_count = limits.max_members > HARD_MAX_MATERIALIZATION_MEMBERS
+        || limits.max_path_bytes > HARD_MAX_MATERIALIZATION_PATH_BYTES;
+    let has_excess_bytes = limits.max_member_bytes > HARD_MAX_MATERIALIZATION_MEMBER_BYTES
+        || limits.max_total_bytes > HARD_MAX_MATERIALIZATION_TOTAL_BYTES;
+    if has_excess_count || has_excess_bytes {
+        return Err(invalid("materialization bounds exceed hard safety ceilings"));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_profile(profile: &str) -> molten_node_host::error::Result<()> {
+    if profile.is_empty() {
+        return Err(invalid("materialization profile cannot be empty"));
+    }
+    if !profile
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_' || byte == b'.')
+    {
+        return Err(invalid("materialization profile contains unsupported characters"));
+    }
+    Ok(())
+}
+
+fn validate_reserved_name(name: &str) -> molten_node_host::error::Result<()> {
+    if matches!(name, "" | "." | "..") || name.contains(['/', '\\']) {
+        return Err(invalid("materialization reserved name must be one logical component"));
     }
     Ok(())
 }

@@ -31,6 +31,8 @@ fn validate_reserve_request<'a>(
             }
         }
     }
+    debug_assert_eq!(view.id, args.view);
+    debug_assert!(claims.iter().all(|claim| view.backing_pools.contains(&claim.pool_id)));
     Ok(view)
 }
 
@@ -48,6 +50,8 @@ fn build_reservation_allocation(
     super::super::input::validate_identifier(&operation_id, super::super::input::FieldName("operation_id"))?;
     let allocation_id = format!("alloc-{operation_id}");
     super::super::input::validate_identifier(&allocation_id, super::super::input::FieldName("allocation_id"))?;
+    debug_assert!(valid_until >= now_epoch);
+    debug_assert!(allocation_id.starts_with("alloc-"));
 
     let mut authority_ids = Vec::with_capacity(claims.len());
     for claim in claims {
@@ -124,6 +128,8 @@ fn replay_and_activate_reservation(
         )?;
         plan.materialized_cgroup_path = Some(materialized);
     }
+    debug_assert_eq!(evidence.allocation_id, allocation.id);
+    debug_assert!(!plan.cgroup_name.is_empty());
     Ok((evidence, plan))
 }
 
@@ -134,6 +140,7 @@ fn persist_reservation_ledger(
     backend_ref: &str,
     plan: &molten::compute_capacity::ReservationIsolationPlan,
 ) -> molten::failures::Result<()> {
+    debug_assert!(!backend_ref.is_empty());
     if !existing_live.iter().any(|r| r.allocation_id == allocation.id) {
         if existing_live.len() >= molten::compute_capacity::MAX_ITEMS {
             return Err(molten::failures::Failure::invalid_harness(
@@ -160,6 +167,7 @@ fn persist_reservation_ledger(
                 .collect(),
         });
     }
+    debug_assert!(existing_live.iter().any(|r| r.allocation_id == allocation.id));
     super::super::book::persist_live_reservations(state_root, existing_live)
 }
 
@@ -169,6 +177,8 @@ fn print_reserve_output(
     valid_until: u64,
     as_json: bool,
 ) -> molten::failures::Result<()> {
+    debug_assert!(!evidence.allocation_id.is_empty());
+    debug_assert!(!plan.cgroup_name.is_empty());
     if as_json {
         let plan_json: serde_json::Value = serde_json::from_str(&plan.to_json_string())
             .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
@@ -233,6 +243,8 @@ pub(in super::super) fn run_reserve(args: &super::super::input::ComputeReserveAr
     if let Some(state_root) = args.state_root.as_deref() {
         persist_reservation_ledger(state_root, existing_live, &allocation, &evidence.backend_ref, &plan)?;
     }
+    debug_assert!(args.ttl_secs >= 1 && args.ttl_secs <= super::super::MAX_RESERVATION_TTL_SECS);
+    debug_assert!(!claims.is_empty());
     print_reserve_output(&evidence, &plan, allocation.valid_until, args.json)
 }
 

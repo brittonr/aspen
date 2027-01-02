@@ -105,6 +105,8 @@ impl Admission {
             capability_grant_refs: grant_refs(input.capability_grants),
         };
         admission.diagnose(manifest, bound.as_ref(), input)?;
+        debug_assert_eq!(admission.capability_grant_refs.len(), input.capability_grants.len());
+        debug_assert!(!manifest.plugin_ref.is_empty());
         Ok(admission)
     }
 
@@ -146,6 +148,8 @@ impl Admission {
             DiagnosticSink::new(&mut self.diagnostics, MAX_PLUGIN_DIAGNOSTICS, DIAGNOSTICS_LABEL)
                 .push(format!("plugin hostcall {operation} has no matching capability grant"))?;
         }
+        debug_assert!(!operation.is_empty());
+        debug_assert!(self.is_declared_hostcall || !self.diagnostics.is_empty());
         self.diagnose_grant_validity(is_extension, operation)
     }
 

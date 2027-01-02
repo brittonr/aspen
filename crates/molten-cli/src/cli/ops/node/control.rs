@@ -26,6 +26,8 @@ pub(crate) fn submit(input: super::command::control::Submit) -> molten::failures
         submitted.queue_receipt_ref,
         inbox_path.display()
     );
+    debug_assert!(!submitted.request_ref.is_empty());
+    debug_assert!(!submitted.queue_receipt_ref.is_empty());
     Ok(())
 }
 
@@ -51,6 +53,8 @@ pub(crate) fn dispatch(input: super::command::control::Dispatch) -> molten::fail
         dispatched.control_receipt_ref,
         dispatched.subreceipt_refs.len()
     );
+    debug_assert!(!dispatched.request_ref.is_empty());
+    debug_assert!(!dispatched.control_receipt_ref.is_empty());
     Ok(())
 }
 

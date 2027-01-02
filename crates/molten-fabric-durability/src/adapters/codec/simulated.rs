@@ -51,6 +51,8 @@ impl SimulatedDurableStateAdapter {
         }
         let canonical = durable_transition(&self.profile, &transition)?;
         self.state = transition.next;
+        debug_assert!(!canonical.transition_ref.is_empty());
+        debug_assert_eq!(canonical.profile_ref, self.profile.profile_ref);
         Ok(canonical)
     }
 
@@ -89,6 +91,8 @@ impl SimulatedDurableStateAdapter {
         }
         let canonical = durable_transition(&self.profile, &transition)?;
         self.state = transition.next;
+        debug_assert!(!canonical.transition_ref.is_empty());
+        debug_assert_eq!(canonical.profile_ref, self.profile.profile_ref);
         Ok(canonical)
     }
 
@@ -197,6 +201,8 @@ impl SimulatedDurableStateAdapter {
         };
         let canonical = durable_transition(&self.profile, &transition)?;
         self.state = transition.next;
+        debug_assert!(!canonical.transition_ref.is_empty());
+        debug_assert_eq!(canonical.profile_ref, self.profile.profile_ref);
         Ok(canonical)
     }
 

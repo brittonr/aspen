@@ -121,6 +121,8 @@ pub fn sign_peer_probe(
         kind: &kind,
         credential_ref: &credential_ref,
     })?;
+    debug_assert!(is_valid_blake3_ref(&auth_tag));
+    debug_assert!(!sender_node_id.is_empty());
     Ok(super::types::SignedPeerProbe {
         sender_node_id,
         cluster_scope,
@@ -172,5 +174,7 @@ pub fn verify_peer_probe(
             reason: "probe auth_tag verification failed".to_owned(),
         });
     }
+    debug_assert_eq!(probe.cluster_scope, registry.cluster_scope());
+    debug_assert_eq!(expected_tag, probe.auth_tag);
     digests::canonical_probe_event_ref(probe)
 }

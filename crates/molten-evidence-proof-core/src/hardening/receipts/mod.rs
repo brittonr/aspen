@@ -42,6 +42,8 @@ pub fn build_tamper_matrix(input: &TamperMatrixInput) -> Result<TamperMatrix> {
     diagnostics.dedup();
     let decision = decision_for(&diagnostics);
     let value = super::encode::tamper_matrix_value(input, decision, &diagnostics)?;
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(seen.len() <= input.cases.len());
     Ok(TamperMatrix {
         decision: decision.to_owned(),
         diagnostics,
@@ -74,12 +76,15 @@ pub fn build_hegel_counterexample_fixture(input: &HegelCounterexampleInput) -> R
     .map(|(_, diagnostic)| (*diagnostic).to_owned())
     .collect::<Vec<_>>();
     validation_diagnostics.sort();
+    let is_valid = validation_diagnostics.is_empty();
     let decision = decision_for(&validation_diagnostics);
     let mut output_diagnostics = validation_diagnostics;
     output_diagnostics.extend(input.diagnostics.iter().cloned());
     output_diagnostics.sort();
     output_diagnostics.dedup();
     let value = super::encode::hegel_fixture_value(input, decision, &output_diagnostics)?;
+    debug_assert!(!input.property_id.trim().is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, is_valid);
     Ok(HegelCounterexampleFixture {
         decision: decision.to_owned(),
         diagnostics: output_diagnostics,
@@ -143,6 +148,8 @@ pub fn build_cli_receipt_first_gate(input: &CliReceiptFirstInput) -> Result<CliR
     diagnostics.dedup();
     let decision = decision_for(&diagnostics);
     let value = super::encode::cli_receipt_first_value(input, decision, &diagnostics)?;
+    debug_assert!(!input.command.trim().is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
     Ok(CliReceiptFirstGate {
         decision: decision.to_owned(),
         diagnostics,

@@ -81,6 +81,8 @@ pub fn endpoint(
         .map_err(|issues| validation_error("canonical endpoint descriptor", &issues))?;
     let value = endpoint_descriptor_value(&descriptor_ref, binding_value);
     let handoff_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(descriptor.descriptor_ref, descriptor_ref);
+    debug_assert!(!handoff_ref.is_empty());
     Ok(Endpoint {
         descriptor,
         descriptor_ref,
@@ -110,6 +112,8 @@ pub fn parse_endpoint(value: &preserves::IOValue) -> molten_node_host::error::Re
     }
     let descriptor = parse_endpoint_binding(&binding_value, &declared_descriptor_ref)?;
     let handoff_ref = molten_preserves_shell::canonical_hash(value)?;
+    debug_assert_eq!(descriptor.descriptor_ref, declared_descriptor_ref);
+    debug_assert!(!handoff_ref.is_empty());
     Ok(Endpoint {
         descriptor,
         descriptor_ref: declared_descriptor_ref,
@@ -141,6 +145,8 @@ pub fn endpoint_status(descriptor: &CrossProcessEndpointDescriptor) -> molten_no
         ]),
     ]);
     let status_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(status.descriptor_ref, descriptor.descriptor_ref);
+    debug_assert!(!status_ref.is_empty());
     Ok(EndpointStatus {
         status,
         status_ref,
@@ -248,6 +254,8 @@ pub(super) fn parse_endpoint_binding(
     let validity = parse_validity(next_field(&mut fields, "validity")?)?;
     let non_claims = parse_non_claims(next_field(&mut fields, "non-claims")?)?;
     let _checks = next_field(&mut fields, "checks")?;
+    debug_assert!(fields.next().is_none());
+    debug_assert!(!descriptor_ref.is_empty());
     Ok(CrossProcessEndpointDescriptor {
         schema,
         descriptor_ref: descriptor_ref.to_string(),

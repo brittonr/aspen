@@ -44,6 +44,8 @@ impl RelativePath {
         if relative.as_os_str().is_empty() {
             return Err(super::invalid("node state path cannot be empty"));
         }
+        debug_assert!(component_count > 0 && component_count <= MAX_NODE_STATE_COMPONENTS);
+        debug_assert!(relative.is_relative());
         Ok(Self { relative })
     }
 
@@ -120,6 +122,8 @@ fn validate(value: &str) -> crate::error::Result<()> {
     if has_scheme || has_http_scheme {
         return Err(super::invalid(format!("remote or content locator {value} cannot become node state authority")));
     }
+    debug_assert!(!value.is_empty() && value.len() <= MAX_NODE_STATE_PATH_BYTES);
+    debug_assert!(!has_platform_prefix(value));
     Ok(())
 }
 

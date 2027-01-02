@@ -134,6 +134,8 @@ pub(crate) async fn read_bounded_frame(
     if !trailing.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness("cross-process frame has trailing bytes"));
     }
+    debug_assert_eq!(payload.len(), payload_len);
+    debug_assert!(payload_bytes <= max_frame_bytes);
     Ok(payload)
 }
 

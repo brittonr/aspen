@@ -80,6 +80,8 @@ pub fn reconstruct_root_kek_two_of_four(
         reconstructed_at_ms: now_ms,
         receipt_ref,
     };
+    debug_assert!(crate::identity::encoding::ct_eq_bytes(&actual_commitment, &expected_commitment));
+    debug_assert!(receipt.participating_slots.len() >= usize::from(super::ROOT_CUSTODY_THRESHOLD_K));
     Ok((kek, receipt))
 }
 
@@ -125,6 +127,8 @@ fn validate_primary_domain_entries(
         participating_slots.push(item.domain_slot);
         participating_indices.push(item.share.index);
     }
+    debug_assert_eq!(raw_shares.len(), shares.len());
+    debug_assert_eq!(seen_slots.len(), shares.len());
     Ok((raw_shares, participating_slots, participating_indices))
 }
 

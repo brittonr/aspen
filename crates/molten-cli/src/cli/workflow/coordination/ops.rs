@@ -67,6 +67,8 @@ fn manifest(command: Command) -> Outcome<()> {
     )?;
     let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
+    debug_assert!(reference.starts_with("blake3:"), "coordination manifest ref must be canonical blake3");
+    debug_assert_eq!(is_written_to_file, out.is_some());
     crate::app::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination manifest ref={reference}"));
     Ok(())
 }
@@ -103,6 +105,8 @@ fn request(command: Command) -> Outcome<()> {
     })?;
     let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
+    debug_assert!(reference.starts_with("blake3:"), "coordination request ref must be canonical blake3");
+    debug_assert_eq!(is_written_to_file, out.is_some());
     crate::app::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination request ref={reference}"));
     Ok(())
 }
@@ -189,12 +193,9 @@ fn run_apply(input: ApplyInput) -> Outcome<()> {
             assertion_refs: &assertion_refs,
             evidence_refs: &evidence_refs,
         })?;
-    std::fs::create_dir_all(&input.out).map_err(molten::failures::Failure::from)?;
-    crate::app::shared::io::write_file(
-        &input.out.join("report.preserves"),
-        &crate::app::shared::io::packed_text(&report_value)?,
-    )?;
-    crate::app::shared::io::write_indexed_packed_values(&input.out, "evidence", &evidence_values)?;
+    debug_assert!(!manifest_ref.is_empty(), "coordination apply manifest_ref must be non-empty");
+    debug_assert!(!receipt_refs.is_empty(), "coordination apply must emit at least one receipt");
+    write_apply_outputs(&input.out, &report_value, &evidence_values)?;
     println!(
         "coordination apply decision={} manifest={} state={} receipts={} assertions={} evidence={} out={}",
         decision,
@@ -206,6 +207,19 @@ fn run_apply(input: ApplyInput) -> Outcome<()> {
         input.out.display()
     );
     Ok(())
+}
+
+fn write_apply_outputs(
+    out: &std::path::Path,
+    report_value: &molten_preserves_core::model::PackedValue,
+    evidence_values: &[molten_preserves_core::model::PackedValue],
+) -> Outcome<()> {
+    std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
+    crate::app::shared::io::write_file(
+        &out.join("report.preserves"),
+        &crate::app::shared::io::packed_text(report_value)?,
+    )?;
+    crate::app::shared::io::write_indexed_packed_values(out, "evidence", evidence_values)
 }
 
 fn wrong_handler(name: &str) -> molten::failures::Failure {

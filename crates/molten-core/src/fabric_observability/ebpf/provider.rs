@@ -86,6 +86,8 @@ pub fn validate_onix_bpf_status(status: &OnixBpfStatus) -> Result<(), EbpfReadFa
     {
         return Err(EbpfReadFailure::Binding);
     }
+    debug_assert_eq!(generations.len(), status.generations.len());
+    debug_assert!(status.read_only && !status.mutable_handles_exposed);
     Ok(())
 }
 
@@ -126,5 +128,7 @@ pub fn admit_onix_bpf_status(
     if !has_valid_build || !has_valid_hashes || generation.attach_target != expected.attachment {
         return Err(EbpfReadFailure::Binding);
     }
+    debug_assert_eq!(status.machine_id, expected.machine);
+    debug_assert_eq!(generation.state, "active");
     Ok(())
 }

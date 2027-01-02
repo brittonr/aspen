@@ -55,6 +55,8 @@ pub fn entries() -> Vec<Entry> {
         }
     }
     entries.extend(current);
+    debug_assert_eq!(entries.len(), rows);
+    debug_assert!(entries.iter().all(|entry| !entry.requirement_id.is_empty()));
     entries
 }
 

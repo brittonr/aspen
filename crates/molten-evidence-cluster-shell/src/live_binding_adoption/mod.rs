@@ -184,6 +184,8 @@ pub fn build_strict_semantic_operation(
     for (name, identity) in SEMANTIC_SURFACE_NAMES.iter().zip(surfaces.identities()) {
         fields.push(surface_field(name, identity));
     }
+    debug_assert_eq!(fields.len(), molten_core::live_binding::SEMANTIC_SURFACE_COUNT + 1);
+    debug_assert!(!SEMANTIC_SURFACE_NAMES.is_empty());
     build_artifact(
         ArtifactKind::SemanticOperationBinding,
         &fields,
@@ -223,6 +225,8 @@ fn parse_fields(value: &preserves::Value<preserves::IOValue>) -> molten_node_hos
             value: required_string(&field[1], "adoption field value")?,
         });
     }
+    debug_assert_eq!(fields.len(), values.len());
+    debug_assert_eq!(record.fields_iter().count(), 1);
     normalize_fields(&fields)
 }
 

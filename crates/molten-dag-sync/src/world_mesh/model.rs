@@ -163,6 +163,8 @@ impl LinearizableHeadAnchor {
         validate_hex_64(molten_preserves_shell::FieldLabel("head_commit_digest"), &self.head_commit_digest)?;
         validate_hex_64(molten_preserves_shell::FieldLabel("prolly_root_digest"), &self.prolly_root_digest)?;
         validate_hex_64(molten_preserves_shell::FieldLabel("witness_ref"), &self.witness_ref)?;
+        debug_assert_eq!(seen.len(), self.quorum_node_ids.len());
+        debug_assert!(self.raft_term > 0 && self.raft_commit_index > 0);
         Ok(seen.into_iter().collect())
     }
 }

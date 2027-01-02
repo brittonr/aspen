@@ -131,9 +131,8 @@ struct SnapshotWindow {
 }
 
 fn bounded_snapshot_input(window: SnapshotWindow) -> ReconcileInput {
-    let SnapshotWindow { local_commit, boundary } = window;
-    let mut input = base(&[], local_commit, Vec::new());
-    for index in 1..=local_commit {
+    let mut input = base(&[], window.local_commit, Vec::new());
+    for index in 1..=window.local_commit {
         input.local_entries.insert(index, LocalEntry::Present(entry(3, "held")));
     }
     let mut report = peer(
@@ -144,11 +143,13 @@ fn bounded_snapshot_input(window: SnapshotWindow) -> ReconcileInput {
         },
         &[],
     );
-    report.snapshot = Some(snapshot(boundary, "snapshot"));
-    for index in boundary + 1..=4_200 {
+    report.snapshot = Some(snapshot(window.boundary, "snapshot"));
+    for index in window.boundary + 1..=4_200 {
         report.entries.insert(index, entry(3, "held"));
     }
     input.peers = both(report);
+    debug_assert_eq!(input.local_entries.len() as u64, window.local_commit);
+    debug_assert_eq!(input.peers.len(), 2);
     input
 }
 

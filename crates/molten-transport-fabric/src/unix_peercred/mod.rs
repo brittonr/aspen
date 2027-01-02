@@ -116,6 +116,8 @@ pub fn decode_local_unix_handshake(
         expect_string(&fields[4], molten_core::fabric_transport::LocalPeerCredIssue::CapabilityHolderUnitMismatch)?;
     let requested_port =
         expect_string(&fields[5], molten_core::fabric_transport::LocalPeerCredIssue::InvalidRequestedPort)?;
+    debug_assert_eq!(fields.len(), 6);
+    debug_assert!(!bytes.is_empty());
 
     Ok(LocalUnixHandshakeFrame {
         socket_generation,
@@ -158,10 +160,6 @@ pub fn admit_local_unix_request(
 pub fn project_local_peer_admission_receipt(
     receipt: &molten_core::fabric_transport::LocalPeerAdmissionReceipt,
 ) -> preserves::IOValue {
-    let non_claims: Vec<preserves::IOValue> = molten_core::fabric_transport::LOCAL_PEER_CRED_NON_CLAIMS
-        .iter()
-        .map(|nc| molten_preserves_shell::string(non_claim_str(*nc)))
-        .collect();
     molten_preserves_shell::record("local-unix-peercred-receipt-v1", vec![
         molten_preserves_shell::string(&receipt.schema),
         kv("profile-id", molten_preserves_shell::string(&receipt.profile_id)),
@@ -174,7 +172,15 @@ pub fn project_local_peer_admission_receipt(
         kv("requested-port", molten_preserves_shell::string(&receipt.requested_port)),
         kv("capability-proof-ref", molten_preserves_shell::string(&receipt.capability_proof_ref)),
         kv("receipt-ref", molten_preserves_shell::string(&receipt.receipt_ref)),
-        kv("non-claims", molten_preserves_shell::sequence(non_claims)),
+        kv(
+            "non-claims",
+            molten_preserves_shell::sequence(
+                molten_core::fabric_transport::LOCAL_PEER_CRED_NON_CLAIMS
+                    .iter()
+                    .map(|nc| molten_preserves_shell::string(non_claim_str(*nc)))
+                    .collect(),
+            ),
+        ),
     ])
 }
 
@@ -196,6 +202,8 @@ pub fn build_local_peer_denial(
     let receipt_ref = molten_preserves_shell::canonical_hash(&value).unwrap_or_else(|_| {
         molten_preserves_core::identity::domain_ref(LOCAL_UNIX_DENIAL_DOMAIN, issue.code().as_bytes()).into_string()
     });
+    debug_assert!(!issue.code().is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     CanonicalLocalPeerDenial {
         issue,
         detail: detail.to_owned(),
@@ -236,9 +244,7 @@ fn expect_u64(
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
-
     const CAP_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
 
     #[test]
@@ -255,7 +261,6 @@ mod tests {
         let encoded = encode_local_unix_handshake(&frame).expect("encode handshake");
         let decoded = decode_local_unix_handshake(&encoded).expect("decode handshake");
         assert_eq!(decoded, frame);
-
         let policy = molten_core::fabric_transport::LocalPeerAdmissionPolicy {
             profile_id: molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_PROFILE.to_owned(),
             allowed_uids: vec![1000],
@@ -278,7 +283,6 @@ mod tests {
         };
         let admitted = admit_local_unix_request(&policy, &obs, &decoded).expect("valid local request admits");
         assert_eq!(admitted.receipt.verified_uid, 1000);
-
         let loopback_err = preflight_local_listener_binding(
             molten_core::fabric_transport::LocalListenerBindingKind::LoopbackHttpLegacy,
             molten_core::fabric_transport::LocalTransportEnforcementMode::Enforce,
@@ -288,7 +292,6 @@ mod tests {
             loopback_err.issue,
             molten_core::fabric_transport::LocalPeerCredIssue::LoopbackHttpForbiddenInEnforce
         );
-
         let empty_err = decode_local_unix_handshake(&[]).expect_err("empty handshake must fail closed");
         assert_eq!(empty_err, molten_core::fabric_transport::LocalPeerCredIssue::MissingCapabilityProof);
     }

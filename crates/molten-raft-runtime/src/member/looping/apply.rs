@@ -56,6 +56,8 @@ fn leader_noop<S: RaftStorageBackend, T: RaftTransportBackend>(
         driver.halt_on_storage_error(&err);
         return Err(err);
     }
+    debug_assert_eq!(driver.verified_last_applied, entry.index);
+    debug_assert_eq!(driver.replica.last_applied, entry.index);
     Ok(())
 }
 
@@ -75,6 +77,8 @@ fn resolve_entry_fence<S: RaftStorageBackend, T: RaftTransportBackend>(
                 driver.highest_fencing_token = token;
             }
             let entry_ref = driver.identity.entry_ref(entry).unwrap_or_default();
+            debug_assert!(driver.highest_fencing_token >= token);
+            debug_assert!(token >= 1);
             Ok((token, entry_ref))
         }
         Err(err) => {
@@ -154,6 +158,8 @@ fn command_entry<S: RaftStorageBackend, T: RaftTransportBackend>(
             }),
         );
     }
+    debug_assert_eq!(driver.verified_last_applied, entry.index);
+    debug_assert_eq!(driver.replica.last_applied, entry.index);
     Ok(())
 }
 
@@ -197,6 +203,8 @@ pub(super) fn maybe_create_snapshot<S: RaftStorageBackend, T: RaftTransportBacke
             driver.needs_genesis_snapshot = false;
             driver.step(molten_raft_core::model::ReplicaEvent::CreateSnapshot { application_state_ref });
             driver.pending_snapshot_bytes = None;
+            debug_assert!(driver.pending_snapshot_bytes.is_none());
+            debug_assert!(!driver.needs_genesis_snapshot);
         }
         Err(err) => {
             driver.last_error = Some(format!("create snapshot failed: {err}"));

@@ -95,6 +95,8 @@ fn open_sources(sources: &Sources<'_>) -> Result<OpenedSources, String> {
     let probe_path = io::command_path(&probe_file)?;
     let input_path = io::command_path(&input_file)?;
     let report_path = io::command_path(&report_file)?;
+    debug_assert!(!bundle_path.as_os_str().is_empty());
+    debug_assert!(!module_path.as_os_str().is_empty());
     Ok(OpenedSources {
         _bundle: bundle,
         _octet_dir: octet_dir,
@@ -141,6 +143,8 @@ fn verify_bundle_and_octet(
     }
     let octet = io::read_json(sources.root, &sources.octet.join("evidence-rail-receipt.json"))?;
     checks::verify_octet(&octet, trust, &digest)?;
+    debug_assert_eq!(submitted, module);
+    debug_assert_eq!(digest.len(), 64);
     Ok((manifest, octet, digest, fixture_name))
 }
 
@@ -174,11 +178,14 @@ pub fn verify(trust: &Trust, sources: &Sources<'_>) -> Result<Verified, String> 
         })
         .collect::<Result<Vec<_>, _>>()?;
     let value = molten_preserves_shell::record("molten-spacewasm-verified-external-evidence-v1", reports);
+    let evidence_ref = molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())?;
+    debug_assert_eq!(digest.len(), 64);
+    debug_assert_eq!(input_digest.len(), 64);
     Ok(Verified {
         artifact_ref: format!("blake3:{digest}"),
         fixture_name,
         input_ref: format!("blake3:{input_digest}"),
-        evidence_ref: molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())?,
+        evidence_ref,
     })
 }
 
@@ -235,5 +242,7 @@ fn run(tool: &Tool, args: &[&std::ffi::OsStr]) -> Result<(), String> {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
+    debug_assert!(is_canonical_store);
+    debug_assert_eq!(digest.to_hex().as_str(), tool.blake3);
     crate::process::run(command)
 }

@@ -63,6 +63,8 @@ pub fn validate_coverage_matrix(rows: &[CoverageRow]) -> Result<CoverageMatrix> 
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let value = coverage_matrix_value(&decision, rows, &diagnostics)?;
     let matrix_ref = canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!matrix_ref.is_empty());
     Ok(CoverageMatrix {
         decision,
         matrix_ref,

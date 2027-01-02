@@ -72,6 +72,7 @@ pub(crate) fn build_history(
         core::mem::swap(&mut pending, &mut next_pending);
     }
 
+    debug_assert_eq!(events.len(), nodes.len());
     Ok(HistoryTipHistory { graph, events })
 }
 
@@ -91,6 +92,8 @@ fn build_event_draft(
         })
         .collect::<Vec<_>>();
     parents.sort();
+    debug_assert_eq!(parents.len(), node.parents.len());
+    debug_assert!(parents.windows(2).all(|pair| pair[0] <= pair[1]));
     let is_merge = parents.len() > 1;
     Ok(choregraph_history::model::EventDraft {
         version: choregraph_history::model::HISTORY_EVENT_VERSION_V1,
@@ -136,6 +139,8 @@ fn validate_history_shape(nodes: &[super::TipCommitHistoryNode], bounds: &super:
             issues.push(super::TipError::HistoryCycle);
         }
     }
+    debug_assert!(known.len() <= nodes.len());
+    debug_assert!(!issues.is_empty() || (known.len() == nodes.len() && nodes.len() <= bounds.max_history_nodes));
     issues
 }
 

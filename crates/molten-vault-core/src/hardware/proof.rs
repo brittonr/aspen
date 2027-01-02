@@ -90,6 +90,8 @@ pub fn verify_silicon_to_commit_receipt(
     if !crate::identity::encoding::ct_eq_str([&recomputed, &receipt.receipt_digest]) {
         return Err(crate::identity::SecretError::validation("silicon-to-commit receipt_digest verification failed"));
     }
+    debug_assert_eq!(receipt.schema, SILICON_TO_COMMIT_RECEIPT_SCHEMA);
+    debug_assert!(crate::identity::encoding::ct_eq_str([&recomputed, &receipt.receipt_digest]));
     Ok(())
 }
 
@@ -139,7 +141,10 @@ pub(super) fn compute_signer_binding_digest(input: SignerBindingInput<'_>) -> al
     hasher = update_len_prefixed(hasher, input.suite.kind_label().as_bytes());
     hasher = update_len_prefixed(hasher, input.key_commitment_hex.as_bytes());
     let digest = *hasher.finalize().as_bytes();
-    crate::identity::encoding::encode_lower_hex(&digest)
+    let hex = crate::identity::encoding::encode_lower_hex(&digest);
+    debug_assert_eq!(hex.len(), 64);
+    debug_assert_eq!(digest.len(), 32);
+    hex
 }
 
 fn compute_receipt_digest(receipt: &SiliconToCommitReceipt) -> alloc::string::String {
@@ -164,7 +169,10 @@ fn compute_receipt_digest(receipt: &SiliconToCommitReceipt) -> alloc::string::St
         hasher = update_len_prefixed(hasher, binding.key_binding_digest.as_bytes());
     }
     let digest = *hasher.finalize().as_bytes();
-    crate::identity::encoding::encode_lower_hex(&digest)
+    let hex = crate::identity::encoding::encode_lower_hex(&digest);
+    debug_assert_eq!(hex.len(), 64);
+    debug_assert_eq!(digest.len(), 32);
+    hex
 }
 
 fn update_opt_str(mut hasher: blake3::Hasher, value: Option<&str>) -> blake3::Hasher {

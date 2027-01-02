@@ -49,6 +49,8 @@ fn fixture() -> super::super::settlement::ReconciliationInput {
         reservation.attempt_identity(),
         transactional_reconciliation_core::EffectTerminal::Succeeded(identity("receipt")),
     ));
+    debug_assert_eq!(plan.operations().len(), 1);
+    debug_assert!(terminal.is_some());
     super::super::settlement::ReconciliationInput {
         finalization,
         reservation,

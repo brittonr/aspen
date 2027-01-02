@@ -57,6 +57,8 @@ pub(crate) fn decode_lower_hex_bytes(
             .ok_or_else(|| crate::identity::SecretError::validation("invalid lowercase hex character"))?;
         out.push((hi << 4) | lo);
     }
+    debug_assert_eq!(out.len(), out_len);
+    debug_assert!(out.len() <= max_bytes);
     Ok(out)
 }
 
@@ -95,6 +97,8 @@ pub(crate) fn decode_lower_hex_32(
         })?;
         *slot = (hi << 4) | lo;
     }
+    debug_assert_eq!(bytes.len(), 64);
+    debug_assert_eq!(out.len(), 32);
     Ok(out)
 }
 

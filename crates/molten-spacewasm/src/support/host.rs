@@ -56,6 +56,8 @@ pub(crate) fn module(names: &[String], shared: std::rc::Rc<Shared>) -> Result<::
             callback,
         ));
     }
+    debug_assert_eq!(functions.len(), names.len());
+    debug_assert_eq!(usize::try_from(count).ok(), Some(names.len()));
     Ok(::spacewasm::HostModule {
         name: "molten:hostcall",
         functions,
@@ -118,6 +120,8 @@ fn invoke(
         .memory
         .store(4096, &reply.bytes)
         .map_err(|_| super::continuation::Failure::Uncertain("post-effect-response-memory".into()))?;
+    debug_assert!(reply.bytes.len() <= shared.max_hostcall_bytes);
+    debug_assert!(!shared.calls.borrow().is_empty());
     Ok(Completed {
         descriptor: (4096u64 << 32) | reply.bytes.len() as u64,
         pause: reply.pause,

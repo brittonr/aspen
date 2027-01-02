@@ -77,6 +77,8 @@ pub(super) fn claim_reservation(
             .map_err(ledger_error)?;
     }
     write.commit().map_err(ledger_error)?;
+    debug_assert_eq!(reservation.state, RolloutReleaseState::Claimed);
+    debug_assert!(!canonical.bytes.is_empty());
     Ok(Some(reservation))
 }
 
@@ -183,6 +185,8 @@ pub(super) fn apply_operator_mutation(
     if let Some(attempt) = &mutation.attempt {
         write_attempt(&write, attempt)?;
     }
+    debug_assert_eq!(live_head.as_ref(), Some(&mutation.validated_head));
+    debug_assert!(!canonical_grant.bytes.is_empty());
     write.commit().map_err(ledger_error)
 }
 
@@ -221,6 +225,8 @@ fn write_reservation_transition(
         return Err(invalid("world reservation state transition is invalid"));
     }
     let canonical = crate::canonical_reservation(reservation)?;
+    debug_assert!(is_same_reservation_identity(&observed, reservation));
+    debug_assert!(allowed_transition(observed.state, reservation.state));
     table
         .insert(reservation.reservation_ref.as_str(), canonical.bytes.as_slice())
         .map_err(ledger_error)?;
@@ -249,50 +255,6 @@ fn write_attempt(
     Ok(())
 }
 
-/// True when two reservation records differ at most in their mutable state.
-pub(super) fn is_same_reservation_identity(
-    left: &RolloutReleaseReservation,
-    right: &RolloutReleaseReservation,
-) -> bool {
-    left.reservation_ref == right.reservation_ref
-        && left.promotion_ref == right.promotion_ref
-        && left.operation_ref == right.operation_ref
-        && left.candidate_head == right.candidate_head
-        && left.intent_ref == right.intent_ref
-        && left.semantic_ref == right.semantic_ref
-        && left.handler_ref == right.handler_ref
-        && left.adapter_ref == right.adapter_ref
-        && left.generation == right.generation
-}
+mod rules;
 
-fn allowed_attempt_transition(before: RolloutReleaseState, after: RolloutReleaseState) -> bool {
-    before == after
-        || matches!(
-            (before, after),
-            (RolloutReleaseState::Attempting, RolloutReleaseState::Observed)
-                | (RolloutReleaseState::Attempting, RolloutReleaseState::Uncertain)
-                | (RolloutReleaseState::Attempting, RolloutReleaseState::Conflict)
-                | (RolloutReleaseState::Observed, RolloutReleaseState::Acknowledged)
-                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Reconciled)
-                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Abandoned)
-        )
-}
-
-fn allowed_transition(before: RolloutReleaseState, after: RolloutReleaseState) -> bool {
-    before == after
-        || matches!(
-            (before, after),
-            (RolloutReleaseState::Committed, RolloutReleaseState::Claimed)
-                | (RolloutReleaseState::Committed, RolloutReleaseState::Blocked)
-                | (RolloutReleaseState::Committed, RolloutReleaseState::Denied)
-                | (RolloutReleaseState::Claimed, RolloutReleaseState::Attempting)
-                | (RolloutReleaseState::Claimed, RolloutReleaseState::Blocked)
-                | (RolloutReleaseState::Attempting, RolloutReleaseState::Observed)
-                | (RolloutReleaseState::Attempting, RolloutReleaseState::Uncertain)
-                | (RolloutReleaseState::Attempting, RolloutReleaseState::Conflict)
-                | (RolloutReleaseState::Observed, RolloutReleaseState::Acknowledged)
-                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Reconciled)
-                | (RolloutReleaseState::Uncertain, RolloutReleaseState::Abandoned)
-                | (RolloutReleaseState::Blocked, RolloutReleaseState::Denied)
-        )
-}
+pub(super) use rules::*;

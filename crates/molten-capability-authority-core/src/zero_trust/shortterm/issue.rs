@@ -39,6 +39,8 @@ fn validate_lease_request(
     {
         return Err(EphemeralLeaseError::LeaseOrPrincipalRevoked);
     }
+    debug_assert!(!request.is_standing_credential);
+    debug_assert!(request.requested_ttl_secs <= crate::zero_trust::attestation::MAX_EPHEMERAL_LEASE_TTL_SECS);
     Ok(())
 }
 
@@ -108,6 +110,8 @@ pub fn admit_ephemeral_lease(
 
     let lease_value = encode_ephemeral_lease_value(request, expires_at_secs, witness);
     let lease_ref = molten_preserves_core::build::canonical_hash(&lease_value);
+    debug_assert!(expires_at_secs > request.now_secs);
+    debug_assert!(!lease_ref.is_empty());
 
     let lease = AdmittedEphemeralLease {
         lease_ref: lease_ref.clone(),

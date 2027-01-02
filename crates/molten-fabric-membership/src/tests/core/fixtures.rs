@@ -89,6 +89,8 @@ pub(in super::super) fn provider_snapshot(kind: MembershipProviderKind) -> Roste
             eligibility_ref: test_ref(&format!("eligibility-{}", descriptor.node_id)),
         })
         .collect();
+    assert_eq!(descriptors.len(), 2);
+    assert_eq!(profile.provider_kind, kind);
     RosterProviderSnapshot {
         profile: profile.clone(),
         view: MembershipView {

@@ -45,6 +45,8 @@ pub fn verify_build(input: &BuildVerificationInput<'_>) -> Result<BuildVerificat
         build_record_ref: &build_record.record_ref,
         diagnostics: &diagnostics,
     });
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!build_record.record_ref.is_empty());
     Ok(BuildVerification {
         decision: decision.to_owned(),
         receipt_ref: molten_preserves_core::build::canonical_hash(&receipt_value),
@@ -108,6 +110,8 @@ pub fn evaluate(input: &EvaluationInput<'_>) -> Result<Evaluation> {
         build_verification_refs: &build_checks.refs,
         diagnostics: &diagnostics,
     });
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(build_checks.receipts.len() <= input.build_verification_values.len());
     Ok(Evaluation {
         decision: decision.to_owned(),
         receipt_ref: molten_preserves_core::build::canonical_hash(&receipt_value),
@@ -158,6 +162,8 @@ fn find_matching_record(values: &[molten_preserves_core::model::PackedValue], ar
     } else if has_mismatched_record {
         diagnostics.push(format!("no provenance record matches artifact {artifact_ref}"));
     }
+    debug_assert!(!artifact_ref.is_empty());
+    debug_assert!(diagnostics.len() <= values.len().saturating_add(1));
     RecordMatch {
         record: None,
         diagnostics,

@@ -56,6 +56,11 @@ fn setup_semaphores_and_election(
         })
     );
 
+    assert!(fence_w1 > crate::replicated::RaftFenceToken::ZERO);
+    (fence_w1, elect_scheduler_leader(state))
+}
+
+fn elect_scheduler_leader(state: &mut crate::replicated::ReplicatedControlState) -> crate::replicated::RaftFenceToken {
     let elected = state
         .apply_committed(
             crate::replicated::LogEntryPosition { log_index: 4, term: 1 },
@@ -67,11 +72,10 @@ fn setup_semaphores_and_election(
             },
         )
         .expect("aspen1 elected");
-    let leader_fence = match elected {
+    match elected {
         crate::replicated::ReplicatedControlOutcome::LeaderElected { fence, .. } => fence,
         other => panic!("unexpected outcome: {other:?}"),
-    };
-    (fence_w1, leader_fence)
+    }
 }
 
 fn verify_restored_expiry_and_failover(

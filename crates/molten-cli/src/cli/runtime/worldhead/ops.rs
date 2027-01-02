@@ -192,6 +192,8 @@ fn plan(input: PlanInput) -> molten::failures::Result<()> {
             .map_err(commit_reference_error)?,
     };
     let canonical = molten::world_head::canonical_tip_claim(&claim)?;
+    debug_assert!(!canonical.bytes.is_empty(), "canonical tip claim bytes must be non-empty");
+    debug_assert!(!claim.branch_id.as_str().is_empty(), "planned tip claim branch_id must be non-empty");
     std::fs::write(&input.out, &canonical.bytes)?;
     println!("claim_ref={}", canonical.claim_ref);
     println!("claim_out={}", input.out.display());
@@ -237,6 +239,8 @@ fn sign(input: SignInput) -> molten::failures::Result<()> {
     let output = serde_json::to_vec_pretty(&document).map_err(|error| {
         molten::failures::Failure::invalid_harness(format!("serialize world-head signature: {error}"))
     })?;
+    debug_assert!(!document.signature_hex.is_empty(), "tip signature hex must be non-empty");
+    debug_assert!(!output.is_empty(), "serialized signature document must be non-empty");
     std::fs::write(&input.out, output)?;
     println!("claim_ref={}", claim.claim_ref);
     println!("statement_ref={statement_ref}");
@@ -253,6 +257,8 @@ pub(super) fn inspect(state_root: &std::path::Path, branch: &str) -> molten::fai
     let state = store
         .read_head(&branch)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world head: {error}")))?;
+    debug_assert!(!branch.as_str().is_empty(), "inspected branch id must be non-empty");
+    debug_assert!(!state_root.as_os_str().is_empty(), "state_root path must be non-empty");
     if let Some(state) = state {
         println!("branch={}", state.branch_id);
         println!("class={}", state.branch_class.as_str());

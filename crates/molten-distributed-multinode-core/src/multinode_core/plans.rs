@@ -29,6 +29,8 @@ pub fn evaluate_three_node_quorum_evidence(input: &ThreeNodeQuorumEvidenceInput)
     let decision = decision_from_diagnostics(&diagnostics).to_string();
     let value = three_node_quorum_gate_value(input, &decision, &diagnostics)?;
     let gate_ref = canonical_hash(&value)?;
+    debug_assert!(!gate_ref.is_empty());
+    debug_assert!(decision == PASS_DECISION || !diagnostics.is_empty());
     Ok(ThreeNodeQuorumGate {
         decision,
         diagnostics,
@@ -65,6 +67,8 @@ pub fn evaluate_vm_scenario_gate(input: &VmScenarioGateInput) -> Result<VmScenar
     let decision = decision_from_diagnostics(&diagnostics).to_string();
     let value = vm_scenario_gate_value(input, &decision, &diagnostics)?;
     let gate_ref = canonical_hash(&value)?;
+    debug_assert!(!gate_ref.is_empty());
+    debug_assert!(decision == PASS_DECISION || !diagnostics.is_empty());
     Ok(VmScenarioGate {
         decision,
         diagnostics,
@@ -97,6 +101,8 @@ pub fn export_vm_failure_repro(input: &VmFailureReproExportInput) -> Result<VmFa
         diagnostics: &diagnostics,
     })?;
     let export_ref = canonical_hash(&value)?;
+    debug_assert!(!export_ref.is_empty());
+    debug_assert!(!bundle.bundle_ref.is_empty());
     Ok(VmFailureReproExport {
         decision,
         diagnostics,
@@ -130,6 +136,8 @@ pub fn run_generated_cluster_case(case: &GeneratedClusterCase) -> Result<Generat
         diagnostics: &diagnostics,
     })?;
     let repro_ref = canonical_hash(&value)?;
+    debug_assert!(!case_ref.is_empty());
+    debug_assert!(!repro_ref.is_empty());
     Ok(GeneratedClusterRepro {
         decision,
         diagnostics,
@@ -171,6 +179,8 @@ pub fn verify_failure_repro_bundle(input: &FailureReproBundleInput) -> Result<Fa
         diagnostics: &diagnostics,
     })?;
     let verification_ref = canonical_hash(&value)?;
+    debug_assert!(!payload_ref.is_empty());
+    debug_assert!(!verification_ref.is_empty());
     Ok(FailureReproVerification {
         decision,
         diagnostics,
@@ -226,6 +236,8 @@ pub fn evaluate_live_transport_vm_gate(input: &LiveTransportVmEvidenceInput) -> 
     let decision = decision_from_diagnostics(&diagnostics).to_string();
     let value = live_transport_vm_gate_value(input, &decision, &diagnostics)?;
     let gate_ref = canonical_hash(&value)?;
+    debug_assert!(!gate_ref.is_empty());
+    debug_assert!(decision == PASS_DECISION || !diagnostics.is_empty());
     Ok(LiveTransportVmGate {
         decision,
         diagnostics,

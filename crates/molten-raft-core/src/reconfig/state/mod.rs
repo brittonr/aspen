@@ -160,16 +160,13 @@ impl DynamicMembershipState {
             self.active_config.config_epoch.checked_add(1).ok_or(super::fault::ReconfigError::EpochOverflow)?;
         let tracker = self.require_learner_caught_up.then_some(&self.learner_tracker);
         super::checks::validate_change_against_config(&self.active_config, self.min_safe_voters, tracker, &change)?;
-
         let previous_epoch = self.active_config.config_epoch;
         let previous_config_ref = self.active_config.config_ref.clone();
         let previous_voting_count = self.active_config.voting_count();
         let previous_quorum = self.active_config.quorum_count();
-
         let next_config =
             super::checks::apply_change_to_config(&self.active_config, &change, next_epoch, next_config_ref.clone());
         self.update_learner_tracker_for_change(&change, log_index);
-
         let entry = super::types::ConfigLogEntry {
             log_index,
             term,
@@ -188,7 +185,8 @@ impl DynamicMembershipState {
         self.last_config_log_index = log_index;
         self.pending = Some(pending.clone());
         self.last_cancelled_rounds = self.rounds.on_config_changed(next_epoch, next_config_ref.clone());
-
+        debug_assert_eq!(self.active_config.config_epoch, next_epoch);
+        debug_assert!(self.pending.is_some());
         Ok(super::types::MembershipTransition {
             pending,
             previous_epoch,

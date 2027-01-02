@@ -42,7 +42,7 @@ fn sample_convergence_commands(id: &crate::identity::SecretId) -> alloc::vec::Ve
     let commit_hex = crate::identity::encoding::encode_lower_hex(&crate::threshold::compute_kek_commitment(
         test_kek(0x42).as_bytes(),
     ));
-    alloc::vec![
+    let commands = alloc::vec![
         (1, 1, CatalogLogCommand::RegisterCustodianShare {
             custodian_id: alloc::string::String::from("alice"),
             share_index: 1,
@@ -65,7 +65,10 @@ fn sample_convergence_commands(id: &crate::identity::SecretId) -> alloc::vec::Ve
             reason: alloc::string::String::from("decommissioned"),
             now_ms: 3_000,
         }),
-    ]
+    ];
+    debug_assert_eq!(commands.len(), 3);
+    debug_assert!(commands.windows(2).all(|w| w[0].0 < w[1].0));
+    commands
 }
 
 fn assert_stale_and_duplicate_commands_fail_closed(replica: &mut CatalogStateMachine) {

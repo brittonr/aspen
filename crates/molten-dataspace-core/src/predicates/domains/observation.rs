@@ -82,6 +82,8 @@ pub fn evaluate_assertion_visibility(
         checks: VISIBILITY_CHECKS,
         diagnostics: Vec::new(),
     });
+    debug_assert!(visible_owner_refs.len() <= snapshot.assertions.len());
+    debug_assert_eq!(receipt.decision, PredicateDecision::Pass);
     AssertionVisibilityResult {
         is_visible: !visible_owner_refs.is_empty(),
         visible_owner_refs,
@@ -115,6 +117,8 @@ pub fn evaluate_pattern_match(pattern: &RuntimePattern, value: &RuntimeValue) ->
         checks: PATTERN_CHECKS,
         diagnostics,
     });
+    debug_assert_eq!(receipt.decision == PredicateDecision::Pass, is_match);
+    debug_assert!(!receipt.receipt_ref.is_empty());
     PatternMatchResult {
         is_match,
         bindings,
@@ -148,6 +152,8 @@ pub fn evaluate_observe_initial_delivery(
         checks: DELIVERY_CHECKS,
         diagnostics: Vec::new(),
     });
+    debug_assert!(delivered_assertion_refs.len() <= snapshot.assertions.len());
+    debug_assert_eq!(receipt.decision, PredicateDecision::Pass);
     Ok(ObserveDeliveryResult {
         delivered_assertion_refs,
         receipt,

@@ -41,6 +41,8 @@ pub fn evaluate_reconcile(input: &ReconcileInput) -> Result<ReconcilePlan> {
         });
     }
     // Desired differs from observed: plan the corrective update.
+    debug_assert!(input.generation > 0);
+    debug_assert_ne!(observed_ref, input.desired_state_ref);
     Ok(ReconcilePlan::ActionPlan {
         effect_intents: vec![EffectIntent {
             kind: "update".to_string(),
@@ -83,8 +85,11 @@ pub fn validate_reconcile_completion(input: &ReconcileCompletionInput) -> Reconc
     if !input.has_status_update {
         diagnostics.push("status update required for reconciliation success".to_string());
     }
+    let is_pass = diagnostics.is_empty();
+    debug_assert!(input.required_effect_intents.len() <= MAX_EFFECT_INTENTS);
+    debug_assert!(!is_pass || (input.has_admitted_plan && input.has_status_update));
     ReconcileCompletionDecision {
-        pass: diagnostics.is_empty(),
+        pass: is_pass,
         diagnostics,
     }
 }

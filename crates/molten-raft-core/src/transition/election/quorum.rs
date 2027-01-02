@@ -91,6 +91,8 @@ pub(in crate::transition) fn record(next: &mut ReplicaState, from: &str, message
         return;
     }
     let term = next.current_term;
+    debug_assert_eq!(next.role, ReplicaRole::Leader);
+    debug_assert_eq!(message.term(), term);
     if let Some(contact) = next.quorum_contact.as_mut().filter(|contact| contact.term == term) {
         let heartbeats = contact.heartbeats;
         contact.acknowledged.insert(from.to_owned(), heartbeats);

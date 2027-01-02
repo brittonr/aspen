@@ -16,6 +16,8 @@ pub(super) fn apply_step(
     let observed = store
         .read_head(&claim.claim.branch_id)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world head: {error}")))?;
+    debug_assert!(!state_root.as_os_str().is_empty(), "state_root path must be non-empty");
+    debug_assert!(!claim.claim.branch_id.as_str().is_empty(), "tip claim branch_id must be non-empty");
     println!("claim_ref={}", claim.claim_ref);
     println!("observed_state={}", if observed.is_some() { "present" } else { "absent" });
     println!("decision=denied");
@@ -37,6 +39,8 @@ pub(super) fn conflicts(
     let records = store
         .read_conflicts(&branch)
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("read world-head conflicts: {error}")))?;
+    debug_assert!(!branch.as_str().is_empty(), "world-head branch id must be non-empty");
+    debug_assert!(!state_root.as_os_str().is_empty(), "state_root path must be non-empty");
     println!("branch={branch}");
     println!("conflict_count={}", records.len());
     if let Some(out_dir) = out_dir {

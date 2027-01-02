@@ -156,6 +156,8 @@ impl InMemory {
         admit_initialization(predecessor.as_ref(), &record.assignment, quarantine, reconciliation.as_ref())?;
         self.roles.insert(key, proposal.assignment_id.clone());
         self.assignments.insert(proposal.assignment_id.clone(), record);
+        debug_assert!(self.assignments.contains_key(&proposal.assignment_id));
+        debug_assert_eq!(current.assignment.assignment_id, proposal.assignment_id);
         Ok(current)
     }
 

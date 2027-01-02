@@ -238,6 +238,8 @@ impl MeshPriorityRevocationEnforcer {
 
         let retracted_refs =
             outcome.dataspace_retraction.map(|r| r.receipt.retracted_assertion_refs).unwrap_or_default();
+        debug_assert!(final_elapsed_ms < molten_node_host::observability::PRIORITY_REVOCATION_SLO_MS);
+        debug_assert!(!decoded_event_ref.is_empty());
 
         Ok(molten_transport_fabric::revocation::build_priority_revocation_receipt(
             &decoded_event_ref,

@@ -38,6 +38,8 @@ pub fn build_external_observation(
         return Err(issues);
     }
     observation.observation_ref = identify_observation(&observation);
+    debug_assert!(is_blake3_ref(&observation.observation_ref));
+    debug_assert!(!observation.backend_root_is_global_identity);
     Ok(observation)
 }
 
@@ -98,6 +100,8 @@ pub fn validate_observation(
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(keys.len() <= observation.rows.len());
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
     issues
 }
 
@@ -124,7 +128,10 @@ pub fn identify_observation(observation: &ExternalSighting) -> String {
     for non_claim in &observation.non_claims {
         push(&mut bytes, non_claim.as_str());
     }
-    content_ref(&bytes)
+    let digest = content_ref(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(is_blake3_ref(&digest));
+    digest
 }
 
 pub(crate) fn identify_comparison(comparison: &ExternalComparison) -> String {

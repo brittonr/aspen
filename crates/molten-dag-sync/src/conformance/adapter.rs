@@ -94,6 +94,8 @@ impl FabricTransportBridge {
             request_count: 0,
         };
         adapter.apply_setup()?;
+        debug_assert_eq!(adapter.request_count, 0);
+        debug_assert!(matches!(kind, TransportFixtureKind::DeterministicSimulation) || adapter.fault.is_none());
         Ok(adapter)
     }
 
@@ -144,9 +146,7 @@ impl FabricTransportBridge {
 
     fn transfer(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<TransferOutcome> {
         let payload = request_payload(request);
-        let encoded_bytes = u64::try_from(payload.len()).map_err(|_| {
-            molten_node_host::error::Failure::invalid_harness("DAG transport payload length exceeds u64")
-        })?;
+        let encoded_bytes = payload.len() as u64;
         let observation_ref = match &mut self.mechanism {
             TransportMechanism::Deterministic(adapter) => {
                 let send = send_command(&self.session_id, &self.stream_id, request, &payload)?;
@@ -179,6 +179,8 @@ impl FabricTransportBridge {
                     .transition_ref
             }
         };
+        debug_assert!(encoded_bytes > 0);
+        debug_assert!(!observation_ref.is_empty());
         Ok(TransferOutcome::Received(TransportEnvelope {
             object_ref: request.object_ref.clone(),
             assigned_peer: request.assigned_peer.clone(),
@@ -194,16 +196,14 @@ impl FabricTransportBridge {
 
 impl DagTransportPort for FabricTransportBridge {
     fn request(&mut self, request: &GraphFetchRequest) -> molten_node_host::error::Result<TransferOutcome> {
-        self.request_count = self
-            .request_count
-            .checked_add(1)
-            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("DAG transport request count overflow"))?;
+        let overflow = || molten_node_host::error::Failure::invalid_harness("DAG transport request count overflow");
+        self.request_count = self.request_count.checked_add(1).ok_or_else(overflow)?;
         match self.fault {
             Some(TransportFixtureFault::CancelAt { sequence }) if sequence == request.sequence => self.cancel(),
             Some(TransportFixtureFault::PartitionAt { sequence }) if sequence == request.sequence => {
                 self.partition(request)
             }
-            Some(TransportFixtureFault::CancelAt { .. } | TransportFixtureFault::PartitionAt { .. }) | None => {
+            None | Some(TransportFixtureFault::CancelAt { .. } | TransportFixtureFault::PartitionAt { .. }) => {
                 self.transfer(request)
             }
         }
@@ -263,16 +263,15 @@ fn protocol_descriptor() -> ProtocolDescriptor {
 }
 
 fn setup_commands() -> Vec<TransportCommand> {
-    let descriptor = protocol_descriptor();
     vec![
         TransportCommand::Register {
             operation_id: DAG_TRANSPORT_OPERATION_REF.to_string(),
-            descriptor: descriptor.clone(),
+            descriptor: protocol_descriptor(),
         },
         TransportCommand::OpenSession {
             operation_id: DAG_TRANSPORT_OPERATION_REF.to_string(),
             session_id: scoped_id(DAG_TRANSPORT_SESSION_REF),
-            alpn: descriptor.alpn,
+            alpn: DAG_TRANSPORT_ALPN.to_string(),
             direction: SessionDirection::Outbound,
             peer: peer_endpoint(),
             observed_tick: DAG_TRANSPORT_INITIAL_TICK,

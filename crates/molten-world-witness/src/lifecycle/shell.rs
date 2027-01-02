@@ -36,6 +36,11 @@ pub fn advance<T: crate::provider::Transport, P: crate::provider::Ports>(
         Some(reservation) => reservation,
         None => return Ok(uncertain(&staged, crate::UncertaintyPhase::Reserve)),
     };
+    debug_assert_eq!(
+        input.currentness.selected_profile,
+        molten_core::world_witness::AssuranceProfile::IndependentWitnessV1
+    );
+    debug_assert_eq!(input.currentness.operation_id, staged.operation_ref);
     super::effects::finalize(store, provider, authority, super::effects::Prepared {
         stage: &staged,
         claim: input.claim,

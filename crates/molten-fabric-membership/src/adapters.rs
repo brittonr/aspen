@@ -110,6 +110,8 @@ impl DeterministicSimulationProvider {
             }
             previous_epoch = Some(snapshot.view.epoch);
         }
+        debug_assert!(!snapshots.is_empty());
+        debug_assert!(previous_epoch.is_some());
         Ok(Self { snapshots, cursor: 0 })
     }
 }

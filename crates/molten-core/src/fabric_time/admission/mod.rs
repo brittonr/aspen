@@ -169,6 +169,8 @@ pub fn admit_time_profile(descriptor: &TimeProfileDescriptor) -> Result<Admitted
     supported_domains.sort();
     let mut non_claims = descriptor.non_claims.clone();
     non_claims.sort();
+    debug_assert_eq!(supported_domains.len(), descriptor.supported_domains.len());
+    debug_assert!(descriptor.max_timers > 0 && descriptor.max_runnables > 0);
     Ok(AdmittedTimeProfile {
         profile_id: descriptor.profile_id.clone(),
         profile_ref: descriptor.profile_ref.clone(),

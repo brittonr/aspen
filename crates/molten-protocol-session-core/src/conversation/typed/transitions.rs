@@ -90,6 +90,8 @@ pub fn evaluate_facade_step(input: FacadeStepInput) -> Result<FacadeStep> {
         receipt_input_refs: &receipt_input_refs,
         diagnostics: &diagnostics,
     })?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty() && next_state.is_some());
+    debug_assert!(!input.operation.is_empty());
     Ok(FacadeStep {
         decision: decision.to_string(),
         operation: input.operation,
@@ -146,6 +148,8 @@ fn transition_value(input: &TransitionRecord<'_>) -> Result<Value> {
         )?;
     }
     crate::rules::validate_refs(input.receipt_input_refs, "protocol facade transition receipt input ref")?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.prior.state_ref.is_empty());
     Ok(record("protocol-facade-transition-v1", vec![
         string(PROTOCOL_FACADE_TRANSITION_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -193,6 +197,8 @@ fn facade_send(input: &FacadeStepInput, state: &DialogState) -> Result<Outcome> 
         message: Some(&candidate),
         next: None,
     })?;
+    debug_assert_eq!(candidate.from_role, state.role);
+    debug_assert_eq!(candidate.to_role, peer);
     advance(state, transition, Some(candidate))
 }
 

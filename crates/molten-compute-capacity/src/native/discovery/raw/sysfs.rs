@@ -34,6 +34,8 @@ pub fn collect_live_host_snapshot_with_work_root(
     let (drm_cards, drm_connectors) = collect_drm_entries();
     let free_storage_mib = collect_free_storage_mib(work_root);
     let is_cgroup_v2_delegated = molten_node_host::compute_agent::host_fs::is_cgroup_v2_delegated();
+    debug_assert!(!host_id.is_empty());
+    debug_assert!(!architecture.is_empty());
 
     super::HostSysfsSnapshot {
         host_id,
@@ -107,6 +109,8 @@ fn collect_cpu_entries() -> Vec<super::CpuSysfsEntry> {
         });
     }
     entries.sort_by_key(|entry| entry.cpu_id);
+    debug_assert!(entries.len() <= super::MAX_SCANNED_CPUS);
+    debug_assert!(entries.windows(2).all(|w| w[0].cpu_id <= w[1].cpu_id));
     entries
 }
 
@@ -166,38 +170,44 @@ fn collect_drm_entries() -> (Vec<super::DrmCardSnapshot>, Vec<(String, String)>)
             }
         }
     }
+    debug_assert!(cards.len() <= 128);
+    debug_assert!(connectors.len() <= 128);
     (cards, connectors)
 }
 
 fn collect_kfd_gfx_targets_by_minor() -> std::collections::BTreeMap<u32, String> {
     const MAX_KFD_NODES: u64 = 64;
     let nodes_root = std::path::Path::new("/sys/class/kfd/kfd/topology/nodes");
-    molten_node_host::compute_agent::host_fs::list_dir_names_sorted(nodes_root, MAX_KFD_NODES)
-        .into_iter()
-        .filter_map(|name| {
-            let props_path = nodes_root.join(&name).join("properties");
-            let text = molten_node_host::compute_agent::host_fs::read_bounded_text(&props_path, 16_384)?;
-            let mut gfx_ver: Option<u64> = None;
-            let mut render_minor: Option<u32> = None;
-            for line in text.lines() {
-                if let Some(val) = line.strip_prefix("gfx_target_version ") {
-                    gfx_ver = val.trim().parse::<u64>().ok();
-                } else if let Some(val) = line.strip_prefix("drm_render_minor ") {
-                    render_minor = val.trim().parse::<u32>().ok();
+    let targets: std::collections::BTreeMap<u32, String> =
+        molten_node_host::compute_agent::host_fs::list_dir_names_sorted(nodes_root, MAX_KFD_NODES)
+            .into_iter()
+            .filter_map(|name| {
+                let props_path = nodes_root.join(&name).join("properties");
+                let text = molten_node_host::compute_agent::host_fs::read_bounded_text(&props_path, 16_384)?;
+                let mut gfx_ver: Option<u64> = None;
+                let mut render_minor: Option<u32> = None;
+                for line in text.lines() {
+                    if let Some(val) = line.strip_prefix("gfx_target_version ") {
+                        gfx_ver = val.trim().parse::<u64>().ok();
+                    } else if let Some(val) = line.strip_prefix("drm_render_minor ") {
+                        render_minor = val.trim().parse::<u32>().ok();
+                    }
                 }
-            }
-            let (Some(minor), Some(ver)) = (render_minor, gfx_ver) else {
-                return None;
-            };
-            if minor == 0 || ver == 0 {
-                return None;
-            }
-            let major = ver / 10_000;
-            let minor_v = (ver / 100) % 100;
-            let stepping = ver % 100;
-            Some((minor, format!("gfx{major}{minor_v:x}{stepping:x}")))
-        })
-        .collect()
+                let (Some(minor), Some(ver)) = (render_minor, gfx_ver) else {
+                    return None;
+                };
+                if minor == 0 || ver == 0 {
+                    return None;
+                }
+                let major = ver / 10_000;
+                let minor_v = (ver / 100) % 100;
+                let stepping = ver % 100;
+                Some((minor, format!("gfx{major}{minor_v:x}{stepping:x}")))
+            })
+            .collect();
+    debug_assert!((targets.len() as u64) <= MAX_KFD_NODES);
+    debug_assert!(targets.values().all(|target| target.starts_with("gfx")));
+    targets
 }
 
 pub(super) fn parse_uevent_driver(path: &std::path::Path) -> Option<String> {

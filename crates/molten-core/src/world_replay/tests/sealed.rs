@@ -83,7 +83,7 @@ pub(crate) fn frozen_inventory(trace: &PlaybackTransitionTrail) -> PlaybackSourc
         }),
     ];
     sources.sort_by(|left, right| left.source_id.cmp(&right.source_id));
-    reidentify_inventory(PlaybackSourceManifest {
+    let inventory = reidentify_inventory(PlaybackSourceManifest {
         schema: REPLAY_SOURCE_INVENTORY_SCHEMA.to_string(),
         inventory_ref: String::new(),
         profile_ref: trace.profile.profile_ref.as_str().to_string(),
@@ -91,7 +91,10 @@ pub(crate) fn frozen_inventory(trace: &PlaybackTransitionTrail) -> PlaybackSourc
         protection_profile_ref: super::fixture::digest("protection-profile"),
         opaque_diagnostic_cohort_ref: Some(super::fixture::digest("chaoscontrol-native-cohort")),
         sources,
-    })
+    });
+    debug_assert!(inventory.sources.windows(2).all(|pair| pair[0].source_id < pair[1].source_id));
+    debug_assert!(valid_reference(&inventory.inventory_ref));
+    inventory
 }
 
 pub(crate) fn reidentify_inventory(mut inventory: PlaybackSourceManifest) -> PlaybackSourceManifest {
@@ -129,7 +132,7 @@ pub(crate) fn record(
     } else {
         PlaybackMemberProtection::Public
     };
-    reidentify_observation(RecordedPlaybackSighting {
+    let recorded = reidentify_observation(RecordedPlaybackSighting {
         observation_ref: String::new(),
         outcome: PlaybackSightingOutcome::Result {
             result_ref: super::fixture::digest(&format!("{}-result", slot.operation_id)),
@@ -140,7 +143,10 @@ pub(crate) fn record(
         protection_profile_ref: inventory.protection_profile_ref.clone(),
         adapter_cohort_ref: inventory.adapter_cohort_ref.clone(),
         arrival_observation,
-    })
+    });
+    debug_assert!(valid_reference(&recorded.observation_ref));
+    debug_assert!(!is_sensitive || recorded.protection != PlaybackMemberProtection::Public);
+    recorded
 }
 
 pub(crate) fn reidentify_observation(mut observation: RecordedPlaybackSighting) -> RecordedPlaybackSighting {
@@ -204,6 +210,8 @@ pub(crate) fn frozen_boundary(trace: &PlaybackTransitionTrail) -> PlaybackSighti
         slots,
         observations,
     });
+    debug_assert_eq!(ledger.slots.len(), ledger.observations.len());
+    debug_assert!(ledger.reached_sources.windows(2).all(|pair| pair[0] < pair[1]));
     PlaybackSightingEdge {
         inventory,
         ledger,

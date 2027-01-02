@@ -34,6 +34,8 @@ pub fn apply_mailbox_backpressure(queue: &[String], message_ref: &str, max_slots
         diagnostics: &[if is_accepted { "queued" } else { "mailbox-full" }],
         consumption_ref: None,
     });
+    debug_assert_eq!(is_accepted, overflow.is_none());
+    debug_assert_eq!(next.len(), queue.len().saturating_add(usize::from(is_accepted)));
     Ok(MailboxDecision {
         accepted: is_accepted,
         queue: next,
@@ -88,6 +90,8 @@ pub fn enforce_assertion_bound(input: AssertionBoundInput<'_>) -> Result<Resourc
         }],
         consumption_ref: None,
     });
+    debug_assert_eq!(decision == "pass", !is_over_limit);
+    debug_assert!(admitted_increment <= 1);
     Ok(ResourceDecision {
         decision: decision.to_string(),
         consumed: admitted_increment,
@@ -122,6 +126,8 @@ pub fn deterministic_schedule(tasks: &[SchedulerTask], quantum: u64) -> Result<P
             }
         }
     }
+    debug_assert_eq!(order.len(), tasks.len());
+    debug_assert!(queues.values().all(alloc::collections::VecDeque::is_empty));
     Ok(record("resource-scheduler-v1", vec![
         string(molten_preserves_core::schema::RESOURCE_SCHEDULER_SCHEMA),
         record("policy", vec![string("deterministic-round-robin")]),
@@ -167,6 +173,8 @@ pub fn adapter_budget_decision(input: AdapterBudgetInput<'_>) -> Result<Resource
         }],
         consumption_ref: None,
     });
+    debug_assert_eq!(decision == "pass", !is_over_limit);
+    debug_assert!(consumed <= budget_cap);
     Ok(ResourceDecision {
         decision: decision.to_string(),
         consumed,

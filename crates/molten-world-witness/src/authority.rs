@@ -59,6 +59,8 @@ pub fn sign_credential<S: basalt::ucan::TokenSigner>(
     );
     let signature = basalt::ucan::sign_holder_invocation(&signing, signer, verification_limits(), holder_limits()?)
         .map_err(|_| denied())?;
+    debug_assert!(!resource.is_empty());
+    debug_assert!(!signature.as_bytes().is_empty());
     Ok(wire::Credential {
         token: input.token.to_owned(),
         nonce: input.nonce,
@@ -124,6 +126,8 @@ impl<C: super::WallClock> Current<C> {
                 molten_preserves_shell::string(trust.identity()?),
                 molten_preserves_shell::string(digest),
             ]))?;
+        debug_assert!(is_policy_match && is_expected_head_match && is_observed_scope_match);
+        debug_assert!(!authority_ref.is_empty());
         Ok(Admission {
             authentication,
             authority: molten_core::world_head::TipAuthorityObservation {

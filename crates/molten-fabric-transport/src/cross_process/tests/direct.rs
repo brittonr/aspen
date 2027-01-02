@@ -49,6 +49,8 @@ pub(super) fn registered_direct_stream_fixture()
         },
         clock: std::time::Instant::now,
     };
+    debug_assert_eq!(live_profile.profile.profile_id, DIRECT_LAN_STREAM_PROFILE);
+    debug_assert_eq!(request.bounds.max_connections, 1);
     (port, effect_binding(&live_profile), request)
 }
 

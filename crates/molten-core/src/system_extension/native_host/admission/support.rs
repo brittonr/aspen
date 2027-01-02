@@ -86,6 +86,41 @@ fn update_decimal_usize(hasher: &mut blake3::Hasher, mut value: usize) {
         value /= DECIMAL_BASE;
     }
     if let Some(slice) = buf.get(start..) {
+        debug_assert!(!slice.is_empty());
+        debug_assert_eq!(value, 0);
         hasher.update(slice);
     }
+}
+
+pub(super) fn validate_ingress_payload(
+    profile: &super::super::AdmittedGuestDaemonProfile,
+    ingress: &super::super::GuestIngressEnvelope,
+) -> Vec<super::GuestDaemonIssue> {
+    let mut issues = Vec::new();
+    let maximum_payload_bytes =
+        profile.profile.max_callback_input_bytes.min(profile.profile.max_materialized_value_bytes);
+    match u64::try_from(ingress.payload.bytes.len()) {
+        Ok(payload_bytes) => {
+            if payload_bytes > maximum_payload_bytes {
+                issues.push(super::GuestDaemonIssue::CallbackBytesExceeded {
+                    actual: payload_bytes,
+                    maximum: maximum_payload_bytes,
+                });
+            }
+            if payload_bytes != ingress.accounted_bytes {
+                issues.push(super::GuestDaemonIssue::AccountedBytesMismatch {
+                    actual: payload_bytes,
+                    accounted: ingress.accounted_bytes,
+                });
+            }
+        }
+        Err(_) => issues.push(super::GuestDaemonIssue::ByteCountOverflow("payload")),
+    }
+    let observed_payload_ref = format!("blake3:{}", blake3::hash(&ingress.payload.bytes).to_hex());
+    if observed_payload_ref != ingress.payload.value_ref {
+        issues.push(super::GuestDaemonIssue::ValueIdentityMismatch("payload"));
+    }
+    debug_assert!(maximum_payload_bytes <= profile.profile.max_callback_input_bytes);
+    debug_assert!(observed_payload_ref == ingress.payload.value_ref || !issues.is_empty());
+    issues
 }

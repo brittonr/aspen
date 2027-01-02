@@ -9,6 +9,7 @@ pub(super) fn validate_job_shape(
     request: &RunnerJob,
     issues: &mut Vec<RunnerIntakeIssue>,
 ) {
+    let before = issues.len();
     if request.schema != EXECUTION_REQUEST_SCHEMA {
         issues.push(RunnerIntakeIssue::SchemaMismatch {
             field: "request-schema",
@@ -52,9 +53,12 @@ pub(super) fn validate_job_shape(
     if request.workspace_mode != WorkspaceMode::CapabilityRoot {
         issues.push(RunnerIntakeIssue::ImplicitCurrentDirectoryDenied);
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || request.profile_ref == profile.descriptor.profile_ref);
 }
 
 fn validate_arguments(profile: &AdmittedRunnerSpec, request: &RunnerJob, issues: &mut Vec<RunnerIntakeIssue>) {
+    let before = issues.len();
     if request.arguments.len() > profile.descriptor.max_arguments {
         issues.push(RunnerIntakeIssue::CollectionBoundExceeded {
             field: "arguments",
@@ -74,6 +78,8 @@ fn validate_arguments(profile: &AdmittedRunnerSpec, request: &RunnerJob, issues:
             });
         }
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || request.arguments.len() <= profile.descriptor.max_arguments);
 }
 
 fn validate_exit_policy(request: &RunnerJob, issues: &mut Vec<RunnerIntakeIssue>) {
@@ -117,6 +123,7 @@ fn validate_environment_entry(
     entry: &EnvironmentEntry,
     issues: &mut Vec<RunnerIntakeIssue>,
 ) {
+    let before = issues.len();
     validate_token(crate::shared::FieldTag("environment-name"), &entry.name, issues);
     if entry.name.len() > profile.descriptor.max_environment_name_bytes {
         issues.push(RunnerIntakeIssue::TextBoundExceeded {
@@ -138,6 +145,8 @@ fn validate_environment_entry(
     if entry.value_class == EnvironmentValueClass::Secret {
         issues.push(RunnerIntakeIssue::SecretEnvironmentDenied(entry.name.clone()));
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || entry.value_class != EnvironmentValueClass::Secret);
 }
 
 pub(super) fn validate_limits(
@@ -146,6 +155,7 @@ pub(super) fn validate_limits(
     resources: RunnerResourceGrant,
     issues: &mut Vec<RunnerIntakeIssue>,
 ) {
+    let before = issues.len();
     let limits = request.limits;
     for (field, actual, maximum) in [
         ("timeout-ms", limits.timeout_ms, profile.descriptor.max_timeout_ms),
@@ -184,6 +194,8 @@ pub(super) fn validate_limits(
         });
     }
     validate_capture_resources(limits, resources, issues);
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || limits.poll_interval_ms <= limits.timeout_ms);
 }
 
 fn validate_capture_resources(
@@ -191,6 +203,7 @@ fn validate_capture_resources(
     resources: RunnerResourceGrant,
     issues: &mut Vec<RunnerIntakeIssue>,
 ) {
+    let before = issues.len();
     let capture_bytes = limits.stdout_max_bytes.checked_add(limits.stderr_max_bytes);
     let Some(capture_bytes) = capture_bytes else {
         issues.push(RunnerIntakeIssue::CaptureMemoryOverflow);
@@ -214,6 +227,8 @@ fn validate_capture_resources(
     if resources.logical_deadline_ticks == 0 {
         issues.push(RunnerIntakeIssue::ZeroBound("logical-deadline-ticks"));
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || resources.storage_bytes > 0);
 }
 
 pub(super) fn validate_authority(
@@ -223,6 +238,7 @@ pub(super) fn validate_authority(
     active_generation: u64,
     issues: &mut Vec<RunnerIntakeIssue>,
 ) {
+    let before = issues.len();
     validate_authority_refs(authority, issues);
     for (field, is_matching) in [
         ("authority-ref", authority.authority_ref == request.authority_ref),
@@ -248,6 +264,8 @@ pub(super) fn validate_authority(
     if authority.generation != request.generation {
         issues.push(RunnerIntakeIssue::AuthorityMismatch("generation"));
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || authority.generation == active_generation);
 }
 
 fn validate_authority_refs(authority: &RunnerAuthorityFacts, issues: &mut Vec<RunnerIntakeIssue>) {

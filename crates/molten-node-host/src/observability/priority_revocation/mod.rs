@@ -198,6 +198,8 @@ impl ObservePriorityRevocationLane {
                 limit_ms: PRIORITY_REVOCATION_SLO_MS,
             });
         }
+        debug_assert!(self.is_capability_revoked(&directive.capability_id));
+        debug_assert!(self.revoked_capabilities.len() <= MAX_TRACKED_REVOKED_CAPABILITIES);
 
         Ok(RevocationEnforcementOutcome {
             revocation_id: directive.revocation_id.clone(),

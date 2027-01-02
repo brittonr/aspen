@@ -96,6 +96,8 @@ pub fn parse_secret_ref(value: &PackedValue) -> Result<SecretRef> {
     let evidence_refs =
         read_refs(&fields[9], "evidence", molten_preserves_core::view::FieldLabel("secret evidence refs"))?;
     require_checks(&fields[10], &CHECKS)?;
+    debug_assert_eq!(fields.len(), 11);
+    debug_assert!(!allowed_uses.is_empty());
     Ok(SecretRef {
         secret_ref: canonical_hash(value),
         secret_id,

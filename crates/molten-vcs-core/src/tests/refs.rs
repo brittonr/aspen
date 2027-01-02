@@ -58,6 +58,8 @@ fn setup_commit_graph() -> (
         )
         .expect("register commit");
     }
+    assert_eq!(sm.last_applied_index, 3);
+    assert!(sm.is_ancestor(&commit1.commit_digest, &commit2.commit_digest));
     (sm, commit1, commit2, diverged)
 }
 

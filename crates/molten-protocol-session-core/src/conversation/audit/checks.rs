@@ -44,6 +44,8 @@ pub(super) fn gate_diagnostics(
     for state in &parsed.initial_states {
         diagnostics.extend(super::replay::terminal_trace_diagnostics(parsed, state));
     }
+    debug_assert!(!parsed.install.receipt_ref.is_empty());
+    debug_assert!(parsed.install.decision == "pass" || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -117,6 +119,8 @@ fn operation_diagnostics(parsed: &GateEvidence, receipt: &OperationReceipt) -> R
         "deny" => diagnostics.extend(deny_diagnostics(receipt)),
         _ => {}
     }
+    debug_assert_eq!(prior.state_ref, receipt.prior_state_ref);
+    debug_assert!(!reference.is_empty());
     Ok(diagnostics)
 }
 

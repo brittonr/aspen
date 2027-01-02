@@ -105,6 +105,8 @@ fn validate_basalt_ucan_input(input: &BasaltUcanAuthorityInput) -> BoundaryResul
             invalid_ref(component, reference)?;
         }
     }
+    debug_assert_eq!(refs.len(), 8);
+    debug_assert!(!input.holder_ref.is_empty());
     Ok(())
 }
 
@@ -182,6 +184,8 @@ fn basalt_ucan_diagnostics(input: &BasaltUcanAuthorityInput) -> BoundaryResult<V
             diagnostics = append_diagnostic(diagnostics, note)?;
         }
     }
+    debug_assert!(diagnostics.len() <= MAX_SPINE_DIAGNOSTICS);
+    debug_assert!(input.policy_allows || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -200,6 +204,8 @@ fn basalt_ucan_receipt_value(
     } else {
         DECISION_DENY
     };
+    debug_assert!(matches!(decision, DECISION_PASS | DECISION_DENY));
+    debug_assert!(matches!(enforcement, DECISION_PASS | DECISION_DENY));
     let field = molten_preserves_core::view::FieldLabel;
     record("basalt-ucan-authority-receipt-v1", vec![
         string(BASALT_UCAN_AUTHORITY_RECEIPT_SCHEMA),

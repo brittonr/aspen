@@ -188,7 +188,7 @@ pub enum AdmittedReference {
 }
 
 pub fn admit_reference(role: ReferenceRole, value: &str) -> Result<AdmittedReference, ReferenceError> {
-    let admitted = match role {
+    Ok(match role {
         ReferenceRole::Principal => AdmittedReference::Principal(PrincipalRef::new(value)?),
         ReferenceRole::Node => AdmittedReference::Node(PageRef::new(value)?),
         ReferenceRole::Actor => AdmittedReference::Actor(ActorRef::new(value)?),
@@ -204,8 +204,7 @@ pub fn admit_reference(role: ReferenceRole, value: &str) -> Result<AdmittedRefer
         ReferenceRole::Artifact => AdmittedReference::Artifact(ArtifactRef::new(value)?),
         ReferenceRole::Operation => AdmittedReference::Operation(OperationRef::new(value)?),
         ReferenceRole::Receipt => AdmittedReference::Receipt(ReceiptRef::new(value)?),
-    };
-    Ok(admitted)
+    })
 }
 
 mod checks;

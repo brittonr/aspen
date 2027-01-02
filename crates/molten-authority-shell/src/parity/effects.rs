@@ -70,7 +70,12 @@ fn records() -> (IoValue, IoValue, IoValue) {
         capability_refs: Vec::new(),
         evidence_refs: rs(&["request-evidence"]),
     });
-    (manifest.expect("manifest"), profile.expect("profile"), request.expect("request"))
+    let (manifest, profile, request) =
+        (manifest.expect("manifest"), profile.expect("profile"), request.expect("request"));
+    assert!(manifest.is_record());
+    assert!(profile.is_record());
+    assert!(request.is_record());
+    (manifest, profile, request)
 }
 
 fn handles() -> (IoValue, IoValue, IoValue) {
@@ -112,6 +117,9 @@ fn handles() -> (IoValue, IoValue, IoValue) {
         evidence_refs: rs(&["attenuation-evidence"]),
     })
     .expect("attenuated handle");
+    assert!(binding.is_record());
+    assert!(handle.is_record());
+    assert!(child.is_record());
     (binding, handle, child)
 }
 
@@ -151,11 +159,14 @@ fn admissions(manifest: &IoValue, profile: &IoValue, request: &IoValue) -> Vec<(
         evidence_refs: rs(&["replay-evidence"]),
     })
     .expect("replay binding");
-    vec![
+    let rows = vec![
         ("effect-binding-receipt-deny", binding.expect("binding receipt").value),
         ("handler-profile-admission", profile_admission.value),
         ("effect-profile-replay-binding", replay.value),
-    ]
+    ];
+    assert!(manifest.is_record());
+    assert_eq!(rows.len(), 3);
+    rows
 }
 
 fn auxiliary() -> Vec<(&'static str, IoValue)> {
@@ -195,12 +206,15 @@ fn auxiliary() -> Vec<(&'static str, IoValue)> {
         diagnostics: vec!["denied by policy".to_string()],
         evidence_refs: rs(&["response-evidence"]),
     });
-    vec![
+    let rows = vec![
         ("compound-handler-profile", compound.expect("compound")),
         ("dynamic-operation", dynamic.expect("dynamic operation")),
         ("handle-cleanup", cleanup.expect("cleanup")),
         ("effect-response", response.expect("response")),
-    ]
+    ];
+    assert_eq!(rows.len(), 4);
+    assert!(rows.iter().all(|(_, value)| value.is_record()));
+    rows
 }
 
 fn cases() -> Vec<(&'static str, IoValue)> {

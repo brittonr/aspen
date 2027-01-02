@@ -64,13 +64,12 @@ pub(super) struct ProofObligationSpec<'a> {
 }
 
 pub(super) fn proof_obligation(spec: ProofObligationSpec<'_>) -> ObligationInput {
-    let id = spec.id;
     ObligationInput {
-        id: id.to_string(),
+        id: spec.id.to_string(),
         class: spec.class.to_string(),
         subject_ref: spec.subject_ref.to_string(),
-        prerequisite_refs: vec![local_ref(&format!("{id}-pre"))],
-        receipt_refs: vec![local_ref(&format!("{id}-receipt"))],
+        prerequisite_refs: vec![local_ref(&format!("{}-pre", spec.id))],
+        receipt_refs: vec![local_ref(&format!("{}-receipt", spec.id))],
         decision: spec.decision.to_string(),
         requirement_ids: vec![REQUIREMENT_ID.to_string()],
         coverage_kind: Some(

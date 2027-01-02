@@ -142,6 +142,8 @@ pub(super) fn parity_values() -> Vec<(String, PackedValue)> {
         )
     });
     values.extend(statuses);
+    assert!(no_deps.dependencies.is_empty());
+    assert_eq!(values.len(), 15 + STATES.len());
     values
 }
 
@@ -168,7 +170,8 @@ pub(super) fn typed_ref(value: &PackedValue) -> String {
     } else {
         ""
     };
-    match label {
+    assert!(!label.is_empty());
+    let parsed = match label {
         "service-manifest-v1" => parse_unit_manifest(value).map(|record| record.manifest_ref),
         "service-demand-v1" => parse_unit_demand(value).map(|record| record.demand_ref),
         "service-status-v1" => parse_unit_status(value).map(|record| record.status_ref),
@@ -180,5 +183,7 @@ pub(super) fn typed_ref(value: &PackedValue) -> String {
         "service-lifecycle-receipt-v1" => parse_unit_lifecycle_receipt(value).map(|record| record.receipt_ref),
         _ => parse_unit_cleanup_receipt(value).map(|record| record.receipt_ref),
     }
-    .expect("typed reader")
+    .expect("typed reader");
+    assert!(!parsed.is_empty());
+    parsed
 }

@@ -103,5 +103,7 @@ fn validate_check_names(
         }
         prior = Some(check_name);
     }
+    debug_assert!(!check_names.is_empty());
+    debug_assert!(check_names.len() <= MAX_CHECKS);
     Ok(())
 }

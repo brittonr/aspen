@@ -40,6 +40,8 @@ pub fn prior_head(index: &ChainIndex, link: &ChainLink) -> Result<Option<String>
         )));
     }
     ensure_sequence_unoccupied(index, link)?;
+    debug_assert!(children.is_empty());
+    debug_assert_eq!(current_heads.len(), 1);
     Ok(Some(previous_ref.clone()))
 }
 

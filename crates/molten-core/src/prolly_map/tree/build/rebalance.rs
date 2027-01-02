@@ -62,5 +62,7 @@ pub(super) fn compact_last_group(
         groups.pop();
         groups[last_index.saturating_sub(1)] = merged;
     }
+    debug_assert!(!groups.is_empty());
+    debug_assert!(groups.iter().all(|group| group.len() <= maximum));
     Ok(BalancedGroups { groups })
 }

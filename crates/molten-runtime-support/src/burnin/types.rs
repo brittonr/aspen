@@ -191,6 +191,8 @@ pub fn run_value(input: &RunInput<'_>) -> Result<IoValue> {
     validate_pass_category(FieldLabel("evidence export"), input.evidence_export_refs, decision)?;
     validate_fault_profile_refs(input.fault_profile, input.fault_refs, decision)?;
     validate_pass_caveats(input.caveats, input.decision)?;
+    debug_assert!(!input.scenario.trim().is_empty());
+    debug_assert!(!input.topology_ref.trim().is_empty());
     Ok(record("prod-soak-run-v1", vec![
         string(RUN_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -239,6 +241,8 @@ pub fn durability_value(input: &DurabilityInput<'_>) -> Result<IoValue> {
     validate_pass_category(FieldLabel("chunk"), input.chunk_refs, decision)?;
     validate_pass_category(FieldLabel("retention"), input.retention_refs, decision)?;
     validate_pass_caveats(input.caveats, input.decision)?;
+    debug_assert!(!input.scenario.trim().is_empty());
+    debug_assert!(!input.decision.trim().is_empty());
     Ok(record("prod-soak-durability-v1", vec![
         string(DURABILITY_SCHEMA),
         record("decision", vec![string(input.decision)]),

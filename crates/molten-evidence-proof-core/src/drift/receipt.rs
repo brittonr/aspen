@@ -73,6 +73,8 @@ pub fn compare(input: &ComparisonInput) -> Result<Comparison> {
 
 pub fn comparison_value(parts: &ComparisonParts<'_>) -> Result<molten_preserves_core::model::PackedValue> {
     validate_comparison_parts(parts)?;
+    debug_assert!(!parts.workflow.trim().is_empty());
+    debug_assert!(matches!(parts.decision, "pass" | "deny"));
     let check = |name: &str, state: &str| {
         molten_preserves_core::build::record("check", vec![
             molten_preserves_core::build::string(name),

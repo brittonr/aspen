@@ -38,6 +38,8 @@ pub fn validate_profile(
     }
     blockers.extend(validate_named_shape(optimization));
     if blockers.is_empty() {
+        debug_assert!(is_within_limits);
+        debug_assert!(super::model::valid_content_ref(&optimization.deterministic_conformance_ref));
         Ok(())
     } else {
         Err(super::model::Denial::from_blockers(blockers))
@@ -101,7 +103,10 @@ pub fn conformance_record_ref(record: &ConformanceRecord) -> alloc::string::Stri
             .into_iter()
             .map(|value| alloc::format!("recorded-effect-ref:{value}")),
     );
-    super::model::content_ref(lines.join("\n").as_bytes())
+    let digest = super::model::content_ref(lines.join("\n").as_bytes());
+    debug_assert!(lines.len() >= 10);
+    debug_assert!(!digest.is_empty());
+    digest
 }
 
 /// Validates a deterministic conformance record against the reviewed component runtime profile
@@ -145,6 +150,8 @@ pub fn validate_conformance(
         blockers.push("optimization conformance does not preserve output and terminal classification".to_string());
     }
     if blockers.is_empty() {
+        debug_assert!(has_matching_output);
+        debug_assert!(has_matching_terminal);
         Ok(())
     } else {
         Err(super::model::Denial::from_blockers(blockers))
@@ -199,7 +206,11 @@ fn validate_named_shape(optimization: &super::model::OptimizationProfile) -> Opt
         }
         _ => true,
     };
-    (!is_shape_matches_name).then(|| "Wasm optimization profile name and enabled knobs disagree".to_string())
+    let result =
+        (!is_shape_matches_name).then(|| "Wasm optimization profile name and enabled knobs disagree".to_string());
+    debug_assert_eq!(result.is_none(), is_shape_matches_name);
+    debug_assert!(!optimization.profile_id.is_empty());
+    result
 }
 
 /// Whether the optimization limits equal the reviewed hard caps and reviewed optimization profile

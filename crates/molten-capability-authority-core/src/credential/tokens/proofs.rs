@@ -139,7 +139,10 @@ pub fn validate_ucan_verification_input(input: &UcanVerificationInput) -> Result
         &input.derived_grant_refs,
     ];
     let refs = single.into_iter().chain(lists.into_iter().flatten());
-    crate::denial::check_refs(refs.map(String::as_str), RefContext::Bare)
+    crate::denial::check_refs(refs.map(String::as_str), RefContext::Bare)?;
+    debug_assert_eq!(single.len(), 7);
+    debug_assert_eq!(lists.len(), 6);
+    Ok(())
 }
 
 /// The failed checks in table order, then the missing proof, key, and derived-grant evidence.

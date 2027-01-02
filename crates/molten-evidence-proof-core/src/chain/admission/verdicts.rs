@@ -113,6 +113,8 @@ pub(crate) fn store_segment_predicate_receipts<S: ChainArtifactStore>(
     if let Some(receipt_ref) = checkpoint_receipt_ref(store, input, &scope_refs)? {
         refs.push(receipt_ref);
     }
+    debug_assert!(refs.len() >= 2);
+    debug_assert!(refs.len() <= 4);
     Ok(refs)
 }
 
@@ -138,6 +140,8 @@ fn anchor_receipt_ref<S: ChainArtifactStore>(
         context_refs: scope_refs,
         checks: &checks,
     })?;
+    debug_assert!(!subjects.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(Some(receipt_ref))
 }
 

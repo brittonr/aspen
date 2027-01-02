@@ -138,7 +138,7 @@ pub(in crate::adapters) fn publish_snapshot_payload(
     };
     let classification = durable_file_publication::shell::publish_one_file(&mut io, &mut names, &request, bytes)
         .map_err(|error| adapter_error(format!("snapshot publication request invalid: {error:?}")))?;
-    Ok(match classification.disposition {
+    let outcome = match classification.disposition {
         durable_file_publication::core::PublicationDisposition::NotCommitted { failure, .. } => {
             (SnapshotPublicationObservation::NotCommitted, Some(format!("{failure:?}")))
         }
@@ -152,7 +152,10 @@ pub(in crate::adapters) fn publish_snapshot_payload(
         | durable_file_publication::core::PublicationDisposition::CommittedDurabilityUnknown => {
             (SnapshotPublicationObservation::CommittedDurabilityUnknown, None)
         }
-    })
+    };
+    debug_assert!(!stem.is_empty());
+    debug_assert_eq!(outcome.0 == SnapshotPublicationObservation::NotCommitted, outcome.1.is_some());
+    Ok(outcome)
 }
 
 /// Whether the published payload of `content_ref` exists with that identity.
@@ -213,6 +216,12 @@ pub(in crate::adapters) fn publish_then_commit_snapshot(
             ));
         }
     }
+    debug_assert!(matches!(
+        observation,
+        SnapshotPublicationObservation::CommittedAndParentSynchronized
+            | SnapshotPublicationObservation::DestinationExists
+    ));
+    debug_assert!(failure.is_none());
     let attempt = persist_snapshot_metadata(&adapter.database, request, &transition.next);
     adapter.settle(request.durability, attempt, transition)
 }

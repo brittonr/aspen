@@ -116,6 +116,8 @@ mod primitives {
             }
             parsed.push_limited((name, status), crate::vocab::MAX_COORDINATION_CHECKS, "coordination checks")?;
         }
+        debug_assert_eq!(parsed.len(), items.len());
+        debug_assert!(parsed.len() <= crate::vocab::MAX_COORDINATION_CHECKS);
         Ok(parsed)
     }
 

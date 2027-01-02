@@ -32,6 +32,8 @@ pub fn transition_diagnostics(input: &Input) -> Vec<String> {
     if input.state.phase == super::PHASE_CLOSED && input.event.event_kind != super::EVENT_OPEN {
         diagnostics.push("closed-protocol-transition-denied".to_string());
     }
+    debug_assert!(diagnostics.len() <= 7);
+    debug_assert!(!input.event.malformed || !diagnostics.is_empty());
     diagnostics
 }
 

@@ -41,16 +41,16 @@ struct DeniedExecutionInput<'a> {
     receipts: &'a mut dyn WorldReplayReceiptPort,
 }
 
-struct PlaybackReceiptFields<'a> {
-    request: &'a PlaybackBlueprintRequest,
-    boundary: PlaybackEdgeSummary,
-    decision: PlaybackReceiptDecision,
-    horizon: usize,
-    actual_transition_refs: Vec<String>,
-    divergence_ref: Option<String>,
-    admission: &'a PlaybackAdmissionObservation,
-    dependency_refs: &'a [String],
-    diagnostics: Vec<String>,
+pub(super) struct PlaybackReceiptFields<'a> {
+    pub(super) request: &'a PlaybackBlueprintRequest,
+    pub(super) boundary: PlaybackEdgeSummary,
+    pub(super) decision: PlaybackReceiptDecision,
+    pub(super) horizon: usize,
+    pub(super) actual_transition_refs: Vec<String>,
+    pub(super) divergence_ref: Option<String>,
+    pub(super) admission: &'a PlaybackAdmissionObservation,
+    pub(super) dependency_refs: &'a [String],
+    pub(super) diagnostics: Vec<String>,
 }
 
 // r[impl molten.world_replay.execution_boundary]
@@ -89,6 +89,8 @@ pub fn execute_playback(
     let mut observations = CapturedPlaybackObservations::new(&request.boundary, &request.trace)?;
     let execution =
         execute_playback_steps(request, &mut observations, ports.transitions, ports.capture, ports.receipts)?;
+    debug_assert_eq!(initial_commit.commit_ref, request.trace.initial_commit);
+    debug_assert!(admission.admitted());
     finish_execution_outcome(FinishExecutionInput {
         request,
         plan,
@@ -181,6 +183,8 @@ fn execute_playback_steps(
         })?;
     }
     execution.effect_attempts = observations.effect_attempts();
+    debug_assert_eq!(execution.executions.len(), execution.captures.len());
+    debug_assert!(execution.matched_steps <= request.trace.steps.len());
     Ok(execution)
 }
 
@@ -206,27 +210,23 @@ fn compare_captured_step(
 }
 
 fn finish_execution_outcome(input: FinishExecutionInput<'_>) -> molten_node_host::error::Result<PlaybackRunOutcome> {
-    let decision = if input.execution.divergence_record.is_some() {
+    let is_diverged = input.execution.divergence_record.is_some();
+    let decision = if is_diverged {
         PlaybackReceiptDecision::Diverged
     } else {
         PlaybackReceiptDecision::Replayed
     };
-    let diagnostics = if decision == PlaybackReceiptDecision::Diverged {
+    let diagnostics = if is_diverged {
         vec!["replay stopped at the earliest complete-world divergence".to_string()]
     } else {
         Vec::new()
     };
-    let receipt_input = playback_receipt_input(PlaybackReceiptFields {
+    let receipt_input = super::support::playback_receipt_input(PlaybackReceiptFields {
         request: input.request,
         boundary: boundary_summary(input.request, input.execution.effect_attempts)?,
         decision,
         horizon: input.execution.matched_steps,
-        actual_transition_refs: input
-            .execution
-            .captures
-            .iter()
-            .map(|capture| capture.observation_ref.clone())
-            .collect(),
+        actual_transition_refs: input.execution.captures.iter().map(|c| c.observation_ref.clone()).collect(),
         divergence_ref: input.execution.divergence_ref.clone(),
         admission: &input.admission,
         dependency_refs: input.dependency_refs,
@@ -234,6 +234,8 @@ fn finish_execution_outcome(input: FinishExecutionInput<'_>) -> molten_node_host
     });
     let (receipt, receipt_record) = canonicalize_playback_attestation(receipt_input)?;
     publish_exact(input.receipts, &receipt_record)?;
+    debug_assert_eq!(receipt.decision, decision);
+    debug_assert_eq!(receipt.horizon, input.execution.matched_steps);
     Ok(PlaybackRunOutcome {
         plan: input.plan,
         trace_record: input.records.trace,
@@ -250,7 +252,7 @@ fn finish_execution_outcome(input: FinishExecutionInput<'_>) -> molten_node_host
 }
 
 fn denied_execution_outcome(input: DeniedExecutionInput<'_>) -> molten_node_host::error::Result<PlaybackRunOutcome> {
-    let receipt_input = playback_receipt_input(PlaybackReceiptFields {
+    let receipt_input = super::support::playback_receipt_input(PlaybackReceiptFields {
         request: input.request,
         boundary: boundary_summary(input.request, 0)?,
         decision: PlaybackReceiptDecision::Denied,
@@ -263,6 +265,8 @@ fn denied_execution_outcome(input: DeniedExecutionInput<'_>) -> molten_node_host
     });
     let (receipt, receipt_record) = canonicalize_playback_attestation(receipt_input)?;
     publish_exact(input.receipts, &receipt_record)?;
+    debug_assert_eq!(receipt.decision, PlaybackReceiptDecision::Denied);
+    debug_assert_eq!(receipt.horizon, 0);
     Ok(PlaybackRunOutcome {
         plan: input.plan,
         trace_record: input.records.trace,
@@ -276,23 +280,4 @@ fn denied_execution_outcome(input: DeniedExecutionInput<'_>) -> molten_node_host
         receipt,
         receipt_record,
     })
-}
-
-fn playback_receipt_input(fields: PlaybackReceiptFields<'_>) -> PlaybackReceipt {
-    PlaybackReceipt {
-        schema: WORLD_REPLAY_RECEIPT_SCHEMA.to_string(),
-        receipt_ref: placeholder_ref(),
-        decision: fields.decision,
-        trace_ref: fields.request.trace.trace_ref.clone(),
-        capsule_ref: fields.request.capsule.capsule_ref.clone(),
-        profile_ref: fields.request.trace.profile.profile_ref.as_str().to_string(),
-        horizon: fields.horizon,
-        actual_transition_refs: fields.actual_transition_refs,
-        divergence_ref: fields.divergence_ref,
-        current_admission_ref: Some(fields.admission.observation_ref.clone()),
-        dependency_refs: fields.dependency_refs.to_vec(),
-        diagnostics: fields.diagnostics,
-        boundary: fields.boundary,
-        non_claims: playback_non_claims(),
-    }
 }

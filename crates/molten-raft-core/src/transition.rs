@@ -94,6 +94,8 @@ pub fn apply_replica_event(
         }
     };
     validation::validate(&transition, identity)?;
+    debug_assert_eq!(transition.next.node_id, state.node_id);
+    debug_assert!(transition.effects.len() <= state.profile.max_effects_per_step);
     Ok(transition)
 }
 
@@ -150,6 +152,8 @@ pub(super) fn handle_message_with_payload(
     }
     election::quorum::record(&mut transition.next, &envelope.from, &message);
     message::dispatch(&mut transition, envelope.from, message)?;
+    debug_assert_eq!(transition.next.node_id, state.node_id);
+    debug_assert!(transition.next.current_term >= state.current_term);
     finish_message(transition)
 }
 
@@ -176,6 +180,8 @@ fn observe_higher_term(transition: &mut MessagePlan<'_>, term: u64) {
         round.peers.clear();
     }
     transition.persist_hard_state = true;
+    debug_assert_eq!(transition.next.current_term, term);
+    debug_assert_eq!(transition.next.role, ReplicaRole::Follower);
 }
 
 fn finish_message(mut transition: MessagePlan<'_>) -> crate::denial::Result<ReplicaTransition> {

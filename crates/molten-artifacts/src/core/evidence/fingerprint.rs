@@ -96,6 +96,8 @@ pub(crate) fn artifact_identity_diagnostics(input: &ArtifactIdentityInput<'_>) -
             "artifact identity diagnostics",
         )?;
     }
+    debug_assert!(!input.kind.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_ARTIFACT_DIAGNOSTICS);
     Ok(diagnostics)
 }
 
@@ -111,6 +113,8 @@ pub(crate) fn artifact_identity_subject_value(input: &ArtifactIdentityInput<'_>)
     }
     validate_refs(input.policy_refs, "artifact identity policy ref")?;
     validate_refs(input.provenance_refs, "artifact identity provenance ref")?;
+    debug_assert!(!input.canonical_payload_ref.is_empty());
+    debug_assert!(!input.kind.is_empty());
     Ok(record("artifact-identity-subject-v1", vec![
         record("kind", vec![string(input.kind)]),
         record("domain", vec![string(input.identity_domain)]),
@@ -145,6 +149,8 @@ pub(crate) fn artifact_identity_receipt_value(
     }
     validate_refs(input.policy_refs, "artifact identity policy ref")?;
     validate_refs(input.provenance_refs, "artifact identity provenance ref")?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!input.kind.is_empty());
     Ok(record("artifact-identity-receipt-v1", vec![
         string(molten_preserves_shell::ARTIFACT_IDENTITY_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),

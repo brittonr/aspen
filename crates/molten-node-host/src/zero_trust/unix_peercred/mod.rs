@@ -123,6 +123,8 @@ pub fn build_local_peer_observation(
         gid: creds.gid,
         pid: resolved_pid,
     })?;
+    debug_assert!(resolved_pid > 0);
+    debug_assert!(socket_generation > 0);
     Ok(molten_core::fabric_transport::LocalPeerCredentialObservation {
         schema: molten_core::fabric_transport::LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA.to_owned(),
         uid: creds.uid,
@@ -167,6 +169,8 @@ pub fn extract_unix_peer_observation(
             detail: "SO_PEERCRED changed during provenance extraction",
         });
     }
+    debug_assert_eq!(obs.uid, cred_after.uid);
+    debug_assert_eq!(obs.gid, cred_after.gid);
     Ok(obs)
 }
 
@@ -235,6 +239,8 @@ impl LocalUnixPeerCredListener {
                 "failed to restrict AF_UNIX socket mode to 0600: {err}{cleanup_note}"
             )));
         }
+        debug_assert_eq!(binding_kind, molten_core::fabric_transport::LocalListenerBindingKind::AfUnixPeerCred);
+        debug_assert!(socket_path.as_os_str().len() > 0);
         Ok(Self { listener, policy })
     }
 

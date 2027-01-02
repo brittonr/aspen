@@ -114,6 +114,8 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> molten_node_host::er
             "coordination delivery receipt exceeds its byte bound",
         ));
     }
+    debug_assert!(bytes.len() <= MAX_DELIVERY_RECEIPT_BYTES);
+    debug_assert!(!receipt.queue_id.is_empty());
     Ok(CanonicalCommitReceipt {
         receipt_ref: hash_bytes(DELIVERY_RECEIPT_DOMAIN, &bytes),
         status: receipt.status,
@@ -161,6 +163,8 @@ pub fn identify_canonical_status(status: &DispatchStatus) -> molten_node_host::e
             "coordination delivery status is invalid or over bound",
         ));
     }
+    debug_assert!(bytes.len() <= MAX_DELIVERY_STATUS_BYTES);
+    debug_assert!(!status.payloads_rendered);
     Ok(hash_bytes(DELIVERY_STATUS_DOMAIN, &bytes))
 }
 

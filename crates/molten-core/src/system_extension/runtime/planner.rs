@@ -105,6 +105,8 @@ pub fn plan_recovery(input: &RecoveryPlanInput<'_>) -> Result<RecoveryPlan, Reco
         return Ok(quarantine_plan(affected, &failed.member_id));
     }
 
+    debug_assert!(group_attempts < input.group.max_restarts_per_group);
+    debug_assert!(member_attempts < input.group.max_restarts_per_member);
     Ok(restart_plan(affected))
 }
 
@@ -134,6 +136,8 @@ fn failed_member_index(input: &RecoveryPlanInput<'_>) -> Result<usize, RecoveryP
             });
         }
     }
+    debug_assert!(failed_index < input.group.members.len());
+    debug_assert!(input.history.len() <= super::MAX_RECOVERY_HISTORY);
     Ok(failed_index)
 }
 

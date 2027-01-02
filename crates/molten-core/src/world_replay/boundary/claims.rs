@@ -91,7 +91,7 @@ pub fn summarize_playback_edge(
     let has_sensitive = boundary.inventory.sources.iter().any(|source| source.is_sensitive);
     let sealed_effects =
         u32::try_from(admission.sealed_effect_refs.len()).map_err(|_| PlaybackEdgeBlocker::LimitExceeded("sealed"))?;
-    Ok(PlaybackEdgeSummary {
+    let summary = PlaybackEdgeSummary {
         inventory_ref: admission.inventory_ref.clone(),
         ledger_ref: admission.ledger_ref.clone(),
         deterministic_sources: admission.deterministic_sources,
@@ -111,7 +111,10 @@ pub fn summarize_playback_edge(
         },
         claims: vec![PlaybackEdgeClaim::LogicalReplayForProfile],
         non_claims: REPLAY_BOUNDARY_NON_CLAIMS.iter().map(ToString::to_string).collect(),
-    })
+    };
+    debug_assert_eq!(summary.claims, vec![PlaybackEdgeClaim::LogicalReplayForProfile]);
+    debug_assert_eq!(summary.non_claims.len(), REPLAY_BOUNDARY_NON_CLAIMS.len());
+    Ok(summary)
 }
 
 /// Reject a summary that claims more than logical replay of its profile,

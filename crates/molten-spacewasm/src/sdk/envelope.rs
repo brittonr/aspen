@@ -45,30 +45,29 @@ impl EffectRequest {
     }
 
     pub fn to_iovalue(&self) -> preserves::IOValue {
-        let args = match self {
-            Self::KvRead { key } => vec![molten_preserves_shell::string(key)],
-            Self::KvWrite { key, value } => vec![
-                molten_preserves_shell::string(key),
-                preserves::IOValue::bytes(value.clone()),
-            ],
-            Self::DataspaceAssert { assertion } => vec![preserves::IOValue::bytes(assertion.clone())],
-            Self::DataspaceRetract { handle } => vec![molten_preserves_shell::string(handle)],
-            Self::TimerSchedule { timer_id, wait_ticks } => vec![
-                molten_preserves_shell::string(timer_id),
-                molten_preserves_shell::u64_value(*wait_ticks),
-            ],
-            Self::BlobGet { content_ref } => vec![molten_preserves_shell::string(content_ref)],
-            Self::BlobPut { payload } => vec![preserves::IOValue::bytes(payload.clone())],
-            Self::EmitTelemetry { metric, value } => vec![
-                molten_preserves_shell::string(metric),
-                molten_preserves_shell::u64_value(*value),
-            ],
-            Self::Unknown { payload, .. } => vec![preserves::IOValue::bytes(payload.clone())],
-        };
         molten_preserves_shell::record(super::types::REQUEST_LABEL, vec![
             molten_preserves_shell::string(super::types::EFFECT_REQUEST_SCHEMA),
             molten_preserves_shell::string(self.effect_id()),
-            molten_preserves_shell::sequence(args),
+            molten_preserves_shell::sequence(match self {
+                Self::KvRead { key } => vec![molten_preserves_shell::string(key)],
+                Self::KvWrite { key, value } => vec![
+                    molten_preserves_shell::string(key),
+                    preserves::IOValue::bytes(value.clone()),
+                ],
+                Self::DataspaceAssert { assertion } => vec![preserves::IOValue::bytes(assertion.clone())],
+                Self::DataspaceRetract { handle } => vec![molten_preserves_shell::string(handle)],
+                Self::TimerSchedule { timer_id, wait_ticks } => vec![
+                    molten_preserves_shell::string(timer_id),
+                    molten_preserves_shell::u64_value(*wait_ticks),
+                ],
+                Self::BlobGet { content_ref } => vec![molten_preserves_shell::string(content_ref)],
+                Self::BlobPut { payload } => vec![preserves::IOValue::bytes(payload.clone())],
+                Self::EmitTelemetry { metric, value } => vec![
+                    molten_preserves_shell::string(metric),
+                    molten_preserves_shell::u64_value(*value),
+                ],
+                Self::Unknown { payload, .. } => vec![preserves::IOValue::bytes(payload.clone())],
+            }),
         ])
     }
 
@@ -100,6 +99,8 @@ impl EffectRequest {
             .as_sequence()
             .ok_or_else(|| super::types::EffectDispatchError::Codec("missing request args sequence".into()))?
             .collect();
+        debug_assert!(observed <= max_bytes);
+        debug_assert_eq!(schema.as_ref(), super::types::EFFECT_REQUEST_SCHEMA);
         super::codec::decode_request_args(effect_id.as_ref(), &args)
     }
 }
@@ -160,6 +161,8 @@ impl EffectResponse {
             .as_sequence()
             .ok_or_else(|| super::types::EffectDispatchError::Codec("missing response args".into()))?
             .collect();
+        debug_assert!(observed <= max_bytes);
+        debug_assert_eq!(schema.as_ref(), super::types::EFFECT_RESPONSE_SCHEMA);
         super::codec::decode_response_args(tag.as_ref(), args_vec.as_slice())
     }
 }

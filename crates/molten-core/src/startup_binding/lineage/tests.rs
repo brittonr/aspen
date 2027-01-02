@@ -30,6 +30,8 @@ fn fixture_with(profile: &Profile, roots: &[String]) -> Closure {
         })
         .collect::<Vec<_>>();
     paths.sort_by(|left, right| left.path.cmp(&right.path));
+    debug_assert_eq!(graphs.len(), profile.roles.len());
+    debug_assert_eq!(paths.len(), profile.roles.len().saturating_mul(roots.len()));
     Closure {
         schema: profile.schema.into(),
         graphs,

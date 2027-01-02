@@ -76,6 +76,8 @@ pub fn evaluate_facade_payload_access(input: FacadePayloadAccessInput<'_>) -> Re
     } else {
         None
     };
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert_eq!(payload_ref.is_some(), decision == "pass");
     Ok(FacadePayloadAccessDecision {
         decision: decision.to_string(),
         diagnostics,

@@ -85,6 +85,8 @@ fn generated_edits(generator: &mut Generator, entries: &[SemanticEntry]) -> Vec<
             }
         }
     }
+    debug_assert!(edits.len() <= count);
+    debug_assert_eq!(edits.len(), touched.len());
     edits
 }
 

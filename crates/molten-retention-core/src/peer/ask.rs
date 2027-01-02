@@ -76,7 +76,10 @@ pub fn validate_remote_gc_clearance_request_input(
         input.authority_ref,
         molten_preserves_core::view::FieldLabel("retention remote clearance request authority ref"),
     )?;
-    validate_refs(input.evidence_refs, "retention remote clearance request evidence ref")
+    validate_refs(input.evidence_refs, "retention remote clearance request evidence ref")?;
+    debug_assert!(!input.requester_ref.is_empty());
+    debug_assert!(!input.peer_ref.is_empty());
+    Ok(())
 }
 
 fn validate_remote_gc_clearance_request(request: &RemoteGcClearanceRequest) -> crate::failure::Result<()> {
@@ -100,6 +103,8 @@ pub fn remote_gc_clearance_request_value(
     input: &RemoteGcClearanceRequestInput<'_>,
 ) -> crate::failure::Result<PackedValue> {
     validate_remote_gc_clearance_request_input(input)?;
+    debug_assert!(!input.object_ref.is_empty());
+    debug_assert!(!input.remote_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-remote-gc-clearance-request-v1", vec![
         molten_preserves_core::build::string(
             molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_REQUEST_SCHEMA,
@@ -155,5 +160,7 @@ pub fn parse_remote_gc_clearance_request(value: &PackedValue) -> crate::failure:
         value: value.clone(),
     };
     validate_remote_gc_clearance_request(&request)?;
+    debug_assert!(!request.request_ref.is_empty());
+    debug_assert!(!request.object_ref.is_empty());
     Ok(request)
 }

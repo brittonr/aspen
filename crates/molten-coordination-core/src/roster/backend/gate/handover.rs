@@ -51,6 +51,8 @@ fn consensus_engine_switchover_receipt_for_environment(
         diagnostics: &diagnostics,
         target_admission_ref: &target_admission.receipt_ref,
     });
+    debug_assert_eq!(diagnostics.is_empty(), decision == super::ENGINE_DECISION_PASS);
+    debug_assert!(diagnostics.len() <= crate::roster::MAX_RAFT_DIAGNOSTICS);
     Ok(super::types::ConsensusEngineSwitchoverReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(&value),
         decision: decision.to_owned(),
@@ -91,7 +93,10 @@ fn validate_switchover_input(
     crate::roster::screening::validate_non_empty(
         &input.rollback_posture,
         crate::roster::screening::RegistryLabel("switchover rollback posture"),
-    )
+    )?;
+    debug_assert!(!input.source_profile.is_empty());
+    debug_assert!(!input.target_profile.is_empty());
+    Ok(())
 }
 
 fn switchover_diagnostics(
@@ -122,6 +127,8 @@ fn switchover_diagnostics(
     if target_admission.decision != super::ENGINE_DECISION_PASS {
         diagnostics.push(format!("target engine admission denied: {}", target_admission.diagnostics.join(";")));
     }
+    debug_assert!(!target_admission.receipt_ref.is_empty());
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     diagnostics
 }
 
@@ -226,6 +233,8 @@ pub fn parse_consensus_engine_switchover_receipt(
     else {
         return Err(crate::roster::denial::RegistryError::Denied("expected consensus switchover target"));
     };
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(super::CONSENSUS_ENGINE_SWITCHOVER_FIELD_COUNT));
+    debug_assert!(fields.len() > 14);
     Ok(super::types::ConsensusEngineSwitchoverReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(value),
         decision: crate::roster::columns::record_string(&fields[1], "decision")?,

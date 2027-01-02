@@ -16,6 +16,7 @@ fn run_harness(argv: &[&str]) -> molten::failures::Result<()> {
 }
 
 fn emit_vm_receipt_and_read_pubkey(state_root: &std::path::Path, candidate_gen: &str) -> String {
+    assert_eq!(candidate_gen.len(), 64);
     let state_root_str = state_root.to_str().expect("utf8 state root");
     run_harness(&[
         "rising-tide",
@@ -60,6 +61,8 @@ fn emit_vm_receipt_and_read_pubkey(state_root: &std::path::Path, candidate_gen: 
 
 fn emit_physical_receipt(state_root: &std::path::Path, candidate_gen: &str) {
     let state_root_str = state_root.to_str().expect("utf8 state root");
+    assert!(!state_root_str.is_empty());
+    assert_eq!(candidate_gen.len(), 64);
     run_harness(&[
         "rising-tide",
         "emit",
@@ -175,6 +178,8 @@ fn exercise_matrix_and_promote_flow(input: MatrixPromoteInput<'_>) {
         candidate_gen,
         trusted_pubkey,
     } = input;
+    assert_eq!(candidate_gen.len(), 64);
+    assert!(!trusted_pubkey.is_empty());
     run_harness(&[
         "rising-tide",
         "matrix",

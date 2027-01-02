@@ -22,6 +22,8 @@ impl Acceptor {
             .map_err(|deny| molten_transport_fabric::fabric::BoundaryError::malformed(deny.code()))?;
         let initial_tick = config.listener.observed_tick;
         let inner = Listener::bind_admitted(config.listener, Some(&config.bounds)).await.map_err(port_error)?;
+        debug_assert_eq!(config.peer.remote_role, EndpointParticipantRole::Client);
+        debug_assert!(inner.state.is_ready());
         Ok(Self {
             inner,
             peer: config.peer,
@@ -92,6 +94,8 @@ impl Acceptor {
     ) -> Result<(), DirectStreamTerminal> {
         let gated = self.accept_and_gate_peer(state).await?;
         let connection = state.connection.as_ref().ok_or(DirectStreamTerminal::Disconnected)?;
+        debug_assert!(state.is_reserved);
+        debug_assert!(!contract.is_empty());
         let (mut send, mut receive) = connection.accept_bi().await.map_err(connection_error)?;
         let operation = exchange(
             Exchange {
@@ -157,6 +161,8 @@ impl Acceptor {
                 DirectStreamTerminal::Denied
             },
         )?;
+        debug_assert!(state.is_reserved);
+        debug_assert!(state.actual_peer.is_some());
         Ok(gated)
     }
 
@@ -189,6 +195,10 @@ impl Acceptor {
         }
         if is_cleanup {
             finish_session(&mut state.session, terminal, request, contract)?;
+        }
+        debug_assert!(!contract.is_empty());
+        if terminal == DirectStreamTerminal::Clean {
+            debug_assert!(!is_reset);
         }
         evidence::build(evidence::Input {
             descriptor_ref: &self.inner.endpoint_artifact.descriptor_ref,

@@ -88,6 +88,8 @@ impl SecretStore {
         let audit_path = state_dir.join(crate::persist::VAULT_AUDIT_LOG_FILENAME);
         let state_machine = crate::storage::inventory::load_state_machine_if_present(&state_path, &file_path)?;
         let capability_key = molten_vault_core::CapabilityAuthorityKey::derive_from_kek(&kek);
+        debug_assert!(state_dir.is_dir());
+        debug_assert_ne!(file_path, state_path);
         Ok(Self {
             file_path,
             state_path,

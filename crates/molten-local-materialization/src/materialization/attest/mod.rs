@@ -89,6 +89,8 @@ pub fn validate_receipt(receipt: &Receipt) -> molten_node_host::error::Result<()
     if molten_preserves_shell::canonical_hash(&receipt.value)? != receipt.receipt_ref {
         return Err(invalid("materialization receipt identity mismatch"));
     }
+    debug_assert_eq!(receipt.decision, DECISION_PASS);
+    debug_assert_eq!(receipt.member_count, receipt.member_refs.len());
     Ok(())
 }
 
@@ -153,5 +155,7 @@ pub fn parse_receipt(value: &preserves::IOValue) -> molten_node_host::error::Res
         value: value.clone(),
     };
     validate_receipt(&receipt)?;
+    debug_assert_eq!(fields.len(), MATERIALIZATION_RECEIPT_FIELD_COUNT);
+    debug_assert_eq!(receipt.member_count, receipt.member_refs.len());
     Ok(receipt)
 }

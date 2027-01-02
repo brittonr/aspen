@@ -28,6 +28,8 @@ pub(super) fn promoted_with_uncertain_attempt(
     reservation.state = RolloutReleaseState::Uncertain;
     attempt.state = RolloutReleaseState::Uncertain;
     state.store.record_attempt_transition(&reservation, &attempt).expect("uncertain");
+    debug_assert_eq!(reservation.state, RolloutReleaseState::Uncertain);
+    debug_assert_eq!(attempt.state, RolloutReleaseState::Uncertain);
     (state, reservation, attempt)
 }
 

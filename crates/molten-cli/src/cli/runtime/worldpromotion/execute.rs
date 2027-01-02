@@ -35,6 +35,11 @@ pub(super) fn promote(
         transaction: &mut store,
         receipts: &mut receipts,
     })?;
+    debug_assert_eq!(
+        request.authority.authority_ref, current.grant.authority_ref,
+        "promoted authority must match grant"
+    );
+    debug_assert_eq!(request.policy_ref, current.grant.policy_ref, "promoted policy_ref must match grant");
     println!("plan_ref={}", outcome.plan.plan_ref);
     println!("replayed={}", outcome.replayed);
     println!("persistence={:?}", outcome.persistence);

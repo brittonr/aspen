@@ -65,6 +65,8 @@ impl HardwareBreakGlass {
             &self.signer_key_id,
             molten_preserves_core::view::FieldLabel("signer_key_id"),
         )?;
+        debug_assert_eq!(self.schema, super::RISING_TIDE_BREAK_GLASS_SCHEMA);
+        debug_assert!(self.expires_at_unix_secs >= self.issued_at_unix_secs);
         Ok(())
     }
 
@@ -110,6 +112,8 @@ impl HardwareBreakGlass {
             return Err(super::RisingTideError::UntrustedSigner(self.signer_key_id.clone()));
         }
         super::crypto::verify_ed25519_strict(&key, &self.canonical_signing_payload(), &self.signature_hex)?;
+        debug_assert_eq!(self.candidate_generation_blake3, expected_candidate_gen);
+        debug_assert!(now_unix_secs <= self.expires_at_unix_secs);
         Ok(key)
     }
 }

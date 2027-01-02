@@ -66,6 +66,8 @@ pub(super) async fn exchange<S: ProtectedSocketService>(
     // The public API never accepts an early-data connection, so no mutation can
     // run before Iroh's authenticated handshake has completed.
     let state = session.as_mut().ok_or(DirectStreamTerminal::Malformed)?;
+    debug_assert!(!receive.is_0rtt());
+    debug_assert!(progress.is_open_started);
     pump::run(send, receive, socket, pump::Context {
         service,
         admitted: &admitted,
@@ -100,6 +102,8 @@ fn establish_session(
         observed_peer_context_ref: gated.observation().peer_context_ref.clone(),
         callback_generation,
     })?;
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!descriptor.descriptor_ref.is_empty());
     Ok(state)
 }
 

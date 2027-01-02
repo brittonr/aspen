@@ -31,6 +31,8 @@ pub fn run(request: Request<'_>) -> Result<preserves::IOValue, String> {
         super::status::value(&report, None)
     };
     publish(request.output, &value)?;
+    debug_assert!(!request.name.is_empty());
+    debug_assert!(value.is_record());
     Ok(value)
 }
 
@@ -78,6 +80,8 @@ fn execution<'a>(
         input: std::mem::take(&mut ready.input),
         logical_turn: 1,
     };
+    debug_assert_eq!(start.logical_turn, 1);
+    debug_assert!(!ready.contexts.is_empty());
     Ok(super::fixture::Request {
         name: request.name,
         bytes: &ready.bytes,
@@ -118,6 +122,8 @@ fn expected_calls(
             &super::fixtureeffects::Effects::response()?,
         )),
     };
+    debug_assert_eq!(request.name, "molten-abi-hostcall");
+    debug_assert!(!binding.authority.is_empty());
     Ok(vec![super::receipt::Hostcall {
         name: "assert".into(),
         request: binding.input.clone(),

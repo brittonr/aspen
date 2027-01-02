@@ -205,6 +205,8 @@ impl NonBlockingOtlpExporter {
         guard.queue.push_back(span);
         guard.accounting.enqueued_total = guard.accounting.enqueued_total.saturating_add(1);
         guard.accounting.queued_depth = guard.accounting.queued_depth.saturating_add(1);
+        debug_assert!(guard.queue.len() <= self.max_spans);
+        debug_assert_eq!(guard.accounting.queued_depth, guard.queue.len() as u64);
         if was_dropped_oldest {
             OtlpEnqueueOutcome::EnqueuedAfterDroppingOldest
         } else {
@@ -246,6 +248,8 @@ impl NonBlockingOtlpExporter {
             };
         }
 
+        debug_assert!(!batch.is_empty());
+        debug_assert_eq!(attempted, batch.len() as u64);
         match sink.export_batch(&batch) {
             Ok(()) => {
                 let mut guard = match self.state.lock() {

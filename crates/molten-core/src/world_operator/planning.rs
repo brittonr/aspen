@@ -20,6 +20,8 @@ pub fn plan_ops_workflow(request: &OpsWorkflowCall) -> Result<OpsWorkflowBluepri
     let first_blocker = operations.iter().find_map(|operation| operation.blocker.clone());
     let plan_ref =
         identify_ops_workflow_plan(request, &operations, first_blocker.as_ref()).map_err(|issue| vec![issue])?;
+    debug_assert_eq!(operations.len(), request.operations.len());
+    debug_assert!(!plan_ref.is_empty());
     Ok(OpsWorkflowBlueprint {
         schema: WORLD_WORKFLOW_PLAN_SCHEMA,
         plan_ref,
@@ -67,6 +69,8 @@ pub fn admit_ops_operation_apply(
     }
     compare_apply_facts(plan, operation, facts, &mut issues);
     if issues.is_empty() {
+        debug_assert!(operation.kind.is_mutating());
+        debug_assert_eq!(operation.state, OpsOperationBlueprintState::Ready);
         Ok(OpsOperationApplyAdmission {
             plan_ref: plan.plan_ref.clone(),
             operation_id: operation.operation_id.clone(),
@@ -85,6 +89,7 @@ fn compare_apply_facts(
     facts: &OpsOperationCurrentFacts,
     issues: &mut Vec<OpsWorkflowIssue>,
 ) {
+    let initial_len = issues.len();
     if facts.plan_ref != plan.plan_ref {
         issues.push(OpsWorkflowIssue::ApplyPlanMismatch);
     }
@@ -106,6 +111,11 @@ fn compare_apply_facts(
     if facts.profile_status != OpsProfileStatus::Admitted {
         issues.push(OpsWorkflowIssue::ApplyProfileDenied);
     }
+    debug_assert!(issues.len() >= initial_len);
+    debug_assert!(
+        issues.len() > initial_len
+            || (facts.plan_ref == plan.plan_ref && facts.profile_status == OpsProfileStatus::Admitted)
+    );
 }
 
 fn validate_request_shape(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
@@ -118,6 +128,7 @@ fn validate_request_shape(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflo
 }
 
 fn validate_limits(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {
+    let initial_len = issues.len();
     let limits = &request.limits;
     let is_limits_valid = limits.max_operations > 0
         && limits.max_operations <= MAX_WORLD_OPERATOR_OPERATIONS
@@ -139,6 +150,8 @@ fn validate_limits(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>
     if request.observations.len() > MAX_WORLD_OPERATOR_OBSERVATIONS {
         issues.push(OpsWorkflowIssue::ObservationLimitExceeded);
     }
+    debug_assert!(issues.len() >= initial_len);
+    debug_assert!(issues.len() > initial_len || (is_limits_valid && request.operations.len() <= limits.max_operations));
 }
 
 fn validate_profiles(request: &OpsWorkflowCall, issues: &mut Vec<OpsWorkflowIssue>) {

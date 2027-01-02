@@ -46,6 +46,8 @@ pub fn bind_effect_profile_evidence(input: EffectProfileReplayBindingInput) -> R
     let value = effect_profile_binding_value(&binding)?;
     let mut binding = binding.try_map_value(|()| Ok::<_, KernelError>(value))?;
     binding.binding_ref = canonical_hash(&binding.value);
+    debug_assert!(!binding.binding_ref.is_empty());
+    debug_assert_eq!(binding.decision == "pass", binding.diagnostics.is_empty());
     Ok(binding)
 }
 
@@ -58,6 +60,8 @@ pub fn parse_effect_profile_binding(value: &PackedValue) -> Result<EffectProfile
     validate_decision(&decision)?;
     let checks = passed_checks(&fields[10])?;
     require_checks(&checks, &["effect-manifest-ref-bound"], "effect profile replay binding")?;
+    debug_assert_eq!(fields.len() as u64, EFFECT_PROFILE_REPLAY_BINDING_FIELD_COUNT);
+    debug_assert!(!decision.is_empty());
     Ok(EffectProfileReplayBinding {
         binding_ref: canonical_hash(value),
         decision,
@@ -100,6 +104,8 @@ fn effect_profile_binding_value<V>(binding: &EffectProfileReplayBinding<V>) -> R
     require_ref(&binding.profile_admission_ref, crate::wire::FieldLabel("effect profile replay admission ref"))?;
     require_optional_ref(binding.compatibility_ref.as_deref(), "effect profile replay compatibility ref")?;
     validate_refs(&binding.evidence_refs, "effect profile replay evidence ref")?;
+    debug_assert!(!binding.decision.is_empty());
+    debug_assert!(!binding.subject_ref.is_empty());
     Ok(record("effect-profile-replay-binding-v1", vec![
         string(EFFECT_PROFILE_REPLAY_BINDING_SCHEMA),
         text_field(crate::wire::RecordTag("decision"), &binding.decision),

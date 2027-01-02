@@ -34,6 +34,8 @@ fn capability_admission(spec: CapabilityAdmissionSpec<'_>) -> crate::CapabilityA
         selector_ref,
         claim_kind,
     } = spec;
+    assert!(!selector_ref.is_empty());
+    assert!(!claim_kind.is_empty());
     let token = crate::GrantToken {
         token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
@@ -118,6 +120,7 @@ fn admitted(claim_kind: &str) -> Admission {
     })
     .expect("claim admission");
     assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_PASS);
+    assert_eq!(admission.selector_ref, selector_ref);
     admission
 }
 

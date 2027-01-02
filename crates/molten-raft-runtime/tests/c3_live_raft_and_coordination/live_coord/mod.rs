@@ -17,6 +17,7 @@ pub(super) async fn wait_for_node_leader(
     const POLL_MS: u64 = 25;
     let raw_polls = timeout.as_millis().checked_div(u128::from(POLL_MS)).ok_or("invalid zero poll interval")?;
     let max_polls = usize::try_from(raw_polls).map_err(|_| "poll count overflow".to_owned())?.saturating_add(64);
+    debug_assert!(max_polls >= 64);
     let result = tokio::time::timeout(timeout, async {
         for _ in 0..max_polls {
             let t = node.telemetry();
@@ -29,7 +30,10 @@ pub(super) async fn wait_for_node_leader(
     })
     .await;
     match result {
-        Ok(Some(term)) => Ok(term),
+        Ok(Some(term)) => {
+            debug_assert!(term >= 1);
+            Ok(term)
+        }
         Ok(None) | Err(_) => Err(format!("timed out waiting for node leader; telemetry={:?}", node.telemetry())),
     }
 }
@@ -83,6 +87,7 @@ async fn start_distinct_process_nodes(work: &std::path::Path) -> TestResult<Dist
     })
     .await?;
     assert_ne!(child_b.ready.pid, child_c.ready.pid);
+    assert_ne!(child_b.ready.pid, std::process::id());
 
     let key = molten_raft_runtime::ClusterKey::from_secret(&[secret_seed; 32]).map_err(|e| e.to_string())?;
     let node_a = molten_raft_runtime::ReplicatedCoordinationBackend::start(molten_raft_runtime::ConsensusNodeConfig {

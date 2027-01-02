@@ -37,6 +37,8 @@ pub(super) fn run_replay_record(args: super::input::ReplayRecordArgs) -> molten:
     write_replay_if_absent_or_identical(&record_path, &record, envelope.canonical_bytes())?;
 
     let record_digest_blake3 = record.record_digest_blake3();
+    debug_assert!(!record_digest_blake3.is_empty(), "replay record digest must be non-empty");
+    debug_assert!(!record.non_claims.is_empty(), "replay record must include non-claims");
     if args.json {
         let output = super::input::ReplayRecordOutput {
             envelope_encoding: molten_preserves_core::kamacite_v2::KAMACITE_PRESERVES_FORMAT_V2,
@@ -110,6 +112,8 @@ pub(super) fn run_replay_list(args: super::input::ReplayListArgs) -> molten::fai
     let filtered: Vec<molten::mantle_coord::FlakeReplayRecord> =
         index.filter(args.repo.as_deref(), args.host.as_deref()).into_iter().cloned().collect();
     let index_digest_blake3 = index.index_digest_blake3();
+    debug_assert!(!index_digest_blake3.is_empty(), "replay index digest must be non-empty");
+    debug_assert!(!index.schema.is_empty(), "replay index schema must be non-empty");
 
     if args.json {
         let output = super::input::ReplayListOutput {
@@ -182,5 +186,7 @@ fn load_replays(dir: &std::path::Path) -> molten::failures::Result<Vec<molten::m
         }
         records.push(record);
     }
+    debug_assert_eq!(records.len(), seen_ids.len(), "loaded replays must have unique replay_ids");
+    debug_assert!(records.iter().all(|record| !record.replay_id.is_empty()), "loaded replays must have non-empty ids");
     Ok(records)
 }

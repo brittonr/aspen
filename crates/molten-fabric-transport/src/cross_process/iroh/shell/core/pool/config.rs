@@ -70,6 +70,8 @@ impl MeshPoolConfig {
             return Err(molten_node_host::error::Failure::invalid_harness("mesh pool timeouts must be non-zero"));
         }
         let _validated_relays = self.relay_policy.validate()?;
+        debug_assert!(self.max_peers > 0);
+        debug_assert!(self.max_frame_bytes > 0);
         Ok(())
     }
 }
@@ -135,6 +137,8 @@ pub(super) async fn bind_pooled_endpoint(
 ) -> molten_node_host::error::Result<iroh::Endpoint> {
     let relay_mode = resolve_iroh_relay_mode(&config.relay_policy)?;
     let idle = config.idle_timeout.try_into().map_err(error)?;
+    debug_assert!(config.max_concurrent_bidi_streams > 0);
+    debug_assert!(!config.idle_timeout.is_zero());
     let transport_cfg = iroh::endpoint::QuicTransportConfig::builder()
         .max_concurrent_bidi_streams(config.max_concurrent_bidi_streams.into())
         .max_concurrent_uni_streams(config.max_concurrent_bidi_streams.into())

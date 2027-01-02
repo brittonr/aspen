@@ -36,6 +36,8 @@ pub fn parse_operation_id(value: &IoValue) -> Result<OperationId> {
         "canonical-operation-ref",
         molten_preserves_shell::FieldLabel("delivery operation id"),
     )?;
+    debug_assert_eq!(fields.fields_iter().count(), 9);
+    debug_assert!(input.policy_refs.len() <= MAX_REFS);
     Ok(OperationId {
         operation_ref: molten_preserves_shell::canonical_hash(value)?,
         scope_ref: input.scope_ref,
@@ -90,6 +92,8 @@ pub fn parse_window(value: &IoValue) -> Result<Window> {
         "dedup-window-scoped",
         molten_preserves_shell::FieldLabel("delivery window"),
     )?;
+    debug_assert_eq!(fields.fields_iter().count(), 7);
+    debug_assert!(lowest_retained <= next_sequence);
     Ok(Window {
         window_ref: molten_preserves_shell::canonical_hash(value)?,
         scope_ref,
@@ -240,4 +244,46 @@ pub(super) fn require_schema(
 
 pub(super) fn required_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     molten_preserves_shell::required_string_field(value, label)
+}
+
+pub(super) const MAX_PUBLICATION_RECORD_BYTES: usize = 16_384;
+
+pub(super) fn publication_intent_bytes(key: PublicationKey<'_>, metadata: &IoValue) -> Result<Vec<u8>> {
+    require_ref(key.operation_ref, molten_preserves_shell::FieldLabel("publication operation ref"))?;
+    require_ref(key.payload_ref, molten_preserves_shell::FieldLabel("publication payload ref"))?;
+    let value = record("delivery-publication-intent-v1", vec![
+        string("molten.delivery.publication-intent.v1"),
+        record("operation", vec![string(key.operation_ref)]),
+        record("payload", vec![string(key.payload_ref)]),
+        record("metadata", vec![metadata.clone()]),
+    ]);
+    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
+        return Err(Failure::invalid_harness("publication intent exceeds bounded record size"));
+    }
+    Ok(bytes)
+}
+
+pub(super) fn decode_publication_intent(bytes: &[u8]) -> Result<PublicationIntent> {
+    if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
+        return Err(Failure::invalid_harness("publication intent exceeds bounded record size"));
+    }
+    let value = molten_preserves_shell::parse_canonical_bytes(bytes)?;
+    let fields = value
+        .collect_simple_record("delivery-publication-intent-v1", Some(4))
+        .ok_or_else(|| Failure::invalid_harness("expected delivery publication intent"))?;
+    let schema_label = molten_preserves_shell::FieldLabel("delivery publication intent");
+    require_schema(&fields[0], "molten.delivery.publication-intent.v1", schema_label)?;
+    let metadata_value = molten_preserves_shell::value_to_iovalue(&fields[3]);
+    let metadata_fields = metadata_value
+        .collect_simple_record("metadata", Some(1))
+        .ok_or_else(|| Failure::invalid_harness("expected publication metadata field"))?;
+    let metadata = molten_preserves_shell::value_to_iovalue(&metadata_fields[0]);
+    debug_assert!(bytes.len() <= MAX_PUBLICATION_RECORD_BYTES);
+    debug_assert_eq!(fields.fields_iter().count(), 4);
+    Ok(PublicationIntent {
+        operation_ref: record_ref(&fields[1], "operation")?,
+        payload_ref: record_ref(&fields[2], "payload")?,
+        metadata,
+    })
 }

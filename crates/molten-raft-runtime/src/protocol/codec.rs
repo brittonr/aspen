@@ -2,12 +2,9 @@
 
 const META_LEN_BYTES: usize = 4;
 
-/// Encode and authenticate a [`super::credential::WireFrame`] as
-/// `[32-byte MAC][4-byte big-endian meta_len][JSON meta][raw binary snapshot trailer]`.
-pub fn encode_frame(
-    key: &super::credential::ClusterKey,
+fn encode_frame_trailer(
     frame: &super::credential::WireFrame,
-) -> Result<Vec<u8>, crate::member::NodeError> {
+) -> Result<(Vec<u8>, Option<usize>, Option<super::types::WireGenesisSeedMeta>), crate::member::NodeError> {
     let mut trailer: Vec<u8> = Vec::new();
     let snapshot_byte_len = if let Some(bytes) = &frame.snapshot_bytes {
         if bytes.len() > super::credential::MAX_SNAPSHOT_BYTES {
@@ -40,6 +37,18 @@ pub fn encode_frame(
     } else {
         None
     };
+    debug_assert_eq!(snapshot_byte_len.is_some(), frame.snapshot_bytes.is_some());
+    debug_assert_eq!(genesis_seed.is_some(), frame.genesis_seed.is_some());
+    Ok((trailer, snapshot_byte_len, genesis_seed))
+}
+
+/// Encode and authenticate a [`super::credential::WireFrame`] as
+/// `[32-byte MAC][4-byte big-endian meta_len][JSON meta][raw binary snapshot trailer]`.
+pub fn encode_frame(
+    key: &super::credential::ClusterKey,
+    frame: &super::credential::WireFrame,
+) -> Result<Vec<u8>, crate::member::NodeError> {
+    let (trailer, snapshot_byte_len, genesis_seed) = encode_frame_trailer(frame)?;
 
     let body = super::types::WireFrameBody {
         group_binding_ref: frame.envelope.group_binding_ref.clone(),
@@ -78,6 +87,8 @@ pub fn encode_frame(
     };
     let mac = key.mac(auth_payload);
     mac_slot.copy_from_slice(&mac);
+    debug_assert_eq!(out.len(), total_len);
+    debug_assert!(out.len() <= super::credential::MAX_FRAME_BYTES);
     Ok(out)
 }
 
@@ -132,6 +143,8 @@ fn decode_frame_trailer(
     if offset_bytes != trailer.len() {
         return Err(crate::member::NodeError::Codec("frame trailer has trailing bytes".to_owned()));
     }
+    debug_assert_eq!(offset_bytes, trailer.len());
+    debug_assert_eq!(snapshot_bytes.is_some(), snapshot_byte_len.is_some());
     Ok((snapshot_bytes, genesis_seed))
 }
 
@@ -193,6 +206,8 @@ pub fn decode_frame(
         }
     }
 
+    debug_assert!(raw.len() <= super::credential::MAX_FRAME_BYTES);
+    debug_assert!(key.verify_mac(auth_payload, &mac));
     Ok(super::credential::WireFrame {
         envelope,
         command_payloads: body.command_payloads,

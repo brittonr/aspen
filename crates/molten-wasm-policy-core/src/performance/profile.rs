@@ -73,6 +73,8 @@ pub fn validate(profile: &super::model::Profile) -> super::model::Result<()> {
         blockers.push("performance profile changes the required recorded-only non-claims".to_string());
     }
     if blockers.is_empty() {
+        debug_assert_eq!(profile.profile_id, PERFORMANCE_PROFILE_ID);
+        debug_assert_eq!(profile.phases, super::model::Phase::ALL);
         Ok(())
     } else {
         Err(super::model::Denial::from_blockers(blockers))
@@ -103,6 +105,10 @@ fn validate_reviewed_limits(profile: &super::model::Profile) -> alloc::vec::Vec<
     if !super::optimization::limits_match_reviewed_caps(&profile.optimization_limits) {
         blockers.push("performance optimization limits differ from the reviewed hard caps".to_string());
     }
+    if blockers.is_empty() {
+        debug_assert!(has_matching_scale);
+        debug_assert!(has_matching_thresholds);
+    }
     blockers
 }
 
@@ -124,6 +130,8 @@ fn validate_export(exported: &super::model::ProfileExport) -> super::model::Resu
     if !blockers.is_empty() {
         return Err(super::model::Denial::from_blockers(blockers));
     }
+    debug_assert_eq!(exported.schema_id, PERFORMANCE_PROFILE_SCHEMA);
+    debug_assert_eq!(exported.schema_version, PERFORMANCE_PROFILE_SCHEMA_VERSION);
     validate(&exported.profile)
 }
 
@@ -190,6 +198,10 @@ fn validate_suite(
         && suite.sampling.max_samples_per_phase >= suite.sampling.min_samples_per_phase;
     if !has_expected_counts || !has_expected_sample_bounds {
         blockers.push(alloc::format!("{} performance suite sampling plan is unsupported", expected.lane.as_str()));
+    }
+    if blockers.is_empty() {
+        debug_assert!(has_expected_environment);
+        debug_assert!(has_expected_counts);
     }
     blockers
 }

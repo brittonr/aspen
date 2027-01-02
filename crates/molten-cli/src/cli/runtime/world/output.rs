@@ -43,6 +43,8 @@ pub(super) fn write_apply_denial(
         molten::failures::Failure::invalid_harness(format!("world mutation denial receipt failed: {issues:?}"))
     })?;
     let canonical = canonical_workflow_receipt(&receipt)?;
+    debug_assert!(!receipt.receipt_ref.is_empty(), "denial receipt_ref must be non-empty");
+    debug_assert!(!canonical.bytes.is_empty(), "canonical denial receipt bytes must be non-empty");
     std::fs::write(receipt_out, &canonical.bytes)?;
     println!("receipt_ref={}", receipt.receipt_ref);
     println!("receipt_out={}", receipt_out.display());

@@ -64,7 +64,7 @@ pub(in crate::engine) fn bootstrap_import_ref(
         });
     }
     machine.known_objects.insert(commit_digest.clone());
-    machine.refs.insert(key, crate::engine::RefRecord {
+    machine.refs.insert(key.clone(), crate::engine::RefRecord {
         repo: repo.clone(),
         ref_name: ref_name.clone(),
         commit_digest: commit_digest.clone(),
@@ -72,6 +72,8 @@ pub(in crate::engine) fn bootstrap_import_ref(
         updated_term: pos.term,
         last_proof: None,
     });
+    debug_assert!(machine.refs.contains_key(&key));
+    debug_assert!(machine.known_objects.contains(&commit_digest));
     Ok(crate::engine::ApplyOutcome::RefAdvanced {
         repo,
         ref_name,
@@ -142,7 +144,7 @@ pub(in crate::engine) fn advance_ref(
     }
 
     machine.known_objects.insert(new_commit.clone());
-    machine.refs.insert(key, crate::engine::RefRecord {
+    machine.refs.insert(key.clone(), crate::engine::RefRecord {
         repo: repo.clone(),
         ref_name: ref_name.clone(),
         commit_digest: new_commit.clone(),
@@ -150,6 +152,8 @@ pub(in crate::engine) fn advance_ref(
         updated_term: pos.term,
         last_proof: proof_bundle,
     });
+    debug_assert!(machine.refs.contains_key(&key));
+    debug_assert!(machine.known_objects.contains(&new_commit));
     Ok(crate::engine::ApplyOutcome::RefAdvanced {
         repo,
         ref_name,

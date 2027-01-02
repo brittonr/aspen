@@ -150,6 +150,8 @@ fn build_initial_telemetry(
         isolated,
         last_error: None,
     });
+    debug_assert_eq!(initial.term, recovered.replica.current_term);
+    debug_assert_eq!(initial.applied_commits, recovered.applied_commits);
     std::sync::Arc::new(SharedTelemetry {
         snapshot: std::sync::Mutex::new(initial),
     })
@@ -215,5 +217,7 @@ pub(super) fn build_driver(
         isolated,
         shutdown,
     };
+    debug_assert_eq!(driver.local_addr, local_addr);
+    debug_assert!(driver.election_deadline_ticks >= super::ELECTION_MIN_TICKS);
     Ok((driver, telemetry, local_addr))
 }

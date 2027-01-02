@@ -75,13 +75,22 @@ pub(super) fn validate_disclosure(
     if descriptor.locators.len() > MAX_ENDPOINT_LOCATORS {
         issues.push_item(CrossProcessTransportIssue::LocatorLimitExceeded);
     }
-    let allowed = descriptor
-        .disclosure
-        .explicit_handoff_classes
-        .iter()
-        .copied()
-        .collect::<alloc::collections::BTreeSet<_>>();
-    if allowed.len() != descriptor.disclosure.explicit_handoff_classes.len() {
+    let allowed = validate_disclosure_classes(&descriptor.disclosure.explicit_handoff_classes, issues);
+    let mut observed = alloc::collections::BTreeSet::new();
+    for locator in &descriptor.locators {
+        validate_locator(locator, &allowed, issues);
+        if !observed.insert(locator.clone()) {
+            issues.push_item(CrossProcessTransportIssue::DuplicateLocator);
+        }
+    }
+}
+
+fn validate_disclosure_classes(
+    classes: &[EndpointLocatorClass],
+    issues: &mut impl VecSink<CrossProcessTransportIssue>,
+) -> alloc::collections::BTreeSet<EndpointLocatorClass> {
+    let allowed = classes.iter().copied().collect::<alloc::collections::BTreeSet<_>>();
+    if allowed.len() != classes.len() {
         issues.push_item(CrossProcessTransportIssue::DuplicateLocatorClass);
     }
     if allowed.contains(&EndpointLocatorClass::Custom) {
@@ -90,14 +99,7 @@ pub(super) fn validate_disclosure(
     if allowed.contains(&EndpointLocatorClass::Private) {
         issues.push_item(CrossProcessTransportIssue::PrivateLocatorDisclosure);
     }
-
-    let mut observed = alloc::collections::BTreeSet::new();
-    for locator in &descriptor.locators {
-        validate_locator(locator, &allowed, issues);
-        if !observed.insert(locator.clone()) {
-            issues.push_item(CrossProcessTransportIssue::DuplicateLocator);
-        }
-    }
+    allowed
 }
 
 fn validate_locator(
@@ -115,6 +117,14 @@ fn validate_locator(
     if FORBIDDEN_HANDLE_MARKERS.iter().any(|marker| normalized.contains(marker)) {
         issues.push_item(CrossProcessTransportIssue::RawHandleLocator);
     }
+    validate_locator_class(locator, allowed, issues);
+}
+
+fn validate_locator_class(
+    locator: &EndpointLocator,
+    allowed: &alloc::collections::BTreeSet<EndpointLocatorClass>,
+    issues: &mut impl VecSink<CrossProcessTransportIssue>,
+) {
     if locator.class == EndpointLocatorClass::Private {
         issues.push_item(CrossProcessTransportIssue::PrivateLocatorDisclosure);
     }
@@ -124,14 +134,17 @@ fn validate_locator(
     if !allowed.contains(&locator.class) {
         issues.push_item(CrossProcessTransportIssue::UndeclaredLocatorClass);
     }
-    let has_class_prefix = match locator.class {
+    if !has_locator_prefix(locator) {
+        issues.push_item(CrossProcessTransportIssue::LocatorClassMismatch);
+    }
+}
+
+fn has_locator_prefix(locator: &EndpointLocator) -> bool {
+    match locator.class {
         EndpointLocatorClass::Ip => locator.value.starts_with(IP_LOCATOR_PREFIX),
         EndpointLocatorClass::Relay => locator.value.starts_with(RELAY_LOCATOR_PREFIX),
         EndpointLocatorClass::Custom => locator.value.starts_with(CUSTOM_LOCATOR_PREFIX),
         EndpointLocatorClass::Private => false,
-    };
-    if !has_class_prefix {
-        issues.push_item(CrossProcessTransportIssue::LocatorClassMismatch);
     }
 }
 
@@ -161,25 +174,21 @@ pub(super) fn validate_listener_binding(
     descriptor: &CrossProcessEndpointDescriptor,
     issues: &mut impl VecSink<CrossProcessTransportIssue>,
 ) {
-    if listener.identity.listener_identity_ref != descriptor.listener_identity_ref
-        || listener.identity.descriptor_ref != descriptor.descriptor_ref
-    {
-        issues.push_item(CrossProcessTransportIssue::ListenerIdentityMismatch);
-    }
-    if listener.identity.profile_id != descriptor.profile_id {
-        issues.push_item(CrossProcessTransportIssue::ProfileIdentityMismatch);
-    }
-    if listener.identity.protocol_id != descriptor.protocol_id || listener.identity.alpn != descriptor.alpn {
-        issues.push_item(CrossProcessTransportIssue::ProtocolIdentityMismatch);
-    }
-    if listener.identity.extension_id != descriptor.extension_id {
-        issues.push_item(CrossProcessTransportIssue::ExtensionIdentityMismatch);
-    }
-    if listener.identity.service_id != descriptor.service_id {
-        issues.push_item(CrossProcessTransportIssue::ServiceIdentityMismatch);
-    }
-    if listener.identity.generation != descriptor.generation {
-        issues.push_item(CrossProcessTransportIssue::GenerationMismatch);
+    let id = &listener.identity;
+    let is_id_mismatch =
+        id.listener_identity_ref != descriptor.listener_identity_ref || id.descriptor_ref != descriptor.descriptor_ref;
+    let is_proto_mismatch = id.protocol_id != descriptor.protocol_id || id.alpn != descriptor.alpn;
+    for (mismatch, issue) in [
+        (is_id_mismatch, CrossProcessTransportIssue::ListenerIdentityMismatch),
+        (id.profile_id != descriptor.profile_id, CrossProcessTransportIssue::ProfileIdentityMismatch),
+        (is_proto_mismatch, CrossProcessTransportIssue::ProtocolIdentityMismatch),
+        (id.extension_id != descriptor.extension_id, CrossProcessTransportIssue::ExtensionIdentityMismatch),
+        (id.service_id != descriptor.service_id, CrossProcessTransportIssue::ServiceIdentityMismatch),
+        (id.generation != descriptor.generation, CrossProcessTransportIssue::GenerationMismatch),
+    ] {
+        if mismatch {
+            issues.push_item(issue);
+        }
     }
 }
 
@@ -188,31 +197,37 @@ pub(super) fn validate_expected_binding(
     expected: &ExpectedEndpointBinding,
     issues: &mut impl VecSink<CrossProcessTransportIssue>,
 ) {
-    if descriptor.profile_id != expected.profile_id || descriptor.profile_ref != expected.profile_ref {
-        issues.push_item(CrossProcessTransportIssue::ProfileIdentityMismatch);
-    }
-    if descriptor.protocol_id != expected.protocol_id || descriptor.protocol_version != expected.protocol_version {
-        issues.push_item(CrossProcessTransportIssue::ProtocolIdentityMismatch);
-    }
-    if descriptor.alpn != expected.alpn {
-        issues.push_item(CrossProcessTransportIssue::AlpnMismatch);
-    }
-    if descriptor.extension_id != expected.extension_id {
-        issues.push_item(CrossProcessTransportIssue::ExtensionIdentityMismatch);
-    }
-    if descriptor.service_id != expected.service_id {
-        issues.push_item(CrossProcessTransportIssue::ServiceIdentityMismatch);
-    }
-    if descriptor.generation != expected.generation {
-        issues.push_item(CrossProcessTransportIssue::GenerationMismatch);
-    }
-    if descriptor.public_endpoint_identity != expected.public_endpoint_identity {
-        issues.push_item(CrossProcessTransportIssue::EndpointIdentityMismatch);
-    }
-    if descriptor.listener_identity_ref != expected.listener_identity_ref {
-        issues.push_item(CrossProcessTransportIssue::ListenerIdentityMismatch);
-    }
-    if descriptor.expected_peer_context_ref != expected.peer_context_ref {
-        issues.push_item(CrossProcessTransportIssue::PeerContextMismatch);
+    for (mismatch, issue) in [
+        (
+            descriptor.profile_id != expected.profile_id || descriptor.profile_ref != expected.profile_ref,
+            CrossProcessTransportIssue::ProfileIdentityMismatch,
+        ),
+        (
+            descriptor.protocol_id != expected.protocol_id || descriptor.protocol_version != expected.protocol_version,
+            CrossProcessTransportIssue::ProtocolIdentityMismatch,
+        ),
+        (descriptor.alpn != expected.alpn, CrossProcessTransportIssue::AlpnMismatch),
+        (
+            descriptor.extension_id != expected.extension_id,
+            CrossProcessTransportIssue::ExtensionIdentityMismatch,
+        ),
+        (descriptor.service_id != expected.service_id, CrossProcessTransportIssue::ServiceIdentityMismatch),
+        (descriptor.generation != expected.generation, CrossProcessTransportIssue::GenerationMismatch),
+        (
+            descriptor.public_endpoint_identity != expected.public_endpoint_identity,
+            CrossProcessTransportIssue::EndpointIdentityMismatch,
+        ),
+        (
+            descriptor.listener_identity_ref != expected.listener_identity_ref,
+            CrossProcessTransportIssue::ListenerIdentityMismatch,
+        ),
+        (
+            descriptor.expected_peer_context_ref != expected.peer_context_ref,
+            CrossProcessTransportIssue::PeerContextMismatch,
+        ),
+    ] {
+        if mismatch {
+            issues.push_item(issue);
+        }
     }
 }

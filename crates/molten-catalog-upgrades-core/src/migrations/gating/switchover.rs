@@ -119,6 +119,8 @@ where
             "cutover requires completed protocol session drain",
         ),
     ];
+    debug_assert_eq!(conditions.len(), 11);
+    debug_assert!(!plan.session_id.is_empty());
     Ok(readiness_outcome(&conditions)?)
 }
 
@@ -143,6 +145,8 @@ fn readiness_outcome(conditions: &[(&'static str, bool, &str)]) -> crate::failur
         .map(|(name, holds, _)| (*name, pass_fail(*holds)))
         .collect();
     checks.push(("metadata-cutover", pass_fail(is_ready)));
+    debug_assert_eq!(diagnostics.len(), failed_count);
+    debug_assert_eq!(is_ready, diagnostics.is_empty());
     Ok(TaskOutcome {
         decision: if is_ready { "pass" } else { "deny" },
         diagnostics,

@@ -79,6 +79,12 @@ impl super::GroupNamespaceStore {
                     .map_err(|err| crate::member::NodeError::Storage(format!("decode snapshot config: {err}")))
             })
             .transpose()?;
+        debug_assert!(!self.meta_table.is_empty());
+        debug_assert!(
+            snapshot
+                .as_ref()
+                .is_none_or(|(s, b)| crate::naming::content_ref_bytes(b) == s.application_state_ref)
+        );
         Ok((hard_state, snapshot, snapshot_config))
     }
 
@@ -110,6 +116,8 @@ impl super::GroupNamespaceStore {
                 .map_err(|err| crate::member::NodeError::Storage(format!("decode log entry: {err}")))?;
             log.push(molten_raft_core::model::ReplicatedEntry::from(stored));
         }
+        debug_assert!(log.len() <= MAX_PERSISTED_GROUP_LOG_ENTRIES);
+        debug_assert_eq!(log.len(), log_len);
         Ok(log)
     }
 
@@ -123,11 +131,11 @@ impl super::GroupNamespaceStore {
         let raw_payload_len = payload_table
             .len()
             .map_err(|err| crate::member::NodeError::Storage(format!("len group payloads: {err}")))?;
-        let _payload_len = bounded_table_len(raw_payload_len, MAX_PERSISTED_GROUP_PAYLOADS, TableLabels {
+        let payload_len = bounded_table_len(raw_payload_len, MAX_PERSISTED_GROUP_PAYLOADS, TableLabels {
             table: "group payload table",
             unit: "payloads",
         })?;
-        payload_table
+        let payloads: std::collections::BTreeMap<String, Vec<u8>> = payload_table
             .iter()
             .map_err(|err| crate::member::NodeError::Storage(format!("iter payloads: {err}")))?
             .enumerate()
@@ -146,7 +154,10 @@ impl super::GroupNamespaceStore {
                 }
                 Ok((cmd_ref, bytes))
             })
-            .collect()
+            .collect::<Result<_, _>>()?;
+        debug_assert!(payloads.len() <= MAX_PERSISTED_GROUP_PAYLOADS);
+        debug_assert_eq!(payloads.len(), payload_len);
+        Ok(payloads)
     }
 
     fn load_config_entries(
@@ -178,6 +189,8 @@ impl super::GroupNamespaceStore {
                 .map_err(|err| crate::member::NodeError::Storage(format!("decode config entry: {err}")))?;
             config_entries.push(molten_raft_core::reconfig::ConfigLogEntry::from(stored));
         }
+        debug_assert!(config_entries.len() <= MAX_PERSISTED_GROUP_CONFIG_ENTRIES);
+        debug_assert_eq!(config_entries.len(), config_len);
         Ok(config_entries)
     }
 }

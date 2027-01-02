@@ -93,6 +93,8 @@ pub fn acknowledge_activation(
     allocation.activation_backend_ref = Some(evidence.backend_ref.clone());
     let mut next = state.clone();
     next.allocations.insert(owner.allocation_id.clone(), allocation);
+    debug_assert_eq!(next.allocations[&owner.allocation_id].status, ReservationStatus::Active);
+    debug_assert_eq!(next.allocations.len(), state.allocations.len());
     LifecycleOutcome {
         state: next,
         effects: vec![],
@@ -164,6 +166,8 @@ pub fn lifecycle(state: &CapacityState, owner: &OwnerInput, event: LifecycleEven
     };
     let mut next = state.clone();
     next.allocations.insert(owner.allocation_id.clone(), allocation);
+    debug_assert_eq!(next.allocations[&owner.allocation_id].status, ReservationStatus::Quarantined);
+    debug_assert!(!effects.is_empty());
     LifecycleOutcome {
         state: next,
         effects,
@@ -230,6 +234,8 @@ pub fn release(state: &CapacityState, input: &ReleaseInput) -> LifecycleOutcome 
             issue: Some(CapacityIssue::UncertainRelease),
         };
     }
+    debug_assert!(evidence.is_released);
+    debug_assert_eq!(existing.consumer_id, owner.consumer_id);
     retire(state, existing, owner, evidence.enforcement)
 }
 
@@ -269,5 +275,7 @@ pub fn abort_unstarted_intent(state: &CapacityState, owner: &OwnerInput, proof: 
             issue: Some(CapacityIssue::UncertainRelease),
         };
     }
+    debug_assert_eq!(existing.status, ReservationStatus::Intent);
+    debug_assert_eq!(proof, NoEffectProof::ExplicitNoEffect);
     retire(state, existing, owner, EnforcementStrength::LogicalFenceOnly)
 }

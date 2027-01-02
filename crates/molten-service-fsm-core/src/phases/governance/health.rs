@@ -78,6 +78,8 @@ pub fn validate_probe_results(probes: &[LifecycleProbe], current_generation: u64
             status_refs.push(status_ref.clone());
         }
     }
+    debug_assert!(probes.len() <= MAX_REFS);
+    debug_assert!(status_refs.len() <= probes.len());
     Ok(status_refs)
 }
 

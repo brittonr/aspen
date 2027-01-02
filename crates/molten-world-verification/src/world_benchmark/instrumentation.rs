@@ -38,6 +38,8 @@ pub fn instrument_suite_facts(
             "world benchmark retention plan contains a protected deletion candidate",
         ));
     }
+    debug_assert!(!facts.adapter_ref.is_empty());
+    debug_assert!(facts.physical_measurement_independent);
     Ok(super::OperationObservation {
         adapter_ref: facts.adapter_ref.clone(),
         metrics: complete_perf_metrics(&[

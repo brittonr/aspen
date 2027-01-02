@@ -112,6 +112,8 @@ impl AssignmentRecord {
         };
         self.assignment = transition.next.clone();
         self.pending = None;
+        debug_assert!(!commit_ref.is_empty());
+        debug_assert!(!bytes.is_empty());
         Ok(Resolution {
             value: commit_ref,
             bytes,
@@ -158,6 +160,8 @@ impl AssignmentRecord {
         }
         let bytes = encode_state(&self.assignment, None)?;
         self.pending = None;
+        debug_assert!(self.pending.is_none());
+        debug_assert!(!bytes.is_empty());
         Ok(Resolution {
             value: self.current()?,
             bytes,
@@ -215,6 +219,8 @@ impl AssignmentRecord {
                 }
             }
         };
+        debug_assert!(self.pending.is_none());
+        debug_assert!(!resolution.bytes.is_empty());
         Ok(Resolution {
             value: crate::ReconciledAssignment {
                 reconcile_ref: resolution.value,
@@ -250,6 +256,8 @@ impl AssignmentRecord {
             .clone();
         let basis = crate::QuarantineReconciliationBasis::LegacyRecord { transition_ref };
         let authorization_ref = authorize(authority, &self.assignment, basis.clone())?;
+        debug_assert!(self.pending.is_none());
+        debug_assert_eq!(self.assignment.state, crate::AssignmentState::Quarantined);
         quarantine_reconciliation(&self.assignment, basis, &authorization_ref)
     }
 

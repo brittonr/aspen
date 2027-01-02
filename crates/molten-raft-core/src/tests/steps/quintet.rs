@@ -94,6 +94,7 @@ fn lead_without_d_and_e() -> (ReplicaState, Vec<ReplicaState>) {
         followers.push(vote.next);
     }
     assert_eq!(leader.role, ReplicaRole::Leader);
+    assert_eq!(followers.len(), 2);
     (leader, followers)
 }
 

@@ -9,6 +9,8 @@ pub fn artifact_value(input: ArtifactValueInput<'_>) -> Result<IoValue> {
     }
     validate_refs(input.policy_refs, "artifact policy ref")?;
     validate_refs(input.evidence_refs, "artifact evidence ref")?;
+    debug_assert!(!input.kind.is_empty());
+    debug_assert!(input.schema_refs.len() <= MAX_ARTIFACT_REF_LIST);
     Ok(record("artifact-v1", vec![
         string(molten_preserves_shell::ARTIFACT_SCHEMA),
         record("kind", vec![string(input.kind)]),
@@ -43,6 +45,8 @@ pub fn artifact_identity_receipt(input: &ArtifactIdentityInput<'_>) -> Result<Ar
         None
     };
     let value = artifact_identity_receipt_value(input, decision, artifact_ref.as_deref(), &diagnostics)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert_eq!(artifact_ref.is_some(), diagnostics.is_empty());
     Ok(ArtifactIdentityReceipt {
         receipt_ref: canonical_hash(&value)?,
         decision: decision.to_string(),
@@ -68,6 +72,8 @@ pub fn parse_artifact_identity_receipt(value: &IoValue) -> Result<ArtifactIdenti
         molten_preserves_shell::FieldLabel("artifact identity receipt"),
     )?;
     let diagnostics = record_strings(&fields[13], "diagnostics")?;
+    debug_assert!(checks.iter().any(|check| check == "identity-is-not-authority"));
+    debug_assert!(!checks.is_empty());
     Ok(ArtifactIdentityReceipt {
         receipt_ref: canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
@@ -94,6 +100,8 @@ pub fn parse_artifact_value(value: &IoValue) -> Result<ArtifactRecord> {
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "domain-separated-identity", molten_preserves_shell::FieldLabel("artifact"))?;
     require_check(&checks, "names-are-metadata", molten_preserves_shell::FieldLabel("artifact"))?;
+    debug_assert_eq!(domain, domain_for_kind(&kind));
+    debug_assert!(checks.iter().any(|check| check == "domain-separated-identity"));
     Ok(ArtifactRecord {
         artifact_ref: canonical_hash(value)?,
         kind,

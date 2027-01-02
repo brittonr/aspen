@@ -65,6 +65,8 @@ impl EnvelopeCiphertext {
         if !crate::identity::encoding::ct_eq_str([&self.ciphertext_blake3, &expected_ct]) {
             return Err(crate::identity::SecretError::crypto("envelope ciphertext_blake3 commitment mismatch"));
         }
+        debug_assert!(self.version >= 1);
+        debug_assert_eq!(self.algorithm, crate::crypto::ENVELOPE_ALGORITHM);
         Ok(())
     }
 }

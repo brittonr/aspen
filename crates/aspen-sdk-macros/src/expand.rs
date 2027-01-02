@@ -39,6 +39,8 @@ fn build_inherent_impl(
     sdk: &proc_macro2::TokenStream,
     impl_block: &syn::ItemImpl,
 ) -> proc_macro2::TokenStream {
+    debug_assert!(!component_name.trim().is_empty());
+    debug_assert!(!sdk.is_empty());
     let self_ty = &impl_block.self_ty;
     let (impl_generics, _ty_generics, where_clause) = impl_block.generics.split_for_impl();
     let kind_variant = match role {
@@ -52,6 +54,7 @@ fn build_inherent_impl(
             quote::quote! { #sdk::contract::FabricInterface::#ident }
         })
         .collect();
+    debug_assert_eq!(interface_tokens.len(), interfaces.len());
 
     quote::quote! {
         impl #impl_generics #self_ty #where_clause {
@@ -81,13 +84,14 @@ fn build_handler_impl(
     sig: &crate::parse::HandleSignature,
     impl_block: &syn::ItemImpl,
 ) -> proc_macro2::TokenStream {
+    debug_assert!(!sdk.is_empty());
     let self_ty = &impl_block.self_ty;
     let (impl_generics, _ty_generics, where_clause) = impl_block.generics.split_for_impl();
     let input_ty = &sig.input_ty;
     let output_ty = &sig.output_ty;
     let error_ty = &sig.error_ty;
 
-    quote::quote! {
+    let tokens = quote::quote! {
         impl #impl_generics #sdk::contract::ActorHandler for #self_ty #where_clause {
             type Input = #input_ty;
             type Output = #output_ty;
@@ -105,7 +109,9 @@ fn build_handler_impl(
                 Self::handle(self, ctx, input)
             }
         }
-    }
+    };
+    debug_assert!(!tokens.is_empty());
+    tokens
 }
 
 fn build_service_impl(

@@ -88,6 +88,8 @@ pub fn inspect_quarantine_capsule_value(
 
     let diagnostic_value = build_diagnostic_value(&capsule_ref, &parsed, &expected_parts, divergence);
     let diagnostic_ref = canonical_hash(&diagnostic_value)?;
+    debug_assert!(!capsule_ref.is_empty());
+    debug_assert!(!diagnostic_ref.is_empty());
 
     Ok(QuarantineCapsuleInspection {
         capsule_ref,
@@ -146,6 +148,8 @@ fn parse_capsule_fields(
         effect_log_ref: capsule_ref.to_string(),
     };
 
+    debug_assert_eq!(fields.fields_iter().count(), QUARANTINE_CAPSULE_FIELD_COUNT);
+    debug_assert!(!actor_id.is_empty());
     Ok(ParsedCapsuleFields {
         actor_id,
         node_id,

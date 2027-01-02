@@ -76,7 +76,7 @@ fn build_vulkan_icd_map(
     probed: &crate::live_probe::ProbedHostResources,
 ) -> std::collections::BTreeMap<crate::live_probe::AcceleratorKind, String> {
     let arch = probed.inventory.cpu.architecture.as_str();
-    probed
+    let map: std::collections::BTreeMap<_, _> = probed
         .inventory
         .accelerators
         .iter()
@@ -99,7 +99,10 @@ fn build_vulkan_icd_map(
             | crate::live_probe::AcceleratorKind::AmdXdna2Npu
             | crate::live_probe::AcceleratorKind::NvidiaEgpu => None,
         })
-        .collect()
+        .collect();
+    debug_assert!(map.len() <= probed.inventory.accelerators.len());
+    debug_assert!(map.values().all(|path| path.ends_with(".json")));
+    map
 }
 
 fn parse_trailing_index(id: &str) -> Option<u32> {

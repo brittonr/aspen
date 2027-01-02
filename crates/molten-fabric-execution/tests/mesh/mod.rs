@@ -88,6 +88,8 @@ impl ClusterActorHandler for BoundedOrdersHandler {
         self.applied.push(command_id.to_owned());
         let new_state = lines.join("\n").into_bytes();
         let output_ref = format!("blake3:{}", blake3::hash(&new_state).to_hex());
+        assert!(payload.len() <= MAX_ACTOR_ENVELOPE_BYTES);
+        assert!(!self.applied.is_empty());
         Ok(molten_fabric_execution::cluster_router::ActorStepResult {
             effect_request_ref: format!("blake3:{}", blake3::hash(command_id.as_bytes()).to_hex()),
             effect_response_ref: output_ref.clone(),
@@ -165,6 +167,8 @@ pub(crate) fn setup_router(uri: &str) -> TestResult<molten_fabric_execution::clu
         inc: 1,
     })?;
     router.admit_committed_actor_placement(p, b"init=ok".to_vec(), 0).map_err(|e| e.to_string())?;
+    assert!(router.committed_epoch().is_some());
+    assert!(router.actor_placement(uri).is_some());
     Ok(router)
 }
 

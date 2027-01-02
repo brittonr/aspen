@@ -49,6 +49,8 @@ impl super::SecretAuthorityService {
         }) {
             return resp;
         }
+        debug_assert!(!effective_machine.is_empty());
+        debug_assert!(verified_machine.is_none_or(|v| v == effective_machine));
         match self.store.authorize_and_open(crate::AuthorizeOpenRequest {
             id: &id,
             machine: effective_machine,
@@ -117,6 +119,8 @@ impl super::SecretAuthorityService {
             });
             return Err(crate::AuthorityResponse::error(403, "secret_uki_attestation_denied", denial.to_string()));
         }
+        debug_assert!(!input.effective_machine.is_empty());
+        debug_assert!(effective_uki.is_some() || !self.uki_policy.require_uki_attestation);
         Ok(())
     }
 }

@@ -71,6 +71,8 @@ pub fn record_value(input: &RecordInput<'_>) -> Result<molten_preserves_core::mo
     validate_refs(input.source_gate_refs, "provenance source-gate ref")?;
     validate_refs(input.policy_refs, "provenance policy ref")?;
     validate_refs(input.build_record_refs, "provenance build record ref")?;
+    debug_assert!(!input.artifact_ref.is_empty());
+    debug_assert!(!input.trust_state.is_empty());
     Ok(molten_preserves_core::build::record("provenance-record-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::PROVENANCE_RECORD_SCHEMA),
         tagged_string(molten_preserves_core::view::FieldLabel("artifact"), input.artifact_ref),
@@ -124,6 +126,8 @@ pub fn synthetic_reviewed_record(
         kind: "builder",
         label: "local-synthetic-reviewed",
     });
+    debug_assert_eq!(source_refs.len(), 1);
+    debug_assert!(!dependency_closure_ref.is_empty());
     record_value(&RecordInput {
         artifact_ref: input.artifact_ref,
         trust_state: crate::origin::TRUST_STATE_REVIEWED,
@@ -164,6 +168,8 @@ pub fn build_record_value(input: &BuildRecordInput<'_>) -> Result<molten_preserv
     validate_refs(input.nix_derivation_refs, "provenance build nix derivation ref")?;
     validate_refs(input.policy_refs, "provenance build policy ref")?;
     validate_refs(input.evidence_refs, "provenance build evidence ref")?;
+    debug_assert!(!input.expected_artifact_ref.is_empty());
+    debug_assert!(!input.builder_ref.is_empty());
     Ok(molten_preserves_core::build::record("provenance-build-record-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::PROVENANCE_BUILD_RECORD_SCHEMA),
         tagged_string(molten_preserves_core::view::FieldLabel("expected-artifact"), input.expected_artifact_ref),
@@ -179,11 +185,6 @@ pub fn build_record_value(input: &BuildRecordInput<'_>) -> Result<molten_preserv
 }
 
 pub(crate) fn receipt_value(input: &ReceiptValueInput<'_>) -> molten_preserves_core::model::PackedValue {
-    let reproducible_check = if input.trust_state == crate::origin::TRUST_STATE_REPRODUCIBLE_VERIFIED {
-        input.decision
-    } else {
-        "pass"
-    };
     molten_preserves_core::build::record("provenance-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::PROVENANCE_RECEIPT_SCHEMA),
         tagged_string(molten_preserves_core::view::FieldLabel("decision"), input.decision),
@@ -199,7 +200,14 @@ pub(crate) fn receipt_value(input: &ReceiptValueInput<'_>) -> molten_preserves_c
             ("hash-is-not-trust", "pass"),
             ("artifact-ref-bound", "pass"),
             ("trust-state-admitted", input.decision),
-            ("reproducible-build-verification", reproducible_check),
+            (
+                "reproducible-build-verification",
+                if input.trust_state == crate::origin::TRUST_STATE_REPRODUCIBLE_VERIFIED {
+                    input.decision
+                } else {
+                    "pass"
+                },
+            ),
             ("canonical-provenance-receipt", "pass"),
         ]),
         tagged_refs("build-verifications", input.build_verification_refs),
@@ -209,17 +217,6 @@ pub(crate) fn receipt_value(input: &ReceiptValueInput<'_>) -> molten_preserves_c
 pub(crate) fn build_verify_receipt_value(
     input: &BuildVerifyReceiptValueInput<'_>,
 ) -> molten_preserves_core::model::PackedValue {
-    let boundary = [
-        "authority",
-        "policy",
-        "resource",
-        "transport",
-        "execution",
-        "source-gate",
-    ]
-    .iter()
-    .map(|grant| tagged_string(molten_preserves_core::view::FieldLabel("does-not-grant"), grant))
-    .collect();
     molten_preserves_core::build::record("provenance-build-verify-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::PROVENANCE_BUILD_VERIFY_RECEIPT_SCHEMA),
         tagged_string(molten_preserves_core::view::FieldLabel("decision"), input.decision),
@@ -234,7 +231,19 @@ pub(crate) fn build_verify_receipt_value(
             ("artifact-match", input.decision),
             ("canonical-build-verify-receipt", "pass"),
         ]),
-        molten_preserves_core::build::record("boundary", vec![molten_preserves_core::build::sequence(boundary)]),
+        molten_preserves_core::build::record("boundary", vec![molten_preserves_core::build::sequence(
+            [
+                "authority",
+                "policy",
+                "resource",
+                "transport",
+                "execution",
+                "source-gate",
+            ]
+            .iter()
+            .map(|grant| tagged_string(molten_preserves_core::view::FieldLabel("does-not-grant"), grant))
+            .collect(),
+        )]),
     ])
 }
 

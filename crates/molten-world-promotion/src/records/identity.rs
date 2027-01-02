@@ -42,6 +42,8 @@ pub fn parse_rollout_digest(bytes: &[u8]) -> molten_node_host::error::Result<Rol
             "world promotion identity bytes are not canonical",
         ));
     }
+    debug_assert_eq!(canonical.bytes, decoded.canonical_bytes);
+    debug_assert_eq!(parsed_non_claims, rollout_non_claims());
     Ok(identity)
 }
 

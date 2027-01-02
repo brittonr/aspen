@@ -43,6 +43,8 @@ fn extract_blob_cob_json(
     if seen_blobs.insert(digest.clone()) {
         *blobs_imported = blobs_imported.saturating_add(1);
     }
+    debug_assert!(seen_blobs.contains(&digest));
+    debug_assert!(!target.git_oid.is_empty());
     if let Ok(text) = String::from_utf8(bytes.clone())
         && serde_json::from_str::<serde_json::Value>(&text).is_ok()
     {
@@ -86,6 +88,8 @@ fn extract_commit_cob_json(
         }
     }
     let entries_map: std::collections::BTreeMap<String, serde_json::Value> = entries_vec.into_iter().collect();
+    debug_assert!(record_count <= molten_vcs_core::MAX_TREE_ENTRIES);
+    debug_assert!(entries_map.len() <= record_count);
     serde_json::to_string(&serde_json::json!({
         "git_oid": target.git_oid,
         "actor_id": target.actor_id,
@@ -125,6 +129,8 @@ fn extract_cob_tree_blob(
     let parsed_json = String::from_utf8(blob_bytes.clone())
         .ok()
         .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
+    debug_assert_eq!(entry_type, "blob");
+    debug_assert!(tracking.0.contains(&blob_digest));
     Ok(Some((
         path,
         serde_json::json!({

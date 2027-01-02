@@ -38,17 +38,19 @@ pub fn resource_record_to_value(resource: &ResourceRecord) -> PackedValue {
 }
 
 pub fn resource_metadata_to_value(metadata: &ResourceMetadata) -> PackedValue {
-    let labels = metadata
+    let labels: Vec<PackedValue> = metadata
         .labels
         .iter()
         .map(|(key, value)| record("label", vec![string(key), string(value)]))
         .collect();
-    let annotations = metadata
+    let annotations: Vec<PackedValue> = metadata
         .annotations
         .iter()
         .map(|(key, value)| record("annotation", vec![string(key), string(value)]))
         .collect();
     let owner_refs = metadata.owner_refs.iter().map(owner_ref_value).collect();
+    debug_assert_eq!(labels.len(), metadata.labels.len());
+    debug_assert_eq!(annotations.len(), metadata.annotations.len());
     record("resource-metadata-v1", vec![
         record("labels", vec![sequence(labels)]),
         record("annotations", vec![sequence(annotations)]),

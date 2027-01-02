@@ -76,6 +76,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
                     self.snapshots_installed = self.snapshots_installed.saturating_add(1);
                     self.verified_last_applied = snapshot.last_included_index;
                     self.replica.last_applied = snapshot.last_included_index;
+                    debug_assert!(self.seeded);
+                    debug_assert_eq!(self.verified_last_applied, snapshot.last_included_index);
                     crate::member::recovery::apply::restore_snapshot_fence(
                         &self.identity,
                         snapshot,
@@ -122,6 +124,8 @@ impl<S: RaftStorageBackend, T: RaftTransportBackend> super::NodeDriver<S, T> {
         let Some(pending) = self.pending_reads.remove(request_ref) else {
             return;
         };
+        debug_assert!(!request_ref.is_empty());
+        debug_assert!(!self.pending_reads.contains_key(request_ref));
         type Disp = molten_raft_core::model::ReadDisposition;
         let result = match disposition {
             Disp::Current | Disp::Local

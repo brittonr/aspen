@@ -97,6 +97,7 @@ fn assert_effect_log_parity(
     })
     .expect("effect log validation");
     assert_eq!(validation.decision, "pass");
+    assert!(validation.diagnostics.is_empty());
 }
 
 // r[verify molten.world_promotion.verification]

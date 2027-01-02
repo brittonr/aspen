@@ -88,6 +88,8 @@ pub fn encode_priority_revocation_directive(
     ]);
     let bytes = molten_preserves_core::writer::encode_canonical(&packed);
     let event_ref = molten_preserves_core::identity::domain_ref(PRIORITY_REVOCATION_EVENT_DOMAIN, &bytes).into_string();
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(directive.revocation_epoch > 0);
     Ok((bytes, event_ref))
 }
 
@@ -138,6 +140,8 @@ pub fn decode_priority_revocation_directive(
     };
     validate_directive_fields(&directive)?;
     let event_ref = molten_preserves_core::identity::domain_ref(PRIORITY_REVOCATION_EVENT_DOMAIN, bytes).into_string();
+    debug_assert_eq!(schema, PRIORITY_REVOCATION_EVENT_SCHEMA);
+    debug_assert!(!event_ref.is_empty());
     Ok((directive, event_ref))
 }
 
@@ -186,6 +190,8 @@ pub fn build_priority_revocation_receipt(
         )
         .into_string()
     });
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(retracted_assertion_refs.windows(2).all(|pair| pair[0] < pair[1]));
     PriorityRevocationEnforcementReceipt {
         event_ref: event_ref.to_owned(),
         revocation_id: directive.revocation_id.clone(),
@@ -203,26 +209,18 @@ pub fn build_priority_revocation_receipt(
 fn validate_directive_fields(
     directive: &molten_node_host::observability::PriorityRevocationDirective,
 ) -> Result<(), PriorityRevocationCodecError> {
-    if directive.revocation_id.trim().is_empty() {
-        return Err(PriorityRevocationCodecError::EmptyField("revocation_id"));
-    }
-    if directive.capability_id.trim().is_empty() {
-        return Err(PriorityRevocationCodecError::EmptyField("capability_id"));
-    }
-    if directive.namespace_id.trim().is_empty() {
-        return Err(PriorityRevocationCodecError::EmptyField("namespace_id"));
-    }
-    if directive.origin_node.trim().is_empty() {
-        return Err(PriorityRevocationCodecError::EmptyField("origin_node"));
-    }
-    if directive.owner_session.trim().is_empty() {
-        return Err(PriorityRevocationCodecError::EmptyField("owner_session"));
-    }
-    if directive.revoked_by_node.trim().is_empty() {
-        return Err(PriorityRevocationCodecError::EmptyField("revoked_by_node"));
-    }
-    if directive.reason.trim().is_empty() {
-        return Err(PriorityRevocationCodecError::EmptyField("reason"));
+    for (field, value) in [
+        ("revocation_id", directive.revocation_id.as_str()),
+        ("capability_id", directive.capability_id.as_str()),
+        ("namespace_id", directive.namespace_id.as_str()),
+        ("origin_node", directive.origin_node.as_str()),
+        ("owner_session", directive.owner_session.as_str()),
+        ("revoked_by_node", directive.revoked_by_node.as_str()),
+        ("reason", directive.reason.as_str()),
+    ] {
+        if value.trim().is_empty() {
+            return Err(PriorityRevocationCodecError::EmptyField(field));
+        }
     }
     if directive.revocation_epoch == 0 {
         return Err(PriorityRevocationCodecError::InvalidRevocationEpoch);
@@ -233,6 +231,8 @@ fn validate_directive_fields(
     if !molten_core::protocol_oracle::is_content_ref(&directive.authority_signature_ref) {
         return Err(PriorityRevocationCodecError::InvalidAuthorityRef);
     }
+    debug_assert!(directive.revocation_epoch > 0);
+    debug_assert!(directive.original_lease_expires_at_tick >= directive.issued_at_tick);
     Ok(())
 }
 

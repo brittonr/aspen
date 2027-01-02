@@ -109,6 +109,8 @@ pub async fn spawn_raft_child(
         terminate_child(&mut child)?;
         return Err("raft child PID matched parent PID".to_owned());
     }
+    debug_assert_ne!(ready.pid, std::process::id());
+    debug_assert_eq!(ready.node_id, cfg.node_id);
     Ok(SpawnedRaftChild {
         child,
         ready,
@@ -146,6 +148,7 @@ pub async fn run_child_raft_node(cfg_path: &std::path::Path) -> super::support::
     let tmp_ready = cfg.ready_file.with_extension("tmp");
     std::fs::write(&tmp_ready, serde_json::to_vec(&ready).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp_ready, &cfg.ready_file).map_err(|e| e.to_string())?;
+    debug_assert!(cfg.ready_file.exists());
 
     let is_timed_out = tokio::time::timeout(std::time::Duration::from_secs(35), async {
         while !cfg.stop_file.exists() {
@@ -158,5 +161,6 @@ pub async fn run_child_raft_node(cfg_path: &std::path::Path) -> super::support::
     if is_timed_out {
         return Err("child raft node timed out waiting for stop file".to_owned());
     }
+    debug_assert!(cfg.stop_file.exists());
     Ok(())
 }

@@ -24,6 +24,8 @@ pub(in crate::transition) fn handle_transfer_leadership(
     }
     let last_index = support::last_log_index(state);
     let target_match = state.match_index.get(&target_id).copied().unwrap_or(0);
+    debug_assert_eq!(state.role, ReplicaRole::Leader);
+    debug_assert_ne!(target_id, state.node_id);
     let effect = if target_match >= last_index {
         support::send_effect(state, target_id, Message::TimeoutNow {
             term: state.current_term,

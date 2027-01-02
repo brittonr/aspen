@@ -124,6 +124,8 @@ pub fn evaluate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> 
         state.before_snapshot_ref.as_str(),
         state.final_snapshot_ref.as_str(),
     ];
+    debug_assert!(!cleanup_ref.is_empty());
+    debug_assert!(!VAT_ROLLBACK_CHECKS.is_empty());
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: VAT_ROLLBACK_CLEANUP_PREDICATE,
         input_value,
@@ -163,6 +165,8 @@ fn validate_revocation_cleanup(state: &RuntimeRevocationCleanupState) -> Vec<Str
             .filter(|(refs, _)| has_revoked_intersection(&revoked_refs, refs))
             .map(|(_, diagnostic)| diagnostic.to_string()),
     );
+    debug_assert!(revoked_refs.len() <= state.revoked_refs.len());
+    debug_assert_eq!(lists.len(), 6);
     normalized(diagnostics)
 }
 
@@ -208,5 +212,7 @@ fn validate_vat_rollback_cleanup(state: &RuntimeVatRollbackCleanupState) -> Vec<
             .filter(|(refs, _, _)| has_revoked_intersection(&rolled_back_refs, refs))
             .map(|(_, _, leak)| leak.to_string()),
     );
+    debug_assert!(rolled_back_refs.len() <= state.rolled_back_refs.len());
+    debug_assert_eq!(lists.len(), 5);
     normalized(diagnostics)
 }

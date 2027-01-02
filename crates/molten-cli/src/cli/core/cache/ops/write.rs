@@ -91,6 +91,12 @@ fn prepare_put(args: CachePutArgs) -> CacheResult<PreparedPut> {
         evidence_refs: args.evidence_refs,
         diagnostics: args.diagnostics,
     });
+    debug_assert!(!key_input.input_ref.is_empty(), "canonical input ref must be non-empty");
+    debug_assert!(!key_input.dependency_closure_hash.is_empty(), "dependency closure hash must be non-empty");
+    debug_assert_eq!(
+        value_input.dependency_refs, key_input.dependency_refs,
+        "value and key dependency refs must match"
+    );
     Ok(PreparedPut {
         cache: args.cache,
         key_out: args.key_out,

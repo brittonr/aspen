@@ -4,16 +4,15 @@ use molten_core::world_replay::*;
 use super::super::*;
 use super::fixture::*;
 
+type Res<T> = molten_node_host::error::Result<T>;
+
 #[derive(Default)]
 pub(super) struct Materialization {
     pub members: usize,
 }
 
 impl WorldReplayMaterializationPort for Materialization {
-    fn materialize(
-        &mut self,
-        member: &PlaybackPodMember,
-    ) -> molten_node_host::error::Result<PlaybackMaterializationObservation> {
+    fn materialize(&mut self, member: &PlaybackPodMember) -> Res<PlaybackMaterializationObservation> {
         self.members = self.members.checked_add(1).expect("bounded fixture count");
         Ok(PlaybackMaterializationObservation {
             object_ref: member.object_ref.clone(),
@@ -170,6 +169,8 @@ impl WorldReplayCapturePort for Capture {
         } else {
             Vec::new()
         };
+        assert_eq!(is_diverged, !field_differences.is_empty());
+        assert!(!roots.is_empty());
         Ok(PlaybackCaptureObservation {
             observation_ref: digest(&format!("capture-{}", step.position)),
             transition: PlaybackTransitionObservation {
@@ -273,28 +274,26 @@ impl WorldReplayExchangePort for Exchange {
         })
     }
 
-    fn import_member(
-        &mut self,
-        member: &PlaybackPodMember,
-        _locator_hint: &str,
-    ) -> molten_node_host::error::Result<PlaybackMemberPayload> {
+    fn import_member(&mut self, member: &PlaybackPodMember, _hint: &str) -> Res<PlaybackMemberPayload> {
+        let len = usize::try_from(member.length_bytes).expect("fixture length");
         Ok(PlaybackMemberPayload {
             object_ref: member.object_ref.clone(),
-            bytes: vec![0; usize::try_from(member.length_bytes).expect("fixture length")],
+            bytes: vec![0; len],
         })
     }
 }
 
 fn restore_observation(profile: &PlaybackProfile, logical_fallback_used: bool) -> PlaybackRestoreObservation {
+    let cohort_ref = profile.cohort_ref.as_ref().map(|r| r.as_str().to_string());
     PlaybackRestoreObservation {
         observation_ref: digest("restore-observation"),
         profile_ref: profile.profile_ref.as_str().to_string(),
-        cohort_ref: profile.cohort_ref.as_ref().map(|reference| reference.as_str().to_string()),
+        cohort_ref,
         logical_fallback_used,
     }
 }
 
 fn replace_artifact_root(roots: &mut [RevisionRootRef]) {
-    let artifact = roots.iter_mut().find(|root| root.kind() == RootKind::Artifact).expect("artifact root");
-    *artifact = RevisionRootRef::parse(RootKind::Artifact, digest("diverged-artifact")).expect("artifact ref");
+    let root = roots.iter_mut().find(|r| r.kind() == RootKind::Artifact).expect("artifact root");
+    *root = RevisionRootRef::parse(RootKind::Artifact, digest("diverged-artifact")).expect("artifact ref");
 }

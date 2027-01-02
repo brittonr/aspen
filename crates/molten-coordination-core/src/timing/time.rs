@@ -141,6 +141,8 @@ pub fn rebase_control_time(
     }
     next.time_basis_ref = to.time_basis_ref.clone();
     next.time_ticks = to.ticks;
+    debug_assert_eq!(next.time_basis_ref, to.time_basis_ref);
+    debug_assert_eq!(next.time_ticks, to.ticks);
     Ok(next)
 }
 

@@ -145,6 +145,8 @@ fn run_gates(
     candidate: &ShadowUpgradeCandidate,
     flags: GateFlags,
 ) -> Result<ShadowUpgradeGateReceipt, ShadowUpgradeGateError> {
+    debug_assert!(!candidate.service_id.is_empty());
+    debug_assert!(!coordinator.active_world().world_id.is_empty());
     let mut extent = StubExtent { admit: flags.extent };
     let mut wasm_policy = StubWasmPolicy {
         admit: flags.wasm_policy,

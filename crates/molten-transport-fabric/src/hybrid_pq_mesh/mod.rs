@@ -98,6 +98,8 @@ impl HybridPqMeshSessionGate {
             &adapter,
         )
         .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?;
+        debug_assert!(!envelope.bundle_bytes.is_empty());
+        debug_assert!(envelope.nld1_proof_bytes.starts_with(NLD1_MAGIC_BYTES));
 
         Ok(Self {
             admitted_bundle,
@@ -178,6 +180,11 @@ impl HybridPqMeshSessionGate {
         self.record_lms_leaf_high_water(exchange)?;
 
         let receipt_value = project_hybrid_pq_handshake_receipt(&receipt);
+        debug_assert!(!transcript_ref.is_empty());
+        debug_assert_eq!(
+            self.lms_leaf_high_water.get(&exchange.lms_hss_root_anchor_id),
+            Some(&exchange.lms_hss_leaf_index)
+        );
         Ok(AdmittedMeshHybridPqSession {
             receipt,
             receipt_value,
@@ -281,12 +288,11 @@ fn derive_session_keys(
         )
         .map_err(|issue| Box::new(build_hybrid_pq_denial(issue, issue.code())))?,
     );
-    let role = if is_initiator {
-        molten_core::fabric_transport::HandshakeRole::Initiator
-    } else {
-        molten_core::fabric_transport::HandshakeRole::Responder
-    };
+    type Role = molten_core::fabric_transport::HandshakeRole;
+    let role = if is_initiator { Role::Initiator } else { Role::Responder };
     let (tx_bytes, rx_bytes) =
         molten_core::fabric_transport::derive_directional_hybrid_pq_keys(master.as_bytes(), role);
+    debug_assert_ne!(tx_bytes, rx_bytes);
+    debug_assert!(!refs.transcript_ref.is_empty());
     Ok((RedactedMeshKey32::from_bytes(tx_bytes), RedactedMeshKey32::from_bytes(rx_bytes)))
 }

@@ -83,6 +83,8 @@ pub async fn run_child_server(cfg_path: &std::path::Path) -> TestResult<()> {
     let tmp_stats = cfg.stats_file.with_extension("tmp");
     std::fs::write(&tmp_stats, serde_json::to_vec(&summary).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp_stats, &cfg.stats_file).map_err(|e| e.to_string())?;
+    debug_assert!(cfg.stats_file.exists());
+    debug_assert_eq!(summary.pid, std::process::id());
     ingress.shutdown().await;
     server.close().await;
     Ok(())

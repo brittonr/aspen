@@ -101,6 +101,8 @@ impl PeerCredentialPolicy {
                 .ok_or_else(|| format!("peer allowlist entry for uid `{raw_uid}` must be a string"))?;
             policy.allow_uid(uid, principal)?;
         }
+        debug_assert_eq!(policy.allowed_uids.len(), table.len());
+        debug_assert_eq!(policy.is_empty(), table.is_empty());
         Ok(policy)
     }
 }

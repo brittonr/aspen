@@ -54,6 +54,8 @@ pub fn verify_shadow_rollback_proof(proof: &ShadowRollbackProof) -> Result<()> {
     if recomputed_ref != proof.proof_ref {
         return Err(Failure::invalid_harness("shadow rollback proof_ref hash mismatch"));
     }
+    debug_assert_eq!(proof.original_value_ref, proof.restored_value_ref);
+    debug_assert_eq!(recomputed_ref, proof.proof_ref);
     Ok(())
 }
 

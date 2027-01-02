@@ -1,4 +1,3 @@
-use crate::accumulate::VecSink;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -84,12 +83,15 @@ pub fn validate_callback_outcome(
     for issue in super::validate_typed_effects(manifest, active_generation, active_incarnation, &outcome.effects) {
         issues.push(CallbackOutcomeIssue::Effect(issue));
     }
+    debug_assert!(invocation.generation == active_generation || !issues.is_empty());
+    debug_assert!(invocation.incarnation == active_incarnation || !issues.is_empty());
     issues
 }
 
-fn validate_outcome_refs(field: &'static str, refs: &[String], issues: &mut impl VecSink<CallbackOutcomeIssue>) {
+fn validate_outcome_refs(field: &'static str, refs: &[String], issues: &mut Vec<CallbackOutcomeIssue>) {
+    let before = issues.len();
     if refs.len() > super::MAX_SYSTEM_EXTENSION_ITEMS {
-        issues.push_item(CallbackOutcomeIssue::TooManyItems {
+        issues.push(CallbackOutcomeIssue::TooManyItems {
             field,
             actual: refs.len(),
         });
@@ -97,7 +99,7 @@ fn validate_outcome_refs(field: &'static str, refs: &[String], issues: &mut impl
     if super::duplicates(refs) {
         for reference in refs {
             if refs.iter().filter(|item| *item == reference).count() > 1 {
-                issues.push_item(CallbackOutcomeIssue::DuplicateRef {
+                issues.push(CallbackOutcomeIssue::DuplicateRef {
                     field,
                     value: reference.clone(),
                 });
@@ -107,10 +109,12 @@ fn validate_outcome_refs(field: &'static str, refs: &[String], issues: &mut impl
     }
     for reference in refs {
         if !super::valid_ref(reference) {
-            issues.push_item(CallbackOutcomeIssue::MalformedRef {
+            issues.push(CallbackOutcomeIssue::MalformedRef {
                 field,
                 value: reference.clone(),
             });
         }
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || refs.len() <= super::MAX_SYSTEM_EXTENSION_ITEMS);
 }

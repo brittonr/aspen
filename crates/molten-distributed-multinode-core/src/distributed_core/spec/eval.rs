@@ -76,6 +76,8 @@ pub(crate) fn evaluate_command(
     } else {
         COMMIT_EVENT_KIND
     };
+    debug_assert!(!committed.contains(&command.operation_id));
+    debug_assert!(!command.requires_authority || command.authority_ref.is_some());
     Ok(CommandEvaluation {
         decision: PASS_DECISION.to_string(),
         kind: kind.to_string(),
@@ -139,6 +141,8 @@ pub(crate) fn test_run_value(input: TestRunValueInput<'_>) -> Result<IoValue> {
     validate_text(field("distributed replay status"), input.replay_status)?;
     validate_ref_slice("distributed allowed variance", input.allowed_variance_refs)?;
     validate_strings("distributed diagnostic", input.diagnostics, MAX_DISTRIBUTED_TEXT)?;
+    debug_assert!(!input.source_ref.is_empty());
+    debug_assert!(!input.final_state_ref.is_empty());
     Ok(record("distributed-test-run-v1", vec![
         string(DISTRIBUTED_RUN_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -244,6 +248,8 @@ pub(crate) fn validate_topology(topology: &Topology) -> Result<()> {
             return Err(Failure::invalid_harness(format!("duplicate distributed channel {}", channel.id)));
         }
     }
+    debug_assert_eq!(peers.len(), topology.peers.len());
+    debug_assert_eq!(channels.len(), topology.channels.len());
     Ok(())
 }
 

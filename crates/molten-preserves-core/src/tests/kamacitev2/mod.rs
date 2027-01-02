@@ -148,6 +148,7 @@ fn canonical_digest_validation_rejects_uppercase_duplicate_prefixes_and_malforme
 }
 
 fn non_canonical_dict_envelope_bytes(payload_digest_hex: &str) -> alloc::vec::Vec<u8> {
+    debug_assert!(!payload_digest_hex.is_empty());
     let mut non_canonical_dict = alloc::vec::Vec::new();
     non_canonical_dict.push(crate::tags::DICTIONARY);
     non_canonical_dict.extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::symbol("zeta")));
@@ -171,6 +172,8 @@ fn non_canonical_dict_envelope_bytes(payload_digest_hex: &str) -> alloc::vec::Ve
     manual_env
         .extend_from_slice(&crate::writer::encode_canonical(&crate::model::PackedValue::string(payload_digest_hex)));
     manual_env.push(crate::tags::END);
+    debug_assert_eq!(manual_env.first().copied(), Some(crate::tags::RECORD));
+    debug_assert_eq!(manual_env.last().copied(), Some(crate::tags::END));
     manual_env
 }
 

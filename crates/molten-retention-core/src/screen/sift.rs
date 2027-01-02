@@ -163,6 +163,8 @@ pub fn admit_evidence_refs<S: crate::port::Store + ?Sized>(
             ADMISSION_NOTES,
         )?;
     }
+    debug_assert!(outcome.admitted_refs.len() <= query.refs.len());
+    debug_assert!(!query.expected_kind.is_empty());
     Ok(outcome)
 }
 
@@ -257,5 +259,7 @@ pub fn admit_clearance_refs<S: crate::port::Store + ?Sized>(
     }
     let missing = missing_clearance_notes(query, &outcome);
     extend_bounded(&mut outcome.diagnostics, missing, MAX_DIAGNOSTICS, CLEARANCE_NOTES)?;
+    debug_assert!(outcome.admitted_refs.len() <= query.refs.len());
+    debug_assert_eq!(outcome.remote_refs.len(), outcome.admitted_refs.len());
     Ok(outcome)
 }

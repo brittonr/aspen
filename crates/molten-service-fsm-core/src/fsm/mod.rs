@@ -141,6 +141,8 @@ pub fn evaluate_transition(state: &State, event: &Event) -> Result<Transition> {
         diagnostics: &diagnostics,
     })?;
     let transition_ref = molten_preserves_core::build::canonical_hash(&value);
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(!transition_ref.is_empty());
     Ok(Transition {
         decision: decision.to_string(),
         prior_state_ref: state.state_ref.clone(),

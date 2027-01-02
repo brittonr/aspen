@@ -17,51 +17,24 @@ pub(super) struct Input {
 }
 
 pub(super) fn filters(input: Input) -> Vec<molten::inventory::Filter> {
-    let mut filters = Vec::new();
-    if let Some(value) = input.artifact_kind {
-        filters.push(molten::inventory::Filter::ArtifactKind(value));
-    }
-    if let Some(value) = input.ledger_kind {
-        filters.push(molten::inventory::Filter::LedgerKind(value));
-    }
-    if let Some(value) = input.schema_ref {
-        filters.push(molten::inventory::Filter::SchemaRef(value));
-    }
-    if let Some(value) = input.structural_fingerprint {
-        filters.push(molten::inventory::Filter::StructuralFingerprint(value));
-    }
-    if let Some(value) = input.effect_ref {
-        filters.push(molten::inventory::Filter::EffectRef(value));
-    }
-    if let Some(value) = input.policy_ref {
-        filters.push(molten::inventory::Filter::PolicyRef(value));
-    }
-    if let Some(value) = input.capability_ref {
-        filters.push(molten::inventory::Filter::CapabilityRef(value));
-    }
-    if let Some(value) = input.evidence_ref {
-        filters.push(molten::inventory::Filter::EvidenceRef(value));
-    }
-    if let Some(value) = input.dependency_ref {
-        filters.push(molten::inventory::Filter::DependencyRef(value));
-    }
-    if let Some(value) = input.dependent_ref {
-        filters.push(molten::inventory::Filter::DependentRef(value));
-    }
-    if let Some(value) = input.receipt_operation {
-        filters.push(molten::inventory::Filter::ReceiptOperation(value));
-    }
-    if let Some(value) = input.receipt_decision {
-        filters.push(molten::inventory::Filter::ReceiptDecision(value));
-    }
-    if let Some(value) = input.transcript_status {
-        filters.push(molten::inventory::Filter::TranscriptStatus(value));
-    }
-    if let Some(value) = input.upgrade_status {
-        filters.push(molten::inventory::Filter::UpgradeStatus(value));
-    }
-    if let Some(value) = input.text {
-        filters.push(molten::inventory::Filter::Text(value));
-    }
-    filters
+    [
+        input.artifact_kind.map(molten::inventory::Filter::ArtifactKind),
+        input.ledger_kind.map(molten::inventory::Filter::LedgerKind),
+        input.schema_ref.map(molten::inventory::Filter::SchemaRef),
+        input.structural_fingerprint.map(molten::inventory::Filter::StructuralFingerprint),
+        input.effect_ref.map(molten::inventory::Filter::EffectRef),
+        input.policy_ref.map(molten::inventory::Filter::PolicyRef),
+        input.capability_ref.map(molten::inventory::Filter::CapabilityRef),
+        input.evidence_ref.map(molten::inventory::Filter::EvidenceRef),
+        input.dependency_ref.map(molten::inventory::Filter::DependencyRef),
+        input.dependent_ref.map(molten::inventory::Filter::DependentRef),
+        input.receipt_operation.map(molten::inventory::Filter::ReceiptOperation),
+        input.receipt_decision.map(molten::inventory::Filter::ReceiptDecision),
+        input.transcript_status.map(molten::inventory::Filter::TranscriptStatus),
+        input.upgrade_status.map(molten::inventory::Filter::UpgradeStatus),
+        input.text.map(molten::inventory::Filter::Text),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }

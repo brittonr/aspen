@@ -36,7 +36,11 @@ pub fn map_debug_key_event(event: crossterm::event::KeyEvent) -> Option<DebugCom
     {
         return Some(DebugCommand::Quit);
     }
-    match event.code {
+    debug_assert!(
+        !event.modifiers.contains(crossterm::event::KeyModifiers::CONTROL)
+            || !matches!(event.code, crossterm::event::KeyCode::Char('c'))
+    );
+    let mapped = match event.code {
         crossterm::event::KeyCode::Char('n') | crossterm::event::KeyCode::Right => Some(DebugCommand::StepForward),
         crossterm::event::KeyCode::Char('p') | crossterm::event::KeyCode::Left => Some(DebugCommand::StepBackward),
         crossterm::event::KeyCode::Char('g') | crossterm::event::KeyCode::Home => Some(DebugCommand::JumpTo(0)),
@@ -66,7 +70,9 @@ pub fn map_debug_key_event(event: crossterm::event::KeyEvent) -> Option<DebugCom
         | crossterm::event::KeyCode::KeypadBegin
         | crossterm::event::KeyCode::Media(_)
         | crossterm::event::KeyCode::Modifier(_) => None,
-    }
+    };
+    debug_assert!(mapped.is_none() || !matches!(event.code, crossterm::event::KeyCode::Null));
+    mapped
 }
 
 /// Interactive offline, network-disabled time-travel debugger view.

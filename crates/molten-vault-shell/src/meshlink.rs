@@ -174,6 +174,8 @@ impl AuthorityIrohClient {
         .await
         .map_err(|_| String::from("iroh secrets request timed out"))??;
 
+        debug_assert!(!raw_payload.is_empty());
+        debug_assert!((raw_response.len() as u64) <= MAX_IROH_RESPONSE_BYTES);
         serde_json::from_slice(&raw_response).map_err(|err| format!("iroh secrets response is not JSON: {err}"))
     }
 
@@ -245,6 +247,8 @@ async fn handle_incoming_connection(
     };
 
     let stream_timeout = std::time::Duration::from_secs(DEFAULT_STREAM_TIMEOUT_SECS);
+    debug_assert_eq!(conn.alpn(), ALPN_ONIX_SECRETS_V1);
+    debug_assert!(!verified_machine.is_empty());
     while let Ok(Ok((send, recv))) = tokio::time::timeout(stream_timeout, conn.accept_bi()).await {
         handle_fetch_stream(send, recv, service.clone(), &verified_machine, stream_timeout).await;
     }
@@ -280,6 +284,8 @@ async fn handle_fetch_stream(
         return;
     };
 
+    debug_assert!((raw_request.len() as u64) <= MAX_IROH_REQUEST_BYTES);
+    debug_assert!(!encoded.is_empty());
     let write_outcome = tokio::time::timeout(stream_timeout, async {
         send.write_all(&encoded).await.map_err(|err| err.to_string())?;
         send.finish().map_err(|err| err.to_string())?;

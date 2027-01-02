@@ -17,6 +17,8 @@ pub(super) fn build_console_challenge(
     hasher.update(&input.now_ms.to_le_bytes());
     let hex = hasher.finalize().to_hex();
     let short = hex.as_str().get(..20).unwrap_or(hex.as_str());
+    debug_assert_eq!(nonce_hex.len(), 64);
+    debug_assert!(expires_at_ms >= input.now_ms);
     super::ConsoleRecoveryChallenge {
         challenge_id: alloc::format!("bgch-{short}"),
         node_id: anchor.node_id.clone(),
@@ -58,6 +60,8 @@ pub(super) fn validate_recovery_request_bounds(
         let _ =
             crate::identity::encoding::decode_lower_hex_32(hex, crate::identity::FieldName("prev_audit_receipt_ref"))?;
     }
+    debug_assert!(!request.is_delegation_requested);
+    debug_assert!(request.requested_ttl_secs <= super::BREAK_GLASS_MAX_RECOVERY_TTL_SECS);
     Ok(())
 }
 
@@ -103,6 +107,8 @@ pub(super) fn mint_local_recovery_capability(
     let mut dedup_scopes = request.requested_scopes.clone();
     dedup_scopes.sort();
     dedup_scopes.dedup();
+    debug_assert!(!dedup_scopes.is_empty());
+    debug_assert!(expires_at_ms >= request.now_ms);
 
     Ok(super::BreakGlassRecoveryCapability {
         schema: alloc::string::String::from(super::BREAK_GLASS_LOCAL_CAPABILITY_SCHEMA),

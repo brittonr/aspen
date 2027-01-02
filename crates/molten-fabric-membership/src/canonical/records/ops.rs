@@ -26,6 +26,8 @@ pub fn profile(profile: &MembershipSourceProfile) -> molten_node_host::error::Re
         ]),
     ]);
     let admission_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(issues.is_empty());
+    debug_assert!(!admission_ref.is_empty());
     Ok(Profile {
         profile: profile.clone(),
         admission_ref,
@@ -101,6 +103,8 @@ pub fn canonical_membership_view(
         ]),
     ]);
     let view_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!view_ref.is_empty());
+    debug_assert_eq!(admitted.view.members.len(), descriptors.len());
     Ok(View {
         admitted,
         view_ref,
@@ -175,6 +179,8 @@ pub fn failure_observations(
         ]),
     ]);
     let observations_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!observations_ref.is_empty());
+    debug_assert!(reduced.len() <= observations.len());
     Ok(FailureObservationSet {
         observations_ref,
         observations: reduced,

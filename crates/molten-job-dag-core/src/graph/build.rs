@@ -15,6 +15,8 @@ pub fn stage_node_value(input: NodeValueInput<'_>, order: &impl AmbientTokenOrde
     validate_refs(input.policy_refs, "job node policy ref")?;
     validate_refs(input.evidence_refs, "job node evidence ref")?;
     reject_mobile_closure_config(&input.config, order)?;
+    debug_assert!(!input.id.is_empty());
+    debug_assert!(!input.kind.is_empty());
     Ok(record("job-node-v1", vec![
         string(molten_preserves_core::schema::JOB_DAG_NODE_SCHEMA),
         record("id", vec![string(input.id)]),
@@ -58,6 +60,8 @@ pub fn workflow_value(input: WorkflowValueInput<'_>) -> Result<PackedValue> {
     validate_refs(input.effect_manifest_refs, "job effect manifest ref")?;
     validate_refs(input.policy_refs, "job policy ref")?;
     validate_refs(input.evidence_refs, "job evidence ref")?;
+    debug_assert!(input.schema_refs.iter().all(|item| !item.is_empty()));
+    debug_assert!(input.policy_refs.iter().all(|item| !item.is_empty()));
     Ok(record("job-dag-v1", vec![
         string(molten_preserves_core::schema::JOB_DAG_SCHEMA),
         record("version", vec![string("v1")]),

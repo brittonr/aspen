@@ -4,12 +4,6 @@ pub(super) fn plan_value(
     members: &[Member],
     total_bytes: u64,
 ) -> molten_node_host::error::Result<preserves::IOValue> {
-    let member_count =
-        u64::try_from(members.len()).map_err(|_| invalid("materialization member count does not fit u64"))?;
-    let maximum_members =
-        u64::try_from(policy.max_members).map_err(|_| invalid("materialization member bound does not fit u64"))?;
-    let maximum_path_bytes =
-        u64::try_from(policy.max_path_bytes).map_err(|_| invalid("materialization path bound does not fit u64"))?;
     Ok(molten_preserves_shell::record("filesystem-materialization-plan-v1", vec![
         molten_preserves_shell::string(MATERIALIZATION_PLAN_SCHEMA),
         molten_preserves_shell::record("profile", vec![molten_preserves_shell::string(&policy.profile)]),
@@ -30,17 +24,25 @@ pub(super) fn plan_value(
                 .collect(),
         )]),
         molten_preserves_shell::record("summary", vec![
-            molten_preserves_shell::u64_value(member_count),
+            molten_preserves_shell::u64_value(
+                u64::try_from(members.len()).map_err(|_| invalid("materialization member count does not fit u64"))?,
+            ),
             molten_preserves_shell::u64_value(total_bytes),
         ]),
         molten_preserves_shell::record("reserved-top-level", vec![molten_preserves_shell::sequence(
             policy.reserved_top_level_names.iter().map(molten_preserves_shell::string).collect(),
         )]),
         molten_preserves_shell::record("bounds", vec![
-            molten_preserves_shell::u64_value(maximum_members),
+            molten_preserves_shell::u64_value(
+                u64::try_from(policy.max_members)
+                    .map_err(|_| invalid("materialization member bound does not fit u64"))?,
+            ),
             molten_preserves_shell::u64_value(policy.max_member_bytes),
             molten_preserves_shell::u64_value(policy.max_total_bytes),
-            molten_preserves_shell::u64_value(maximum_path_bytes),
+            molten_preserves_shell::u64_value(
+                u64::try_from(policy.max_path_bytes)
+                    .map_err(|_| invalid("materialization path bound does not fit u64"))?,
+            ),
         ]),
     ]))
 }
@@ -70,6 +72,8 @@ pub(super) fn parse_receipt_member_refs(
             required_preserves_string(reference_field, "materialization receipt member ref")?,
         ));
     }
+    debug_assert_eq!(members.len(), entries.len());
+    debug_assert!(members.len() <= HARD_MAX_MATERIALIZATION_MEMBERS);
     Ok(members)
 }
 
@@ -104,6 +108,8 @@ pub(super) fn build_receipt(plan: &Plan) -> molten_node_host::error::Result<Rece
         non_claims: &non_claims,
     })?;
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(member_refs.len(), plan.members.len());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(Receipt {
         receipt_ref,
         decision: DECISION_PASS.to_string(),
@@ -136,8 +142,6 @@ pub(super) struct ReceiptValueInput<'a> {
 }
 
 pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> molten_node_host::error::Result<preserves::IOValue> {
-    let member_count =
-        u64::try_from(input.member_count).map_err(|_| invalid("materialization member count does not fit u64"))?;
     Ok(molten_preserves_shell::record("filesystem-materialization-receipt-v1", vec![
         molten_preserves_shell::string(MATERIALIZATION_RECEIPT_SCHEMA),
         molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(input.decision)]),
@@ -163,7 +167,10 @@ pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> molten_node_host::
                 .collect(),
         )]),
         molten_preserves_shell::record("summary", vec![
-            molten_preserves_shell::u64_value(member_count),
+            molten_preserves_shell::u64_value(
+                u64::try_from(input.member_count)
+                    .map_err(|_| invalid("materialization member count does not fit u64"))?,
+            ),
             molten_preserves_shell::u64_value(input.total_bytes),
         ]),
         molten_preserves_shell::record("diagnostics", vec![molten_preserves_shell::sequence(
@@ -203,6 +210,8 @@ pub(super) fn validate_payloads<'a>(
             .ok_or_else(|| invalid(format!("missing materialization payload: {}", member.logical_path.as_str())))?;
         verify_payload_bytes(member, bytes)?;
     }
+    debug_assert_eq!(payload_map.len(), plan.members.len());
+    debug_assert_eq!(payload_map.len(), payloads.len());
     Ok(payload_map)
 }
 
@@ -224,6 +233,8 @@ pub(super) fn verify_payload_bytes(member: &Member, bytes: &[u8]) -> molten_node
             member.expected_content_ref
         )));
     }
+    debug_assert_eq!(observed_bytes, member.expected_bytes);
+    debug_assert_eq!(observed_ref, member.expected_content_ref);
     Ok(())
 }
 
@@ -239,58 +250,6 @@ pub(super) fn verify_member_bytes(
 pub(super) fn verify_published_members(dir: &cap_std::fs::Dir, plan: &Plan) -> molten_node_host::error::Result<()> {
     for member in &plan.members {
         verify_member_bytes(member, dir, member.logical_path.as_path())?;
-    }
-    Ok(())
-}
-
-pub(super) fn validate_policy(policy: &Policy) -> molten_node_host::error::Result<()> {
-    validate_profile(&policy.profile)?;
-    validate_bounds(policy.checked_limits())?;
-    let mut reserved = std::collections::BTreeSet::new();
-    for name in &policy.reserved_top_level_names {
-        validate_reserved_name(name)?;
-        if !reserved.insert(name) {
-            return Err(invalid("materialization policy contains duplicate reserved names"));
-        }
-    }
-    Ok(())
-}
-
-pub(super) fn validate_bounds(limits: CheckedLimits) -> molten_node_host::error::Result<()> {
-    if [limits.max_members, limits.max_path_bytes].contains(&0)
-        || [limits.max_member_bytes, limits.max_total_bytes].contains(&0)
-    {
-        return Err(invalid("materialization bounds must be non-zero"));
-    }
-    if limits.max_total_bytes < limits.max_member_bytes {
-        return Err(invalid("materialization total-byte bound cannot be smaller than member-byte bound"));
-    }
-    let has_excess_count = limits.max_members > HARD_MAX_MATERIALIZATION_MEMBERS
-        || limits.max_path_bytes > HARD_MAX_MATERIALIZATION_PATH_BYTES;
-    let has_excess_bytes = limits.max_member_bytes > HARD_MAX_MATERIALIZATION_MEMBER_BYTES
-        || limits.max_total_bytes > HARD_MAX_MATERIALIZATION_TOTAL_BYTES;
-    if has_excess_count || has_excess_bytes {
-        return Err(invalid("materialization bounds exceed hard safety ceilings"));
-    }
-    Ok(())
-}
-
-pub(super) fn validate_profile(profile: &str) -> molten_node_host::error::Result<()> {
-    if profile.is_empty() {
-        return Err(invalid("materialization profile cannot be empty"));
-    }
-    if !profile
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_' || byte == b'.')
-    {
-        return Err(invalid("materialization profile contains unsupported characters"));
-    }
-    Ok(())
-}
-
-fn validate_reserved_name(name: &str) -> molten_node_host::error::Result<()> {
-    if matches!(name, "" | "." | "..") || name.contains(['/', '\\']) {
-        return Err(invalid("materialization reserved name must be one logical component"));
     }
     Ok(())
 }

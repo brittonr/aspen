@@ -64,6 +64,8 @@ pub fn negotiate_peers(
         denied_joins: &joins.denied,
         diagnostics: &diagnostics,
     });
+    debug_assert!(!agreement_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty() && joins.denied.is_empty());
     Ok(PeerAgreement {
         agreement_ref,
         decision: decision.to_string(),
@@ -113,6 +115,8 @@ fn split_joins(requested: &[JoinRequest], offers: &[CapabilityOffer]) -> Result<
             denied.push(join.clone());
         }
     }
+    debug_assert_eq!(admitted.len().saturating_add(denied.len()), requested.len());
+    debug_assert!(admitted.len() <= MAX_PEER_JOIN_REQUESTS && denied.len() <= MAX_PEER_JOIN_REQUESTS);
     Ok(JoinSplit { admitted, denied })
 }
 
@@ -140,6 +144,8 @@ fn select_features(
     if transports.is_empty() {
         return Err(KernelError::invalid_harness("peer negotiation requires at least one common transport"));
     }
+    debug_assert!(!transports.is_empty());
+    debug_assert!(!is_downgrade || policy.allow_security_downgrade || !diagnostics.is_empty());
     Ok((
         FeatureVector {
             runtime_versions,

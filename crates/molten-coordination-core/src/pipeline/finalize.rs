@@ -118,6 +118,8 @@ fn success_parts<C>(
         checks: &pass_checks(transition),
     })?;
     let receipt = crate::voucher::parse_control_receipt(&receipt_value)?;
+    debug_assert_eq!(receipt.decision, "pass");
+    debug_assert_eq!(assertion_refs.len(), 1);
     Ok(SuccessParts {
         token,
         receipt,
@@ -154,6 +156,8 @@ fn success_values(
         assertions: core::slice::from_ref(&parts.assertion),
         read: None,
     }));
+    debug_assert!(evidence_values.len() >= 5);
+    debug_assert!(!snapshot.state_ref.is_empty());
     Ok(evidence_values)
 }
 
@@ -191,5 +195,7 @@ fn record_success<C>(
         time_sample: success.transition.time_sample.clone(),
     };
     runtime.applied_operations.insert(success.request.operation_id_ref.clone(), result.clone());
+    debug_assert_eq!(result.receipt.decision, "pass");
+    debug_assert!(result.raft_commit_ref.is_some());
     Ok(result)
 }

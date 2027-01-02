@@ -103,6 +103,8 @@ pub(in crate::world_merge) fn request_ref(
         .map(|root| Ok((root.kind.as_str(), value_ref(&root.base)?, value_ref(&root.left)?, value_ref(&root.right)?)))
         .collect::<Result<Vec<_>, super::super::JoinIssue>>()?;
     roots.sort_by_key(|root| root.0);
+    debug_assert!(sources.windows(2).all(|pair| pair[0] <= pair[1]));
+    debug_assert!(roots.windows(2).all(|pair| pair[0].0 <= pair[1].0));
     canonical_ref(
         &RequestDigest {
             base: request.base_head.as_str(),

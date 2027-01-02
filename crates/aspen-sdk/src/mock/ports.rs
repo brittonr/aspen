@@ -55,6 +55,8 @@ impl crate::bridge::DataspacePort for super::InMemoryFabricHost {
                 results.push(payload.clone());
             }
         }
+        debug_assert!(results.len() <= max_matches_count);
+        debug_assert!(results.len() <= self.assertions.len());
         Ok(results)
     }
 }
@@ -104,6 +106,8 @@ impl crate::bridge::ActorPort for super::InMemoryFabricHost {
             payload: message.to_vec(),
             timeout_ms: Some(timeout_ms),
         });
+        debug_assert!(timeout_ms > 0);
+        debug_assert!(self.sent_messages.len() <= super::MAX_IN_MEMORY_EVENTS);
         Ok(self.canned_call_reply.clone().unwrap_or_else(|| message.to_vec()))
     }
 

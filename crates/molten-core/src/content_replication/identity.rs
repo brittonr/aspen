@@ -40,7 +40,10 @@ pub fn identify_operation(input: OperationFrame<'_>) -> Result<String, Issue> {
     update(&mut hasher, input.target_peer)?;
     update(&mut hasher, input.kind.as_str())?;
     update(&mut hasher, &input.attempt.to_string())?;
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(crate::fabric::valid_blake3_ref(&digest));
+    debug_assert_ne!(digest, input.content.content_ref);
+    Ok(digest)
 }
 
 /// The identity of a closure repair plan.
@@ -109,7 +112,10 @@ pub fn identify_plan(
             .map_err(|_| Issue::InvalidReference)?;
         update(&mut hasher, &number)?;
     }
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(crate::fabric::valid_blake3_ref(&digest));
+    debug_assert_ne!(digest, manifest.service_id);
+    Ok(digest)
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), Issue> {

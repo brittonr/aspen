@@ -70,6 +70,8 @@ pub(in super::super) fn name_resolution_diagnostics(
             "artifact name resolution diagnostics",
         )?;
     }
+    debug_assert!(!diagnostics.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_ARTIFACT_DIAGNOSTICS);
     Ok(diagnostics)
 }
 
@@ -99,6 +101,8 @@ pub(in super::super) fn name_use_diagnostics(input: &ArtifactNameUseInput) -> Re
             "artifact name use diagnostics",
         )?;
     }
+    debug_assert!(diagnostics.len() <= MAX_ARTIFACT_DIAGNOSTICS);
+    debug_assert!(input.exact_artifact_ref.is_some() || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -121,12 +125,16 @@ pub(in super::super) fn name_use_refs(input: &ArtifactNameUseInput) -> Result<Ve
             "artifact name use refs",
         )?;
     }
+    debug_assert!(!refs.is_empty());
+    debug_assert!(refs.len() <= MAX_ARTIFACT_REF_LIST);
     Ok(sorted_unique(&refs))
 }
 
 pub(in super::super) fn validate_release_snapshot_draft(input: &ReleaseSnapshotDraftInput) -> Result<()> {
     validate_non_empty(&input.namespace_scope, lbl("release snapshot namespace"))?;
     validate_non_empty(&input.snapshot_id, lbl("release snapshot id"))?;
+    debug_assert!(!input.namespace_scope.is_empty());
+    debug_assert!(!input.snapshot_id.is_empty());
     validate_release_snapshot_refs(
         &ReleaseSnapshotValueInput {
             namespace_scope: input.namespace_scope.clone(),
@@ -191,6 +199,8 @@ pub(in super::super) fn validate_release_snapshot_subject_input(input: &ReleaseS
     if let Some(redaction_profile_ref) = input.redaction_profile_ref {
         validate_ref(redaction_profile_ref, lbl("release snapshot subject redaction profile ref"))?;
     }
+    debug_assert!(!input.artifact_refs.is_empty());
+    debug_assert!(!input.namespace_scope.is_empty());
     validate_refs(input.stale_evidence_refs, "release snapshot subject stale evidence ref")
 }
 
@@ -236,7 +246,10 @@ pub(in super::super) fn validate_release_snapshot_refs(input: &ReleaseSnapshotVa
             maximum: MAX_ARTIFACT_DIAGNOSTICS,
         },
         label,
-    )
+    )?;
+    debug_assert!(!input.artifact_refs.is_empty());
+    debug_assert!(!input.signature_refs.is_empty());
+    Ok(())
 }
 
 pub(in super::super) fn validate_release_channel_update_input(input: &ReleaseChannelUpdateInput) -> Result<()> {

@@ -103,7 +103,10 @@ impl ReservationIsolationPlan {
         let mat_str = self.materialized_cgroup_path.as_ref().map(|p| p.display().to_string());
         out.push_kv_opt_str("materialized_cgroup_path", mat_str.as_deref(), false);
         out.push('}');
-        out.into_string()
+        let rendered = out.into_string();
+        debug_assert!(rendered.starts_with('{'));
+        debug_assert!(rendered.ends_with('}'));
+        rendered
     }
 }
 

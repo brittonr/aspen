@@ -44,6 +44,8 @@ pub fn validate_local_peer_observation(observation: &LocalPeerCredentialObservat
     if observation.auth_mechanism == LocalPeerAuthMechanism::SoPeerCredOnly && observation.is_pidfd_verified {
         return Err(LocalPeerCredIssue::MissingPidfdVerification);
     }
+    debug_assert!(observation.pid > 0 && observation.socket_generation > 0);
+    debug_assert_eq!(observation.schema, LOCAL_UNIX_PEERCRED_OBSERVATION_SCHEMA);
     Ok(())
 }
 
@@ -73,6 +75,8 @@ pub fn validate_local_peer_policy(policy: &LocalPeerAdmissionPolicy) -> Result<(
     if policy.allowed_units.iter().any(|unit| !is_valid_unit_ref(unit)) {
         return Err(LocalPeerCredIssue::InvalidSystemdUnit);
     }
+    debug_assert_eq!(policy.profile_id, LOCAL_UNIX_PEERCRED_PROFILE);
+    debug_assert!(!policy.allowed_uids.is_empty() && !policy.allowed_units.is_empty());
     Ok(())
 }
 
@@ -90,6 +94,8 @@ pub fn admit_local_unix_peer(
     check_capability_binding(observation, capability)?;
 
     let receipt_ref = compute_local_peer_receipt_ref(policy, observation, capability);
+    debug_assert!(crate::shared::is_canonical_blake3_ref(&receipt_ref));
+    debug_assert_eq!(observation.socket_generation, policy.expected_socket_generation);
     Ok(LocalPeerAdmissionReceipt {
         schema: LOCAL_UNIX_PEERCRED_RECEIPT_SCHEMA.to_string(),
         profile_id: policy.profile_id.clone(),
@@ -131,6 +137,8 @@ fn check_provenance_against_policy(
     if !policy.allowed_units.iter().any(|unit| unit == &observation.systemd_unit_ref) {
         return Err(LocalPeerCredIssue::UnitNotAdmitted);
     }
+    debug_assert_eq!(observation.socket_generation, policy.expected_socket_generation);
+    debug_assert!(policy.allowed_uids.contains(&observation.uid));
     Ok(())
 }
 

@@ -84,6 +84,8 @@ fn apply_action(mut after: RuntimeSnapshot, action: &TurnAction) -> RuntimeSnaps
         }
         TurnAction::FacetStop(facet_id) => return stop_facet(after, facet_id),
     }
+    debug_assert!(!matches!(action, TurnAction::FacetStop(_)));
+    debug_assert!(after.rng_state != 0 || after.logical_time == 0);
     after
 }
 

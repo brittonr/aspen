@@ -38,6 +38,8 @@ pub fn build_layered_manifest(input: &LayeredInput) -> Result<LayeredManifest> {
         decision,
         diagnostics: &diagnostics,
     })?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert_eq!(layers.len(), input.layers.len());
     Ok(LayeredManifest {
         decision: decision.to_owned(),
         subject_ref: input.subject_ref.clone(),
@@ -81,42 +83,28 @@ fn layered_diagnostics(input: &LayeredInput) -> Result<Vec<String>> {
     for cycle in layer_cycles(&by_id)? {
         sink.push(format!("cycle:{cycle}"))?;
     }
+    debug_assert!(diagnostics.len() <= max_diagnostics);
+    debug_assert!(by_id.len() <= MAX_PROOF_LAYERS);
     Ok(diagnostics)
 }
 
 fn diagnostic_bound(layers: &[LayerInput]) -> Result<usize> {
-    let layer_diagnostics = checked_mul_count(CountOperands {
-        left: layers.len(),
-        right: MAX_LAYER_DIRECT_DIAGNOSTICS_PER_LAYER,
-        label: LAYERED_DIAGNOSTICS,
-    })?;
-    let child_count = layers.iter().try_fold(0_usize, |count, layer| {
-        checked_add_count(CountOperands {
-            left: count,
-            right: layer.child_ids.len(),
-            label: "proof layer child ids",
+    let add = |left, right, label| checked_add_count(CountOperands { left, right, label });
+    let mul = |left, right| {
+        checked_mul_count(CountOperands {
+            left,
+            right,
+            label: LAYERED_DIAGNOSTICS,
         })
-    })?;
-    let child_diagnostics = checked_mul_count(CountOperands {
-        left: child_count,
-        right: MAX_LAYER_LINK_DIAGNOSTICS_PER_CHILD,
-        label: LAYERED_DIAGNOSTICS,
-    })?;
-    let with_missing = checked_add_count(CountOperands {
-        left: layer_diagnostics,
-        right: 1,
-        label: LAYERED_DIAGNOSTICS,
-    })?;
-    let with_children = checked_add_count(CountOperands {
-        left: with_missing,
-        right: child_diagnostics,
-        label: LAYERED_DIAGNOSTICS,
-    })?;
-    checked_add_count(CountOperands {
-        left: with_children,
-        right: layers.len(),
-        label: LAYERED_DIAGNOSTICS,
-    })
+    };
+    let layer_diagnostics = mul(layers.len(), MAX_LAYER_DIRECT_DIAGNOSTICS_PER_LAYER)?;
+    let child_count = layers
+        .iter()
+        .try_fold(0_usize, |count, layer| add(count, layer.child_ids.len(), "proof layer child ids"))?;
+    let child_diagnostics = mul(child_count, MAX_LAYER_LINK_DIAGNOSTICS_PER_CHILD)?;
+    let with_missing = add(layer_diagnostics, 1, LAYERED_DIAGNOSTICS)?;
+    let with_children = add(with_missing, child_diagnostics, LAYERED_DIAGNOSTICS)?;
+    add(with_children, layers.len(), LAYERED_DIAGNOSTICS)
 }
 
 /// Stale, wrong-subject, unsupported-role, and denied-child diagnostics for one layer's child
@@ -145,6 +133,8 @@ fn child_link_diagnostics(
             sink.push(format!("denied-child-layer:{}:{child}", layer.id))?;
         }
     }
+    debug_assert!(!layer.id.is_empty());
+    debug_assert!(layer.child_ids.len() <= MAX_PROOF_LAYERS);
     Ok(())
 }
 
@@ -235,6 +225,8 @@ pub fn layer_cycles(by_id: &LayersById<'_>) -> Result<Vec<String>> {
             )?;
         }
     }
+    debug_assert!(active.is_empty());
+    debug_assert!(cycles.len() <= by_id.len());
     Ok(cycles.into_iter().collect())
 }
 

@@ -53,6 +53,8 @@ pub fn read_control_registry(
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let predicate = committed_read_predicate(input, decision)?;
+    debug_assert!(!input.read_consistency_mode.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     let receipt = read_receipt_value(&ReadReceiptValueInput {
         decision,
         group_ref: &runtime.manifest.manifest_ref,
@@ -112,6 +114,8 @@ fn committed_read_predicate(
             ("committed-state-bound", "pass"),
         ],
     })?;
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(input.read_consistency_mode, crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED);
     super::decoding::parse_predicate_receipt(&value).map(Some)
 }
 
@@ -129,6 +133,8 @@ fn read_receipt_value(input: &ReadReceiptValueInput<'_>) -> molten_preserves_cor
     } else {
         "diagnostic"
     };
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.read_consistency_mode.is_empty());
     molten_preserves_core::build::record("raft-read-receipt-v2", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_READ_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(input.decision)]),

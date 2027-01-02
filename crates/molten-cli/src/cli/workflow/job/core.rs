@@ -85,6 +85,8 @@ pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
         output_request: request,
     })?;
     let output_text = molten::codec::to_text(&run.output_value)?;
+    debug_assert!(!run.job_ref.is_empty(), "job run job_ref must be non-empty");
+    debug_assert!(!output_text.is_empty(), "job run output text must be non-empty");
     super::fmt::write_optional_output(args.out.as_ref(), &output_text)?;
     crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job receipt", &run.receipt_value)?;
     eprintln!(
@@ -119,6 +121,8 @@ pub(crate) fn profile(args: super::command::base::Profile) -> Result<()> {
         .map(|path| crate::app::shared::io::read_preserves_file(path))
         .transpose()?;
     let profile = molten::workload::profile_job_dag(&dag, request.as_ref(), args.cache.as_deref())?;
+    debug_assert!(!profile.job_ref.is_empty(), "job profile job_ref must be non-empty");
+    debug_assert!(!profile.profile_ref.is_empty(), "job profile ref must be non-empty");
     super::fmt::emit_job_analysis(&profile.value, args.out.as_ref())?;
     crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),

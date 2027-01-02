@@ -9,6 +9,8 @@ pub(in super::super) fn name_pointer_value(input: &NamePointerValueInput<'_>) ->
     }
     validate_refs(input.policy_refs, "artifact pointer policy ref")?;
     validate_ref(input.receipt_ref, molten_preserves_shell::FieldLabel("artifact pointer receipt ref"))?;
+    debug_assert!(!input.name.is_empty());
+    debug_assert!(!input.artifact_ref.is_empty());
     Ok(record("artifact-name-pointer-v1", vec![
         string(molten_preserves_shell::ARTIFACT_NAME_POINTER_SCHEMA),
         record("kind", vec![string(input.pointer_kind)]),
@@ -32,6 +34,8 @@ pub(in super::super) fn parse_name_pointer_value(value: &IoValue) -> Result<Arti
     )?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "names-are-metadata", molten_preserves_shell::FieldLabel("artifact name pointer"))?;
+    debug_assert!(checks.iter().any(|check| check == "names-are-metadata"));
+    debug_assert!(!checks.is_empty());
     Ok(ArtifactNamePointer {
         pointer_ref: canonical_hash(value)?,
         pointer_kind: record_string(&fields[1], "kind")?,
@@ -127,6 +131,8 @@ pub(in super::super) struct ReleaseSnapshotVerifyCore {
 
 pub(in super::super) fn release_snapshot_subject_ref(input: &ReleaseSnapshotSubjectInput<'_>) -> Result<String> {
     validate_release_snapshot_subject_input(input)?;
+    debug_assert!(!input.namespace_scope.is_empty());
+    debug_assert!(!input.snapshot_id.is_empty());
     canonical_hash(&record("artifact-release-snapshot-subject-v1", vec![
         record("namespace", vec![string(input.namespace_scope)]),
         record("snapshot", vec![string(input.snapshot_id)]),
@@ -267,6 +273,8 @@ pub(in super::super) fn release_snapshot_verify_core(
             "release snapshot must surface non-claims for authority, deployment, or execution".to_string(),
         )?;
     }
+    debug_assert!(!recomputed_subject.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_ARTIFACT_DIAGNOSTICS);
     Ok(ReleaseSnapshotVerifyCore {
         diagnostics,
         snapshot_artifact_kind: is_snapshot_artifact_kind,

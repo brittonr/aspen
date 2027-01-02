@@ -43,6 +43,8 @@ pub fn build_witnessed_functional_revision(
     let value = encode_witnessed_revision_value(input, &promotion_digest);
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let record_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert_eq!(promotion_digest.len(), 64);
+    debug_assert!(!record_ref.is_empty());
 
     Ok(super::WitnessedFunctionalRevision {
         schema: super::DERIVE_WORLD_COMMIT_SCHEMA_V1.to_string(),
@@ -137,6 +139,8 @@ pub fn verify_witnessed_functional_revision(
     if recomputed_ref != promoted.record_ref {
         return Err(molten_node_host::error::Failure::invalid_harness("witnessed promotion record_ref mismatch"));
     }
+    debug_assert_eq!(canonical_bytes, promoted.bytes);
+    debug_assert_eq!(recomputed_ref, promoted.record_ref);
     Ok(())
 }
 
@@ -147,6 +151,8 @@ fn encode_witnessed_revision_value(
     let parents = &input.commit.core.parents;
     let derivation = input.derivation;
     let witness = input.witness;
+    debug_assert!(!promotion_digest.is_empty());
+    debug_assert!(!derivation.derivation_id.is_empty());
     molten_preserves_shell::record(super::DERIVE_WORLD_COMMIT_RECORD, vec![
         molten_preserves_shell::string(super::DERIVE_WORLD_COMMIT_SCHEMA_V1),
         molten_preserves_shell::record("commit-ref", vec![molten_preserves_shell::string(
@@ -207,5 +213,8 @@ fn compute_promotion_digest(input: &super::WitnessedPromotionInput<'_>) -> Strin
         }
         None => super::model::update_field(&mut hasher, "has_cell_migration", &[0]),
     }
-    hasher.finalize().to_hex().to_string()
+    let digest = hasher.finalize().to_hex().to_string();
+    debug_assert_eq!(digest.len(), 64);
+    debug_assert!(!derivation.derivation_id.is_empty());
+    digest
 }

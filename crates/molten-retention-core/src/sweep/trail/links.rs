@@ -60,6 +60,8 @@ pub fn audit_facts<S: crate::port::Store + ?Sized>(
     extend_bounded(&mut diagnostics, tombstone_notes, MAX_DIAGNOSTICS, AUDIT_DIAGNOSTICS)?;
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert!(execution.decision == "pass" || !diagnostics.is_empty());
+    debug_assert!(!apply.decision.is_empty());
     Ok(AuditFacts {
         apply_decision: apply.decision,
         plan_ref: apply.plan_ref,
@@ -115,6 +117,8 @@ fn apply_status<S: crate::port::Store + ?Sized>(
             push_note(&mut diagnostics, text, AUDIT_DIAGNOSTICS)?;
         }
     }
+    debug_assert!(apply.decision == "pass" || !diagnostics.is_empty());
+    debug_assert!(*scope == apply_scope || !diagnostics.is_empty());
     Ok((
         ApplyStatus {
             decision: apply.decision,
@@ -148,6 +152,8 @@ fn plan_status<S: crate::port::Store + ?Sized>(
     if *scope != plan_scope {
         push_note(&mut diagnostics, "retention-gc-audit-plan-scope-mismatch", AUDIT_DIAGNOSTICS)?;
     }
+    debug_assert!(plan.decision == "pass" || !diagnostics.is_empty());
+    debug_assert!(*scope == plan_scope || !diagnostics.is_empty());
     Ok((plan.decision, diagnostics))
 }
 
@@ -174,6 +180,8 @@ fn receipt_status<S: crate::port::Store + ?Sized>(
     if !is_same_step_scope(scope, step) {
         push_note(&mut diagnostics, "retention-gc-audit-retention-receipt-scope-mismatch", AUDIT_DIAGNOSTICS)?;
     }
+    debug_assert!(receipt.decision == "pass" || !diagnostics.is_empty());
+    debug_assert!(is_same_step_scope(scope, step) || !diagnostics.is_empty());
     Ok((receipt.decision, diagnostics))
 }
 
@@ -207,5 +215,7 @@ fn tombstone_status<S: crate::port::Store + ?Sized>(
     {
         push_note(&mut diagnostics, "retention-gc-audit-tombstone-receipt-mismatch", AUDIT_DIAGNOSTICS)?;
     }
+    debug_assert!(is_same_step_scope(scope, step) || !diagnostics.is_empty());
+    debug_assert!(!tombstone.object_ref.is_empty());
     Ok(("present".to_string(), diagnostics))
 }

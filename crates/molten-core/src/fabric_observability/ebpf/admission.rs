@@ -55,6 +55,8 @@ pub fn validate_ebpf_profile(
     {
         return Err(EbpfIssue::Mapping);
     }
+    debug_assert_eq!(signals.len(), adapter.mappings.len());
+    debug_assert!(adapter.window_ticks > 0 && adapter.freshness_ticks > 0);
     Ok(())
 }
 
@@ -87,6 +89,8 @@ pub fn validate_ebpf_binding(binding: &EbpfBinding) -> Result<(), EbpfIssue> {
     if refs.iter().any(|value| !crate::fabric::valid_blake3_ref(value)) {
         return Err(EbpfIssue::Binding);
     }
+    debug_assert_eq!(binding.schema, EBPF_WINDOW_SCHEMA);
+    debug_assert!(!binding.machine.is_empty() && !binding.generation.is_empty());
     Ok(())
 }
 

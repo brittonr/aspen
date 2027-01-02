@@ -41,6 +41,8 @@ fn find(command: Command) -> Outcome<()> {
         hidden_refs,
     })?;
     let found = molten::transforms::find(&registry, &query)?;
+    debug_assert!(!found.query_ref.is_empty(), "rewrite find query ref must be non-empty");
+    debug_assert!(!registry.as_os_str().is_empty(), "rewrite find registry path must be non-empty");
     if let Some(path) = matches_out.as_ref() {
         let value = molten::codec::record("rewrite-matches", vec![molten::codec::sequence(
             found.matches.iter().map(|rewrite_match| rewrite_match.value.clone()).collect(),
@@ -79,6 +81,8 @@ fn preview(command: Command) -> Outcome<()> {
         hidden_refs,
     })?;
     let preview = molten::transforms::preview(&registry, &input)?;
+    debug_assert!(!preview.plan_ref.is_empty(), "rewrite preview plan ref must be non-empty");
+    debug_assert!(!registry.as_os_str().is_empty(), "rewrite preview registry path must be non-empty");
     if let Some(path) = plan_out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&preview.plan_value)?)?;
     }
@@ -146,6 +150,8 @@ fn apply(command: Command) -> Outcome<()> {
     } else {
         (molten::transforms::apply(&registry, &input)?, None)
     };
+    debug_assert!(!applied.preview.plan_ref.is_empty(), "rewrite apply plan ref must be non-empty");
+    debug_assert_eq!(upgrade_plan.is_some(), upgrade_req.is_some(), "upgrade plan presence must match request");
     if let Some(path) = plan_out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&applied.preview.plan_value)?)?;
     }

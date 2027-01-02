@@ -49,23 +49,21 @@ impl super::EvidenceRecord {
     /// non-claims. Equal records yield equal material; any field change changes it.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
     pub fn canonical_material(&self) -> Material {
-        let scope = &self.scope;
-        let scope_material = record("scope", [
-            Material::text(&scope.group_ref),
-            Material::text(&scope.service_profile_ref),
-            Material::text(&scope.acceleration.acceleration_id),
-            Material::Count(u64::from(scope.acceleration.version)),
-            Material::Count(scope.generation),
-            Material::text(&scope.base.algorithm_profile),
-            Material::text(&scope.base.implementation_profile),
-            Material::text(&scope.base.implementation_ref),
-            Material::text(&scope.environment_ref),
-            Material::Count(scope.config_epoch),
-            Material::Count(scope.fencing_epoch),
-        ]);
         record("fastpath-acceleration-evidence", [
             Material::text(super::EVIDENCE_SCHEMA),
-            scope_material,
+            record("scope", [
+                Material::text(&self.scope.group_ref),
+                Material::text(&self.scope.service_profile_ref),
+                Material::text(&self.scope.acceleration.acceleration_id),
+                Material::Count(u64::from(self.scope.acceleration.version)),
+                Material::Count(self.scope.generation),
+                Material::text(&self.scope.base.algorithm_profile),
+                Material::text(&self.scope.base.implementation_profile),
+                Material::text(&self.scope.base.implementation_ref),
+                Material::text(&self.scope.environment_ref),
+                Material::Count(self.scope.config_epoch),
+                Material::Count(self.scope.fencing_epoch),
+            ]),
             Material::optional(self.admission_ref.as_deref().map(Material::text)),
             self.payload.canonical_material(),
             Material::texts(self.non_claims.iter()),
@@ -144,7 +142,6 @@ fn recovery_material(recovery: &super::RecoveryEvidence) -> Material {
 }
 
 fn aggregate_material(window: &super::AggregateWindow) -> Material {
-    let peaks = window.peaks;
     record("aggregate-health", [
         Material::text(&window.window_ref),
         Material::Count(window.first_tick),
@@ -158,9 +155,9 @@ fn aggregate_material(window: &super::AggregateWindow) -> Material {
         Material::Flag(window.availability.base_available),
         Material::Flag(window.availability.fast_available),
         record("resource-peaks", [
-            Material::Count(u64::from(peaks.inflight_fast_attempts)),
-            Material::Count(u64::from(peaks.recovery_set)),
-            Material::Count(u64::from(peaks.fanout)),
+            Material::Count(u64::from(window.peaks.inflight_fast_attempts)),
+            Material::Count(u64::from(window.peaks.recovery_set)),
+            Material::Count(u64::from(window.peaks.fanout)),
         ]),
     ])
 }

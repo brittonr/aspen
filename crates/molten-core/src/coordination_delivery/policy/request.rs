@@ -32,6 +32,7 @@ pub(super) fn validate_operation(
     policy: &DispatchRule,
     issues: &mut Vec<DispatchError>,
 ) {
+    let before = issues.len();
     match operation {
         DispatchOperation::Enqueue {
             item_ref,
@@ -74,4 +75,6 @@ pub(super) fn validate_operation(
     {
         issues.push(DispatchError::FailureClassUnsupported);
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() <= MAX_VALIDATION_ISSUES);
 }

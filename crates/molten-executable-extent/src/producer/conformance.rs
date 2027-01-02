@@ -45,5 +45,7 @@ pub(super) fn validate(receipt: &super::model::Receipt) -> Result<(), super::Err
     {
         return Err(super::Error::Conformance);
     }
+    debug_assert_eq!(producer_layout.corpus_identity, consumer_layout.corpus_identity);
+    debug_assert_eq!(producer_transition.corpus_identity, consumer_transition.corpus_identity);
     Ok(())
 }

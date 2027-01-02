@@ -45,6 +45,19 @@ pub fn admit_guest_instance_restore(
         ("executable-ref", instance.executable_ref == executable.executable.executable_ref),
         ("manifest-ref", instance.manifest_ref == executable.executable.manifest_ref),
         ("state-schema-ref", instance.state_schema_ref == executable.executable.state_schema_ref),
+        (
+            "checkpoint-ref",
+            !matches!(
+                instance.lifecycle.phase,
+                super::super::LifecyclePhase::Running
+                    | super::super::LifecyclePhase::Failed
+                    | super::super::LifecyclePhase::Restarting
+            ) || instance.checkpoint_ref.is_some(),
+        ),
+        (
+            "state-ref",
+            instance.lifecycle.phase != super::super::LifecyclePhase::Running || instance.state_ref.is_some(),
+        ),
     ] {
         if !is_matching {
             issues.push(GuestDaemonIssue::IdentityMismatch(field));
@@ -53,24 +66,14 @@ pub fn admit_guest_instance_restore(
     if instance.lifecycle.generation == super::super::Generation::new(0) {
         issues.push(GuestDaemonIssue::StaleGeneration { actual: 0, active: 1 });
     }
-    if matches!(
-        instance.lifecycle.phase,
-        super::super::LifecyclePhase::Running
-            | super::super::LifecyclePhase::Failed
-            | super::super::LifecyclePhase::Restarting
-    ) && instance.checkpoint_ref.is_none()
-    {
-        issues.push(GuestDaemonIssue::IdentityMismatch("checkpoint-ref"));
-    }
-    if instance.lifecycle.phase == super::super::LifecyclePhase::Running && instance.state_ref.is_none() {
-        issues.push(GuestDaemonIssue::IdentityMismatch("state-ref"));
-    }
     if instance.unresolved.len() > profile.profile.max_unresolved_operations {
         issues.push(GuestDaemonIssue::TooManyUnresolvedOperations {
             actual: instance.unresolved.len(),
             maximum: profile.profile.max_unresolved_operations,
         });
     }
+    debug_assert!(instance.schema == NATIVE_INSTANCE_STATE_SCHEMA || !issues.is_empty());
+    debug_assert!(instance.unresolved.len() <= profile.profile.max_unresolved_operations || !issues.is_empty());
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
@@ -122,6 +125,8 @@ pub fn commit_guest_operation_intent(
     let mut next = instance.clone();
     next.unresolved.push(operation);
     next.unresolved.sort_by(|left, right| left.operation_ref.cmp(&right.operation_ref));
+    debug_assert_eq!(next.unresolved.len(), next_count);
+    debug_assert!(next.unresolved.len() <= profile.profile.max_unresolved_operations);
     Ok(next)
 }
 
@@ -153,6 +158,8 @@ pub fn observe_guest_operation(
         next.unresolved[index].state = next_state;
         next.unresolved[index].terminal_ref = terminal_ref;
     }
+    debug_assert!(next.completed_operations.len() >= instance.completed_operations.len());
+    debug_assert!(next.unresolved.len() <= instance.unresolved.len());
     Ok(next)
 }
 
@@ -167,8 +174,8 @@ pub fn admit_guest_effect_completion(
     let Some(operation) = instance
         .unresolved
         .iter()
-        .chain(instance.completed_operations.iter())
-        .find(|operation| operation.operation_ref == input.operation_ref)
+        .chain(&instance.completed_operations)
+        .find(|op| op.operation_ref == input.operation_ref)
     else {
         return Err(vec![GuestDaemonIssue::OperationNotFound(input.operation_ref.clone())]);
     };
@@ -185,21 +192,22 @@ pub fn admit_guest_effect_completion(
             active: instance.lifecycle.generation.get(),
         });
     }
-    if !super::super::valid_ref(&input.completion_ref) {
-        issues.push(GuestDaemonIssue::MalformedRef {
-            field: "completion-ref",
-            value: input.completion_ref.clone(),
-        });
-    }
-    if !super::super::valid_ref(&input.port_binding_ref) {
-        issues.push(GuestDaemonIssue::MalformedRef {
-            field: "port-binding-ref",
-            value: input.port_binding_ref.clone(),
-        });
+    for (field, v) in [
+        ("completion-ref", &input.completion_ref),
+        ("port-binding-ref", &input.port_binding_ref),
+    ] {
+        if !super::super::valid_ref(v) {
+            issues.push(GuestDaemonIssue::MalformedRef {
+                field,
+                value: v.clone(),
+            });
+        }
     }
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(operation.kind, GuestOperationKind::Effect);
+    debug_assert_eq!(input.generation, instance.lifecycle.generation);
     Ok(GuestCompletionCallbackPlan {
         completion_ref: input.completion_ref.clone(),
         payload_ref: input.completion_ref.clone(),
@@ -227,21 +235,19 @@ pub fn classify_guest_restore(instance: &GuestInstanceRecord) -> Vec<GuestRestor
         .map(|operation| GuestRestoreInventory {
             operation_ref: operation.operation_ref.clone(),
             kind: operation.kind,
-            class: if operation.generation != instance.lifecycle.generation {
-                GuestRestoreClass::Stale
-            } else {
-                match operation.state {
-                    GuestOperationState::IntentCommitted => GuestRestoreClass::NotStarted,
-                    GuestOperationState::Started => GuestRestoreClass::RunningObserved,
-                    GuestOperationState::Terminal => GuestRestoreClass::Terminal,
-                    GuestOperationState::Unknown => GuestRestoreClass::Unknown,
-                    GuestOperationState::Stale => GuestRestoreClass::Stale,
-                }
+            class: match (operation.generation == instance.lifecycle.generation, operation.state) {
+                (false, _) | (_, GuestOperationState::Stale) => GuestRestoreClass::Stale,
+                (true, GuestOperationState::IntentCommitted) => GuestRestoreClass::NotStarted,
+                (true, GuestOperationState::Started) => GuestRestoreClass::RunningObserved,
+                (true, GuestOperationState::Terminal) => GuestRestoreClass::Terminal,
+                (true, GuestOperationState::Unknown) => GuestRestoreClass::Unknown,
             },
             is_retry_permitted: false,
         })
         .collect::<Vec<_>>();
     inventory.sort_by(|left, right| left.operation_ref.cmp(&right.operation_ref));
+    debug_assert_eq!(inventory.len(), instance.unresolved.len());
+    debug_assert!(inventory.iter().all(|row| !row.is_retry_permitted));
     inventory
 }
 
@@ -264,6 +270,8 @@ pub fn admit_guest_removal(instance: &GuestInstanceRecord) -> Result<GuestRemova
     if !blockers.is_empty() {
         return Err(vec![GuestDaemonIssue::RemovalBlocked(blockers)]);
     }
+    debug_assert!(instance.unresolved.is_empty());
+    debug_assert!(!instance.is_accepting_ingress && instance.usage.is_idle());
     Ok(GuestRemovalPlan {
         instance_id: instance.instance_id.clone(),
         generation: instance.lifecycle.generation,
@@ -276,15 +284,15 @@ fn valid_operation_transition(
     terminal_ref: Option<&str>,
 ) -> bool {
     match (previous, next) {
-        (GuestOperationState::IntentCommitted, GuestOperationState::Started) => terminal_ref.is_none(),
+        (GuestOperationState::IntentCommitted, GuestOperationState::Started)
+        | (
+            GuestOperationState::IntentCommitted | GuestOperationState::Started,
+            GuestOperationState::Unknown | GuestOperationState::Stale,
+        ) => terminal_ref.is_none(),
         (
             GuestOperationState::IntentCommitted | GuestOperationState::Started | GuestOperationState::Unknown,
             GuestOperationState::Terminal,
         ) => terminal_ref.is_some_and(super::super::valid_ref),
-        (
-            GuestOperationState::IntentCommitted | GuestOperationState::Started,
-            GuestOperationState::Unknown | GuestOperationState::Stale,
-        ) => terminal_ref.is_none(),
         _ => false,
     }
 }

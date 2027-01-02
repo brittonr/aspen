@@ -87,6 +87,8 @@ fn build_initial_epoch(profile_ref: &str) -> super::super::AuthoritativeRosterEp
         member_ids: &member_ids,
     })
     .expect("epoch digest");
+    assert_eq!(members.len(), 3);
+    assert!(!epoch_digest_ref.is_empty());
     super::super::AuthoritativeRosterEpoch {
         membership_epoch: 1,
         placement_epoch: 1,
@@ -133,6 +135,8 @@ pub(super) fn build_three_node_provider() -> super::super::LiveRosterSource {
             non_claims: crate::REQUIRED_FAILURE_NON_CLAIMS.to_vec(),
         },
     };
+    assert_eq!(initial_epoch.view.members.len(), 3);
+    assert!(liveness.unavailable_after_ticks > liveness.suspect_after_ticks);
     super::super::LiveRosterSource::new(profile, blake3_ref("compat-v1"), registry, liveness, initial_epoch)
         .expect("build provider")
 }

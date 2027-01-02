@@ -44,6 +44,14 @@ pub fn evaluate_recovery(state: &DurableState, inventory: &RecoveryInventory) ->
         }
     }
     let disposition = recovery_disposition(&diagnostics, inventory);
+    debug_assert_eq!(disposition == RecoveryDisposition::Admit, diagnostics.is_empty());
+    debug_assert!(
+        diagnostics.len()
+            <= NAMESPACE_DIAGNOSTICS
+                .saturating_add(state.durable_log.len())
+                .saturating_add(state.snapshots.len().saturating_mul(SNAPSHOT_DIAGNOSTICS))
+                .saturating_add(state.effects.len())
+    );
     RecoveryDecision {
         disposition,
         diagnostics,

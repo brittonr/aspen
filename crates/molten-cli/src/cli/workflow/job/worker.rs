@@ -55,6 +55,8 @@ pub(crate) fn request(args: RequestCommand) -> Result<(), Failure> {
         evidence_refs: args.evidence_refs,
     })?;
     let parsed = molten::workload::parse_job_worker_request_value(&request_value)?;
+    debug_assert!(!parsed.job_ref.is_empty(), "worker request job_ref must be non-empty");
+    debug_assert!(!parsed.request_ref.is_empty(), "worker request_ref must be non-empty");
     super::fmt::emit_job_analysis(&request_value, args.out.as_ref())?;
     eprintln!(
         "job worker-request ok job={} request={} target={} stages={}",
@@ -87,6 +89,8 @@ pub(crate) fn run_local(args: RunLocalCommand) -> Result<(), Failure> {
         ledger_root: args.ledger.as_deref(),
         out: &args.out,
     })?;
+    debug_assert!(!executed.receipt_ref.is_empty(), "worker execution receipt_ref must be non-empty");
+    debug_assert!(!executed.result.result_ref.is_empty(), "worker result_ref must be non-empty");
     eprintln!(
         "job worker-run-local {} job={} receipt={} result={} out={}",
         executed.result.decision,
@@ -134,6 +138,8 @@ fn request_value(input: RequestInput<'_>) -> Result<IoValue, Failure> {
         execution_request: &execution_request_ref,
     };
     let evidence_refs = evidence_refs(&input, stage_refs)?;
+    debug_assert_eq!(execution_request.admission_ref, admission_ref, "execution request must bind admission");
+    debug_assert_eq!(execution_request.job_ref, admission.job_ref, "execution request job_ref must match admission");
     molten::workload::job_worker_request_value(molten::workload::WorkerRequestValueInput {
         job_ref: &admission.job_ref,
         target_peer: input.target_peer,
@@ -229,6 +235,8 @@ pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecut
         execution_request_value: input.execution_request_value,
         ledger_root: input.ledger_root,
     })?;
+    debug_assert!(!envelope.envelope_ref.is_empty(), "worker envelope_ref must be non-empty");
+    debug_assert!(!executed.receipt_ref.is_empty(), "worker execution receipt_ref must be non-empty");
     write_execution(WriteInput {
         run: input,
         envelope: &envelope,
@@ -251,39 +259,19 @@ struct WriteInput<'a> {
 
 fn write_execution(input: WriteInput<'_>) -> Result<(), Failure> {
     std::fs::create_dir_all(input.run.out).map_err(Failure::from)?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("request.preserves"),
-        &molten::codec::to_text(input.run.request_value)?,
-    )?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("envelope.preserves"),
-        &molten::codec::to_text(&input.envelope.value)?,
-    )?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("publish-receipt.preserves"),
-        &molten::codec::to_text(&input.published.receipt_value)?,
-    )?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("delivery-receipt.preserves"),
-        &molten::codec::to_text(&input.delivery.receipt_value)?,
-    )?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("delivery-log.preserves"),
-        &molten::codec::to_text(&input.delivery_log.value)?,
-    )?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("assignment.preserves"),
-        &molten::codec::to_text(&input.executed.assignment_value)?,
-    )?;
+    for (filename, value) in [
+        ("request.preserves", input.run.request_value),
+        ("envelope.preserves", &input.envelope.value),
+        ("publish-receipt.preserves", &input.published.receipt_value),
+        ("delivery-receipt.preserves", &input.delivery.receipt_value),
+        ("delivery-log.preserves", &input.delivery_log.value),
+        ("assignment.preserves", &input.executed.assignment_value),
+        ("result.preserves", &input.executed.result.value),
+        ("worker-receipt.preserves", &input.executed.receipt_value),
+    ] {
+        crate::app::shared::io::write_file(&input.run.out.join(filename), &molten::codec::to_text(value)?)?;
+    }
     super::fmt::write_indexed_values(input.run.out, "status", &input.executed.status_values)?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("result.preserves"),
-        &molten::codec::to_text(&input.executed.result.value)?,
-    )?;
-    crate::app::shared::io::write_file(
-        &input.run.out.join("worker-receipt.preserves"),
-        &molten::codec::to_text(&input.executed.receipt_value)?,
-    )?;
     if let Some(execution) = input.executed.execution.as_ref() {
         crate::app::shared::io::write_file(
             &input.run.out.join("execution-receipt.preserves"),
@@ -296,5 +284,7 @@ fn write_execution(input: WriteInput<'_>) -> Result<(), Failure> {
             )?;
         }
     }
+    debug_assert!(input.run.out.join("request.preserves").exists(), "request.preserves must exist");
+    debug_assert!(input.run.out.join("worker-receipt.preserves").exists(), "worker-receipt.preserves must exist");
     Ok(())
 }

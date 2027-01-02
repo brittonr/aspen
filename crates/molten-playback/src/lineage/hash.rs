@@ -108,6 +108,8 @@ pub(super) fn validate_parent_tree_ids(parent_tree_ids: &[String]) -> Result<(),
         }
         previous = Some(parent.as_str());
     }
+    debug_assert!(parent_tree_ids.len() <= super::MAX_TRACE_PARENT_TREES);
+    debug_assert_eq!(seen.len(), parent_tree_ids.len());
     Ok(())
 }
 

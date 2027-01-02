@@ -45,6 +45,8 @@ impl VatCapabilitySliceEntry {
             field: "revocation_epoch_digest",
             value: &self.revocation_epoch_digest,
         })?;
+        debug_assert!(!self.capability_action.is_empty());
+        debug_assert!(!self.resource_scope.is_empty());
         Ok(())
     }
 }
@@ -91,6 +93,8 @@ impl VatCapabilityFootprintDigest {
         }
 
         let surface_digest = super::digest::compute_surface_hash(&vat_id, &canonical_entries)?;
+        debug_assert_eq!(surface_digest.len(), super::BLAKE3_HEX_LEN);
+        debug_assert!(canonical_entries.len() <= entries.len());
         Ok(Self {
             vat_id,
             policy_tree_hash,

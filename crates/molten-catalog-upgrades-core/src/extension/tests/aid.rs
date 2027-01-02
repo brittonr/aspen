@@ -99,7 +99,10 @@ pub(super) fn contract(is_production: bool, spec: ContractSpec<'_>) -> PluginCon
         production_profile: is_production,
     })
     .expect("contract");
-    parse_plugin_contract(&value).expect("parse contract")
+    let parsed = parse_plugin_contract(&value).expect("parse contract");
+    assert_eq!(parsed.version, spec.version);
+    assert_eq!(parsed.production_profile, is_production);
+    parsed
 }
 
 /// The manifest binding `contract`.
@@ -135,6 +138,8 @@ pub(super) fn grant_for(
     bounds: Bounds,
 ) -> PackedValue {
     let descriptor = &contract.hostcall_descriptors[0];
+    assert!(!resource_refs.is_empty());
+    assert!(!operation.is_empty());
     plugin_capability_grant_value(&PluginCapabilityGrantInput {
         plugin_ref: &manifest.plugin_ref,
         plugin_id: &manifest.plugin_id,

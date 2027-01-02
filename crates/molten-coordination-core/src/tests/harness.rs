@@ -76,6 +76,8 @@ pub(super) fn request(spec: RequestSpec<'_>) -> molten_preserves_core::model::Pa
         resource_refs: &resources,
         policy_refs: &policies,
     };
+    debug_assert!(!spec.service.is_empty());
+    debug_assert!(!spec.operation.is_empty());
     crate::scripted::fixture_request(crate::scripted::FixtureRequestInput {
         service: spec.service,
         operation: spec.operation,

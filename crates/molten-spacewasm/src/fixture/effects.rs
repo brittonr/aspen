@@ -44,6 +44,8 @@ impl super::authority::EffectPort for Effects {
         if let super::fixture::Scenario::HostUncertain { reason } = &self.scenario {
             return Err(super::continuation::Failure::Uncertain(reason.clone()));
         }
+        debug_assert!(matches!(name, "assert" | "send"));
+        debug_assert!(entries.len() <= 64);
         Ok(super::host::Reply {
             bytes: response,
             pause: self.scenario == super::fixture::Scenario::HostPause,

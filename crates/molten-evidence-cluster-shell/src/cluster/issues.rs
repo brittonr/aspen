@@ -24,6 +24,8 @@ pub(super) fn lifecycle_run_diagnostics(input: &LifecycleRunInput) -> molten_nod
         !lifecycle_has_canonical_receipts(input),
         "cluster-lifecycle-stdout-only-evidence",
     )?;
+    debug_assert!(diagnostics.len() >= input.diagnostics.len());
+    debug_assert!(ordered_nodes.len() <= input.ordered_node_ids.len());
     Ok(diagnostics)
 }
 
@@ -96,6 +98,8 @@ fn collect_summary_node_diagnostics(
             )?;
         }
     }
+    debug_assert!(seen.len() <= input.node_summaries.len());
+    debug_assert!(ordered_nodes.len() <= input.ordered_node_ids.len());
     Ok(seen)
 }
 

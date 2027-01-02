@@ -113,6 +113,8 @@ fn collect_latest_matrix_slots<'a>(
         }
     }
     unmapped_receipt_blake3s.sort();
+    debug_assert!(latest_by_slot.len() <= max_slots);
+    debug_assert!(rejected_receipts.len() <= receipts.len());
     (latest_by_slot, rejected_receipts, unmapped_receipt_blake3s)
 }
 
@@ -130,7 +132,7 @@ fn project_fleet_capability_matrix_with_slot_limit(
     let (latest_by_slot, rejected_receipts, unmapped_receipt_blake3s) =
         collect_latest_matrix_slots(receipts, trusted_pubkeys, max_slots);
 
-    let rows = crate::rising_tide::RISING_TIDE_REPOS
+    let rows: alloc::vec::Vec<super::RepoCapabilityRow> = crate::rising_tide::RISING_TIDE_REPOS
         .into_iter()
         .map(|repo| {
             let mut cells: alloc::collections::BTreeMap<super::MatrixColumn, super::MatrixCell> =
@@ -161,7 +163,8 @@ fn project_fleet_capability_matrix_with_slot_limit(
             }
         })
         .collect();
-
+    debug_assert_eq!(rows.len(), crate::rising_tide::RISING_TIDE_REPOS.len());
+    debug_assert!(latest_by_slot.len() <= max_slots);
     super::FleetCapabilityMatrix {
         schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_MATRIX_SCHEMA),
         evaluated_at_unix_secs: now_unix_secs,

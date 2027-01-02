@@ -60,6 +60,7 @@ fn interleaving(seed: u64, operations: usize) -> Vec<(usize, alloc::string::Stri
 fn commit_log(operations: &[crate::quorate::OperationIdentity], seed: u64) -> Vec<crate::quorate::OperationIdentity> {
     let quorums = super::support::quorums(REPLICAS);
     let members = super::support::strings(&["node-0", "node-1", "node-2", "node-3", "node-4"]);
+    assert_eq!(members.len(), REPLICAS);
     let mut received: Vec<Vec<crate::quorate::FastAcknowledgement>> = vec![Vec::new(); operations.len()];
     let mut log = Vec::with_capacity(operations.len());
     for (index, sender) in interleaving(seed, operations.len()) {

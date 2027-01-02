@@ -23,6 +23,8 @@ pub fn admit_runtime_limits(input: RuntimeLimitAdmissionInput<'_>) -> Result<Run
         limits,
         diagnostics: &diagnostics,
     });
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!profile_ref.is_empty());
     Ok(RuntimeLimitAdmission {
         decision,
         profile_ref,
@@ -35,7 +37,7 @@ pub fn admit_runtime_limits(input: RuntimeLimitAdmissionInput<'_>) -> Result<Run
 fn apply_limit_overrides(input: RuntimeLimitAdmissionInput<'_>) -> Result<EffectiveRuntimeLimits> {
     let profile = input.profile;
     let overrides = input.overrides;
-    Ok(EffectiveRuntimeLimits {
+    let limits = EffectiveRuntimeLimits {
         service_tick_ms: select_limit(profile.service_tick_ms, overrides.service_tick_ms, "service tick")?,
         queue_depth: select_limit(profile.queue_depth, overrides.queue_depth, "queue depth")?,
         live_send_attempts: select_limit(profile.live_send_attempts, overrides.live_send_attempts, "live attempts")?,
@@ -59,7 +61,10 @@ fn apply_limit_overrides(input: RuntimeLimitAdmissionInput<'_>) -> Result<Effect
         )?,
         harness_steps: select_limit(profile.harness_steps, overrides.harness_steps, "harness steps")?,
         used_default_budget: profile.profile_source_ref.is_none(),
-    })
+    };
+    debug_assert!(limits.service_tick_ms > 0 && limits.queue_depth > 0);
+    debug_assert_eq!(limits.used_default_budget, profile.profile_source_ref.is_none());
+    Ok(limits)
 }
 
 fn validate_runtime_profile(profile: &RuntimeLimitProfile) -> Result<()> {

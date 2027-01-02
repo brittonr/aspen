@@ -79,7 +79,7 @@ pub fn plan_block_batch<'a>(
     }
     let count = u32::try_from(fresh.len()).map_err(|_| MarbleStoreIssue::ObjectIdExhausted)?;
     let reservation = allocator.reserve(count)?;
-    let writes = reservation
+    let writes: Vec<_> = reservation
         .ids()
         .zip(fresh)
         .map(|(object_id, (digest, payload))| PlannedWrite {
@@ -88,6 +88,8 @@ pub fn plan_block_batch<'a>(
             payload,
         })
         .collect();
+    debug_assert_eq!(u32::try_from(writes.len()).ok(), Some(count));
+    debug_assert!(writes.len().saturating_add(present.len()) <= requests.len());
     Ok(BlockBatchPlan {
         writes,
         indexed: present,

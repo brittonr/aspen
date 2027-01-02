@@ -108,6 +108,8 @@ pub(crate) fn parse_choreography_script(value: &Value) -> Result<GlobalScript> {
         let steps = parse_comm_sequence_value(&branch_fields[1], "protocol branch steps")?;
         branches.push(crate::manifest::BranchInput { label, steps });
     }
+    debug_assert_eq!(branches.len(), branch_values.len());
+    debug_assert!(branches.len() <= MAX_PROTOCOL_ITEMS);
     Ok(GlobalScript::Choice(crate::manifest::ChoiceInput { decider, branches }))
 }
 

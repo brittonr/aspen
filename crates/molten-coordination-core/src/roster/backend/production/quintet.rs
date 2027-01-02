@@ -12,16 +12,6 @@
 use crate::prelude::*;
 pub fn live_raft_five_voter_engine_descriptor() -> crate::roster::denial::Result<super::types::ConsensusEngineDescriptor>
 {
-    let mut caveats = crate::roster::tuning::default_consensus_caveats();
-    caveats.extend(
-        [
-            "static-membership-only",
-            "five-static-voters",
-            "loopback-distinct-process-evidence-only",
-            "production-requires-environment-policy-bound-to-startup-source-binding",
-        ]
-        .map(str::to_owned),
-    );
     super::catalog::descriptor(&super::catalog::ConsensusEngineDescriptorInput {
         profile_id: crate::roster::CONSENSUS_PROFILE_RAFT,
         profile_version: crate::roster::CONSENSUS_PROFILE_VERSION_LIVE_RAFT_FIVE,
@@ -45,6 +35,17 @@ pub fn live_raft_five_voter_engine_descriptor() -> crate::roster::denial::Result
         production_admission_status: crate::roster::PRODUCTION_STATUS_POLICY_GATED,
         required_evidence_refs: vec![crate::roster::synthetic_ref("live-raft-loopback-five-process-evidence")],
         conformance_receipt_refs: Vec::new(),
-        caveats,
+        caveats: crate::roster::tuning::default_consensus_caveats()
+            .into_iter()
+            .chain(
+                [
+                    "static-membership-only",
+                    "five-static-voters",
+                    "loopback-distinct-process-evidence-only",
+                    "production-requires-environment-policy-bound-to-startup-source-binding",
+                ]
+                .map(str::to_owned),
+            )
+            .collect(),
     })
 }

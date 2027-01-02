@@ -47,6 +47,8 @@ pub fn admit_call(
         ));
     }
     let plan_ref = compute_plan_ref(request);
+    debug_assert!(crate::refs::valid_content_ref(&request.replay_context_ref));
+    debug_assert!(!plan_ref.is_empty());
     Ok(super::model::ExecutionPlan {
         profile_id: request.profile_id.clone(),
         plan_ref,

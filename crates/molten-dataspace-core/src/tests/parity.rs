@@ -48,6 +48,8 @@ fn observed_state() -> RuntimeState {
     for step in &steps {
         state.apply_step(step);
     }
+    assert_eq!(state.snapshot().observers.len(), 1);
+    assert_eq!(state.snapshot().assertions.len(), 1);
     state
 }
 

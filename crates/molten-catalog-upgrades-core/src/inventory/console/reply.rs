@@ -138,6 +138,8 @@ fn build_call(
     let response_value = reply.response(answer.map(|answer| &answer.value))?;
     let response_ref = canonical_hash(&response_value);
     let receipt_value = reply.receipt(&response_ref)?;
+    debug_assert!(!response_ref.is_empty());
+    debug_assert!(!decision.is_empty());
     Ok(Call {
         decision: decision.to_string(),
         request,
@@ -174,6 +176,8 @@ impl Envelope<'_> {
             )?;
         }
         let payload = payload.cloned().unwrap_or_else(|| record("none", Vec::new()));
+        debug_assert!(!self.tool.is_empty());
+        debug_assert!(!self.request_ref.is_empty());
         Ok(record("catalog-mcp-response-v1", vec![
             string(CATALOG_MCP_RESPONSE_SCHEMA),
             record("tool", vec![string(self.tool)]),
@@ -202,6 +206,8 @@ impl Envelope<'_> {
         validate_refs(&refs, "catalog MCP receipt ref")?;
         let leading = [("canonical-receipt", "pass"), ("mutating-tools-denied", "pass")];
         let all_checks = with_leading_checks(&leading, self.checks, "catalog MCP receipt checks")?;
+        debug_assert!(all_checks.len() >= leading.len());
+        debug_assert!(!response_ref.is_empty());
         Ok(record("catalog-mcp-receipt-v1", vec![
             string(CATALOG_MCP_RECEIPT_SCHEMA),
             record("tool", vec![string(self.tool)]),

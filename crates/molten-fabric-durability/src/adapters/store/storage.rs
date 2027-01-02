@@ -55,6 +55,8 @@ impl RedbDurableStateAdapter {
         } else {
             AdapterHealth::Serving
         };
+        debug_assert!(state.buffered_log.is_empty());
+        debug_assert!(!is_repair_observed || health == AdapterHealth::Quarantined(QuarantineReason::RepairedOnOpen));
         Ok(Self {
             profile,
             state,
@@ -195,6 +197,8 @@ impl RedbDurableStateAdapter {
                     .remove_file(&molten_local_materialization::local_store::Locator::parse(&relative)?)?;
             }
         }
+        debug_assert!(!keep_snapshot_ref.is_empty());
+        debug_assert!(retired.iter().all(|snapshot| snapshot.snapshot_ref != keep_snapshot_ref));
         Ok(envelope)
     }
 

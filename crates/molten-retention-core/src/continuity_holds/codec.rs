@@ -33,7 +33,10 @@ pub(super) fn canonical_hold_ref(
         molten_preserves_core::build::u64_value(now_tick),
         molten_preserves_core::build::u64_value(request.expires_at_tick),
     ]);
-    molten_preserves_core::identity::ContentRef::of_value(&hold_value)
+    let hold_ref = molten_preserves_core::identity::ContentRef::of_value(&hold_value);
+    debug_assert!(!request.hold_name.is_empty());
+    debug_assert!(hold_ref.as_str().starts_with("blake3:"));
+    hold_ref
 }
 
 pub(super) fn build_manifest_value(
@@ -64,8 +67,11 @@ pub(super) fn build_registration_receipt(
         field("manifest-ref", molten_preserves_core::build::string(manifest_ref.as_str())),
         field("expires-at-tick", molten_preserves_core::build::u64_value(hold.expires_at_tick)),
     ]);
+    let receipt_ref = molten_preserves_core::identity::ContentRef::of_value(&value);
+    debug_assert!(!hold.hold_name.is_empty());
+    debug_assert!(receipt_ref.as_str().starts_with("blake3:"));
     super::model::GcRootRegistrationReceipt {
-        receipt_ref: molten_preserves_core::identity::ContentRef::of_value(&value),
+        receipt_ref,
         hold_name: hold.hold_name.clone(),
         hold_ref: hold.hold_ref.clone(),
         commit_ref: hold.commit_ref.clone(),

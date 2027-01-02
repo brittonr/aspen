@@ -95,6 +95,8 @@ impl ProllyRetentionPort for LocalTreeBlockBackend {
             .map_err(|error| redb_error(MerklePortPhase::Readback, MerklePortFailureKind::Read, error))?
             .map(|value| value.value())
             .unwrap_or(0);
+        debug_assert!(roots.windows(2).all(|pair| pair[0] < pair[1]));
+        debug_assert!(pinned.windows(2).all(|pair| pair[0] < pair[1]));
         Ok(RetentionInventory {
             roots,
             pins: pinned,
@@ -114,6 +116,7 @@ impl ProllyRetentionPort for LocalTreeBlockBackend {
         if let Some(mismatch) = verify_write_retention_inventory(&write, expected, candidates)? {
             return Ok(mismatch);
         }
+        let mut removed = 0_usize;
         {
             let mut blocks = write
                 .open_table(PROLLY_BLOCKS_TABLE)
@@ -122,11 +125,14 @@ impl ProllyRetentionPort for LocalTreeBlockBackend {
                 blocks
                     .remove(node_ref.as_str())
                     .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Write, error))?;
+                removed = removed.saturating_add(1);
             }
         }
         write
             .commit()
             .map_err(|error| redb_error(MerklePortPhase::Deletion, MerklePortFailureKind::Commit, error))?;
+        debug_assert_eq!(removed, candidates.len());
+        debug_assert!(expected.roots.windows(2).all(|pair| pair[0] <= pair[1]));
         Ok(GcDeletionOutcome::Deleted {
             deleted: candidates.to_vec(),
         })
@@ -196,6 +202,8 @@ fn verify_write_retention_inventory(
             reason: "candidate-is-pinned",
         }));
     }
+    debug_assert_eq!(roots, expected.roots);
+    debug_assert_eq!(retention_generation, expected.retention_generation);
     Ok(None)
 }
 

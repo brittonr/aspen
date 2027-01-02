@@ -51,6 +51,8 @@ pub(super) fn evidence_issues(
         (evidence.environment_ref != environment(request)).then_some(Issue::EvidenceOutOfScope),
         evidence.failure_model_ref.trim().is_empty().then_some(Issue::FailureModelUndeclared),
     ];
+    debug_assert!(!super::required_production_evidence().is_empty());
+    debug_assert_eq!(scalar[0].is_some(), evidence.environment_ref != environment(request));
     incomplete.chain(mismatched).chain(scalar.into_iter().flatten()).collect()
 }
 
@@ -65,7 +67,7 @@ pub(super) fn benchmark_issues(
         || verdict.thresholds_ref.trim().is_empty()
         || verdict.descriptor_ref != request.descriptor_ref
         || verdict.environment_ref != environment(request);
-    [
+    let issues: alloc::vec::Vec<_> = [
         is_out_of_scope.then_some(Issue::BenchmarkOutOfScope),
         (verdict.non_regression != super::ThresholdOutcome::Met).then_some(Issue::BenchmarkRegression),
         (verdict.benefit != super::ThresholdOutcome::Met).then_some(Issue::BenchmarkNoBenefit),
@@ -76,7 +78,13 @@ pub(super) fn benchmark_issues(
     ]
     .into_iter()
     .flatten()
-    .collect()
+    .collect();
+    debug_assert!(issues.len() <= 5);
+    debug_assert_eq!(
+        verdict.non_regression != super::ThresholdOutcome::Met,
+        issues.contains(&Issue::BenchmarkRegression)
+    );
+    issues
 }
 
 /// The rollback posture must be declared and be the descriptor's own.
@@ -149,6 +157,8 @@ fn reviews_every_bound_ref(input: &Input<'_>, approval: &super::OperatorApproval
         .iter()
         .map(alloc::string::String::as_str)
         .collect::<alloc::collections::BTreeSet<_>>();
+    debug_assert!(!bound.is_empty());
+    debug_assert!(bound.contains(input.rollback_ref));
     bound == reviewed
 }
 

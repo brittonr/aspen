@@ -103,6 +103,8 @@ pub fn apply_gc_plan<S: crate::port::Store + ?Sized>(
         diagnostics: &outcome.diagnostics,
     })?;
     let apply = parse_gc_apply(&value)?;
+    debug_assert_eq!(apply.plan_ref, original.plan_ref);
+    debug_assert_eq!(apply.recomputed_plan_ref, recomputed.plan_ref);
     Ok(GcApplyOutcome {
         recomputed,
         evaluation: outcome.evaluation,
@@ -133,6 +135,8 @@ pub fn apply_value(input: &ApplyValueInput<'_>) -> crate::failure::Result<Packed
     validate_apply_value_input(input)?;
     let is_passed = input.decision == "pass";
     let is_tombstone_bound = !is_destructive_action(input.action) || !is_passed || input.tombstone_ref.is_some();
+    debug_assert!(!input.plan_ref.is_empty());
+    debug_assert!(!input.recomputed_plan_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-gc-apply-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_APPLY_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
@@ -205,6 +209,8 @@ pub fn parse_gc_apply(value: &PackedValue) -> crate::failure::Result<GcApply> {
     ] {
         require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention GC apply"))?;
     }
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert!(!recomputed_plan_ref.is_empty());
     Ok(GcApply {
         apply_ref: molten_preserves_core::build::canonical_hash(value),
         decision: heading.decision,

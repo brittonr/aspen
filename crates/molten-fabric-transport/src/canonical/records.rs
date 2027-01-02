@@ -90,6 +90,8 @@ pub fn channel_port_descriptor(profile: &Profile) -> molten_transport_fabric::fa
             molten_transport_fabric::fabric::ReplayClass::Recompute,
         ),
     };
+    debug_assert!(!profile.profile.profile_id.is_empty());
+    debug_assert!(!profile.profile_ref.is_empty());
     molten_transport_fabric::fabric::FabricPortDescriptor {
         schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: FABRIC_TRANSPORT_PORT_ID.to_string(),
@@ -170,6 +172,8 @@ pub fn transition(profile: &Profile, transition: TransportTransition) -> molten_
         ]),
     ]);
     let transition_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!events.is_empty());
+    debug_assert!(!transition_ref.is_empty());
     Ok(Transition {
         transition_ref,
         profile_ref: profile.profile_ref.clone(),
@@ -190,29 +194,13 @@ pub fn status_readback(
     if let Some(reference) = latest_evidence_ref {
         molten_preserves_shell::validate_content_ref(reference)?;
     }
-    let active_protocols = count(
-        state
-            .protocols
-            .values()
-            .filter(|protocol| protocol.phase == ProtocolRegistrationPhase::Active)
-            .count(),
-    )?;
-    let draining_protocols = count(
-        state
-            .protocols
-            .values()
-            .filter(|protocol| protocol.phase == ProtocolRegistrationPhase::Draining)
-            .count(),
-    )?;
+    let active_protocols =
+        count(state.protocols.values().filter(|p| p.phase == ProtocolRegistrationPhase::Active).count())?;
+    let draining_protocols =
+        count(state.protocols.values().filter(|p| p.phase == ProtocolRegistrationPhase::Draining).count())?;
     let active_sessions = count(state.sessions.values().filter(|session| !session.phase.is_terminal()).count())?;
-    let active_streams = count(
-        state
-            .sessions
-            .values()
-            .flat_map(|session| session.streams.values())
-            .filter(|stream| !stream.phase.is_terminal())
-            .count(),
-    )?;
+    let active_streams =
+        count(state.sessions.values().flat_map(|s| s.streams.values()).filter(|s| !s.phase.is_terminal()).count())?;
     let inflight_bytes = state.sessions.values().try_fold(0_u64, |total, session| {
         total
             .checked_add(session.inflight_bytes)
@@ -239,6 +227,8 @@ pub fn status_readback(
         ]),
     ]);
     let status_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!status_ref.is_empty());
+    debug_assert!(active_protocols.saturating_add(draining_protocols) <= state.protocols.len() as u64);
     Ok(StatusReadback {
         profile_ref: profile.profile_ref.clone(),
         adapter_kind: profile.profile.adapter_kind,

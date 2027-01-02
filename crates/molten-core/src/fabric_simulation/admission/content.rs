@@ -12,7 +12,7 @@ pub(super) fn validate_workload(manifest: &SimulatedWorldManifest, issues: &mut 
     let mut ordered = manifest.workload.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|step| step.sequence);
     let mut expected = FIRST_WORKLOAD_SEQUENCE;
-    for step in ordered {
+    for step in &ordered {
         if !sequences.insert(step.sequence) {
             issues.push_item(WorldIssue::DuplicateWorkloadSequence(step.sequence));
         }
@@ -48,6 +48,8 @@ pub(super) fn validate_workload(manifest: &SimulatedWorldManifest, issues: &mut 
             });
         }
     }
+    debug_assert_eq!(ordered.len(), manifest.workload.len());
+    debug_assert!(sequences.len() <= manifest.workload.len());
 }
 
 pub(super) fn validate_faults(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
@@ -81,6 +83,8 @@ pub(super) fn validate_faults(manifest: &SimulatedWorldManifest, issues: &mut im
             });
         }
     }
+    debug_assert!(fault_ids.len() <= manifest.faults.len());
+    debug_assert!(manifest.faults.is_empty() || !fault_ids.is_empty());
 }
 
 pub(super) fn validate_invariants(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
@@ -110,6 +114,8 @@ pub(super) fn validate_invariants(manifest: &SimulatedWorldManifest, issues: &mu
             issues.push_item(WorldIssue::MissingServiceInvariant(service));
         }
     }
+    debug_assert!(seen.len() <= manifest.invariants.len());
+    debug_assert!(manifest.invariants.is_empty() || !seen.is_empty());
 }
 
 pub(super) fn validate_claims(manifest: &SimulatedWorldManifest, issues: &mut impl VecSink<WorldIssue>) {
@@ -200,11 +206,14 @@ pub fn evaluate_claim_promotion(
     if target >= SimulationClaimProfile::HostChaos {
         require_optional_ref(&evidence.fault_ref, "fault-evidence", &mut missing);
     }
-    ClaimPromotionDecision {
+    let decision = ClaimPromotionDecision {
         admitted: missing.is_empty(),
         target,
         missing_evidence: missing,
-    }
+    };
+    debug_assert_eq!(decision.admitted, decision.missing_evidence.is_empty());
+    debug_assert_eq!(decision.target, target);
+    decision
 }
 
 fn observation_satisfies(invariant: &SimulationInvariant, observation: &SimulationObservation) -> bool {

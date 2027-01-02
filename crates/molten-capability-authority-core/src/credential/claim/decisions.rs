@@ -24,6 +24,8 @@ pub fn grant_request(input: RequestInput<'_>) -> Result<crate::credential::token
     validate_text(crate::wire::FieldLabel("claim kind"), input.claim_kind)?;
     validate_refs(input.policy_refs, "claim policy ref")?;
     validate_refs(input.resource_refs, "claim resource ref")?;
+    debug_assert!(!input.holder_ref.is_empty());
+    debug_assert!(!input.claim_kind.is_empty());
     Ok(crate::credential::tokens::GrantRequest {
         holder_ref: String::from(input.holder_ref),
         session_ref: String::from(input.session_ref),
@@ -87,10 +89,13 @@ pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
         text_list("diagnostics", &diagnostics)?,
         text_list("caveats", &[String::from(EVIDENCE_ONLY_CAVEAT)])?,
     ]);
+    let decision_ref = canonical_hash(&value);
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(!decision_ref.is_empty());
     Ok(UseDecision {
         decision: String::from(decision),
         diagnostics,
-        decision_ref: canonical_hash(&value),
+        decision_ref,
         value,
     })
 }
@@ -124,10 +129,13 @@ pub fn peer_diagnostic<V>(input: &PeerDiagnosticInput<V>) -> Result<PeerDiagnost
         text_list("diagnostics", &diagnostics)?,
         text_list("caveats", &[String::from(EVIDENCE_ONLY_CAVEAT)])?,
     ]);
+    let diagnostic_ref = canonical_hash(&value);
+    debug_assert_eq!(decision == DECISION_DENY, is_denied);
+    debug_assert!(!diagnostic_ref.is_empty());
     Ok(PeerDiagnostic {
         decision: String::from(decision),
         diagnostics,
-        diagnostic_ref: canonical_hash(&value),
+        diagnostic_ref,
         value,
     })
 }
@@ -171,12 +179,15 @@ fn admission<V>(input: &AdmissionInput<V>, refs: (String, String), diagnostics: 
         selector_ref: &selector_ref,
         claim_ref: &claim_ref,
     })?;
+    let receipt_ref = canonical_hash(&value);
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(Admission {
         decision: String::from(decision),
         diagnostics,
         claim_ref,
         selector_ref,
-        receipt_ref: canonical_hash(&value),
+        receipt_ref,
         value,
     })
 }

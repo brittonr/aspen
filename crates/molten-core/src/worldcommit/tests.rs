@@ -80,13 +80,16 @@ fn complete_closure(commit_ref: WorldCommitRef, core: RevisionBase) -> ClosureRe
             schema_matches: true,
         })
         .collect();
-    ClosureRequest {
+    let request = ClosureRequest {
         commit_ref,
         core,
         roots,
         parent_graph: Vec::new(),
         bounds: RevisionBounds::default(),
-    }
+    };
+    debug_assert_eq!(request.roots.len(), request.core.roots.len());
+    debug_assert!(request.parent_graph.is_empty());
+    request
 }
 
 #[test]

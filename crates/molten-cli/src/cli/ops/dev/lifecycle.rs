@@ -34,6 +34,8 @@ pub(super) fn run_up(input: super::args::DevUp) -> molten::failures::Result<()> 
             );
         }
     }
+    debug_assert!(!receipt.nodes.is_empty());
+    debug_assert_eq!(receipt.trust, molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL);
     Ok(())
 }
 
@@ -97,6 +99,8 @@ pub(crate) fn dev_up_cluster(
     let encoded = serde_json::to_vec_pretty(&receipt)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     super::receipts::write_atomic_restricted(&input.root.join(super::receipts::DEV_STARTUP_RECEIPT_FILE), &encoded)?;
+    debug_assert_eq!(receipt.nodes.len(), node_ids.len());
+    debug_assert!(receipt.receipt_digest_blake3.starts_with("blake3:"));
     Ok(receipt)
 }
 
@@ -122,6 +126,8 @@ pub(crate) fn dev_down_cluster(
     if receipt_file.exists() {
         std::fs::remove_file(&receipt_file).map_err(molten::failures::Failure::from)?;
     }
+    debug_assert!(!state_dir.exists() && !keyring_dir.exists());
+    debug_assert!(!receipt_file.exists());
 
     Ok(super::receipts::DevShutdownReceipt {
         schema: String::from(super::receipts::DEV_SHUTDOWN_RECEIPT_SCHEMA),

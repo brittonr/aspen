@@ -45,6 +45,8 @@ pub(super) fn validate_log_batch(
         prev_index = Some(entry.index);
         prev_term = Some(entry.term);
     }
+    debug_assert_eq!(prev_index.is_some(), !entries.is_empty());
+    debug_assert_eq!(prev_term.is_some(), !entries.is_empty());
     Ok(())
 }
 
@@ -113,5 +115,7 @@ pub(super) fn validate_hard_state_monotonicity(
             next.current_term
         )));
     }
+    debug_assert!(next.current_term >= existing.current_term);
+    debug_assert!(next.highest_fencing_token >= existing.highest_fencing_token);
     Ok(())
 }

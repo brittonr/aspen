@@ -48,6 +48,8 @@ pub fn compare_external_observations(
         non_claims: REQUIRED_ORACLE_NON_CLAIMS.to_vec(),
     };
     comparison.comparison_ref = identify_comparison(&comparison);
+    debug_assert!(is_blake3_ref(&comparison.comparison_ref));
+    debug_assert!(!comparison.backend_roots_compared_as_global);
     Ok(comparison)
 }
 
@@ -69,6 +71,8 @@ pub fn validate_external_parity(comparison: &ExternalComparison) -> Vec<External
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || !comparison.backend_roots_compared_as_global);
     issues
 }
 

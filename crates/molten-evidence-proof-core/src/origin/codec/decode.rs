@@ -25,6 +25,8 @@ pub fn parse_record(value: &molten_preserves_core::model::PackedValue) -> Result
     )?;
     let trust_state = record_string(&fields[2], "trust-state")?;
     validate_trust_state(&trust_state)?;
+    debug_assert!(fields.len() >= 11);
+    debug_assert!(!trust_state.is_empty());
     Ok(Record {
         record_ref: molten_preserves_core::build::canonical_hash(value),
         artifact_ref: record_ref(&fields[1], "artifact")?,
@@ -54,6 +56,8 @@ pub fn parse_build_record(value: &molten_preserves_core::model::PackedValue) -> 
         molten_preserves_core::view::FieldLabel("provenance build record"),
     )?;
     let build_params = record_build_params_sequence(&fields[5], "build-params")?;
+    debug_assert_eq!(fields.len(), 10);
+    debug_assert!(build_params.len() <= crate::origin::MAX_BUILD_PARAMS);
     Ok(BuildRecord {
         record_ref: molten_preserves_core::build::canonical_hash(value),
         expected_artifact_ref: record_ref(&fields[1], "expected-artifact")?,
@@ -83,6 +87,8 @@ pub fn parse_build_verification_receipt(
     if !matches!(decision.as_str(), "pass" | "deny") {
         return Err(KernelError::invalid(format!("invalid provenance build verification decision `{decision}`")));
     }
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(matches!(decision.as_str(), "pass" | "deny"));
     Ok(BuildVerificationReceipt {
         decision,
         receipt_ref: molten_preserves_core::build::canonical_hash(value),
@@ -97,6 +103,7 @@ pub fn parse_build_verification_receipt(
 /// A one-line rendering of a provenance record, build record, receipt or build verify receipt.
 pub fn summary(value: &molten_preserves_core::model::PackedValue) -> Result<String> {
     if let Ok(record) = parse_record(value) {
+        debug_assert!(!record.record_ref.is_empty());
         return Ok(format!(
             "provenance record artifact={} trust_state={} build_records={} record={}",
             record.artifact_ref,
@@ -106,6 +113,7 @@ pub fn summary(value: &molten_preserves_core::model::PackedValue) -> Result<Stri
         ));
     }
     if let Ok(record) = parse_build_record(value) {
+        debug_assert!(!record.record_ref.is_empty());
         return Ok(format!(
             "provenance build record expected_artifact={} sources={} toolchains={} params={} record={}",
             record.expected_artifact_ref,
@@ -234,6 +242,8 @@ fn record_build_params_sequence(
         })
         .collect::<Result<Vec<_>>>()?;
     validate_build_params(&params)?;
+    debug_assert!(params.len() <= crate::origin::MAX_BUILD_PARAMS);
+    debug_assert!(!tag.is_empty());
     Ok(params)
 }
 

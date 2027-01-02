@@ -32,6 +32,8 @@ fn put_profile_value(dir: &Path, store: &Path) -> StoredProfile {
     .expect("storage put");
     let typed_ref_value = read_preserves_file(&typed_ref_out).expect("read typed ref");
     let typed_ref = molten::cells::parse_entry_ref_value(&typed_ref_value).expect("parse typed ref");
+    assert!(!typed_ref.schema_ref.is_empty());
+    assert!(!typed_ref.storage_ref.is_empty());
     StoredProfile {
         schema_ref: typed_ref.schema_ref,
         storage_ref: typed_ref.storage_ref,
@@ -58,6 +60,7 @@ fn get_and_verify_profile(dir: &Path, store: &Path, typed: &StoredProfile) {
         receipt_out: Some(dir.join("verify-receipt.preserves")),
     })
     .expect("storage verify");
+    assert!(dir.join("verify-receipt.preserves").exists());
 }
 
 fn migrate_profile(dir: &Path, store: &Path, source_schema_ref: &str) {
@@ -91,6 +94,8 @@ fn migrate_profile(dir: &Path, store: &Path, source_schema_ref: &str) {
         receipt_out: Some(dir.join("get-migrated-receipt.preserves")),
     })
     .expect("storage get migrated");
+    assert!(dir.join("migrate-receipt.preserves").exists());
+    assert!(dir.join("get-migrated.preserves").exists());
 }
 
 fn assert_wrong_schema_denied(store: PathBuf) {

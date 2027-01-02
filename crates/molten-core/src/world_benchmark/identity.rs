@@ -13,6 +13,8 @@ pub fn plan_perf(profile: &PerfSpec, current_source_revision: &str) -> Result<Pe
     let mut thresholds = profile.thresholds.clone();
     thresholds.sort_by(|left, right| left.name.cmp(&right.name));
     let plan_ref = identify_perf_plan(profile, &adapters, &thresholds).map_err(|issue| vec![issue])?;
+    debug_assert!(plan_ref.starts_with("blake3:"));
+    debug_assert_eq!(adapters.len(), profile.adapters.len());
     Ok(PerfPlan {
         schema: WORLD_BENCHMARK_PLAN_SCHEMA.to_string(),
         plan_ref,
@@ -73,7 +75,10 @@ pub fn identify_perf_receipt(receipt: &PerfReceipt) -> Result<String, PerfIssue>
     for non_claim in &receipt.non_claims {
         update_text(&mut hasher, non_claim)?;
     }
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(digest.starts_with("blake3:"));
+    debug_assert_eq!(digest.len(), 71);
+    Ok(digest)
 }
 
 fn identify_perf_plan(
@@ -105,7 +110,10 @@ fn identify_perf_plan(
             None => update_text(&mut hasher, "all")?,
         }
     }
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(digest.starts_with("blake3:"));
+    debug_assert_eq!(digest.len(), 71);
+    Ok(digest)
 }
 
 fn update_bounds(hasher: &mut blake3::Hasher, bounds: &PerfBounds) {

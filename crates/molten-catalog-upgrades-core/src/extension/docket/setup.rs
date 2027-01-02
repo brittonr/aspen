@@ -69,6 +69,8 @@ pub fn plugin_install_receipt_value(input: &PluginInstallInput<'_>) -> Result<Pa
     } else {
         PLUGIN_DECISION_DENY
     };
+    debug_assert_eq!(decision == PLUGIN_DECISION_PASS, input.has_artifact);
+    debug_assert_eq!(diagnostics.is_empty(), input.has_artifact);
     Ok(record("plugin-install-receipt-v1", vec![
         string(PLUGIN_INSTALL_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), decision),
@@ -111,6 +113,8 @@ pub fn parse_plugin_install_receipt(value: &PackedValue) -> Result<PluginInstall
     )?;
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginInstallReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -161,6 +165,8 @@ pub fn plugin_permission_receipt_value(input: &PermissionReviewInput<'_>) -> Res
     rule::references(input.effect_receipt_refs, "plugin effect receipt ref")?;
     rule::references(input.supply_chain_refs, "plugin supply-chain review ref")?;
     let diagnostics = permission_diagnostics(&manifest, input)?;
+    debug_assert!(!manifest.plugin_ref.is_empty());
+    debug_assert!(!manifest.manifest_ref.is_empty());
     Ok(record("plugin-permission-receipt-v1", vec![
         string(PLUGIN_PERMISSION_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
@@ -205,6 +211,8 @@ pub fn parse_plugin_permission_receipt(value: &PackedValue) -> Result<PluginPerm
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[9], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginPermissionReceipt {
         receipt_ref: canonical_hash(value),
         decision,

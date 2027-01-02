@@ -15,6 +15,8 @@ pub fn provision_revocations(
         | revocation_view_core::UpdateDecision::StateUnavailable
         | revocation_view_core::UpdateDecision::VersionExhausted => return Err(super::denied()),
     };
+    debug_assert!(trust.authority_generation > 0);
+    debug_assert!(!trust.issuer.is_empty());
     match revocation_view_core::RevocationViewPort::compare_and_swap(store, command).map_err(|_| super::denied())? {
         revocation_view_core::CommitObservation::Applied {
             durability: revocation_view_core::DurabilityObservation::Synchronized,
@@ -71,6 +73,8 @@ fn snapshot(trust: &super::wire::Trust) -> molten_node_host::error::Result<revoc
                 .map_err(|_| super::denied())
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
+    debug_assert_eq!(entries.len(), trust.revoked.len());
+    debug_assert_eq!(source.len(), 32);
     revocation_view_core::RevocationSnapshot::admit(revocation_view_core::SnapshotInput {
         source: Some(revocation_view_core::SourceDigest::new(source).map_err(|_| super::denied())?),
         generation: Some(

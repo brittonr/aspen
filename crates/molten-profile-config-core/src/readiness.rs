@@ -67,6 +67,8 @@ pub fn validate_decision(input: &DecisionInput) -> Result<DecisionReceipt> {
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = receipt_value(decision, &diagnostics, input);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(DecisionReceipt {
         decision: decision.to_string(),
         diagnostics,

@@ -135,6 +135,8 @@ pub(super) fn lineage(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("lineage");
     };
     let lineage = molten::blocks::build_chunk_lineage(&store, &manifest_ref)?;
+    debug_assert!(!lineage.lineage_ref.is_empty(), "chunk lineage ref must be non-empty");
+    debug_assert_eq!(lineage.manifest_ref, manifest_ref, "chunk lineage must match requested manifest");
     crate::app::shared::io::emit_named_receipt(lineage_out.as_ref(), "chunk lineage", &lineage.value)?;
     println!(
         "chunk lineage ok lineage={} manifest={} links={} receipts={} predicates={}",

@@ -66,6 +66,8 @@ pub(super) fn at_start(
     if observed.deny_required_readiness {
         return Err(molten::failures::Failure::invalid_harness("required Linux observation unavailable at startup"));
     }
+    debug_assert_eq!(boot_id, selection.boot_id);
+    debug_assert!(!observed.deny_required_readiness);
     Ok(readback.readiness.map(|readiness| StartupFence { readiness, clock }))
 }
 

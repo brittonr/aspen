@@ -101,6 +101,8 @@ fn indexed_children<'v>(value: &'v PackedValue, label: &str) -> crate::failure::
     for child in values.iter().enumerate() {
         crate::guard::push_bounded(&mut children, child, crate::vocab::MAX_REFS, label)?;
     }
+    debug_assert_eq!(children.len(), values.len());
+    debug_assert!(u64::try_from(children.len()).is_ok_and(|n| n <= crate::vocab::MAX_REFS));
     Ok(children)
 }
 
@@ -129,6 +131,8 @@ pub fn collect_sensitive_markers(
             crate::guard::push_bounded(&mut stack, frame, crate::vocab::MAX_REFS, SCAN_STACK_LABEL)?;
         }
     }
+    debug_assert!(stack.is_empty());
+    debug_assert!(!target.bundle_ref.is_empty());
     Ok(())
 }
 
@@ -163,6 +167,8 @@ pub fn redacted_value(
             }
         }
     }
+    debug_assert!(redaction.frames.is_empty());
+    debug_assert!(!target.bundle_ref.is_empty());
     redaction.finish()
 }
 
@@ -233,6 +239,8 @@ where M: molten_preserves_core::bounded::VecSink<String>
                 path: format!("{path}/{index}"),
             })?;
         }
+        debug_assert!(!self.frames.is_empty());
+        debug_assert!(!self.bundle_ref.is_empty());
         Ok(())
     }
 

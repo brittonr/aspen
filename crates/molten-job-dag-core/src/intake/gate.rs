@@ -18,6 +18,8 @@ pub fn admission_request_value(input: AdmissionRequestValueInput<'_>) -> Result<
     validate_refs(input.capability_refs, "job admission capability ref")?;
     validate_refs(input.evidence_refs, "job admission evidence ref")?;
     validate_refs(input.resource_refs, "job admission resource ref")?;
+    debug_assert!(!input.target_peer.is_empty());
+    debug_assert!(!input.job_ref.is_empty());
     Ok(record("job-admission-request-v1", vec![
         string(molten_preserves_core::schema::JOB_ADMISSION_REQUEST_SCHEMA),
         record("job", vec![string(input.job_ref)]),
@@ -41,6 +43,8 @@ pub fn parse_admission_request_value(value: &PackedValue) -> Result<AdmissionReq
     )?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "no-execution", molten_preserves_core::view::FieldLabel("job admission request"))?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(ADMISSION_REQUEST_ARITY));
+    debug_assert!(!checks.is_empty());
     Ok(AdmissionRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,

@@ -41,6 +41,8 @@ pub(super) fn reconcile(state_root: &std::path::Path) -> molten::failures::Resul
             )
         })
         .count();
+    debug_assert!(unresolved <= reservations.len(), "unresolved reservations cannot exceed total reservations");
+    debug_assert!(!state_root.as_os_str().is_empty(), "reconcile state_root path must be non-empty");
     println!("recovered_interrupted_attempts={}", recovered.len());
     for attempt in &recovered {
         println!("recovered_attempt={}", attempt.attempt_ref);

@@ -74,6 +74,8 @@ fn start_local(
         current,
         logical_turn: LAST_RETAINED_TURN,
     };
+    assert_eq!(engine.instructions(), 0);
+    assert_eq!(context.logical_turn, LAST_RETAINED_TURN);
     (engine, context)
 }
 

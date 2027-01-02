@@ -62,6 +62,16 @@ pub enum RecoveryGroupIssue {
 
 // r[impl molten.system_extension.recovery_groups]
 pub fn validate_recovery_group(group: &RecoveryGroupDeclaration) -> Vec<RecoveryGroupIssue> {
+    let mut issues = validate_group_bounds(group);
+    let (member_ids, member_issues) = validate_group_members(group);
+    issues.extend(member_issues);
+    issues.extend(validate_member_dependencies(group, &member_ids));
+    debug_assert_eq!(member_ids.len(), group.members.len());
+    debug_assert!(!group.members.is_empty() || issues.contains(&RecoveryGroupIssue::EmptyMembers));
+    issues
+}
+
+fn validate_group_bounds(group: &RecoveryGroupDeclaration) -> Vec<RecoveryGroupIssue> {
     let mut issues = Vec::with_capacity(group.members.len());
     if !super::valid_token(&group.group_id) {
         issues.push(RecoveryGroupIssue::MalformedGroupId(group.group_id.clone()));
@@ -87,6 +97,13 @@ pub fn validate_recovery_group(group: &RecoveryGroupDeclaration) -> Vec<Recovery
     if group.members.len() > MAX_RECOVERY_GROUP_MEMBERS || group.members.len() > super::MAX_SYSTEM_EXTENSION_ITEMS {
         issues.push(RecoveryGroupIssue::TooManyMembers(group.members.len()));
     }
+    debug_assert!(group.backoff_ticks <= group.window_ticks || !issues.is_empty());
+    debug_assert!(!group.members.is_empty() || !issues.is_empty());
+    issues
+}
+
+fn validate_group_members(group: &RecoveryGroupDeclaration) -> (Vec<String>, Vec<RecoveryGroupIssue>) {
+    let mut issues = Vec::with_capacity(group.members.len());
     let mut member_ids = Vec::with_capacity(group.members.len());
     for member in &group.members {
         if !super::valid_token(&member.member_id) {
@@ -108,6 +125,13 @@ pub fn validate_recovery_group(group: &RecoveryGroupDeclaration) -> Vec<Recovery
         }
         member_ids.push(member.member_id.clone());
     }
+    debug_assert_eq!(member_ids.len(), group.members.len());
+    debug_assert!(member_ids.iter().all(|id| !id.is_empty()) || !issues.is_empty());
+    (member_ids, issues)
+}
+
+fn validate_member_dependencies(group: &RecoveryGroupDeclaration, member_ids: &[String]) -> Vec<RecoveryGroupIssue> {
+    let mut issues = Vec::with_capacity(group.members.len());
     for (index, member) in group.members.iter().enumerate() {
         for dependency in &member.after {
             if dependency == &member.member_id {
@@ -129,5 +153,7 @@ pub fn validate_recovery_group(group: &RecoveryGroupDeclaration) -> Vec<Recovery
             }
         }
     }
+    debug_assert_eq!(member_ids.len(), group.members.len());
+    debug_assert!(issues.is_empty() || !group.members.is_empty());
     issues
 }

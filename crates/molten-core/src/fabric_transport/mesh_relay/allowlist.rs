@@ -73,6 +73,8 @@ impl OperatorRelayAllowlist {
                 return Err(MeshRelayIssue::DuplicateAllowlistEntry);
             }
         }
+        debug_assert!(!admitted.is_empty());
+        debug_assert_eq!(admitted.len(), entries.len());
         Ok(Self {
             operator_authority_ref: operator_authority_ref.to_string(),
             entries: admitted,
@@ -124,6 +126,8 @@ pub fn validate_operator_relay_url(raw_url: &str) -> Result<(), MeshRelayIssue> 
     if is_public_default_relay_host(&lower_host) {
         return Err(MeshRelayIssue::PublicDefaultRelayProhibited);
     }
+    debug_assert!(raw_url.starts_with(HTTPS_PREFIX));
+    debug_assert!(!is_public_default_relay_host(&lower_host));
     Ok(())
 }
 
@@ -154,6 +158,8 @@ pub fn validate_hint_address_set(
             HintAddress::AllowlistedRelay(url) => allowlist.admit_relay(url)?,
         }
     }
+    debug_assert!(!addrs.is_empty());
+    debug_assert_eq!(seen.len(), addrs.len());
     Ok(())
 }
 
@@ -211,6 +217,8 @@ fn extract_host(authority: &str) -> Result<&str, MeshRelayIssue> {
         validate_optional_port(suffix)?;
         return Ok(bracketed);
     }
+    debug_assert!(!authority.is_empty());
+    debug_assert!(!authority.starts_with('['));
     match authority.split_once(':') {
         Some((host, port)) => {
             if host.is_empty() || port.is_empty() || !port.bytes().all(|byte| byte.is_ascii_digit()) {

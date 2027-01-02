@@ -42,6 +42,8 @@ fn parse_transcript_fixture(dir: &Path) -> TranscriptFixture {
         },
     )))
     .expect("transcript parse");
+    assert!(transcript_out.exists());
+    assert!(fs::read_to_string(&transcript_out).expect("read parsed transcript").contains("cli"));
     TranscriptFixture {
         transcript_out,
         run_receipt: dir.join("transcript-run-receipt.preserves"),
@@ -128,6 +130,8 @@ fn put_cache_value(dir: &Path) -> CacheFixture {
     }))
     .expect("cache put");
     let key = molten::memo::parse_key(&read_preserves_file(&key_out).expect("read key")).expect("parse cache key");
+    assert!(value_out.exists());
+    assert!(!key.key_ref.is_empty());
     CacheFixture {
         cache,
         key,
@@ -219,6 +223,7 @@ fn invalidate_cache_entry(dir: &Path, fixture: CacheFixture) {
     }))
     .expect("cache invalidate");
     let invalidate_text = fs::read_to_string(&invalidate_receipt).expect("read invalidate receipt");
+    assert!(invalidate_receipt.exists());
     assert!(invalidate_text.contains("retention-execution"));
     assert_cache_miss(fixture);
 }

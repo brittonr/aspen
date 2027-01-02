@@ -88,6 +88,8 @@ impl LocalPersonalInstance {
             raft_quorum_wait_ms: 0,
         };
 
+        debug_assert!(logical_tick >= 1);
+        debug_assert!(!trust_root_ref.is_empty());
         Ok(Self {
             node_id: config.node_id,
             owner_uid,

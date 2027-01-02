@@ -47,6 +47,8 @@ pub(in crate::verdict) fn validate_metadata_binding(
     };
     let is_status_config_current = status.metadata.config_hash == expected.config_hash;
     let is_status_profile_current = status.metadata.profile_hash == expected.profile_hash;
+    debug_assert!(!expected.config_hash.is_empty());
+    debug_assert!(!expected.profile_hash.is_empty());
     push_check(checks, "status-config-current", is_status_config_current);
     push_check(checks, "status-profile-current", is_status_profile_current);
     if !is_status_config_current {

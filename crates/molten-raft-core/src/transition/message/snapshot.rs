@@ -46,6 +46,8 @@ pub(super) fn handle_install(transition: &mut MessagePlan<'_>, input: InstallInp
     transition.effects.push(response(&transition.next, input.from, snapshot_index, true));
     let timer_effect = support::arm_election_timer(&mut transition.next, transition.identity)?;
     transition.effects.push(timer_effect);
+    debug_assert_eq!(transition.next.role, ReplicaRole::Follower);
+    debug_assert!(transition.next.commit_index >= snapshot_index);
     Ok(())
 }
 
@@ -92,6 +94,8 @@ fn install(transition: &mut MessagePlan<'_>, snapshot: ReplicaSnapshot) -> crate
     if transition.next.member_role.applies_state_machine() {
         transition.effects.push(ReplicaEffect::RestoreApplicationSnapshot { snapshot });
     }
+    debug_assert_eq!(transition.next.commit_index, transition.next.last_applied);
+    debug_assert!(transition.next.snapshot.is_some());
     Ok(())
 }
 
@@ -148,5 +152,7 @@ pub(super) fn handle_response(transition: &mut MessagePlan<'_>, input: ResponseI
     transition.next.match_index.insert(input.follower_id.clone(), input.snapshot_index);
     transition.next.next_index.insert(input.follower_id.clone(), next_index);
     transition.effects.push(support::append_effect_for(&transition.next, input.follower_id)?);
+    debug_assert_eq!(input.snapshot_index, local_snapshot_index);
+    debug_assert!(next_index > input.snapshot_index);
     Ok(())
 }

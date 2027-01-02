@@ -9,6 +9,49 @@ pub(super) struct MintedDevSession {
     pub(super) session_subject_ref: String,
 }
 
+fn issue_and_verify_dev_session_token(
+    root: &std::path::Path,
+    cluster_id: &str,
+    anchor: &molten::delegation::isolation::DevTrustAnchor,
+    startup_clock: &mut impl molten::world_witness::WallClock,
+) -> molten::failures::Result<String> {
+    let now_secs = molten::world_witness::WallClock::unix_seconds(startup_clock)?;
+    let session_subject_ref =
+        super::super::receipts::domain_blake3_ref("aspen.dev.session-subject.v1", cluster_id.as_bytes());
+    let nonce_bytes = molten::daemon_core::random_staging_nonce()?;
+    let nonce_ref = super::super::receipts::domain_blake3_ref("aspen.dev.session-nonce.v1", &nonce_bytes);
+    let wire_token = anchor
+        .issue_wire_token(&molten::delegation::isolation::TrustTokenIssueInput {
+            subject_ref: &session_subject_ref,
+            scope: super::super::receipts::DEV_SESSION_SCOPE,
+            nonce_ref: &nonce_ref,
+            expires_at_secs: now_secs.saturating_add(DEV_SESSION_TTL_SECS),
+        })
+        .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev wire token issuance failed: {err}")))?;
+    let admitted = molten::delegation::isolation::admit_dev_wire_token(
+        anchor,
+        &wire_token,
+        &molten::delegation::isolation::TrustAdmissionRequest {
+            expected_subject_ref: &session_subject_ref,
+            required_scope: super::super::receipts::DEV_SESSION_SCOPE,
+            now_secs,
+        },
+    )
+    .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev wire token self-check failed: {err}")))?;
+    if admitted.receipt_schema != molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA
+        || admitted.trust_label != molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL
+    {
+        return Err(molten::failures::Failure::invalid_harness("dev admission receipt domain invariant violated"));
+    }
+    super::super::receipts::write_atomic_restricted(
+        &root.join(super::super::receipts::DEV_SESSION_TOKEN_REL),
+        wire_token.as_bytes(),
+    )?;
+    debug_assert_eq!(admitted.trust_label, molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL);
+    debug_assert!(!wire_token.is_empty());
+    Ok(session_subject_ref)
+}
+
 pub(super) fn mint_dev_anchor_and_session(
     input: &super::super::args::DevUp,
     listener_addr: &str,
@@ -46,41 +89,10 @@ pub(super) fn mint_dev_anchor_and_session(
         },
     )
     .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev trust anchor denied: {err}")))?;
-
-    let now_secs = molten::world_witness::WallClock::unix_seconds(startup_clock)?;
     let session_subject_ref =
-        super::super::receipts::domain_blake3_ref("aspen.dev.session-subject.v1", input.cluster_id.as_bytes());
-    let nonce_bytes = molten::daemon_core::random_staging_nonce()?;
-    let nonce_ref = super::super::receipts::domain_blake3_ref("aspen.dev.session-nonce.v1", &nonce_bytes);
-    let wire_token = anchor
-        .issue_wire_token(&molten::delegation::isolation::TrustTokenIssueInput {
-            subject_ref: &session_subject_ref,
-            scope: super::super::receipts::DEV_SESSION_SCOPE,
-            nonce_ref: &nonce_ref,
-            expires_at_secs: now_secs.saturating_add(DEV_SESSION_TTL_SECS),
-        })
-        .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev wire token issuance failed: {err}")))?;
-
-    let admitted = molten::delegation::isolation::admit_dev_wire_token(
-        &anchor,
-        &wire_token,
-        &molten::delegation::isolation::TrustAdmissionRequest {
-            expected_subject_ref: &session_subject_ref,
-            required_scope: super::super::receipts::DEV_SESSION_SCOPE,
-            now_secs,
-        },
-    )
-    .map_err(|err| molten::failures::Failure::invalid_harness(format!("dev wire token self-check failed: {err}")))?;
-    if admitted.receipt_schema != molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA
-        || admitted.trust_label != molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL
-    {
-        return Err(molten::failures::Failure::invalid_harness("dev admission receipt domain invariant violated"));
-    }
-    super::super::receipts::write_atomic_restricted(
-        &input.root.join(super::super::receipts::DEV_SESSION_TOKEN_REL),
-        wire_token.as_bytes(),
-    )?;
-
+        issue_and_verify_dev_session_token(&input.root, &input.cluster_id, &anchor, startup_clock)?;
+    debug_assert_eq!(anchor.cluster_id(), input.cluster_id);
+    debug_assert!(ca_key_ref.starts_with("blake3:"));
     Ok(MintedDevSession {
         anchor,
         state_root_ref,
@@ -138,6 +150,8 @@ fn provision_single_dev_node(
         &receipts_dir.join(super::super::receipts::DEV_STARTUP_RECEIPT_FILE),
         &node_receipt_json,
     )?;
+    debug_assert_eq!(record.node_id, node_id);
+    debug_assert_eq!(record.status, "running");
     Ok(record)
 }
 
@@ -191,6 +205,8 @@ pub(super) fn resolve_dev_node_ids(
             return Err(molten::failures::Failure::invalid_harness(format!("duplicate dev node id `{id}`")));
         }
     }
+    debug_assert_eq!(seen.len(), explicit_ids.len());
+    debug_assert!(!explicit_ids.is_empty() && explicit_ids.len() <= MAX_DEV_CLUSTER_NODES);
     Ok(explicit_ids.to_vec())
 }
 
@@ -235,6 +251,8 @@ pub(super) fn prepare_isolated_dev_root(root: &std::path::Path, force: bool) -> 
         }
         std::fs::remove_file(&receipt_path).map_err(molten::failures::Failure::from)?;
     }
+    debug_assert!(!receipt_path.exists());
+    debug_assert!(prod_markers.iter().all(|marker| !root.join(marker).exists()));
     Ok(())
 }
 

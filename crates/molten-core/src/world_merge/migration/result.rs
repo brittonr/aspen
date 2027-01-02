@@ -27,6 +27,8 @@ pub(super) fn validate_payload(
             maximum: conversion.max_output_bytes,
         });
     }
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(actual <= conversion.max_output_bytes);
     Ok(())
 }
 

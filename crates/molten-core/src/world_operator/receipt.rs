@@ -30,6 +30,8 @@ pub fn build_ops_workflow_voucher(
         non_claims: workflow_non_claims(),
     };
     receipt.receipt_ref = identify_ops_workflow_receipt(&receipt).map_err(|issue| vec![issue])?;
+    debug_assert!(issues.is_empty());
+    debug_assert!(!receipt.receipt_ref.is_empty());
     Ok(receipt)
 }
 
@@ -69,6 +71,8 @@ pub fn render_ops_workflow_summary(summary: &OpsWorkflowSummary) -> Result<Strin
     if rendered.len() > MAX_WORLD_OPERATOR_TEXT_BYTES {
         Err(OpsWorkflowIssue::IdentityLengthExceeded)
     } else {
+        debug_assert!(rendered.len() <= MAX_WORLD_OPERATOR_TEXT_BYTES);
+        debug_assert!(rendered.contains("authority_granted=false"));
         Ok(rendered)
     }
 }
@@ -98,6 +102,7 @@ fn validate_link(
     last_position: &mut Option<usize>,
     issues: &mut Vec<OpsWorkflowIssue>,
 ) {
+    let initial_len = issues.len();
     let Some((position, kind)) = operation_positions.get(link.operation_id.as_str()).copied() else {
         issues.push(OpsWorkflowIssue::ReceiptOperationMissing(link.operation_id.clone()));
         return;
@@ -121,6 +126,8 @@ fn validate_link(
     if link.sensitive_material_present {
         issues.push(OpsWorkflowIssue::ReceiptContainsSensitiveMaterial);
     }
+    debug_assert!(issues.len() >= initial_len);
+    debug_assert_eq!(*last_position, Some(position));
 }
 
 fn select_first_blocker(
@@ -149,7 +156,11 @@ fn select_first_blocker(
             });
         }
     }
-    blockers.into_iter().min_by_key(|gate| blocker_position(plan, gate))
+    let blocker_count = blockers.len();
+    let selected = blockers.into_iter().min_by_key(|gate| blocker_position(plan, gate));
+    debug_assert_eq!(selected.is_some(), blocker_count > 0);
+    debug_assert!(selected.is_some() || plan.first_blocker.is_none());
+    selected
 }
 
 fn blocker_position(plan: &OpsWorkflowBlueprint, gate: &OpsWorkflowBlocker) -> usize {
@@ -202,6 +213,8 @@ fn classify_completion(
         .filter(|link| link.state == OpsComponentCompletionState::Planned)
         .map(|link| link.operation_id.as_str())
         .collect::<alloc::collections::BTreeSet<_>>();
+    debug_assert!(first_blocker.is_none());
+    debug_assert!(completed.len() <= links.len());
     if completed.len() == plan.operations.len() {
         OpsWorkflowCompletionState::Complete
     } else if planned.len() == plan.operations.len() || links.is_empty() {

@@ -123,6 +123,8 @@ fn validate_profile_for_engine(
             "live Raft effect bound cannot admit a complete static-replica step",
         ));
     }
+    debug_assert!(profile.election_min_ticks > profile.heartbeat_ticks);
+    debug_assert!(profile.max_log_entries <= MAX_REPLICA_LOG_ENTRIES);
     Ok(())
 }
 
@@ -180,6 +182,8 @@ pub fn validate_membership(
         ));
     }
     membership.voters.sort();
+    debug_assert_eq!(membership.voters.len(), binding.voter_count.voter_total());
+    debug_assert!(membership.voters.iter().any(|voter| voter == node_id));
     Ok(membership)
 }
 

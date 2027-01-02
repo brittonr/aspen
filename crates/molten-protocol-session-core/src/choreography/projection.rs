@@ -43,6 +43,8 @@ fn compile_choice(choice: &crate::manifest::ChoiceInput, registries: &SymbolRegi
             body: compile_script(&branch.steps, registries)?,
         });
     }
+    debug_assert_eq!(branches.len(), choice.branches.len());
+    debug_assert!(!choice.decider.is_empty());
     Ok(Global::Choice {
         decider: crate::manifest::registry_id(
             &registries.roles,
@@ -108,5 +110,7 @@ pub fn project_roles(
             Err(error) => return Ok(Outcome::UnsupportedShape(error)),
         }
     }
+    debug_assert_eq!(states.len(), roles.len());
+    debug_assert_eq!(states.len(), locals.len());
     Ok(Outcome::Endpoints(states))
 }

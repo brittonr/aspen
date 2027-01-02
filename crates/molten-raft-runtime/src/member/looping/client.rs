@@ -49,6 +49,8 @@ fn validate_propose_preconditions<S: RaftStorageBackend, T: RaftTransportBackend
             });
         }
     }
+    debug_assert_eq!(driver.replica.role, molten_raft_core::model::ReplicaRole::Leader);
+    debug_assert_eq!(active_fence.term, driver.replica.current_term);
     Ok(())
 }
 
@@ -78,6 +80,8 @@ pub(in crate::member) fn on_propose<S: RaftStorageBackend, T: RaftTransportBacke
         log_index: next_index,
         reply,
     });
+    debug_assert!(next_index >= 1);
+    debug_assert!(driver.payloads.contains_key(&command_ref));
     driver.step(molten_raft_core::model::ReplicaEvent::Propose {
         request_ref,
         command_ref,
@@ -137,5 +141,7 @@ pub(in crate::member) fn on_read_index<S: RaftStorageBackend, T: RaftTransportBa
         term: driver.replica.current_term,
         reply,
     });
+    debug_assert_ne!(mode, molten_raft_core::model::ReadMode::Lease);
+    debug_assert!(driver.pending_reads.contains_key(&request_ref));
     driver.step(molten_raft_core::model::ReplicaEvent::Read { request_ref, mode });
 }

@@ -82,6 +82,8 @@ pub fn plugin_lifecycle_receipt_value(input: &LifecycleReceiptInput<'_>) -> Resu
     rule::diagnostics(input.diagnostics)?;
     let is_declared_callback = manifest.lifecycle_callbacks.iter().any(|callback| callback == input.operation);
     let diagnostics = lifecycle_diagnostics(input, is_declared_callback)?;
+    debug_assert!(!manifest.plugin_ref.is_empty());
+    debug_assert!(!input.operation.is_empty());
     Ok(record("plugin-lifecycle-receipt-v1", vec![
         string(PLUGIN_LIFECYCLE_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("operation"), input.operation),
@@ -130,6 +132,8 @@ pub fn parse_plugin_lifecycle_receipt(value: &PackedValue) -> Result<PluginLifec
     let decision = pick::tagged_decision(&fields[2], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[9], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginLifecycleReceipt {
         receipt_ref: canonical_hash(value),
         operation: pick::tagged_text(&fields[1], "operation")?,
@@ -152,6 +156,8 @@ pub fn plugin_host_abi_result_value(input: &HostAbiResultInput<'_>) -> Result<Pa
     if input.status == "error" && input.error.is_none() {
         return Err(KernelError::invalid_harness("error plugin ABI result requires an error message"));
     }
+    debug_assert!(input.status != "ok" || input.error.is_none());
+    debug_assert!(input.status != "error" || input.error.is_some());
     Ok(record("plugin-host-abi-result-v1", vec![
         string(PLUGIN_HOST_ABI_RESULT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("abi"), PLUGIN_HOST_ABI_SCHEMA),

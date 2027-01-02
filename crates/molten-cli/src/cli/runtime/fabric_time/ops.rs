@@ -34,6 +34,8 @@ pub(super) fn show(report: std::path::PathBuf) -> molten::failures::Result<()> {
     let source = std::fs::read_to_string(&report).map_err(molten::failures::Failure::from)?;
     let value = molten::codec::parse_text(&source)?;
     let readback = molten::fabric_time::parse_run_readback(&value)?;
+    debug_assert!(!readback.report_ref.is_empty(), "fabric-time readback report_ref must be non-empty");
+    debug_assert!(!readback.profile_kind.is_empty(), "fabric-time readback profile_kind must be non-empty");
     println!(
         "fabric-time report ok profile={} generation={} final-ticks={} timers={} scheduler={} entropy={} deadline-lease={} faults={} live-clock={} conformance={} report={}",
         readback.profile_kind,
@@ -78,6 +80,8 @@ fn plan_fixture_artifacts(
         artifacts.push(crate::app::shared::safefs::plan_preserves_artifact(filename, &event.value)?);
     }
     validate_artifact_plan(&artifacts)?;
+    debug_assert_eq!(artifacts.len(), artifact_count, "planned fabric-time artifacts must match computed count");
+    debug_assert!(artifacts.len() <= MAX_ARTIFACTS, "planned fabric-time artifacts must stay within MAX_ARTIFACTS");
     Ok(artifacts)
 }
 

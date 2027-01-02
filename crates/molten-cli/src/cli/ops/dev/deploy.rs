@@ -26,6 +26,8 @@ pub(super) fn run_deploy(input: super::args::DevDeploy) -> molten::failures::Res
             receipt.target_nodes.len(),
         );
     }
+    debug_assert!(!receipt.bundle_ref.is_empty());
+    debug_assert_eq!(receipt.trust, molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL);
     Ok(())
 }
 
@@ -87,6 +89,8 @@ pub(crate) fn deploy_bundle_to_dev_cluster(
     let encoded = serde_json::to_vec_pretty(&receipt)
         .map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))?;
     super::receipts::write_atomic_restricted(&deploy_dir.join("dev-deploy-receipt.json"), &encoded)?;
+    debug_assert_eq!(receipt.actor_name, actor_name);
+    debug_assert!(deploy_dir.join("dev-deploy-receipt.json").exists());
     Ok(receipt)
 }
 

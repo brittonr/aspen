@@ -62,6 +62,8 @@ fn decode_assignment(value: &Value) -> molten_transport_fabric::fabric::Boundary
     if !issues.is_empty() {
         return Err(invalid(format!("invalid stored assignment: {issues:?}")));
     }
+    debug_assert_eq!(values.len(), 20);
+    debug_assert!(issues.is_empty());
     Ok(assignment)
 }
 
@@ -248,5 +250,7 @@ pub(in super::super) fn decode_record(
             Ok((transition, intent_ref))
         })
         .transpose()?;
+    debug_assert!(bytes.len() <= MAX_RECORD_BYTES);
+    debug_assert_eq!(values.len(), 2);
     Ok(AssignmentRecord { assignment, pending })
 }

@@ -96,6 +96,8 @@ impl<'a> RouterEvaluator<'a> {
                 "router operation requires authority, policy, resource, and evidence refs",
             )?;
         }
+        debug_assert!(self.input.authority_refs.len() <= MAX_REF_COUNT);
+        debug_assert!(self.input.policy_refs.len() <= MAX_REF_COUNT);
         Ok(is_alpn_valid && is_handler_valid && is_owner_valid && is_profile_valid && self.diagnostics.is_empty())
     }
 
@@ -168,6 +170,8 @@ impl<'a> RouterEvaluator<'a> {
         let generation = Some(descriptor.generation);
         let mut registry = self.registry.clone();
         registry.handlers.insert(self.input.alpn.clone(), descriptor);
+        debug_assert!(registry.handlers.contains_key(&self.input.alpn));
+        debug_assert_eq!(previous_generation, Some(current_generation));
         Ok(RouterMutation {
             registry,
             outcome: "replaced".to_string(),
@@ -231,6 +235,8 @@ impl<'a> RouterEvaluator<'a> {
             return Ok(false);
         };
         validate_optional_ref(Some(shutdown_ref), "shutdown evidence")?;
+        debug_assert_eq!(self.input.prior_generation, expected_generation);
+        debug_assert!(self.input.generation > current_generation);
         Ok(true)
     }
 

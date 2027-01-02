@@ -46,6 +46,8 @@ pub(crate) fn run(input: super::super::command::live::Bundle) -> molten::failure
         workflow.receipt_ref,
         workflow.diagnostics.len()
     );
+    debug_assert!(!workflow.receipt_ref.is_empty());
+    debug_assert!(!workflow.decision.is_empty());
     Ok(())
 }
 
@@ -89,6 +91,8 @@ pub(crate) fn export(input: super::super::command::live::Export) -> molten::fail
         exported.bundle.authority_grant_ref,
         exported.diagnostics.len()
     );
+    debug_assert!(!exported.bundle.bundle_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -135,6 +139,8 @@ pub(crate) fn verify(input: super::super::command::live::Verify) -> molten::fail
         verified.authority_grant_ref.as_deref().unwrap_or("none"),
         verified.diagnostics.len()
     );
+    debug_assert!(!verified.bundle_ref.is_empty());
+    debug_assert!(!verified.decision.is_empty());
     Ok(())
 }
 
@@ -183,5 +189,7 @@ pub(crate) fn import(input: super::super::command::live::Import) -> molten::fail
         imported.imported_refs.len(),
         imported.diagnostics.len()
     );
+    debug_assert!(!imported.bundle_ref.is_empty());
+    debug_assert!(!imported.decision.is_empty());
     Ok(())
 }

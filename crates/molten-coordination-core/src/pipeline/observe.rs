@@ -43,15 +43,15 @@ pub(super) fn apply_control_read<C>(
     })?;
     let snapshot = crate::capture::snapshot_from_state(&runtime.state)?;
     let decision = if read.decision == "pass" { "pass" } else { "deny" };
-    let fact =
-        crate::gatekeeping::status_fact_for(&runtime.state, &runtime.manifest, crate::gatekeeping::ServiceKey {
-            service: &request.service,
-            key: &request.key,
-        })?;
+    let key = crate::gatekeeping::ServiceKey {
+        service: &request.service,
+        key: &request.key,
+    };
+    let raw_fact = crate::gatekeeping::status_fact_for(&runtime.state, &runtime.manifest, key)?;
     let fact = crate::gatekeeping::engine_status_fact(
         &runtime.raft.manifest,
         crate::gatekeeping::active_engine_epoch(),
-        &fact,
+        &raw_fact,
     );
     let assertions = if decision == "pass" {
         vec![status_assertion_for(&request, &fact, StatusAssertionRefs {
@@ -73,15 +73,7 @@ pub(super) fn apply_control_read<C>(
         raft_receipt_ref: Some(&read.receipt_ref),
         token_ref: None,
         state_ref: &snapshot.state_ref,
-        transition: crate::voucher::ReceiptTransitionInput {
-            kind: crate::voucher::TRANSITION_KIND_READ_OBSERVE,
-            before_state_ref: &snapshot.state_ref,
-            after_state_ref: None,
-            preserved_state_ref: Some(&snapshot.state_ref),
-            output_refs: &output_refs,
-            control_plane_intent_ref: Some(&read.receipt_ref),
-            prior_receipt_ref: None,
-        },
+        transition: read_transition_input(&snapshot, &read, &output_refs),
         dataspace_assertion_refs: &assertion_refs,
         diagnostics: &diagnostics,
         checks: &read_receipt_checks(ReadReceiptOutcome {
@@ -90,6 +82,8 @@ pub(super) fn apply_control_read<C>(
         }),
     })?;
     let receipt = crate::voucher::parse_control_receipt(&receipt_value)?;
+    debug_assert_eq!(receipt.decision, decision);
+    debug_assert_eq!(assertions.len(), usize::from(decision == "pass"));
     Ok(finish_read(runtime, ReadOutcome {
         request,
         read,
@@ -97,6 +91,22 @@ pub(super) fn apply_control_read<C>(
         receipt,
         assertions,
     }))
+}
+
+fn read_transition_input<'a>(
+    snapshot: &'a crate::capture::ControlStateSnapshot,
+    read: &'a crate::roster::RaftReadReceipt,
+    output_refs: &'a [String],
+) -> crate::voucher::ReceiptTransitionInput<'a> {
+    crate::voucher::ReceiptTransitionInput {
+        kind: crate::voucher::TRANSITION_KIND_READ_OBSERVE,
+        before_state_ref: &snapshot.state_ref,
+        after_state_ref: None,
+        preserved_state_ref: Some(&snapshot.state_ref),
+        output_refs,
+        control_plane_intent_ref: Some(&read.receipt_ref),
+        prior_receipt_ref: None,
+    }
 }
 
 struct ReadReceiptOutcome<'a> {
@@ -116,6 +126,8 @@ fn read_receipt_checks(outcome: ReadReceiptOutcome<'_>) -> [(&'static str, &'sta
     } else {
         "diagnostic"
     };
+    debug_assert!(!outcome.read_consistency_mode.is_empty());
+    debug_assert!(!outcome.decision.is_empty());
     [
         ("coordination-request-bound", "pass"),
         ("read-consistency-declared", "pass"),
@@ -177,5 +189,7 @@ fn finish_read<C>(
     runtime.receipts.push(receipt);
     runtime.assertions.extend(assertions);
     runtime.applied_operations.insert(request.operation_id_ref.clone(), result.clone());
+    debug_assert!(result.raft_read_receipt.is_some());
+    debug_assert!(result.raft_commit_ref.is_none());
     result
 }

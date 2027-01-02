@@ -85,6 +85,8 @@ impl<C: CoordinationClockPort> ControlRuntime<C> {
         }
         let raft = crate::roster::new_control_registry_model_runtime(control_group_manifest_value)?;
         let time_basis_ref = clock.time_basis_ref().to_owned();
+        debug_assert_eq!(manifest.control_group_ref, control_group_ref);
+        debug_assert!(!time_basis_ref.is_empty());
         Ok(Self {
             clock,
             manifest,

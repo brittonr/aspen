@@ -111,6 +111,8 @@ fn decode_log_entries(
             .map_err(|error| crate::member::NodeError::Storage(format!("decode log entry: {error}")))?;
         log.push(molten_raft_core::model::ReplicatedEntry::from(stored));
     }
+    debug_assert!(log.len() <= MAX_PERSISTED_LOG_ENTRIES);
+    debug_assert_eq!(log.len(), log_len);
     Ok(log)
 }
 
@@ -133,7 +135,7 @@ fn decode_verified_payloads(
             "payload table exceeds maximum persisted payloads: {payload_len} > {MAX_PERSISTED_PAYLOADS}"
         )));
     }
-    payload_table
+    let payloads: std::collections::BTreeMap<String, Vec<u8>> = payload_table
         .iter()
         .map_err(|error| crate::member::NodeError::Storage(format!("iter payload table: {error}")))?
         .enumerate()
@@ -152,7 +154,10 @@ fn decode_verified_payloads(
             }
             Ok((command_ref, bytes))
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    debug_assert!(payloads.len() <= MAX_PERSISTED_PAYLOADS);
+    debug_assert_eq!(payloads.len(), payload_len);
+    Ok(payloads)
 }
 
 impl super::RedbLogStore {
@@ -220,10 +225,14 @@ impl super::RedbLogStore {
                 ));
             }
         };
+        let log = decode_log_entries(&txn)?;
+        let payloads = decode_verified_payloads(&txn)?;
+        debug_assert!(log.len() <= MAX_PERSISTED_LOG_ENTRIES);
+        debug_assert!(payloads.len() <= MAX_PERSISTED_PAYLOADS);
         Ok(super::LoadedStoreMetadata {
             hard_state,
-            log: decode_log_entries(&txn)?,
-            payloads: decode_verified_payloads(&txn)?,
+            log,
+            payloads,
             snapshot,
             has_genesis_seed,
         })

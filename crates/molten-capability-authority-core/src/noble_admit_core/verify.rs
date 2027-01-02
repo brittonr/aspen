@@ -117,6 +117,8 @@ pub fn verify_source_gate_trust_envelope_with_set(
             ),
         });
     };
+    debug_assert!(verifier.scheme().is_asymmetric());
+    debug_assert!(pinned_root.matches_public_key(&claims.claimed_signer_pubkey));
     verify_decoded_claims(claims, &envelope, pinned_root, verifier)
 }
 
@@ -140,6 +142,8 @@ fn verify_decoded_claims(
     }
     let signing_message = claims.canonical_signing_bytes();
     verifier.verify_against_pinned_root(pinned_root, &signing_message, &claims.signature)?;
+    debug_assert!(signature_scheme.is_asymmetric());
+    debug_assert!(!signing_message.is_empty());
 
     Ok(AdmittedSourceGateTrust {
         claims,

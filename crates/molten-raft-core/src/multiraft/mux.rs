@@ -94,6 +94,8 @@ impl GroupRouter {
             state,
             dynamic_membership,
         });
+        debug_assert_eq!(self.groups.len(), self.binding_index.len());
+        debug_assert!(self.groups.len() <= super::types::MAX_MULTIRAFT_GROUPS);
         Ok(())
     }
 
@@ -148,6 +150,8 @@ impl GroupRouter {
         }
         let outcome = crate::transition::apply_replica_event(&entry.state, event, identity)?;
         entry.state = outcome.next;
+        debug_assert_eq!(entry.group_id, group_id);
+        debug_assert_eq!(entry.routing_key.group_id, group_id);
         Ok(super::types::GroupStepOutput {
             group_id,
             routing_key: entry.routing_key,
@@ -183,6 +187,8 @@ impl GroupRouter {
                 actual_generation: scoped.routing_key.generation,
             });
         }
+        debug_assert_eq!(scoped.routing_key.profile, entry.routing_key.profile);
+        debug_assert_eq!(scoped.envelope.service_generation, entry.routing_key.generation);
         self.route_event(
             group_id,
             crate::model::ReplicaEvent::Message {

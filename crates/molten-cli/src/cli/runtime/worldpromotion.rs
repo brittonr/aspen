@@ -184,7 +184,7 @@ pub(super) fn read_request(path: &std::path::Path) -> molten::failures::Result<R
         .map_err(|error| molten::failures::Failure::invalid_harness(format!("parse promotion request: {error}")))?;
     let policy_ref =
         molten_core::world_head::WorldHeadPolicyRef::new(document.policy_ref).map_err(head_reference_error)?;
-    Ok(RolloutRequest {
+    let request = RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(document.operation_ref).map_err(reference_error)?,
         branch_id: molten_core::world_head::TipBranchId::new(document.branch_id).map_err(head_reference_error)?,
         branch_class: molten_core::world_head::TipBranchClass::Candidate,
@@ -208,7 +208,13 @@ pub(super) fn read_request(path: &std::path::Path) -> molten::failures::Result<R
             .map(material::parse_intent)
             .collect::<molten::failures::Result<Vec<_>>>()?,
         bounds: RolloutBounds::standard(),
-    })
+    };
+    debug_assert_eq!(request.policy_ref, request.authority.policy_ref, "request and authority policy_ref must match");
+    debug_assert_eq!(
+        request.expected_generation, request.authority.observed_generation,
+        "expected and observed generation must match"
+    );
+    Ok(request)
 }
 
 /// The admitted live wall clock's Unix seconds, against which signed grant expiry is decided.

@@ -75,6 +75,8 @@ pub fn resolve_unit_once(input: &super::UnitResolutionInput) -> Result<super::Un
     let mut pinned_dependencies = matching[0].dependencies.clone();
     pinned_dependencies.sort();
     pinned_dependencies.dedup();
+    debug_assert_eq!(matching.len(), 1);
+    debug_assert!(pinned_dependencies.windows(2).all(|pair| pair[0] < pair[1]));
     Ok(super::UnitResolution {
         boundary: input.boundary,
         shared_resolution,
@@ -174,6 +176,8 @@ pub fn classify_generation(
     };
     let decision = artifact_binding_core::classify_retirement(&request, retirement_limits())
         .map_err(|error| super::LiveBindingError::SharedRetirement(format!("{error:?}")))?;
+    debug_assert!(!request.declared_root_classes.is_empty());
+    debug_assert_eq!(request.graph.id, input.snapshot);
     Ok(super::RetirementReport {
         profile: input.profile.clone(),
         snapshot: input.snapshot.clone(),

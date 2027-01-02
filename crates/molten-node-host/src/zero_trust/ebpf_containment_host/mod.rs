@@ -78,8 +78,11 @@ pub fn admit_containment_policy_from_witness(
         allow_mantle_store_prefix: is_mantle_store_prefix_allowed,
         revocation_slo_ms: witness.revocation_slo_ms(),
     };
-    molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(&update)
-        .map_err(ContainmentError::Policy)
+    let admitted = molten_service_fsm_core::auto_containment::validate_auto_containment_policy_update(&update)
+        .map_err(ContainmentError::Policy)?;
+    debug_assert_eq!(update.policy_ref, witness.policy_ref());
+    debug_assert!(!update.is_override_builtin_rescue_requested);
+    Ok(admitted)
 }
 
 /// Capability-gated host bridge wiring [`LinuxObservationStream`] + pure-core
@@ -162,6 +165,11 @@ where
             now_secs,
         )
         .map_err(ContainmentError::Policy)?;
+        debug_assert_eq!(authority_grant.is_some(), authority_witness.is_some());
+        debug_assert!(
+            matches!(stream.state(), crate::observability::EbpfStreamState::Connected { .. })
+                || effective_obs.window_status == EbpfObservationWindowStatus::PartialLossy
+        );
 
         match decision {
             ContainmentDecision::NoActionBenign => Ok(ContainmentOutcome::BenignNoAction),
@@ -228,6 +236,8 @@ where
                 limit_ms: plan.revocation_slo_ms,
             });
         }
+        debug_assert!(!quarantine_receipt.mutated_bpf_loader_state);
+        debug_assert!(revocation_receipt.observed_propagation_ms <= plan.revocation_slo_ms);
 
         Ok(ContainmentOutcome::QuarantinedAndReadyForReplayCapture(Box::new(QuarantinedReport {
             plan,

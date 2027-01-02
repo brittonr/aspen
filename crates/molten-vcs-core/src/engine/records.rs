@@ -105,6 +105,8 @@ impl ProtectedBranchPolicy {
                 ref_name: target.ref_name.to_string(),
             });
         }
+        debug_assert!(!self.revoked_ucan_grants.contains(&bundle.ucan_grant_digest));
+        debug_assert!(!self.require_valence_receipt || bundle.valence_receipt_blake3.is_some());
         Ok(())
     }
 }
@@ -240,6 +242,8 @@ impl OverlayDelta {
             .map(|entry| (entry.path.clone(), entry.clone()))
             .chain(self.upserts.iter().map(|(path, entry)| (path.clone(), entry.clone())))
             .collect::<alloc::collections::BTreeMap<alloc::string::String, crate::model::TreeEntry>>();
+        debug_assert!(merged.len() >= self.upserts.len());
+        debug_assert!(self.deletes.iter().all(|path| !merged.contains_key(path)));
         crate::model::TreeSnapshot::from_entries(merged.into_values().collect())
     }
 }

@@ -133,5 +133,6 @@ pub(crate) fn setup_continuity_replica(
         .admit_assertion("tile-desktop", &assertion_env, 100)
         .map_err(|e| format!("admit continuity assertion: {e:?}"))?;
     assert_eq!(replica.active_assertion_count(NS_PERSONAL), 1);
+    debug_assert!(!admitted.assertion_ref.is_empty());
     Ok((replica, assertion_env, admitted.assertion_ref))
 }

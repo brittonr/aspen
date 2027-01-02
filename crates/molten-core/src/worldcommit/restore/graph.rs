@@ -57,5 +57,7 @@ pub(super) fn first_cycle(
             }
         }
     }
+    debug_assert!(visiting.is_empty());
+    debug_assert!(visited.contains(root));
     None
 }

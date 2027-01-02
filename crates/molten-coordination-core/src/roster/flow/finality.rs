@@ -50,6 +50,8 @@ pub(crate) fn pass_draft(
     let advancement_predicate =
         pass_predicate("registry-commit-advancement", runtime, next_index, &advancement_subjects, &advancement_checks)?;
     let commit_receipt = pass_commit(runtime, envelope, &log_entry, &append_predicate, &commit_predicate)?;
+    debug_assert_eq!(next_index, runtime.committed_index.saturating_add(1));
+    debug_assert_eq!(log_entry.index, next_index);
     Ok(PassDraft {
         next_index,
         append_predicate,
@@ -150,6 +152,8 @@ pub(crate) fn apply_admitted_command_kernel(
             diagnostics: &[],
         },
     )?)?;
+    debug_assert!(!state_after.state_ref.is_empty());
+    debug_assert_eq!(receipt.decision, "pass");
     Ok((state_after, receipt))
 }
 
@@ -225,11 +229,10 @@ impl<'a> DeniedRegistryReceipt<'a> {
     }
 
     fn build(self) -> super::denial::Result<super::types::ControlRegistryReceipt> {
-        let operation = self.command.map_or("deny", |value| value.operation.as_str());
         super::decoding::parse_registry_receipt(&super::receipts::registry_receipt_value(
             &super::receipts::RegistryReceiptValueInput {
                 decision: "deny",
-                operation,
+                operation: self.command.map_or("deny", |value| value.operation.as_str()),
                 command_ref: &self.envelope.envelope_ref,
                 log_entry_ref: None,
                 state_before_ref: &self.runtime.state.state_ref,

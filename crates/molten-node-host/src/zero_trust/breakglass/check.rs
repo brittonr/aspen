@@ -90,6 +90,8 @@ impl<'a> VaultAuditChainBreakGlassVerifier<'a> {
                 molten_capability_authority_core::zero_trust::ThresholdWitnessError::BreakGlassTtlExceedsCeiling,
             );
         }
+        debug_assert_eq!(receipt.node_id, claim.node_id);
+        debug_assert!(!self.capability.is_delegable);
         Ok(())
     }
 }
@@ -150,6 +152,8 @@ impl BreakGlassDrillVerifierPort for VaultAuditChainBreakGlassVerifier<'_> {
             ))
         })?;
 
+        debug_assert!(!self.audit_chain.is_empty());
+        debug_assert!(verify_now_ms >= self.capability.issued_at_ms);
         Ok(())
     }
 }

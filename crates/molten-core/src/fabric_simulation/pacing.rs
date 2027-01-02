@@ -102,6 +102,8 @@ pub fn select_simulation_choice(
             maximum: world.manifest.bounds.max_virtual_ticks,
         });
     }
+    debug_assert!(virtual_tick >= state.virtual_tick);
+    debug_assert_eq!(ordered.len(), eligible.len());
     Ok(SimulationSchedulerTransition {
         next: SimulationSchedulerState {
             next_choice_position,
@@ -226,5 +228,7 @@ fn validate_eligible(
             });
         }
     }
+    debug_assert_eq!(choice_ids.len(), eligible.len());
+    debug_assert!(!eligible.is_empty());
     Ok(())
 }

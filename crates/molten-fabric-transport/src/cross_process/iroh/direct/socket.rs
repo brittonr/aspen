@@ -67,6 +67,8 @@ pub(in super::super) async fn bind_endpoint(
 ) -> molten_node_host::error::Result<iroh::Endpoint> {
     let window = iroh::endpoint::VarInt::from_u64(bounds.max_frame_bytes.saturating_mul(2).saturating_add(512))
         .map_err(error)?;
+    debug_assert!(!alpn.is_empty());
+    debug_assert!(bounds.max_frame_bytes > 0);
     let config = iroh::endpoint::QuicTransportConfig::builder()
         .max_concurrent_bidi_streams(1_u8.into())
         .max_concurrent_uni_streams(0_u8.into())
@@ -130,6 +132,8 @@ pub(super) fn finish_session(
         molten_preserves_shell::string("local-connection-close-observed"),
     ]);
     let cleanup_evidence_ref = molten_preserves_shell::canonical_hash(&value).map_err(port_error)?;
+    debug_assert!(!cleanup_evidence_ref.is_empty());
+    debug_assert!(!contract.is_empty());
     apply_session(state, CrossProcessSessionCommand::CompleteCleanup { cleanup_evidence_ref })
         .map_err(|terminal| molten_transport_fabric::fabric::BoundaryError::transport(terminal.as_str()))
 }

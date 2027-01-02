@@ -62,6 +62,16 @@ fn dependency_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
         )
     }));
     rows.extend(input.unprofiled_git_dependencies.iter().map(|dependency| format!("unprofiled\t{dependency}")));
+    debug_assert!(rows.len() >= input.dependencies.len());
+    debug_assert_eq!(
+        rows.len(),
+        input
+            .dependencies
+            .len()
+            .saturating_add(input.observations.len())
+            .saturating_add(input.resolved_package_identities.len())
+            .saturating_add(input.unprofiled_git_dependencies.len())
+    );
     rows
 }
 
@@ -96,6 +106,8 @@ fn archive_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
             format!("archive-evidence-observation\t{}\t{}\t{:?}", observation.id, file.relative_path, file.blake3)
         }));
     }
+    debug_assert!(rows.len() >= input.archive_receipts.len().saturating_add(input.archive_observations.len()));
+    debug_assert!(rows.iter().all(|row| row.starts_with("archive")));
     rows
 }
 
@@ -126,5 +138,7 @@ fn distribution_material_rows(input: &ReleaseDependencyInput) -> Vec<String> {
             .iter()
             .map(|artifact| format!("distribution-present\t{artifact}")),
     );
+    debug_assert!(!rows.is_empty());
+    debug_assert!(rows.iter().all(|row| row.starts_with("distribution")));
     rows
 }

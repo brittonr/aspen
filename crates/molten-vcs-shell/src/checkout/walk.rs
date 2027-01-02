@@ -46,6 +46,8 @@ pub(super) fn scan_and_stage_workspace_changes(
         stack.extend(subdirs.drain(..).rev());
     }
     let upserts: std::collections::BTreeMap<String, molten_vcs_core::TreeEntry> = ctx.upserts.into_iter().collect();
+    debug_assert!(stack.is_empty());
+    debug_assert!(upserts.len() <= ctx.seen_paths.len());
     Ok((ctx.seen_paths, upserts))
 }
 
@@ -80,6 +82,8 @@ fn read_sorted_non_symlink_dir(
             message: err.to_string(),
         })?;
     entries.sort_by_key(std::fs::DirEntry::file_name);
+    debug_assert!(depth <= crate::store::MAX_TRAVERSAL_DEPTH);
+    debug_assert!(dir_meta.file_type().is_dir());
     Ok(entries)
 }
 
@@ -115,6 +119,8 @@ fn stage_workspace_file(
         let tree_entry = molten_vcs_core::TreeEntry::new(rel.clone(), stored, mode, size_bytes)?;
         ctx.upserts.push((rel.clone(), tree_entry));
     }
+    debug_assert!(!rel.is_empty());
     ctx.seen_paths.insert(rel);
+    debug_assert!(ctx.seen_paths.len() <= molten_vcs_core::MAX_TREE_ENTRIES);
     Ok(())
 }

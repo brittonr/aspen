@@ -91,6 +91,8 @@ pub(super) async fn run_echo(
     srv_task.await.map_err(|x| x.to_string())??;
     client.close().await;
     server.close().await;
+    debug_assert_eq!(samples.len(), frames);
+    debug_assert!(total_us > 0);
     metrics(MetricsInput {
         samples: &samples,
         total_us,

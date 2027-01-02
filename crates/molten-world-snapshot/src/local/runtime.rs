@@ -68,6 +68,8 @@ impl RuntimeStore {
             }
             write.commit().map_err(store_error)?;
         }
+        debug_assert!(is_existing || allow_create);
+        debug_assert!(database.begin_read().is_ok());
         Ok(Self { database })
     }
 
@@ -113,6 +115,8 @@ impl RuntimeStore {
                 "staged runtime component readback differs before activation",
             ));
         }
+        debug_assert!(!descriptor.is_empty());
+        debug_assert!(!key.is_empty());
         Ok(())
     }
 
@@ -163,122 +167,14 @@ impl RuntimeStore {
             table.insert("active-descriptor", descriptor_ref.as_bytes()).map_err(store_error)?;
         }
         *commit_started = true;
+        debug_assert!(*commit_started);
+        debug_assert!(!descriptor_ref.is_empty());
         write.commit().map_err(store_error)
     }
 }
 
-impl LogicalSnapshotRestorePort for super::local::EmbeddedLogicalCheckpoint {
-    fn restore_component(
-        &mut self,
-        step: molten_core::world_snapshot::CheckpointRestoreStep,
-        component: &molten_core::world_snapshot::CheckpointComponent,
-        materialization: &CheckpointMaterializationObservation,
-    ) -> molten_node_host::error::Result<CheckpointStepObservation> {
-        if self.state.borrow().store.is_none() {
-            self.verified_image()?;
-            let store = RuntimeStore::open(&self.root)?;
-            self.state.borrow_mut().store = Some(store);
-        }
-        let state = self.state.borrow();
-        let bytes = state
-            .verified
-            .get(&component.kind)
-            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("unverified runtime component"))?;
-        let identity = molten_preserves_shell::content_ref_from_bytes(bytes);
-        if identity != materialization.observation_ref || identity != component.identity {
-            return Err(molten_node_host::error::Failure::invalid_harness("runtime component materialization changed"));
-        }
-        state
-            .store
-            .as_ref()
-            .ok_or_else(|| {
-                molten_node_host::error::Failure::invalid_harness("live runtime store handle was not recreated")
-            })?
-            .stage(&state.descriptor_ref, component, bytes)?;
-        drop(state);
-        self.state.borrow_mut().restored.insert(component.kind);
-        Ok(CheckpointStepObservation {
-            step,
-            observation_ref: identity,
-        })
-    }
-
-    fn activate(&mut self, descriptor_ref: &str) -> molten_node_host::error::Result<String> {
-        let image = self.verified_image()?;
-        let image_bytes = image.canonical_bytes()?;
-        let runtime_state_ref = image.snapshot.snapshot_ref();
-        let runtime = molten_engine_shell::RuntimeState::from_snapshot(image.snapshot)?;
-        let mut state = self.state.borrow_mut();
-        if state.restored.len() != STATE_STEPS.len() || STATE_STEPS.iter().any(|kind| !state.restored.contains(kind)) {
-            return Err(molten_node_host::error::Failure::invalid_harness("runtime reconstruction is incomplete"));
-        }
-        let descriptor = state
-            .descriptor
-            .as_ref()
-            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("restore descriptor missing"))?;
-        let descriptor_bytes = canonical_checkpoint_descriptor(descriptor)?.bytes;
-        let store = state
-            .store
-            .as_ref()
-            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("runtime handle missing"))?;
-        // A different active descriptor is a known pre-effect refusal, not an
-        // uncertain commit. The database lock is held for this adapter lifetime.
-        if store.read("active-descriptor")?.is_some_and(|active| active != descriptor_ref.as_bytes()) {
-            return Err(molten_node_host::error::Failure::invalid_harness(
-                "destination already has a different active world",
-            ));
-        }
-        let admission = self.admitted(descriptor, descriptor_ref)?;
-        if state.admission_ref.as_ref() != Some(&admission.admission_ref) {
-            return Err(molten_node_host::error::Failure::invalid_harness("runtime activation currentness changed"));
-        }
-        let activation = molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record(
-            "runtime-spine-activation-v1",
-            vec![
-                molten_preserves_shell::string(descriptor_ref),
-                molten_preserves_shell::string(&self.destination_ref),
-                molten_preserves_shell::string(runtime_state_ref),
-                molten_preserves_shell::string(&admission.admission_ref),
-                molten_preserves_shell::u64_value(admission.generation),
-                molten_preserves_shell::string("unresolved-effects-not-dispatched"),
-            ],
-        ))?;
-        {
-            let super::local::RestoreState {
-                store,
-                activation_attempted,
-                ..
-            } = &mut *state;
-            store
-                .as_ref()
-                .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("runtime handle missing"))?
-                .activate(
-                    Activation {
-                        descriptor_ref,
-                        descriptor: &descriptor_bytes,
-                        image: &image_bytes,
-                        activation: &activation,
-                        generation: admission.generation,
-                    },
-                    activation_attempted,
-                )?;
-        }
-        state.activated = true;
-        state.runtime = Some(runtime);
-        // Reopen/read through the actual typed store, not the bundle or supplied descriptor.
-        let stored = state
-            .store
-            .as_ref()
-            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("runtime handle missing"))?
-            .read("image")?
-            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("activated image missing after commit"))?;
-        if stored != image_bytes {
-            return Err(molten_node_host::error::Failure::invalid_harness("activated image readback differs"));
-        }
-        Ok(molten_preserves_shell::content_ref_from_bytes(&activation))
-    }
-}
-
+#[path = "runtime/port.rs"]
+mod port;
 #[path = "runtime/readback.rs"]
 mod readback;
 

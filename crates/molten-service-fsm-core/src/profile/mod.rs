@@ -138,6 +138,8 @@ pub fn resolve_backed(input: &BackedInput) -> Result<Resolved> {
         effect_profile_refs: &effective.effect_profile_refs,
     })?;
     let profile = &input.profile;
+    debug_assert!(!profile.profile_ref.is_empty());
+    debug_assert!(!effective.adapters.is_empty());
     finish_resolution(FinishResolutionInput {
         identity_ref: &input.identity_ref,
         profile_ref: &profile.profile_ref,
@@ -168,6 +170,8 @@ pub fn resolve_local_default(input: &LocalDefaultInput) -> Result<Resolved> {
         effect_profile_refs: &input.effect_profile_refs,
     })?;
     let local_fixture_profile_ref = content_ref_from_bytes(LOCAL_FIXTURE_CAVEAT.as_bytes());
+    debug_assert!(!local_fixture_profile_ref.is_empty());
+    debug_assert!(!input.adapters.is_empty());
     finish_resolution(FinishResolutionInput {
         identity_ref: &input.identity_ref,
         profile_ref: &local_fixture_profile_ref,

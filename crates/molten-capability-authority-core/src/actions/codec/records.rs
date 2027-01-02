@@ -20,6 +20,8 @@ pub fn effect_manifest_value(input: &EffectManifestInput) -> Result<PackedValue>
     validate_refs(&input.policy_refs, "effect manifest policy ref")?;
     validate_refs(&input.evidence_refs, "effect manifest evidence ref")?;
     let effects = input.declared_effects.iter().map(declared_effect_value).collect();
+    debug_assert!(!input.artifact_kind.is_empty());
+    debug_assert!(!input.executor_kind.is_empty());
     Ok(record("effect-manifest-v1", vec![
         string(EFFECT_MANIFEST_SCHEMA),
         record("artifact", vec![string(&input.artifact_kind), string(&input.artifact_ref)]),
@@ -50,6 +52,8 @@ pub fn parse_effect_manifest(value: &PackedValue) -> Result<EffectManifest> {
     let evidence_refs = record_refs(&fields[5], "evidence")?;
     let checks = passed_checks(&fields[6])?;
     require_checks(&checks, &["declared-effect-ids", "artifact-effect-manifest-link"], "effect manifest")?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert!(!artifact_kind.is_empty());
     Ok(EffectManifest {
         manifest_ref: canonical_hash(value),
         artifact_kind,
@@ -71,6 +75,8 @@ pub fn handler_profile_value(input: &HandlerProfileInput) -> Result<PackedValue>
     require_ref(&input.capability_context_ref, crate::wire::FieldLabel("handler profile capability context ref"))?;
     validate_refs(&input.resource_refs, "handler profile resource ref")?;
     validate_refs(&input.evidence_refs, "handler profile evidence ref")?;
+    debug_assert!(!input.profile.is_empty());
+    debug_assert!(!input.policy_ref.is_empty());
     Ok(record("handler-profile-v1", vec![
         string(EFFECT_HANDLER_PROFILE_SCHEMA),
         text_field(crate::wire::RecordTag("profile"), &input.profile),
@@ -98,6 +104,8 @@ pub fn parse_handler_profile(value: &PackedValue) -> Result<HandlerProfile> {
     let policy = super::read::fields(&fields[3], "policy", 2)?;
     let checks = passed_checks(&fields[6])?;
     require_checks(&checks, &["handler-profile-admitted"], "handler profile")?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert_eq!(policy.len(), 2);
     Ok(HandlerProfile {
         profile_ref: canonical_hash(value),
         profile,
@@ -119,6 +127,8 @@ pub fn effect_request_value(input: &EffectRequestInput) -> Result<PackedValue> {
     require_ref(&input.input_ref, crate::wire::FieldLabel("effect request input ref"))?;
     validate_refs(&input.capability_refs, "effect request capability ref")?;
     validate_refs(&input.evidence_refs, "effect request evidence ref")?;
+    debug_assert!(!input.effect_id.is_empty());
+    debug_assert!(!input.operation.is_empty());
     Ok(record("effect-request-v1", vec![
         string(EFFECT_REQUEST_SCHEMA),
         text_field(crate::wire::RecordTag("artifact"), &input.artifact_ref),
@@ -148,6 +158,8 @@ pub fn parse_effect_request(value: &PackedValue) -> Result<EffectRequest> {
     validate_handler_profile(&handler_profile)?;
     let checks = passed_checks(&fields[7])?;
     require_checks(&checks, &["canonical-effect-request"], "effect request")?;
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(!effect_id.is_empty());
     Ok(EffectRequest {
         request_ref: canonical_hash(value),
         artifact_ref: record_ref(&fields[1], crate::wire::RecordTag("artifact"), "effect request artifact ref")?,

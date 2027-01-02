@@ -77,6 +77,8 @@ pub fn validate_oracle_profile(profile: &ProtocolOracleProfile) -> Vec<ProfileIs
             issues.insert(ProfileIssue::MissingNonClaim(non_claim));
         }
     }
+    debug_assert!(services.len() <= profile.services.len());
+    debug_assert!(participants.len() <= profile.participants.len());
     issues.into_iter().collect()
 }
 

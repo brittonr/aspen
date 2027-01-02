@@ -72,6 +72,8 @@ pub fn parse_redaction_marker(value: &PackedValue) -> Result<RedactionMarker> {
     let policy_refs = read_refs(&fields[5], "policy", molten_preserves_core::view::FieldLabel("redaction policy"))?;
     let receipt_ref = read_ref(&fields[6], "receipt", molten_preserves_core::view::FieldLabel("redaction receipt"))?;
     require_checks(&fields[7], &CHECKS)?;
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(!reason.is_empty());
     Ok(RedactionMarker {
         marker_ref: canonical_hash(value),
         reason,

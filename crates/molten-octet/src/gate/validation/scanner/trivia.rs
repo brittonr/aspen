@@ -19,7 +19,9 @@ pub(super) fn skip_ws_or_comment(bytes: &[u8], index: usize) -> (usize, u64, boo
 }
 
 pub(super) fn try_consume_literal(bytes: &[u8], index: usize) -> Option<(usize, u64)> {
+    debug_assert!(index < bytes.len());
     if let Some(res) = try_consume_raw_string(bytes, index) {
+        debug_assert!(res.0 > index);
         return Some(res);
     }
     let byte = bytes[index];
@@ -56,6 +58,7 @@ fn skip_line_comment(bytes: &[u8], mut index: usize) -> usize {
 }
 
 fn skip_block_comment(bytes: &[u8], mut index: usize) -> (usize, u64) {
+    let start_index = index;
     let mut depth = 1_usize;
     let mut added_lines = 0_u64;
     while index < bytes.len() && depth > 0 {
@@ -76,6 +79,8 @@ fn skip_block_comment(bytes: &[u8], mut index: usize) -> (usize, u64) {
         }
         index = index.saturating_add(1);
     }
+    debug_assert!(index >= start_index);
+    debug_assert!(index <= bytes.len());
     (index, added_lines)
 }
 
@@ -110,7 +115,10 @@ fn try_consume_raw_string(bytes: &[u8], index: usize) -> Option<(usize, u64)> {
                 matched = matched.saturating_add(1);
             }
             if matched == hashes {
-                return Some((cursor.saturating_add(1).saturating_add(hashes), added_lines));
+                let end = cursor.saturating_add(1).saturating_add(hashes);
+                debug_assert!(end > index);
+                debug_assert!(end <= bytes.len());
+                return Some((end, added_lines));
             }
         }
         cursor = cursor.saturating_add(1);
@@ -119,6 +127,7 @@ fn try_consume_raw_string(bytes: &[u8], index: usize) -> Option<(usize, u64)> {
 }
 
 fn consume_quoted_string(bytes: &[u8], mut index: usize) -> (usize, u64) {
+    let start_index = index;
     let mut added_lines = 0_u64;
     while index < bytes.len() {
         let byte = bytes[index];
@@ -137,6 +146,8 @@ fn consume_quoted_string(bytes: &[u8], mut index: usize) -> (usize, u64) {
             break;
         }
     }
+    debug_assert!(index >= start_index);
+    debug_assert!(index <= bytes.len().saturating_add(1));
     (index, added_lines)
 }
 
@@ -148,6 +159,8 @@ fn try_consume_char_literal(bytes: &[u8], index: usize) -> Option<usize> {
         let mut cursor = index.saturating_add(2);
         while cursor < bytes.len() && cursor <= index.saturating_add(8) {
             if bytes[cursor] == b'\'' {
+                debug_assert!(cursor > index);
+                debug_assert!(cursor < bytes.len());
                 return Some(cursor.saturating_add(1));
             }
             if bytes[cursor] == b'\n' {

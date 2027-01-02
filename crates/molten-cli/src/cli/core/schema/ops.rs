@@ -30,6 +30,8 @@ pub(super) fn identity(command: super::Command) -> molten::failures::Result<()> 
         })?],
     })?;
     let identity = molten::descriptor::parse_identity(&value)?;
+    debug_assert!(!identity.identity_ref.is_empty(), "parsed schema identity ref must be non-empty");
+    debug_assert!(!identity.structural_fingerprint.is_empty(), "schema structural fingerprint must be non-empty");
     let receipt = molten::descriptor::admission_receipt_value(
         "fingerprint",
         &molten::descriptor::compatibility_decision_value(&molten::descriptor::CompatibilityInput {
@@ -79,6 +81,8 @@ pub(super) fn alias(command: super::Command) -> molten::failures::Result<()> {
         })?],
     })?;
     let alias = molten::descriptor::parse_alias(&value)?;
+    debug_assert!(!alias.alias_ref.is_empty(), "parsed schema alias ref must be non-empty");
+    debug_assert!(!alias.from_schema_ref.is_empty(), "schema alias source ref must be non-empty");
     let expected = local_unique_schema_identity(&alias.to_schema_ref)?;
     let actual = local_unique_schema_identity(&alias.from_schema_ref)?;
     let compatibility = molten::descriptor::compatibility_decision_value(&molten::descriptor::CompatibilityInput {
@@ -140,6 +144,8 @@ pub(super) fn compat(command: super::Command) -> molten::failures::Result<()> {
         deny_by_policy: false,
     })?;
     let parsed = molten::descriptor::parse_admission(&compatibility)?;
+    debug_assert!(!parsed.decision.is_empty(), "schema compatibility decision must be non-empty");
+    debug_assert!(!parsed.compatibility_ref.is_empty(), "schema compatibility ref must be non-empty");
     let receipt = molten::descriptor::admission_receipt_value("compatibility", &compatibility)?;
     if let Some(path) = out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&compatibility)?)?;
@@ -181,7 +187,10 @@ fn local_unique_schema_identity(schema_ref: &str) -> molten::failures::Result<mo
             label: schema_ref,
         })?],
     })?;
-    molten::descriptor::parse_identity(&value)
+    let identity = molten::descriptor::parse_identity(&value)?;
+    debug_assert_eq!(identity.schema_ref, schema_ref, "local identity must preserve schema_ref");
+    debug_assert_eq!(identity.mode, molten::descriptor::MODE_UNIQUE, "local identity must use unique mode");
+    Ok(identity)
 }
 
 fn dispatch_mismatch(command: &str) -> molten::failures::Result<()> {

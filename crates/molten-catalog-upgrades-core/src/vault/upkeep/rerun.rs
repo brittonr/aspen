@@ -99,6 +99,8 @@ pub fn parse_commitment_replay_receipt(value: &PackedValue) -> Result<Commitment
         read_bool(&fields[5], "plaintext-required", molten_preserves_core::view::FieldLabel("plaintext required"))?;
     let diagnostics = read_diagnostics(&fields[6])?;
     require_checks(&fields[7], &replay_checks(&decision, is_plaintext_required))?;
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(!decision.is_empty());
     Ok(CommitmentReplayReceipt {
         receipt_ref: canonical_hash(value),
         decision,

@@ -71,7 +71,7 @@ pub(super) fn map_to_core_command(
         Ok(mapped) => return mapped,
         Err(remaining) => remaining,
     };
-    match remaining {
+    let mapped = match remaining {
         super::types::CoordinationCommand::CounterAdd {
             key,
             delta,
@@ -124,7 +124,16 @@ pub(super) fn map_to_core_command(
             molten_coordination_core::replicated::ReplicatedControlCommand::ExpireTick { now_tick }
         }
         _ => molten_coordination_core::replicated::ReplicatedControlCommand::ExpireTick { now_tick: 0 },
-    }
+    };
+    debug_assert!(!matches!(
+        mapped,
+        molten_coordination_core::replicated::ReplicatedControlCommand::AcquireLock { .. }
+    ));
+    debug_assert!(!matches!(
+        mapped,
+        molten_coordination_core::replicated::ReplicatedControlCommand::AcquireSemaphore { .. }
+    ));
+    mapped
 }
 
 fn to_wire_fence(fence: molten_coordination_core::replicated::RaftFenceToken) -> super::types::WireFenceToken {

@@ -34,6 +34,8 @@ pub fn project_replica_keep(
     collected.evidence_refs.dedup();
     validated.unresolved_remote.sort();
     validated.unresolved_remote.dedup();
+    debug_assert!(!is_reference_index_complete || validated.missing_classes.is_empty());
+    debug_assert!(retained_refs.windows(2).all(|pair| pair[0] < pair[1]));
     Ok(ReplicaKeepReport {
         snapshot_ref: request.snapshot_ref.clone(),
         generation_ref: request.generation_ref.clone(),
@@ -90,6 +92,8 @@ fn validate_keep_capacities(request: &ReplicaKeepProjectionRequest) -> Result<Ke
     }
     validate_content_ref(&request.snapshot_ref, crate::shared::Label("snapshot"))?;
     validate_content_ref(&request.generation_ref, crate::shared::Label("generation"))?;
+    debug_assert!(graph_roots <= MAX_WORLD_DISTRIBUTION_OBJECTS);
+    debug_assert!(evidence <= MAX_WORLD_DISTRIBUTION_EVIDENCE_REFS);
     Ok(KeepCapacities { graph_roots, evidence })
 }
 
@@ -130,6 +134,8 @@ fn validate_keep_observations(
     if has_fatal_issue {
         return Err(normalize_issues(issues));
     }
+    debug_assert_eq!(by_class.len(), request.classes.len());
+    debug_assert!(unresolved_remote.len() <= request.remote_leases.len());
     Ok(ValidatedKeepObservations {
         by_class,
         missing_classes,
@@ -172,6 +178,8 @@ fn collect_keep_inputs(
             .then_with(|| left.target.as_str().cmp(right.target.as_str()))
     });
     graph_roots.dedup();
+    debug_assert!(graph_roots.len() <= capacities.graph_roots);
+    debug_assert!(evidence_refs.len() <= capacities.evidence);
     Ok(CollectedKeepInputs {
         graph_roots,
         remote_refs,
@@ -234,6 +242,8 @@ fn classify_replica_retirement(
         binding_limits(),
     )
     .map_err(|error| vec![ReplicaMeshIssue::RetentionBindingDenied(format!("{error:?}"))])?;
+    debug_assert!(request.projection.objects.len() <= MAX_WORLD_DISTRIBUTION_OBJECTS);
+    debug_assert!(decision.pin_paths.len() <= MAX_WORLD_DISTRIBUTION_OBJECTS);
     Ok(ReplicaBindingReachabilityReport {
         decision,
         observation_only: true,

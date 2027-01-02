@@ -170,11 +170,15 @@ impl FlightRecorder {
                     molten_core::fabric_observability::seal_diagnostic_capsule(&raw_capsule, &self.redaction);
                 molten_core::fabric_observability::validate_capsule_for_kind(&scrubbed, &self.redaction)
                     .map_err(FlightRecorderError::Capsule)?;
+                debug_assert!(!is_grant_revoked);
+                debug_assert_eq!(scrubbed.capture_grant_generation, current_generation);
                 Ok(scrubbed)
             }
             molten_core::fabric_observability::CapsuleKind::ReplayComplete => {
                 molten_core::fabric_observability::validate_capsule_for_exact_replay(&raw_capsule)
                     .map_err(FlightRecorderError::Capsule)?;
+                debug_assert!(!is_grant_revoked);
+                debug_assert_eq!(raw_capsule.capture_grant_generation, current_generation);
                 Ok(raw_capsule)
             }
         }

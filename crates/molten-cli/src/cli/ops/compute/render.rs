@@ -51,6 +51,8 @@ pub fn render_offers_json(probed: &molten::compute_capacity::ProbedHostResources
         },
         "inventory": inv_json,
     });
+    debug_assert_eq!(pools.len(), probed.offer.pools.len());
+    debug_assert_eq!(views.len(), probed.offer.views.len());
     serde_json::to_string_pretty(&root).map_err(|err| molten::failures::Failure::invalid_harness(err.to_string()))
 }
 
@@ -98,6 +100,8 @@ pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostResources
             view.backing_pools.join(","),
         ));
     }
+    debug_assert!(!out.is_empty());
+    debug_assert!(out.contains(&probed.offer.host_id));
     out
 }
 
@@ -107,6 +111,39 @@ pub fn render_offers_text(probed: &molten::compute_capacity::ProbedHostResources
 pub enum ComputeStoreState {
     Present,
     Stateless,
+}
+
+fn append_top_hardware_details(out: &mut String, probed: &molten::compute_capacity::ProbedHostResources) {
+    let inv = &probed.inventory;
+    out.push_str(&format!("ACCELERATORS      | count={}\n", inv.accelerators.len()));
+    for dev in &inv.accelerators {
+        out.push_str(&format!(
+            "  - {:<18} kind={:<22} path={:<22} exclusive={} hotplug={} model={}\n",
+            dev.id,
+            dev.kind.as_str(),
+            dev.device_path,
+            if dev.is_exclusive { "yes" } else { "no" },
+            if dev.is_hotplug { "yes" } else { "no" },
+            dev.model,
+        ));
+    }
+    out.push_str(&format!("INTERCONNECTS     | count={}\n", inv.interconnects.len()));
+    for link in &inv.interconnects {
+        out.push_str(&format!(
+            "  - {:<16} kind={:<12} mtu={:<6} state={}\n",
+            link.name,
+            link.kind.as_str(),
+            link.mtu,
+            link.operstate,
+        ));
+    }
+    if !inv.hardware_encoders.is_empty() {
+        let labels: Vec<String> =
+            inv.hardware_encoders.iter().map(|e| format!("{}({})", e.kind.as_str(), e.device_path)).collect();
+        out.push_str(&format!("ENCODERS          | {}\n", labels.join(", ")));
+    }
+    debug_assert!(!out.is_empty());
+    debug_assert!(out.contains("ACCELERATORS"));
 }
 
 /// Render a crisp, bounded, strictly read-only `molten compute top` dashboard.
@@ -144,33 +181,7 @@ pub fn render_compute_top(
         bytes_to_mib(inv.memory.unified_gpu_total_bytes),
         bytes_to_mib(inv.memory.unified_gpu_headroom_bytes),
     ));
-    out.push_str(&format!("ACCELERATORS      | count={}\n", inv.accelerators.len()));
-    for dev in &inv.accelerators {
-        out.push_str(&format!(
-            "  - {:<18} kind={:<22} path={:<22} exclusive={} hotplug={} model={}\n",
-            dev.id,
-            dev.kind.as_str(),
-            dev.device_path,
-            if dev.is_exclusive { "yes" } else { "no" },
-            if dev.is_hotplug { "yes" } else { "no" },
-            dev.model,
-        ));
-    }
-    out.push_str(&format!("INTERCONNECTS     | count={}\n", inv.interconnects.len()));
-    for link in &inv.interconnects {
-        out.push_str(&format!(
-            "  - {:<16} kind={:<12} mtu={:<6} state={}\n",
-            link.name,
-            link.kind.as_str(),
-            link.mtu,
-            link.operstate,
-        ));
-    }
-    if !inv.hardware_encoders.is_empty() {
-        let labels: Vec<String> =
-            inv.hardware_encoders.iter().map(|e| format!("{}({})", e.kind.as_str(), e.device_path)).collect();
-        out.push_str(&format!("ENCODERS          | {}\n", labels.join(", ")));
-    }
+    append_top_hardware_details(&mut out, probed);
     out.push_str(&format!("RESERVATIONS      | active={}\n", active_reservations.len()));
     for res in active_reservations {
         out.push_str(&format!(
@@ -185,6 +196,8 @@ pub fn render_compute_top(
         }
         out.truncate(end);
     }
+    debug_assert!(out.len() <= MAX_COMPUTE_TOP_RENDER_BYTES);
+    debug_assert!(!out.is_empty());
     out
 }
 

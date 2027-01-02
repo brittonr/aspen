@@ -64,6 +64,8 @@ pub(super) fn diff_header(
     if parsed.contract_blake3 != expected_digest {
         diffs.push(format!("contract_blake3: expected `{}` got `{}`", expected_digest, parsed.contract_blake3));
     }
+    debug_assert!(!expected_digest.is_empty());
+    debug_assert!(!parsed_recomputed.is_empty());
     Ok(())
 }
 
@@ -111,6 +113,8 @@ pub(super) fn diff_binaries(
             diffs.push(format!("binaries.{bin_name}: unexpected extra binary in locked contract"));
         }
     }
+    debug_assert!(!expected.is_empty());
+    debug_assert!(diffs.is_empty() || expected != actual);
 }
 
 const MAX_SUBCOMMAND_DIFF_DEPTH: usize = 64;
@@ -184,6 +188,8 @@ impl<'a> SubcommandDiffWalker<'a> {
                 self.stack.push(DiffSubcommandFrame::ReportMissing(path));
             }
         }
+        debug_assert!(visit.depth <= MAX_SUBCOMMAND_DIFF_DEPTH);
+        debug_assert!(self.stack.len() <= MAX_SUBCOMMAND_DIFF_STACK);
         true
     }
 }
@@ -194,6 +200,7 @@ fn diff_subcommand_map(
     actual: &std::collections::BTreeMap<String, super::super::model::CommandSpec>,
     diffs: &mut DiffLog,
 ) {
+    debug_assert!(!prefix.is_empty());
     let mut walker = SubcommandDiffWalker {
         stack: Vec::with_capacity(16),
         diffs,
@@ -257,6 +264,7 @@ fn diff_subcommand_map(
             }
         }
     }
+    debug_assert!(walker.stack.is_empty());
 }
 
 fn diff_args(

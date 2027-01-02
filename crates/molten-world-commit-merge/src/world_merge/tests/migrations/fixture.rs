@@ -77,6 +77,8 @@ pub(super) fn harness() -> (JoinRequest, std::rc::Rc<std::cell::RefCell<Memory>>
         },
         bounds: JoinBounds::standard(),
     };
+    assert_eq!(request.source_heads.len(), 2);
+    assert_eq!(request.roots.len(), 1);
     (request, std::rc::Rc::new(std::cell::RefCell::new(memory)))
 }
 
@@ -180,6 +182,7 @@ impl WorldMergeMigrationPort for MigrationAdapter {
             "positive" => {}
             _ => panic!("unknown adapter case"),
         }
+        assert!(self.calls > 0);
         Ok(result)
     }
 }
@@ -192,7 +195,7 @@ pub(super) fn prepare_and_publish(
     let prepared =
         prepare_join_plan(&mut MemoryPort(memory.clone()), adapter, &mut MemoryPort(memory.clone()), request);
     if let Ok(plan) = prepared {
-        publish_join(
+        let published = publish_join(
             &mut MemoryPort(memory.clone()),
             &mut MemoryPort(memory.clone()),
             &mut MemoryPort(memory.clone()),
@@ -203,6 +206,8 @@ pub(super) fn prepare_and_publish(
             },
         )
         .expect("publish prepared plan");
+        assert!(!published.receipt.bytes.is_empty());
+        assert!(published.conflicts.is_empty());
         true
     } else {
         false
@@ -243,4 +248,6 @@ pub(super) fn attach_schema_app_handler(request: &mut JoinRequest) {
         left: app_value.clone(),
         right: app_value,
     });
+    assert!(request.profile.handlers.contains_key(&molten_core::world_commit::RootKind::Schema));
+    assert!(request.roots.iter().any(|root| root.kind == molten_core::world_commit::RootKind::Schema));
 }

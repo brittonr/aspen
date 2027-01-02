@@ -67,6 +67,8 @@ pub fn transition_decision(input: &TransitionInput) -> Result<TransitionDecision
     let mut session = input.prior.clone();
     session.state = next_state;
     session.diagnostics = diagnostics.clone();
+    debug_assert_eq!(is_pass, diagnostics.is_empty());
+    debug_assert!(is_pass || next_state == input.prior.state);
     Ok(TransitionDecision {
         decision: if is_pass { "pass" } else { "deny" }.to_string(),
         prior_state: input.prior.state,
@@ -109,6 +111,8 @@ pub fn record_as_authority_denial(request: SessionDenialRequest<'_>) -> Result<T
         diagnostics: diagnostics.clone(),
     };
     let value = transition_value("deny", &session, &diagnostics);
+    debug_assert!(!diagnostics.is_empty());
+    debug_assert_eq!(session.state, StateKind::Quarantined);
     Ok(TransitionReceipt {
         decision: "deny".to_string(),
         session,

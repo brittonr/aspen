@@ -4,6 +4,8 @@ pub(super) fn first_divergence_path_value(divergence: ReplayDivergencePath) -> R
     validate_divergence_ref(&divergence.expected_ref)?;
     validate_divergence_ref(&divergence.actual_ref)?;
     validate_content_ref(&divergence.handler_profile_ref)?;
+    debug_assert!(!divergence.boundary_kind.is_empty());
+    debug_assert!(!divergence.field_path.is_empty());
     Ok(record("deterministic-first-divergence-path-v1", vec![
         string(MULTITURN_REPLAY_DIVERGENCE_SCHEMA),
         record("turn-index", vec![u64_value(divergence.turn_index)]),
@@ -64,6 +66,8 @@ pub(super) fn first_prefix_mismatch(expected: &ReplayPrefixManifest, actual: &Re
     {
         return Some(value);
     }
+    debug_assert_eq!(expected.run_identity_ref, actual.run_identity_ref);
+    debug_assert_eq!(expected.summary_root_ref, actual.summary_root_ref);
     first_prefix_vector_mismatch("effect-log-chunk", &expected.effect_log_chunk_refs, &actual.effect_log_chunk_refs)
 }
 

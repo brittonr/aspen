@@ -101,6 +101,8 @@ fn validate_relay_url_list(relay_urls: &[String]) -> Result<Vec<String>, crate::
         }
         normalized.push(canonical);
     }
+    debug_assert_eq!(normalized.len(), relay_urls.len());
+    debug_assert_eq!(seen.len(), normalized.len());
     Ok(normalized)
 }
 
@@ -155,6 +157,8 @@ pub fn validate_self_hosted_relay_url(raw: &str) -> Result<String, crate::member
         ));
     }
     let trimmed_path = path.trim_end_matches('/');
+    debug_assert!(raw.starts_with("https://"));
+    debug_assert!(!canonical_authority.is_empty());
     if trimmed_path.is_empty() {
         Ok(format!("https://{canonical_authority}"))
     } else {
@@ -223,6 +227,8 @@ fn validate_and_canonicalize_relay_authority(authority: &str) -> Result<String, 
         })?;
     }
     let lower_host = host.to_ascii_lowercase();
+    debug_assert!(!trimmed.is_empty());
+    debug_assert!(!last_label.is_empty());
     if let Some(port_text) = port {
         validate_relay_port(port_text)?;
         Ok(format!("{lower_host}:{port_text}"))

@@ -22,6 +22,8 @@ pub fn plan_cross_process_session(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert!(dial_plan.generation > 0);
+    debug_assert!(issues.is_empty());
     Ok(CrossProcessSessionState {
         identity: CrossProcessSessionIdentity {
             session_ref: session_ref.to_string(),
@@ -54,7 +56,7 @@ pub fn apply_cross_process_session_command(
     if state.phase.is_terminal() {
         return Err(vec![CrossProcessTransportIssue::StaleSessionCallback]);
     }
-    match command {
+    let result = match command {
         CrossProcessSessionCommand::BeginDial {
             observed_descriptor_ref,
             callback_generation,
@@ -100,7 +102,10 @@ pub fn apply_cross_process_session_command(
             class,
             delivery_definitive,
         } => steps::transition_fail(state, command.kind(), *class, *delivery_definitive),
-    }
+    };
+    debug_assert!(!state.phase.is_terminal());
+    debug_assert!(result.as_ref().is_err_and(|issues| !issues.is_empty()) || result.is_ok());
+    result
 }
 
 fn apply_frame_command(

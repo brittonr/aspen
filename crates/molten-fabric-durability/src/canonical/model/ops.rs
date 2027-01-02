@@ -47,6 +47,8 @@ pub fn persistence_port_descriptors(
     for (port_id, operations) in definitions {
         descriptors.push(build_persistence_port_descriptor(profile, port_id, operations));
     }
+    debug_assert_eq!(descriptors.len(), DURABILITY_PORT_COUNT);
+    debug_assert!(descriptors.iter().all(|descriptor| descriptor.enabled));
     descriptors
 }
 
@@ -65,6 +67,8 @@ fn build_persistence_port_descriptor(
             molten_transport_fabric::fabric::ReplayClass::Recompute,
         ),
     };
+    debug_assert!(!port_id.is_empty());
+    debug_assert!(!operations.is_empty());
     molten_transport_fabric::fabric::FabricPortDescriptor {
         schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: port_id.to_string(),
@@ -125,6 +129,8 @@ pub fn durable_transition(
         ]),
     ]);
     let transition_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!transition_ref.is_empty());
+    debug_assert!(!profile.profile_ref.is_empty());
     Ok(TransitionEnvelope {
         transition_ref,
         profile_ref: profile.profile_ref.clone(),
@@ -163,6 +169,8 @@ pub fn recovery_decision(
         ]),
     ]);
     let recovery_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!recovery_ref.is_empty());
+    debug_assert!(!state.descriptor.namespace_id.is_empty());
     Ok(RecoveryEnvelope {
         recovery_ref,
         decision,
@@ -213,6 +221,8 @@ pub fn durable_status_readback(
         ]),
     ]);
     let status_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!status_ref.is_empty());
+    debug_assert!(unresolved_effects <= count(state.effects.len())?);
     Ok(DurableStatusReadback {
         profile_ref: profile.profile_ref.clone(),
         adapter_kind: profile.profile.adapter_kind,

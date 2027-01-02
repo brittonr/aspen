@@ -45,6 +45,8 @@ pub(super) fn reconcile_snapshot(input: &ReconcileInput, peers: &[PeerSnapshotRe
             return SnapshotRepairDecision::ConflictingContent;
         }
     }
+    debug_assert!(snapshots.len() <= peers.len().saturating_add(1));
+    debug_assert!(input.local_snapshot.as_ref().is_none_or(|local| snapshots.contains_key(&local.last_included_index)));
     if peers.is_empty() {
         SnapshotRepairDecision::KeepLocal
     } else {
@@ -81,21 +83,7 @@ pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collect
     }
     let mut identities = alloc::collections::BTreeSet::new();
     for peer in &input.peers {
-        let is_valid_peer = peer.is_complete && peer.entries.len() <= MAX_RECONCILED_INDICES;
-        let is_unique_voter = identities.insert(&peer.peer_id)
-            && peer.peer_id != input.participant_id
-            && input.voters.contains(&peer.peer_id);
-        if !is_valid_peer || !is_unique_voter {
-            return None;
-        }
-        let snapshot_index = peer.snapshot.as_ref().map_or(0, |snapshot| snapshot.last_included_index);
-        if snapshot_index > peer.commit_index || peer.entries.keys().any(|index| *index <= snapshot_index) {
-            return None;
-        }
-        let last_index = peer.entries.last_key_value().map_or(snapshot_index, |(index, _)| *index);
-        if last_index < peer.commit_index
-            || u64::try_from(peer.entries.len()) != Ok(last_index.saturating_sub(snapshot_index))
-        {
+        if !identities.insert(&peer.peer_id) || !validate_peer_report(input, peer) {
             return None;
         }
     }
@@ -134,7 +122,24 @@ pub(super) fn validated_indices(input: &ReconcileInput) -> Option<alloc::collect
             }
         }
     }
+    debug_assert!(input.voters.contains(&input.participant_id));
+    debug_assert!(indices.iter().all(|index| *index > repair_base));
     (indices.len() <= MAX_RECONCILED_INDICES).then_some(indices)
+}
+
+fn validate_peer_report(input: &ReconcileInput, peer: &PeerRecovery) -> bool {
+    let is_valid_peer = peer.is_complete && peer.entries.len() <= MAX_RECONCILED_INDICES;
+    let is_unique_voter = peer.peer_id != input.participant_id && input.voters.contains(&peer.peer_id);
+    if !is_valid_peer || !is_unique_voter {
+        return false;
+    }
+    let snapshot_index = peer.snapshot.as_ref().map_or(0, |snapshot| snapshot.last_included_index);
+    if snapshot_index > peer.commit_index || peer.entries.keys().any(|index| *index <= snapshot_index) {
+        return false;
+    }
+    let last_index = peer.entries.last_key_value().map_or(snapshot_index, |(index, _)| *index);
+    last_index >= peer.commit_index
+        && u64::try_from(peer.entries.len()) == Ok(last_index.saturating_sub(snapshot_index))
 }
 
 pub(super) fn decide_unreadable(input: &ReconcileInput, index: u64, local: Option<&LocalEntry>) -> EntryRepairDecision {
@@ -166,6 +171,8 @@ pub(super) fn unresolved(input: &ReconcileInput) -> Reconciliation {
         hard_state: hard_state.clone(),
         current_term: input.current_term,
     });
+    debug_assert_eq!(admission.role, None);
+    debug_assert!(!admission.blockers.is_empty());
     Reconciliation {
         decisions: Vec::new(),
         hard_state,

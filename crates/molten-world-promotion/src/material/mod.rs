@@ -32,6 +32,8 @@ impl LocalIntentArchive {
                 ))
             })?;
         let path = archive_path(&intent_ref)?;
+        debug_assert!(!canonical.bytes.is_empty());
+        debug_assert_eq!(intent_ref.as_str(), canonical.record_ref);
         if self.storage.try_exists(&path)? {
             return if self.storage.read(&path, MAX_INTENT_MATERIAL_BYTES)? == canonical.bytes {
                 Ok(intent_ref)

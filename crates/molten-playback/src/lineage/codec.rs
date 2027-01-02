@@ -57,6 +57,8 @@ impl super::model::TraceDerivationV1 {
             derivation_id,
         };
         derivation.validate()?;
+        debug_assert_eq!(fields.fields_iter().count(), 10);
+        debug_assert_eq!(derivation.schema_version, super::COMMIT_DERIVATION_SCHEMA_V1);
         Ok(derivation)
     }
 
@@ -84,6 +86,8 @@ impl super::model::TraceDerivationV1 {
         json.push_str("\",\"tool_closure_digest\":\"");
         json.push_str(&self.tool_closure_digest);
         json.push_str("\"}");
+        debug_assert!(json.starts_with('{'));
+        debug_assert!(json.ends_with('}'));
         Ok(json)
     }
 }
@@ -124,6 +128,8 @@ fn decode_parent_tree_ids(
     for item in items.iter() {
         parents.push(decode_parent_tree_id(item)?);
     }
+    debug_assert_eq!(parents.len(), items.len());
+    debug_assert!(parents.len() <= super::MAX_TRACE_PARENT_TREES);
     Ok(parents)
 }
 

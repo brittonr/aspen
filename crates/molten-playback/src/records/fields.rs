@@ -178,6 +178,8 @@ pub(super) fn record_divergence_counts_value(value: &PreservesValue<IoValue>) ->
             })?;
         count_entries.push((kind, count));
     }
+    debug_assert_eq!(count_entries.len(), items.len());
+    debug_assert!(count_entries.len() <= MAX_REPLAY_INDEX_INPUTS);
     Ok(count_entries.into_iter().collect())
 }
 

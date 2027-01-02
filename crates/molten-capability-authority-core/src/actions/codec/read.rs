@@ -116,6 +116,8 @@ fn declared_effect(value: &PackedValue) -> Result<DeclaredEffect> {
     } else {
         (String::from(EFFECT_RESOURCE_CLASS_DEFAULT), Vec::new(), DECLARED_EFFECT_LEGACY_EVIDENCE_INDEX)
     };
+    debug_assert!(evidence_index < fields.len());
+    debug_assert_eq!(schemas.len(), 2);
     Ok(DeclaredEffect {
         effect_id: record_text(&fields[0], crate::wire::RecordTag("effect-id"), "declared effect id")?,
         operation: record_text(&fields[1], crate::wire::RecordTag("operation"), "declared effect operation")?,

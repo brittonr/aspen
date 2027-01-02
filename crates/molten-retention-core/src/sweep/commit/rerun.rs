@@ -68,6 +68,8 @@ fn apply_diagnostics(
     }
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert!(original.decision == "pass" || !diagnostics.is_empty());
+    debug_assert!(admission.decision == "pass" || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -103,6 +105,8 @@ fn apply_success_outcome<S: crate::port::Store + ?Sized>(
     }
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert!(evaluation.receipt.decision == "pass" || !diagnostics.is_empty());
+    debug_assert_eq!(evaluation.receipt.object_ref, original.object_ref);
     Ok(ApplyOutcome {
         evaluation: Some(evaluation),
         diagnostics,

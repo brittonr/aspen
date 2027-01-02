@@ -54,6 +54,8 @@ pub fn parse_role_projection(value: &Value) -> Result<RoleProjection> {
         .map_err(|error| KernelError::artifact(format!("protocol role id out of range: {error}")))?;
     let local_value = record_value(&fields[4], "state")?;
     let local_state = parse_local_state(&local_value)?;
+    debug_assert_eq!(fields.len(), 6);
+    debug_assert!(!protocol_ref.is_empty());
     Ok(RoleProjection {
         endpoint_ref: canonical_hash(value),
         protocol_ref,
@@ -175,6 +177,8 @@ fn parse_local_action(value: &Value) -> Result<LocalAction> {
             )?,
         ),
     };
+    debug_assert!(matches!(direction, "send" | "recv"));
+    debug_assert_eq!(fields.len(), 3);
     Ok(LocalAction {
         direction: direction.to_string(),
         peer: required_string(&fields[0], &format!("{direction} peer"))?,
@@ -202,6 +206,8 @@ fn parse_local_terminal(value: &Value) -> Result<LocalTerminal> {
         2,
         "expected protocol local terminal value",
     )?;
+    debug_assert_eq!(fields.len(), 1);
+    debug_assert_eq!(offer.len(), 2);
     Ok(LocalTerminal::Offer {
         from_role: record_string(&offer[0], "from")?,
         branches: parse_local_branches_record(&offer[1])?,
@@ -240,5 +246,7 @@ fn parse_local_branches(value: &Value) -> Result<Vec<LocalArm>> {
             actions: parse_local_action_sequence(&fields[1])?,
         });
     }
+    debug_assert_eq!(branches.len(), values.len());
+    debug_assert!(branches.len() <= MAX_PROTOCOL_ITEMS);
     Ok(branches)
 }

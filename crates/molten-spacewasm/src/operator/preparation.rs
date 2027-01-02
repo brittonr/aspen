@@ -45,12 +45,14 @@ pub(super) fn prepare(request: &super::Request<'_>) -> Result<Ready, String> {
         } else {
             source.clone()
         };
-    let contexts = (0..count)
+    let contexts: Vec<_> = (0..count)
         .map(|_| super::super::continuation::ResumeContext {
             current: resolver.clone(),
             logical_turn: 1,
         })
         .collect();
+    debug_assert!(!contexts.is_empty());
+    debug_assert!(count <= 1_100_000);
     Ok(Ready {
         bytes,
         input,
@@ -93,6 +95,8 @@ fn resource(profile: &super::super::profile::Profile) -> Result<String, String> 
         l.continuation_bytes,
         l.retention_turns,
     ];
+    debug_assert_eq!(bounds.len(), 12);
+    debug_assert!(l.memory_pages > 0);
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("spacewasm-fixture-resource-v1", vec![
         molten_preserves_shell::sequence(bounds.into_iter().map(molten_preserves_shell::u64_value).collect()),
     ]))
@@ -119,6 +123,8 @@ fn effects(name: &str, scenario: &super::super::fixture::Scenario) -> Result<Str
             ])
         }
     };
+    debug_assert!(!name.is_empty());
+    debug_assert!(scenario.is_record());
     molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("spacewasm-fixture-effect-plan-v1", vec![
         molten_preserves_shell::string(name),
         scenario,
@@ -136,6 +142,11 @@ pub(super) fn expected_output(
     ) {
         return Ok(super::super::fixture::ExpectedOutput::Absent);
     }
+    debug_assert!(matches!(
+        request.scenario,
+        super::super::fixture::Scenario::Standard | super::super::fixture::Scenario::HostPause
+    ));
+    debug_assert!(!request.name.is_empty());
     match request.name {
         "molten-abi-roundtrip" | "molten-abi-hostcall" => {
             Ok(super::super::fixture::ExpectedOutput::Canonical(ready.input.clone()))

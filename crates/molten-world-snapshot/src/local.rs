@@ -103,6 +103,8 @@ impl EmbeddedLogicalCheckpoint {
                 "unsupported local snapshot component inventory",
             ));
         }
+        debug_assert_eq!(entries.len(), 1);
+        debug_assert_eq!(entries[0].name, "state.preserves");
         tree.read_entry(&entries[0], MAX_LOCAL_LOGICAL_IMAGE_BYTES)
     }
 
@@ -181,6 +183,8 @@ pub fn restore_local_logical_snapshot(
     let runtime = adapter.state.borrow_mut().runtime.take().ok_or_else(|| {
         molten_node_host::error::Failure::invalid_harness("activation=completed reconstructed-runtime-owner=missing")
     })?;
+    debug_assert_eq!(descriptor.class, CheckpointClass::Logical);
+    debug_assert_eq!(expected_destination, &adapter.cohort);
     Ok(EmbeddedLogicalRestoreOutcome { restore, runtime })
 }
 

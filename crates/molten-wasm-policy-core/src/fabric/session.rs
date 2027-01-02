@@ -188,6 +188,8 @@ impl Engine {
             request_ref: computed_ref.clone(),
             operation: request.operation,
         };
+        debug_assert_eq!(request.fence, self.active_fence);
+        debug_assert_eq!(request.sequence, self.next_expected_sequence);
         Ok(ReservationToken {
             fence: request.fence,
             sequence: request.sequence,
@@ -222,6 +224,8 @@ impl Engine {
         }
         self.next_expected_sequence = self.next_expected_sequence.saturating_add(1);
         self.state = State::Active;
+        debug_assert!(!response_ref.is_empty());
+        debug_assert_eq!(self.state, State::Active);
         Ok(RecordedEffectEntry {
             fence: token.fence,
             sequence: token.sequence,

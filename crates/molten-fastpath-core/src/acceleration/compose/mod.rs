@@ -77,37 +77,34 @@ impl CompatibilityIssue {
 
 impl core::fmt::Display for CompatibilityIssue {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let code = match self {
-            Self::AccelerationProduction(issue) => return write!(formatter, "acceleration-production:{issue}"),
-            Self::BaseOrdering(issue) => return write!(formatter, "base-ordering:{issue}"),
-            Self::ConflictContract(issue) => return write!(formatter, "conflict-contract:{issue}"),
-            Self::EmptyField(field) => return write!(formatter, "empty-field:{field}"),
-            Self::EvidenceIncomplete(kind) => return write!(formatter, "evidence-incomplete:{kind:?}"),
-            Self::ServiceBinding(issue) => return write!(formatter, "service-binding:{issue}"),
-            Self::UnsupportedCapability(capability) => {
-                return write!(formatter, "unsupported-capability:{capability:?}");
-            }
+        match self {
+            Self::AccelerationProduction(issue) => write!(formatter, "acceleration-production:{issue}"),
+            Self::BaseOrdering(issue) => write!(formatter, "base-ordering:{issue}"),
+            Self::ConflictContract(issue) => write!(formatter, "conflict-contract:{issue}"),
+            Self::EmptyField(field) => write!(formatter, "empty-field:{field}"),
+            Self::EvidenceIncomplete(kind) => write!(formatter, "evidence-incomplete:{kind:?}"),
+            Self::ServiceBinding(issue) => write!(formatter, "service-binding:{issue}"),
+            Self::UnsupportedCapability(capability) => write!(formatter, "unsupported-capability:{capability:?}"),
             #[cfg(feature = "test-fixtures")]
-            Self::ExperimentalHarnessOffLoopback => "experimental-harness-off-loopback",
-            Self::BaseNotProductionAdmitted => "base-not-production-admitted",
-            Self::BaseProductionReceiptMismatch => "base-production-receipt-mismatch",
-            Self::ClaimOverreach => "claim-overreach",
-            Self::Disabled => "disabled",
-            Self::FallbackSubstitution => "fallback-substitution",
-            Self::LiveIncompatible => "live-incompatible",
-            Self::LiveSelectionDenied => "live-selection-denied",
-            Self::RecoveryPolicyIncomplete => "recovery-policy-incomplete",
-            Self::ResourceEnvelopeUnbounded => "resource-envelope-unbounded",
-            Self::SilentlyDefaulted => "silently-defaulted",
-            Self::Stale => "stale",
-            Self::Unknown => "unknown",
-            Self::UnsupportedSchema => "unsupported-schema",
-            Self::WrongBase => "wrong-base",
-            Self::WrongCommandDomain => "wrong-command-domain",
-            Self::WrongEnvironment => "wrong-environment",
-            Self::WrongMembership => "wrong-membership",
-        };
-        formatter.write_str(code)
+            Self::ExperimentalHarnessOffLoopback => formatter.write_str("experimental-harness-off-loopback"),
+            Self::BaseNotProductionAdmitted => formatter.write_str("base-not-production-admitted"),
+            Self::BaseProductionReceiptMismatch => formatter.write_str("base-production-receipt-mismatch"),
+            Self::ClaimOverreach => formatter.write_str("claim-overreach"),
+            Self::Disabled => formatter.write_str("disabled"),
+            Self::FallbackSubstitution => formatter.write_str("fallback-substitution"),
+            Self::LiveIncompatible => formatter.write_str("live-incompatible"),
+            Self::LiveSelectionDenied => formatter.write_str("live-selection-denied"),
+            Self::RecoveryPolicyIncomplete => formatter.write_str("recovery-policy-incomplete"),
+            Self::ResourceEnvelopeUnbounded => formatter.write_str("resource-envelope-unbounded"),
+            Self::SilentlyDefaulted => formatter.write_str("silently-defaulted"),
+            Self::Stale => formatter.write_str("stale"),
+            Self::Unknown => formatter.write_str("unknown"),
+            Self::UnsupportedSchema => formatter.write_str("unsupported-schema"),
+            Self::WrongBase => formatter.write_str("wrong-base"),
+            Self::WrongCommandDomain => formatter.write_str("wrong-command-domain"),
+            Self::WrongEnvironment => formatter.write_str("wrong-environment"),
+            Self::WrongMembership => formatter.write_str("wrong-membership"),
+        }
     }
 }
 

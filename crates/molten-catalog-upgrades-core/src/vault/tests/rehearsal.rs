@@ -69,6 +69,8 @@ pub(super) fn retention(fixture: &SecretsFixture) -> (Receipt, Tombstone) {
         evidence_refs: &fixture.evidence_refs,
     })
     .expect("retention tombstone");
+    assert_eq!(receipt.decision, "pass");
+    assert_eq!(tombstone.object_ref, fixture.secret.secret_ref);
     (receipt, tombstone)
 }
 

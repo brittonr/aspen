@@ -18,12 +18,14 @@ pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
         apply_ref: &audit_apply_ref,
     });
     let audit_out = dir.join("gc-audit.preserves");
+    assert!(!audit_execution.execution_ref.is_empty());
     run_retention_command(RetentionCommand::GcAudit(cli_retention::command::ops::GcAudit {
         root: root.to_path_buf(),
         execution_ref: audit_execution.execution_ref,
         out: Some(audit_out.clone()),
     }))
     .expect("retention gc audit");
+    assert!(audit_out.exists());
     assert_audit_receipt(&audit_out, &audit_apply_ref);
     show_retention_artifact(audit_out, "show retention gc audit");
 }

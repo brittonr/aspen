@@ -81,12 +81,14 @@ impl PackedInteger {
         let mut digits = alloc::vec::Vec::with_capacity(bound);
         while magnitude.iter().any(|byte| *byte != 0) {
             let (quotient, remainder) = divide_by_ten(&magnitude);
+            debug_assert!(remainder < 10);
             magnitude = quotient;
             digits.push(char::from(u8::saturating_add(b'0', remainder)));
         }
         if is_negative {
             digits.push('-');
         }
+        debug_assert!(!digits.is_empty());
         digits.iter().rev().collect()
     }
 }

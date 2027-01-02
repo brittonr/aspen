@@ -168,6 +168,8 @@ impl LocalBreakGlassRunner {
             .execute(&request, &molten_vault_core::BreakGlassRecoveryPorts::fail_closed_unwired())
             .map_err(|err| format!("offline 2-of-4 break-glass recovery denied: {err}"))?;
         self.append_audit_receipt(&outcome.audit_receipt)?;
+        debug_assert!(!outcome.audit_receipt.receipt_digest_blake3.is_empty());
+        debug_assert!(outcome.audit_receipt.pending_observe_reconciliation);
         Ok(outcome)
     }
 
@@ -208,6 +210,8 @@ impl LocalBreakGlassRunner {
             .execute(&request, ports)
             .map_err(|err| format!("hardware-key console break-glass recovery denied: {err}"))?;
         self.append_audit_receipt(&outcome.audit_receipt)?;
+        debug_assert!(!outcome.audit_receipt.receipt_digest_blake3.is_empty());
+        debug_assert!(outcome.audit_receipt.pending_observe_reconciliation);
         Ok(outcome)
     }
 
@@ -240,6 +244,8 @@ impl LocalBreakGlassRunner {
         }
         molten_vault_core::verify_break_glass_audit_chain(&receipts)
             .map_err(|err| format!("break-glass audit chain verification failed: {err}"))?;
+        debug_assert!(receipts.len() <= MAX_BREAK_GLASS_AUDIT_RECEIPTS);
+        debug_assert!(receipts.iter().all(|r| !r.receipt_digest_blake3.is_empty()));
         Ok(receipts)
     }
 

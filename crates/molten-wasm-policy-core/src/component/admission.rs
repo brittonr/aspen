@@ -94,6 +94,8 @@ where
         return Err(super::model::Denial::from_blockers(import_blockers));
     }
     let runtime_configuration_ref = identity::runtime_configuration_ref(profile, facts, &materialization, &grant_plan);
+    debug_assert!(blockers.is_empty());
+    debug_assert!(!runtime_configuration_ref.is_empty());
     Ok(ExecutionPlan {
         component_ref: materialization.component_ref.clone(),
         wit_ref: materialization.wit_ref.clone(),
@@ -168,6 +170,8 @@ fn validate_identity(
     if super::model::sorted_unique(&facts.exports) != facts.exports {
         blockers.push("component export facts must be sorted and unique".to_string());
     }
+    debug_assert!(!profile.profile_id.is_empty());
+    debug_assert!(!profile.wit.world.is_empty());
     blockers
 }
 
@@ -275,6 +279,8 @@ fn validate_imports(
     plan.authority_refs = super::model::sorted_unique(&plan.authority_refs);
     plan.resource_refs = super::model::sorted_unique(&plan.resource_refs);
     plan.recorded_effect_refs = super::model::sorted_unique(&plan.recorded_effect_refs);
+    debug_assert!(used_grants.len() <= facts.imports.len());
+    debug_assert!(plan.capabilities.len() <= used_grants.len());
     (plan, blockers)
 }
 

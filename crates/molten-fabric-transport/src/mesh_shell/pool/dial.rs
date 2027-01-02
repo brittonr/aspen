@@ -48,6 +48,8 @@ impl IrohPeerMesh {
         }
         guard.pool_state = outcome.next_state;
         guard.connections.insert(key.clone(), connection.clone());
+        debug_assert_eq!(connection.remote_id(), peer_id);
+        debug_assert!(guard.connections.contains_key(&key));
         Ok((key, connection, false))
     }
 
@@ -67,6 +69,8 @@ impl IrohPeerMesh {
             .map_err(FrameError::Pool)?;
             guard.pool_state = outcome.next_state;
             self.pool_hits.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            debug_assert!(conn.close_reason().is_none());
+            debug_assert!(guard.connections.contains_key(key));
             return Ok(Some(conn));
         }
         if let Some(dead) = guard.connections.remove(key) {

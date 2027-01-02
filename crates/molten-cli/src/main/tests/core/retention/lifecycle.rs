@@ -20,6 +20,8 @@ pub(super) fn pin_unpin_and_tombstone(dir: &Path, fixture: &RetentionFixture) {
     }))
     .expect("pin retention object");
     let pin = molten::custody::parse_pin(&read_preserves_file(&pin_out).expect("read pin")).expect("parse pin");
+    assert!(pin_out.exists());
+    assert!(!pin.pin_ref.is_empty());
     deny_pinned_delete(dir, fixture);
     unpin_retention_object(dir, fixture, pin.pin_ref);
     tombstone_retention_object(dir, fixture);

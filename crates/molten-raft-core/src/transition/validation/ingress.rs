@@ -44,6 +44,8 @@ pub(in crate::transition) fn validate_message_envelope(
         return Err(crate::denial::ReplicaError::Denied("Raft message uses a stale configuration or fencing epoch"));
     }
     validate_sender(envelope)?;
+    debug_assert_eq!(envelope.to, state.node_id);
+    debug_assert_ne!(envelope.from, state.node_id);
     validate_request_ref(&envelope.message)
 }
 
@@ -65,6 +67,8 @@ fn validate_sender(envelope: &ReplicaMessageEnvelope) -> crate::denial::Result<(
     if embedded_sender != &envelope.from {
         return Err(crate::denial::ReplicaError::Denied("Raft message sender does not match its canonical envelope"));
     }
+    debug_assert_eq!(embedded_sender, &envelope.from);
+    debug_assert!(!embedded_sender.is_empty());
     Ok(())
 }
 

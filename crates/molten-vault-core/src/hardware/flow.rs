@@ -40,6 +40,8 @@ pub fn unseal_silicon_to_commit_signers(
         signer_bindings,
     });
 
+    debug_assert_eq!(unsealed_signers.len(), request.envelopes.len());
+    debug_assert!(receipt.status.is_unsealed_attested());
     Ok(SiliconToCommitUnsealOutcome {
         status: UkiThresholdStatus::UnsealedAttested,
         receipt,
@@ -143,6 +145,8 @@ fn open_bound_envelopes(
         unsealed_signers.push(unsealed);
     }
 
+    debug_assert_eq!(unsealed_signers.len(), request.envelopes.len());
+    debug_assert_eq!(signer_bindings.len(), unsealed_signers.len());
     Ok((unsealed_signers, signer_bindings))
 }
 
@@ -180,6 +184,8 @@ fn open_single_envelope(
         key_material: plaintext,
         key_binding_digest,
     };
+    debug_assert_eq!(binding.signer_id, unsealed.signer_id);
+    debug_assert_eq!(binding.key_binding_digest, unsealed.key_binding_digest);
     Ok((unsealed, binding))
 }
 

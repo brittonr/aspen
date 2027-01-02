@@ -49,6 +49,8 @@ type StoreResult<T, S> = crate::failure::Result<T, crate::failure::PortError<<S 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn reference_index_value(input: &ReferenceIndexInput) -> crate::failure::Result<PackedValue> {
     validate_index_input(input)?;
+    debug_assert!(!input.object_ref.is_empty());
+    debug_assert!(!input.object_kind.is_empty());
     Ok(molten_preserves_core::build::record("retention-reference-index-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_REFERENCE_INDEX_SCHEMA),
         object_value(crate::codec::shapes::ObjectIdentity {
@@ -96,6 +98,8 @@ pub fn parse_reference_index(value: &PackedValue) -> crate::failure::Result<Refe
         "mutable-name-not-gc-proof",
         molten_preserves_core::view::FieldLabel("retention reference index"),
     )?;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(!object_kind.is_empty());
     Ok(ReferenceIndex {
         index_ref: molten_preserves_core::build::canonical_hash(value),
         object_ref,

@@ -147,6 +147,10 @@ fn record_denial_and_break_glass(
             }
         }
     }
+    if verdict.break_glass_used {
+        debug_assert!(verdict.allowed);
+        debug_assert_eq!(verdict.decision, PromotionDecision::AllowWithBreakGlass);
+    }
     verdict
 }
 
@@ -212,7 +216,8 @@ pub(super) fn evaluate_world_promotion_with_slot_limit(
         .collect();
     verdict.uncovered_repos =
         input.expected_repo_revs.keys().filter(|repo| !covered_repos.contains(*repo)).cloned().collect();
-
+    debug_assert!(!dedup_required.is_empty());
+    debug_assert!(latest_by_slot.len() <= max_slots);
     let is_coverage_complete = verdict.missing_classes.is_empty() && verdict.uncovered_repos.is_empty();
     let is_promotion_clean = !slot_limit_exceeded && failed_required_classes.is_empty();
     if is_coverage_complete && is_promotion_clean {

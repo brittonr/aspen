@@ -18,6 +18,8 @@ pub(super) fn is_pinned_root_expression(
         let is_pinned_receiver =
             tokens[idx.saturating_sub(1)].as_ident().is_some_and(|recv| state.pinned_root_vars.contains(recv));
         if is_safe_lookup && is_pinned_receiver {
+            debug_assert!(idx > 0);
+            debug_assert!(idx < tokens.len());
             return true;
         }
     }
@@ -67,6 +69,8 @@ pub(super) fn expression_carries_tainted_pubkey(
             && let Some(field) = tokens.get(idx.saturating_add(1)).and_then(super::super::scanner::Token::as_ident)
             && PUBKEY_FIELD_NAMES.contains(&field)
         {
+            debug_assert!(idx > 0);
+            debug_assert!(idx < tokens.len());
             if tokens[idx.saturating_sub(1)].as_ident().is_some_and(|id| state.untrusted_payload_vars.contains(id)) {
                 return true;
             }
@@ -99,6 +103,8 @@ fn is_call_invocation_at(tokens: &[super::super::scanner::Token], ident_idx: usi
             }
             next = next.saturating_add(1);
         }
+        debug_assert!(next > ident_idx);
+        debug_assert!(next <= tokens.len());
         return depth == 0 && tokens.get(next).is_some_and(|tok| tok.is_punct('('));
     }
     false

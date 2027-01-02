@@ -88,6 +88,8 @@ impl super::RepositoryStateMachine {
                 actual: actual_digest,
             });
         }
+        debug_assert_eq!(actual_digest, expected_digest);
+        debug_assert_eq!(record.fields.len(), 3);
         Self::decode_snapshot_json(json_bytes)
     }
 
@@ -176,24 +178,7 @@ impl WireFrame {
                 max: MAX_SNAPSHOT_COBS,
             });
         }
-        let cobs = self
-            .cobs
-            .into_iter()
-            .map(|cob| {
-                crate::model::validate_repo_name(&cob.repo)?;
-                crate::model::validate_identifier(crate::model::IdentifierKind("cob_type"), &cob.cob_type)?;
-                crate::model::validate_identifier(crate::model::IdentifierKind("object_id"), &cob.object_id)?;
-                crate::model::validate_identifier(crate::model::IdentifierKind("actor_id"), &cob.actor_id)?;
-                if cob.payload_json.len() > super::MAX_COB_PAYLOAD_BYTES {
-                    return Err(crate::model::ModelError::PayloadTooLarge {
-                        kind: "cob_payload_json".to_string(),
-                        actual: cob.payload_json.len(),
-                        max: super::MAX_COB_PAYLOAD_BYTES,
-                    });
-                }
-                Ok(((cob.repo.clone(), cob.cob_type.clone(), cob.object_id.clone()), cob))
-            })
-            .collect::<Result<alloc::collections::BTreeMap<_, _>, crate::model::ModelError>>()?;
+        let cobs = decode_wire_cobs(self.cobs)?;
         for lease in self.workspaces.values() {
             crate::model::validate_identifier(crate::model::IdentifierKind("workspace_id"), &lease.workspace_id)?;
             crate::model::validate_repo_name(&lease.repo)?;
@@ -201,8 +186,8 @@ impl WireFrame {
             crate::model::validate_identifier(crate::model::IdentifierKind("agent_id"), &lease.agent_id)?;
             lease.accumulated_delta.validate()?;
         }
-        // Sanity-check commit_parents & jj_ops size bounds on decode.
-        let _ = crate::model::MAX_MESSAGE_BYTES;
+        debug_assert_eq!(self.schema_version, super::VCS_SNAPSHOT_SCHEMA_VERSION);
+        debug_assert!(refs.len() <= MAX_SNAPSHOT_REFS && cobs.len() <= MAX_SNAPSHOT_COBS);
         Ok(super::RepositoryStateMachine {
             last_applied_index: self.last_applied_index,
             last_applied_term: self.last_applied_term,
@@ -217,4 +202,31 @@ impl WireFrame {
             known_objects: self.known_objects,
         })
     }
+}
+
+fn decode_wire_cobs(
+    cobs: alloc::vec::Vec<super::CobRecord>,
+) -> Result<
+    alloc::collections::BTreeMap<
+        (alloc::string::String, alloc::string::String, alloc::string::String),
+        super::CobRecord,
+    >,
+    crate::model::ModelError,
+> {
+    cobs.into_iter()
+        .map(|cob| {
+            crate::model::validate_repo_name(&cob.repo)?;
+            crate::model::validate_identifier(crate::model::IdentifierKind("cob_type"), &cob.cob_type)?;
+            crate::model::validate_identifier(crate::model::IdentifierKind("object_id"), &cob.object_id)?;
+            crate::model::validate_identifier(crate::model::IdentifierKind("actor_id"), &cob.actor_id)?;
+            if cob.payload_json.len() > super::MAX_COB_PAYLOAD_BYTES {
+                return Err(crate::model::ModelError::PayloadTooLarge {
+                    kind: "cob_payload_json".to_string(),
+                    actual: cob.payload_json.len(),
+                    max: super::MAX_COB_PAYLOAD_BYTES,
+                });
+            }
+            Ok(((cob.repo.clone(), cob.cob_type.clone(), cob.object_id.clone()), cob))
+        })
+        .collect()
 }

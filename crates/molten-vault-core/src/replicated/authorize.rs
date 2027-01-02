@@ -43,6 +43,8 @@ impl super::CatalogStateMachine {
             );
         }
         self.check_reveal_revocations(input)?;
+        debug_assert!(input.min_log_index.is_none_or(|min_index| self.last_applied_index >= min_index));
+        debug_assert!(input.expected_kek_epoch.is_none_or(|epoch| self.kek_epoch == epoch));
 
         self.catalog.authorize_fetch_with_capability(&crate::ledger::FetchAuthorizationInput {
             id: input.id,
@@ -105,6 +107,8 @@ impl super::CatalogStateMachine {
                 )),
             );
         }
+        debug_assert!(!self.catalog.is_machine_revoked(input.machine));
+        debug_assert!(!self.is_principal_revoked(input.principal));
         Ok(())
     }
 

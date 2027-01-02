@@ -79,6 +79,8 @@ fn run_periodic_and_delayed_timers(
     })?);
     counters.timer_events = checked_increment(counters.timer_events, "timer event count")?;
     counters.fault_events = checked_increment(counters.fault_events, "fault event count")?;
+    debug_assert!(counters.timer_events >= 2);
+    debug_assert!(counters.fault_events >= 1);
     Ok([periodic_transition.next, delayed_transition.next])
 }
 
@@ -111,11 +113,12 @@ pub(super) fn run_simulation_scenarios(
     run_deterministic_entropy_scenario(profile, events, &mut counters)?;
     run_deadline_lease_scenario(profile, events, &mut counters)?;
     run_clock_partition_faults(profile, clock, events, &mut counters)?;
+    debug_assert!(counters.timer_events > 0);
+    debug_assert!(counters.fault_events > 0);
     Ok(counters)
 }
 
-/// A dropped delivery is recorded as a fault, and a cancellation racing the deadline wins.
-pub(super) fn run_timer_drop_and_cancel_faults(
+fn run_timer_drop_fault(
     profile: &Profile,
     events: &mut impl molten_preserves_core::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
@@ -152,7 +155,16 @@ pub(super) fn run_timer_drop_and_cancel_faults(
     })?);
     counters.timer_events = checked_increment(counters.timer_events, "timer event count")?;
     counters.fault_events = checked_increment(counters.fault_events, "fault event count")?;
+    debug_assert_eq!(dropped.key.sequence, DROPPED_TIMER_SEQUENCE);
+    debug_assert!(counters.fault_events > 0);
+    Ok(())
+}
 
+fn run_timer_cancel_fault(
+    profile: &Profile,
+    events: &mut impl molten_preserves_core::bounded::VecSink<Event>,
+    counters: &mut ScenarioCounters,
+) -> molten_node_host::error::Result<()> {
     let cancellable = schedule_timer(
         &profile.profile,
         TimerScheduleContext {
@@ -190,7 +202,19 @@ pub(super) fn run_timer_drop_and_cancel_faults(
     })?);
     counters.timer_events = checked_increment(counters.timer_events, "timer event count")?;
     counters.fault_events = checked_increment(counters.fault_events, "fault event count")?;
+    debug_assert_eq!(cancellable.key.sequence, CANCELLED_TIMER_SEQUENCE);
+    debug_assert!(counters.timer_events > 0);
     Ok(())
+}
+
+/// A dropped delivery is recorded as a fault, and a cancellation racing the deadline wins.
+pub(super) fn run_timer_drop_and_cancel_faults(
+    profile: &Profile,
+    events: &mut impl molten_preserves_core::bounded::VecSink<Event>,
+    counters: &mut ScenarioCounters,
+) -> molten_node_host::error::Result<()> {
+    run_timer_drop_fault(profile, events, counters)?;
+    run_timer_cancel_fault(profile, events, counters)
 }
 
 pub(super) fn run_scheduler_scenario(
@@ -246,6 +270,7 @@ pub(super) fn run_scheduler_scenario(
     })?;
     events.push_item(scheduler_transition(&profile.profile_ref, &yielded)?);
     counters.scheduler_events = checked_increment(counters.scheduler_events, "scheduler event count")?;
-
+    debug_assert_eq!(choice.choice_sequence, before_choice_sequence.saturating_add(1));
+    debug_assert!(counters.scheduler_events >= 5);
     run_scheduler_saturation(profile, events, counters)
 }

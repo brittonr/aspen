@@ -75,6 +75,8 @@ impl Request {
                     .map_err(|_| "invalid or oversized service host operation")?,
             )
         };
+        debug_assert!(frame.len() <= MAX_FRAME_BYTES);
+        debug_assert!(matches!(mode, "preview" | "execute"));
         Ok(Self {
             mode,
             command,
@@ -123,7 +125,7 @@ fn scope_failure_detail(message: &str) -> Option<&'static str> {
         .strip_prefix("native hosting lifecycle failed or remains uncertain: Host(\"malformed observation: ")
         .and_then(|message| message.strip_suffix("\")"))
         .unwrap_or(message);
-    [
+    let found = [
         "collaboration-scope/bound",
         "collaboration-scope/domain",
         "collaboration-scope/missing",
@@ -138,7 +140,10 @@ fn scope_failure_detail(message: &str) -> Option<&'static str> {
         "collaboration-scope/partition",
     ]
     .into_iter()
-    .find(|known| *known == code)
+    .find(|known| *known == code);
+    debug_assert!(found.is_none_or(|matched| matched.starts_with("collaboration-scope/")));
+    debug_assert!(code.len() <= message.len());
+    found
 }
 
 pub(in super::super) struct ErrorFrame<'a> {

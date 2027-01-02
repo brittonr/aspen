@@ -62,6 +62,8 @@ impl WorldPromotionCommitPort for LocalRolloutLedger {
         validate_rollout_transaction(plan, facts, &live).map_err(|issues| {
             molten_node_host::error::Failure::invalid_harness(format!("world promotion transaction denied: {issues:?}"))
         })?;
+        debug_assert!(!is_identity_recorded);
+        debug_assert!(!canonical_plan.bytes.is_empty());
         let (_, state_bytes) = molten_world_head::canonical_tip_state(&plan.after)?;
         super::outbox::consume_grant(&write, &facts.grant.nonce, &canonical_grant.bytes)?;
         insert_bytes(&write, PROMOTION_IDENTITIES_TABLE, plan.operation_ref.as_str(), &canonical_identity.bytes)?;
@@ -122,12 +124,15 @@ impl WorldPromotionCommitPort for LocalRolloutLedger {
             }
             present = present.saturating_add(1);
         }
+        debug_assert!(present <= plan.reservations.len());
+        debug_assert!(!plan.plan_ref.as_str().is_empty());
         Ok(classify_read_back(plan, head, is_plan_recorded, present))
     }
     fn read_promotion_identity(
         &self,
         operation_ref: &WorldPromotionOperationRef,
     ) -> molten_node_host::error::Result<Option<crate::StoredRolloutIdentity>> {
+        debug_assert!(!operation_ref.as_str().is_empty());
         let read = self.database().begin_read().map_err(ledger_error)?;
         {
             let identities = read.open_table(PROMOTION_IDENTITIES_TABLE).map_err(ledger_error)?;
@@ -142,6 +147,7 @@ impl WorldPromotionCommitPort for LocalRolloutLedger {
             let (_, value) = entry.map_err(ledger_error)?;
             let (stored_operation, plan_ref) = crate::parse_rollout_operation(value.value())?;
             if &stored_operation == operation_ref {
+                debug_assert!(!plan_ref.as_str().is_empty());
                 return Ok(Some(crate::StoredRolloutIdentity::Legacy {
                     operation_ref: stored_operation,
                     plan_ref,

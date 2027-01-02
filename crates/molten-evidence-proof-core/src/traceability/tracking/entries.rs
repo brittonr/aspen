@@ -89,6 +89,8 @@ pub(super) fn entry_for_requirement(
         )?;
     }
     entry.status = status.to_owned();
+    debug_assert!(!entry.status.is_empty());
+    debug_assert!(entry.diagnostics.len() <= MAX_TRACEABILITY_ENTRY_DIAGNOSTICS);
     Ok(entry)
 }
 
@@ -123,6 +125,8 @@ pub(super) fn stale_coverage_entry(coverage: &CoverageInput) -> Result<Traceabil
     if let Some(exemption) = coverage.exemption.as_ref() {
         validate_exemption(exemption, &mut sink)?;
     }
+    debug_assert!(!diagnostics.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_TRACEABILITY_ENTRY_DIAGNOSTICS);
     Ok(TraceabilityEntry {
         requirement_id: coverage.requirement_id.clone(),
         source: "<stale-coverage>".to_owned(),
@@ -164,6 +168,8 @@ fn validate_artifact_list(
             sink.push(diagnostic)?;
         }
     }
+    debug_assert!(evidence.len() <= MAX_COVERAGE_ITEMS);
+    debug_assert!(receipt_refs.len() <= evidence.len());
     Ok(())
 }
 
@@ -209,6 +215,8 @@ fn artifact_item_diagnostics(
     // A negative run's expected `deny` decision and an invalid run's `deny` share one string; the
     // receipt's run diagnostics tell them apart, and an invalid run never qualifies.
     found.extend(item.receipt_diagnostics.iter().map(|reason| format!("stale-{label}-invalid-run:{target}:{reason}")));
+    debug_assert!(!target.trim().is_empty());
+    debug_assert!(matches!(expected, "pass" | "deny"));
     Ok(found)
 }
 

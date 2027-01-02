@@ -71,12 +71,13 @@ pub(super) fn manifest_profile_and_request(spec: EffectOpSpec<'_>) -> (IoValue, 
         evidence_refs: vec![fake_ref("request-evidence")],
     })
     .expect("effect request");
+    assert_ne!(manifest, profile);
+    assert_ne!(profile, request);
     (manifest, profile, request)
 }
 
 pub(super) fn binding_and_handle(operation: &str) -> (IoValue, IoValue, EffectScope, String, String) {
-    let actor_ref = fake_ref("actor-a");
-    let scope = scope(Some(actor_ref.clone()));
+    let scope = scope(Some(fake_ref("actor-a")));
     let policy_ref = fake_ref("policy");
     let capability_ref = fake_ref("capability");
     let resource_refs = vec![fake_ref("resource")];
@@ -98,7 +99,7 @@ pub(super) fn binding_and_handle(operation: &str) -> (IoValue, IoValue, EffectSc
     let handle = effect_handle_value(&EffectHandleInput {
         kind: "hostcall".to_string(),
         scope: scope.clone(),
-        handler_binding_ref: binding_ref,
+        handler_binding_ref: binding_ref.clone(),
         operations: vec![operation.to_string()],
         capability_context_ref: capability_ref.clone(),
         context_ref: None,
@@ -111,37 +112,33 @@ pub(super) fn binding_and_handle(operation: &str) -> (IoValue, IoValue, EffectSc
         evidence_refs: vec![fake_ref("evidence")],
     })
     .expect("effect handle");
+    assert!(!binding_ref.is_empty());
+    assert_ne!(binding, handle);
     (binding, handle, scope, policy_ref, capability_ref)
 }
 
 pub(super) fn storage_pair(spec: StoragePairSpec<'_>) -> (IoValue, IoValue, Vec<String>) {
-    let StoragePairSpec {
-        scope,
-        policy_ref,
-        capability_ref,
-        suffix,
-    } = spec;
-    let resource_refs = vec![fake_ref(&format!("resource-{suffix}"))];
+    let resource_refs = vec![fake_ref(&format!("resource-{}", spec.suffix))];
     let binding = handler_binding_value(&HandlerBindingInput {
         profile: "local".to_string(),
-        scope: scope.clone(),
+        scope: spec.scope.clone(),
         adapter_kind: "storage".to_string(),
-        adapter_ref: fake_ref(&format!("storage-{suffix}")),
+        adapter_ref: fake_ref(&format!("storage-{}", spec.suffix)),
         executor_preflight_ref: None,
-        policy_ref: policy_ref.to_string(),
-        capability_context_ref: capability_ref.to_string(),
+        policy_ref: spec.policy_ref.to_string(),
+        capability_context_ref: spec.capability_ref.to_string(),
         context_ref: None,
         resource_refs: resource_refs.clone(),
         operations: vec!["read".to_string()],
-        evidence_refs: vec![fake_ref(&format!("evidence-{suffix}"))],
+        evidence_refs: vec![fake_ref(&format!("evidence-{}", spec.suffix))],
     })
     .expect("storage binding");
     let handle = effect_handle_value(&EffectHandleInput {
         kind: "storage".to_string(),
-        scope: scope.clone(),
+        scope: spec.scope.clone(),
         handler_binding_ref: molten_preserves_shell::canonical_hash(&binding).expect("storage binding ref"),
         operations: vec!["read".to_string()],
-        capability_context_ref: capability_ref.to_string(),
+        capability_context_ref: spec.capability_ref.to_string(),
         context_ref: None,
         resource_refs: resource_refs.clone(),
         not_before: None,
@@ -149,9 +146,11 @@ pub(super) fn storage_pair(spec: StoragePairSpec<'_>) -> (IoValue, IoValue, Vec<
         revocation_refs: Vec::new(),
         transfer: TRANSFER_LOCAL_ONLY.to_string(),
         parent_handle_ref: None,
-        evidence_refs: vec![fake_ref(&format!("evidence-{suffix}"))],
+        evidence_refs: vec![fake_ref(&format!("evidence-{}", spec.suffix))],
     })
     .expect("storage handle");
+    assert_eq!(resource_refs.len(), 1);
+    assert_ne!(binding, handle);
     (binding, handle, resource_refs)
 }
 

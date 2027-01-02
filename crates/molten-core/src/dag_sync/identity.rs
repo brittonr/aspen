@@ -74,7 +74,10 @@ pub(super) fn identify_plan(input: &PlanDigestInput<'_>) -> Result<DagPlanRef, G
         update(&mut hasher, fetch.object_ref.as_str())?;
         update(&mut hasher, fetch.assigned_peer.as_ref().map_or("", GraphPeerId::as_str))?;
     }
-    Ok(DagPlanRef::generated(hasher.finalize()))
+    let plan_ref = DagPlanRef::generated(hasher.finalize());
+    debug_assert!(crate::fabric::valid_blake3_ref(plan_ref.as_str()));
+    debug_assert_ne!(plan_ref.as_str(), input.request.epoch_ref.as_str());
+    Ok(plan_ref)
 }
 
 fn update(hasher: &mut blake3::Hasher, value: &str) -> Result<(), GraphPullError> {

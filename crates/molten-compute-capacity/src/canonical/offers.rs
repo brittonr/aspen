@@ -92,6 +92,8 @@ fn validate_offer(offer: &molten_core::compute_capacity::Offer) -> Result<()> {
 // r[impl molten.compute_capacity.backing_pools]
 pub fn offer(offer: &molten_core::compute_capacity::Offer) -> Result<Record> {
     validate_offer(offer)?;
+    debug_assert!(offer.revision > 0);
+    debug_assert!(!offer.host_id.is_empty());
     materialize(molten_preserves_shell::record(OFFER_RECORD, vec![
         molten_preserves_shell::string(&offer.schema),
         molten_preserves_shell::string(&offer.host_id),
@@ -135,5 +137,7 @@ pub fn parse_offer(value: &preserves::IOValue) -> Result<molten_core::compute_ca
         views: records(&f[15], "views", parse_view)?,
     };
     validate_offer(&offer)?;
+    debug_assert!(offer.revision > 0);
+    debug_assert!(!offer.host_id.is_empty());
     Ok(offer)
 }

@@ -43,6 +43,8 @@ pub fn check_evidence_bundle_value(
     let capsule_ref = molten_preserves_shell::canonical_hash(value)
         .map_err(|err| super::types::EvidenceBundleError::MalformedCapsule(err.to_string()))?;
 
+    debug_assert!(!canonical_bytes.is_empty());
+    debug_assert!(!capsule_ref.is_empty());
     Ok(super::types::SealedEvidenceBundle {
         schema,
         capsule_ref,
@@ -139,6 +141,8 @@ fn check_confidentiality_and_slo(
             limit_ms: molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS,
         });
     }
+    debug_assert!(!has_secrets);
+    debug_assert!(observed_ms <= molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS);
     Ok(confidentiality_contract_ref)
 }
 
@@ -175,6 +179,8 @@ pub(super) fn validate_redacted_field(named: NamedValue<'_>) -> Result<String, s
     {
         return Err(super::types::EvidenceBundleError::SecretLeakDetected(field));
     }
+    debug_assert!(!raw.is_empty());
+    debug_assert!(!has_secret_marker && !has_whitespace_break);
     Ok(raw.to_owned())
 }
 

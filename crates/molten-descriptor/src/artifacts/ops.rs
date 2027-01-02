@@ -55,6 +55,8 @@ pub fn identity_value(input: &IdentityInput) -> Result<IoValue> {
         return Err(Failure::invalid_harness("only branded-structural schema identity may include brand ref"));
     }
     let (normalized_shape, normalized_shape_ref, fingerprint) = structural_fingerprint(&input.shape)?;
+    debug_assert!(!normalized_shape_ref.is_empty());
+    debug_assert!(!fingerprint.is_empty());
     Ok(record("schema-identity-v1", vec![
         string(molten_preserves_shell::SCHEMA_IDENTITY_SCHEMA),
         record("mode", vec![string(&input.mode)]),
@@ -107,6 +109,8 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
     if mode != MODE_BRANDED_STRUCTURAL && brand_ref.is_some() {
         return Err(Failure::invalid_harness("non-branded schema identity includes brand ref"));
     }
+    debug_assert_eq!(actual_shape_ref, normalized_shape_ref);
+    debug_assert_eq!(actual_fingerprint, fingerprint);
     Ok(Identity {
         identity_ref: canonical_hash(value)?,
         mode,
@@ -131,6 +135,8 @@ pub fn alias_value(input: &AliasInput) -> Result<IoValue> {
     )?;
     validate_refs(&input.policy_refs, "schema alias policy ref")?;
     validate_refs(&input.evidence_refs, "schema alias evidence ref")?;
+    debug_assert!(!input.from_schema_ref.is_empty());
+    debug_assert!(!input.to_schema_ref.is_empty());
     Ok(record("schema-alias-v1", vec![
         string(molten_preserves_shell::SCHEMA_ALIAS_SCHEMA),
         record("from", vec![string(&input.from_schema_ref)]),
@@ -164,6 +170,8 @@ pub fn parse_alias(value: &IoValue) -> Result<Alias> {
         &["storage", "effect", "protocol", "policy", "global-local-fixture"],
         molten_preserves_shell::FieldLabel("schema alias scope"),
     )?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert!(!scope.is_empty());
     Ok(Alias {
         alias_ref: canonical_hash(value)?,
         from_schema_ref: record_ref(&fields[1], "from")?,
@@ -182,6 +190,8 @@ pub fn compatibility_decision_value(input: &CompatibilityInput) -> Result<IoValu
         validate_ref(migration_ref, molten_preserves_shell::FieldLabel("schema compatibility migration ref"))?;
     }
     let decision = evaluate_decision(input)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!input.expected.schema_ref.is_empty());
     Ok(record("schema-compatibility-v1", vec![
         string(molten_preserves_shell::SCHEMA_COMPATIBILITY_SCHEMA),
         record("decision", vec![string(&decision)]),

@@ -23,6 +23,8 @@ impl<'a> IrohEd25519<'a> {
             &encode_key_record(&next_record),
             OWNER_ONLY_SECRET_FILE_MODE,
         )?;
+        debug_assert_eq!(next.handle.handle.generation, request.new_generation);
+        debug_assert_eq!(next.handle.handle.purpose, request.purpose);
         Ok(CompletedProductionRotation {
             handle: next.handle,
             outcome,
@@ -200,6 +202,8 @@ pub fn transport_endpoint_material(
         currentness_evidence_ref: &currentness_ref,
     })?;
     let handle_ref = handle.handle.handle_ref;
+    debug_assert!(!handle_ref.is_empty());
+    debug_assert!(key_record.generation > 0);
     Ok(TransportEndpointKeyMaterial {
         public_key: public_key.to_string(),
         endpoint_id: format!("iroh:{public_key}"),
@@ -239,6 +243,8 @@ pub fn load_transport_secret_for(
         public_key_ref: &public_key_ref,
         generation: material.generation,
     })?;
+    debug_assert_eq!(material.endpoint_id, lookup.expected_endpoint_id);
+    debug_assert_eq!(material.handle_ref, lookup.expected_handle_ref);
     Ok(record.secret_key)
 }
 

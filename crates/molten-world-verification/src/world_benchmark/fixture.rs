@@ -135,5 +135,7 @@ fn harness_facts(
             facts.mapped_pages = mapped_pages;
         }
     }
+    debug_assert!(facts.physical_measurement_independent);
+    debug_assert!(!facts.adapter_ref.is_empty());
     Ok(facts)
 }

@@ -39,6 +39,8 @@ pub fn control_state_snapshot_value(
         "coordination registry",
     )?;
     let retention_refs = retention_refs_for_state(state)?;
+    debug_assert!(state.next_fencing_token > 0);
+    debug_assert!(retention_refs.len() >= state.locks.len());
     Ok(molten_preserves_core::build::record("coordination-state-snapshot-v2", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_STATE_SNAPSHOT_SCHEMA),
         molten_preserves_core::build::record("locks", vec![molten_preserves_core::build::sequence(lock_records(

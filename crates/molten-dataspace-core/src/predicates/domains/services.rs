@@ -110,6 +110,8 @@ fn validate_service_refs(state: &RuntimeServiceDependenciesState) -> Vec<String>
     if state.live_demand_demanders.iter().any(|demander| demander.trim().is_empty()) {
         diagnostics.push("service-live-demand-demander-empty".to_string());
     }
+    debug_assert_eq!(lists.len(), 8);
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     diagnostics
 }
 
@@ -144,5 +146,7 @@ fn validate_service_dependencies(state: &RuntimeServiceDependenciesState) -> Vec
     if is_shutting_down && !state.live_demand_demanders.is_empty() {
         diagnostics.push("service-shutdown-with-live-demand".to_string());
     }
+    debug_assert!(failed_dependencies.len() <= dependency_refs.len());
+    debug_assert!(ready_refs.len() <= state.ready_service_refs.len());
     normalized(diagnostics)
 }

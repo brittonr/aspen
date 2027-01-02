@@ -98,6 +98,8 @@ pub fn validate_replay_freshness(input: ReplayFreshnessInput) -> Result<ReplayFr
         sequence(freshness_checks(decision, diagnostics.is_empty())),
     ]);
     let freshness_ref = canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!freshness_ref.is_empty());
     Ok(ReplayFreshnessReceipt {
         value,
         freshness_ref,

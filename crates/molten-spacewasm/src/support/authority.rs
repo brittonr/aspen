@@ -108,6 +108,8 @@ impl AuthorizedHost {
         if self.authority.current()? != *binding {
             return Err("authority changed during verification".into());
         }
+        debug_assert!(!binding.actor.is_empty());
+        debug_assert!(!name.is_empty());
         Ok(())
     }
 }

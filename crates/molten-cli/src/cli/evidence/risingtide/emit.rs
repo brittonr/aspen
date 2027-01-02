@@ -45,6 +45,8 @@ pub(super) fn run_emit(args: super::input::EmitArgs) -> molten::failures::Result
     let envelope_digest_blake3 = envelope.envelope_digest().as_hex().to_owned();
     let receipt_path = receipts_path.join(format!("{receipt_blake3}.preserves"));
     crate::app::shared::safefs::write_atomic(&receipt_path, envelope.canonical_bytes())?;
+    debug_assert!(!receipt_blake3.is_empty(), "rising-tide receipt blake3 must be non-empty");
+    debug_assert!(receipt_path.exists(), "rising-tide receipt file must exist after atomic write");
 
     let output = super::input::EmitOutput {
         receipt_blake3,
@@ -85,6 +87,7 @@ fn load_or_create_signing_key(path: &std::path::Path) -> molten::failures::Resul
                     path.display()
                 )));
             }
+            debug_assert!(meta.is_file(), "existing signing key must be a regular file");
             return read_existing_signing_key(path);
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -111,6 +114,7 @@ fn load_or_create_signing_key(path: &std::path::Path) -> molten::failures::Resul
             let mut file = std::fs::File::from(owned_fd);
             std::io::Write::write_all(&mut file, &seed).map_err(molten::failures::Failure::from)?;
             file.sync_all().map_err(molten::failures::Failure::from)?;
+            debug_assert_eq!(seed.len(), 32, "generated Ed25519 seed must be 32 bytes");
             Ok(ed25519_dalek::SigningKey::from_bytes(&seed))
         }
         Err(rustix::io::Errno::EXIST) => read_existing_signing_key(path),

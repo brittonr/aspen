@@ -83,6 +83,8 @@ pub fn plan_dispatch_step(input: &DispatchStepInput<'_>) -> DispatchTransition {
         return support::denied_step(input.state, step_refs, DispatchError::InvalidState);
     }
     let after_state_ref = identify_dispatch_state(&next);
+    debug_assert_eq!(next.revision, input.state.revision.saturating_add(1));
+    debug_assert_ne!(before_state_ref, after_state_ref);
     DispatchTransition {
         schema: DELIVERY_TRANSITION_SCHEMA.to_string(),
         decision: DispatchDecisionKind::Applied,
@@ -120,6 +122,8 @@ fn validate_step_input(input: &DispatchStepInput<'_>) -> Option<DispatchError> {
     if !input.time_profile.supported_domains.contains(&crate::fabric_time::TimeDomain::Logical) {
         return Some(DispatchError::LogicalTimeRequired);
     }
+    debug_assert_eq!(input.time_profile.profile_ref, input.manifest.time_profile_ref);
+    debug_assert!(input.time_profile.supported_domains.contains(&crate::fabric_time::TimeDomain::Logical));
     None
 }
 

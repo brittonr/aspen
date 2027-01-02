@@ -41,6 +41,7 @@ async fn start_three_node_cluster()
         assert_eq!(backend.execution_mode(), CoordinationExecutionMode::ReplicatedRaft);
         cluster.push(Some(backend));
     }
+    assert_eq!(cluster.len(), names.len());
     Ok((dirs, cluster))
 }
 
@@ -259,6 +260,7 @@ async fn assert_expiry_and_stale_fence_rejection(
         .map_err(|err| err.to_string())?;
 
     assert_stale_fences_rejected(new_leader, client_a_fence, job_a_fence, timeout).await;
+    assert_eq!(new_leader.execution_mode(), CoordinationExecutionMode::ReplicatedRaft);
     Ok(())
 }
 

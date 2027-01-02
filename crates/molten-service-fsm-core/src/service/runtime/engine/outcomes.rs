@@ -65,6 +65,8 @@ pub(crate) fn start_outcome(
         supervision_refs: Vec::new(),
         diagnostics: Vec::new(),
     })?;
+    debug_assert!(!manifest.manifest_ref.is_empty());
+    debug_assert_eq!(manifest.service_id, demand.service_id);
     Ok(DemandOutcome {
         lifecycle_receipt,
         status: Some(status),

@@ -22,6 +22,8 @@ pub(super) fn run_exchange(input: ExchangeInput<'_>) -> molten_node_host::error:
     };
     let payload = payload.to_vec();
     let timeout = client.timeout;
+    debug_assert!(!input.session_ref.is_empty());
+    debug_assert!(!input.request_ref.is_empty());
     std::thread::spawn(move || {
         let runtime = tokio::runtime::Runtime::new().map_err(|error| {
             molten_node_host::error::Failure::invalid_harness(format!(

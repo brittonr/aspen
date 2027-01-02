@@ -67,6 +67,8 @@ pub fn bundle_scope_diagnostics(
     for (_, note) in checks.into_iter().filter(|(is_same, _)| !is_same) {
         crate::guard::push_note(diagnostics, note, NOTES_LABEL)?;
     }
+    debug_assert!(!bundle.bundle_ref.is_empty());
+    debug_assert!(!explain.explain_ref.is_empty());
     Ok(())
 }
 
@@ -187,6 +189,8 @@ pub fn candidate_bundle_verify(
             ("remote-clearance-import-still-required", "pass"),
         ]),
     ]);
+    debug_assert!(!bundle.bundle_ref.is_empty());
+    debug_assert!(!bundle.explain_ref.is_empty());
     parse_candidate_bundle_verify(&value)
 }
 
@@ -236,6 +240,8 @@ pub fn parse_candidate_bundle_verify(value: &PackedValue) -> crate::failure::Res
     ] {
         require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate bundle verify"))?;
     }
+    debug_assert!(!bundle_ref.is_empty());
+    debug_assert!(!explain_ref.is_empty());
     Ok(CandidateBundleVerify {
         verify_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

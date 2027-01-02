@@ -86,6 +86,8 @@ fn make_pool_config() -> BenchResult<molten_fabric_transport::mesh_shell::PeerHu
         idle_timeout_ms: molten_fabric_transport::MeshDurationMs::new(15_000).map_err(pe)?,
         total_timeout_ms: molten_fabric_transport::MeshDurationMs::new(30_000).map_err(pe)?,
     };
+    debug_assert_eq!(cap.get(), 8);
+    debug_assert_eq!(inf.get(), 64);
     Ok(molten_fabric_transport::mesh_shell::PeerHubConfig {
         bounds,
         initial_generation: molten_fabric_transport::MeshGeneration::new(1).map_err(pe)?,
@@ -165,6 +167,8 @@ async fn run_warm_multiplexed(
     if let Some(err) = join_err {
         return Err(err.to_string());
     }
+    debug_assert_eq!(mux_samples.len(), frames);
+    debug_assert!(tasks.is_empty());
     Ok((mux_samples, us(clock().saturating_duration_since(mux_t0))?))
 }
 

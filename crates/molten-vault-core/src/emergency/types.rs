@@ -92,6 +92,8 @@ impl AdmittedHardwareRecoveryKey {
         if bytes.iter().all(|&b| b == 0) {
             return Err(crate::identity::SecretError::validation("hardware recovery public key must not be all-zero"));
         }
+        debug_assert!(!bytes.iter().all(|&b| b == 0));
+        debug_assert!(!self.key_id.is_empty());
         Ok(bytes)
     }
 }
@@ -135,6 +137,8 @@ impl SealedLocalRecoveryAnchor {
                 return Err(crate::identity::SecretError::validation("duplicate hardware recovery key_id"));
             }
         }
+        debug_assert!(self.generation >= 1);
+        debug_assert_eq!(seen.len(), self.admitted_hardware_keys.len());
         Ok(())
     }
 }

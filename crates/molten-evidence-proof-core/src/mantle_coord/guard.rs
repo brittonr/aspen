@@ -66,7 +66,8 @@ pub fn evaluate_gc_plan_safety(
         override_reason: plan.override_reason.as_deref(),
         non_claims: &plan.non_claims,
     });
-
+    debug_assert!(conflicting_paths.is_empty());
+    debug_assert!(next_fence > plan.generation_fence);
     GcSafetyDecision::Allow {
         schema: alloc::string::String::from(MANTLE_GC_DECISION_SCHEMA),
         host: plan.host.clone(),
@@ -167,6 +168,8 @@ fn collect_active_leases(
             unexpired_leases.push((lease.lease_id.as_str(), normalized_pins));
         }
     }
+    debug_assert!(unexpired_leases.len() <= active_leases.len());
+    debug_assert!(active_lease_ids.len() <= unexpired_leases.len());
     Ok((active_lease_ids, unexpired_leases))
 }
 
@@ -223,6 +226,8 @@ fn collect_gc_conflicts(
     }
 
     let blocking_lease_ids = blocking_lease_ids.into_iter().map(alloc::string::String::from).collect();
+    debug_assert!(conflicting_paths.len() <= normalized_evict.len());
+    debug_assert_eq!(conflicting_paths.is_empty(), conflict_reasons.is_empty());
     (conflicting_paths, blocking_lease_ids, conflict_reasons)
 }
 
@@ -268,5 +273,7 @@ fn normalize_path_set(
     if let Some(reason) = first_error {
         return Err((bad_paths, reason));
     }
+    debug_assert!(bad_paths.is_empty());
+    debug_assert!(normalized.len() <= paths.len());
     Ok(normalized.into_iter().collect())
 }

@@ -85,34 +85,33 @@ pub enum ProductionIssue {
 
 impl core::fmt::Display for ProductionIssue {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let code = match self {
-            Self::EvidenceIncomplete(class) => return write!(formatter, "evidence-incomplete:{class:?}"),
-            Self::EvidenceMismatch(class) => return write!(formatter, "evidence-mismatch:{class:?}"),
-            Self::ApprovalMismatch(subject) => return write!(formatter, "approval-mismatch:{subject:?}"),
-            Self::NotProductionSelection => "not-production-selection",
-            Self::UndeclaredEnvironment => "undeclared-environment",
-            Self::EmptyDescriptorRef => "empty-descriptor-ref",
-            Self::BaseNotProductionAdmitted => "base-not-production-admitted",
-            Self::BaseReceiptMismatch => "base-receipt-mismatch",
-            Self::EvidenceMissing => "evidence-missing",
-            Self::EvidenceOutOfScope => "evidence-out-of-scope",
-            Self::FailureModelUndeclared => "failure-model-undeclared",
-            Self::BenchmarkVerdictMissing => "benchmark-verdict-missing",
-            Self::BenchmarkOutOfScope => "benchmark-out-of-scope",
-            Self::BenchmarkRegression => "benchmark-regression",
-            Self::BenchmarkNoBenefit => "benchmark-no-benefit",
-            Self::BenchmarkThresholdsUnaccepted => "benchmark-thresholds-unaccepted",
-            Self::BenchmarkLoopback => "benchmark-loopback",
-            Self::RollbackUndeclared => "rollback-undeclared",
-            Self::RollbackMismatch => "rollback-mismatch",
-            Self::ApprovalMissing => "approval-missing",
-            Self::ApprovalMalformed => "approval-malformed",
-            Self::ApprovalWindowExceeded => "approval-window-exceeded",
-            Self::ApprovalNotYetValid => "approval-not-yet-valid",
-            Self::ApprovalExpired => "approval-expired",
-            Self::EvaluationTimeMissing => "evaluation-time-missing",
-        };
-        formatter.write_str(code)
+        match self {
+            Self::EvidenceIncomplete(class) => write!(formatter, "evidence-incomplete:{class:?}"),
+            Self::EvidenceMismatch(class) => write!(formatter, "evidence-mismatch:{class:?}"),
+            Self::ApprovalMismatch(subject) => write!(formatter, "approval-mismatch:{subject:?}"),
+            Self::NotProductionSelection => formatter.write_str("not-production-selection"),
+            Self::UndeclaredEnvironment => formatter.write_str("undeclared-environment"),
+            Self::EmptyDescriptorRef => formatter.write_str("empty-descriptor-ref"),
+            Self::BaseNotProductionAdmitted => formatter.write_str("base-not-production-admitted"),
+            Self::BaseReceiptMismatch => formatter.write_str("base-receipt-mismatch"),
+            Self::EvidenceMissing => formatter.write_str("evidence-missing"),
+            Self::EvidenceOutOfScope => formatter.write_str("evidence-out-of-scope"),
+            Self::FailureModelUndeclared => formatter.write_str("failure-model-undeclared"),
+            Self::BenchmarkVerdictMissing => formatter.write_str("benchmark-verdict-missing"),
+            Self::BenchmarkOutOfScope => formatter.write_str("benchmark-out-of-scope"),
+            Self::BenchmarkRegression => formatter.write_str("benchmark-regression"),
+            Self::BenchmarkNoBenefit => formatter.write_str("benchmark-no-benefit"),
+            Self::BenchmarkThresholdsUnaccepted => formatter.write_str("benchmark-thresholds-unaccepted"),
+            Self::BenchmarkLoopback => formatter.write_str("benchmark-loopback"),
+            Self::RollbackUndeclared => formatter.write_str("rollback-undeclared"),
+            Self::RollbackMismatch => formatter.write_str("rollback-mismatch"),
+            Self::ApprovalMissing => formatter.write_str("approval-missing"),
+            Self::ApprovalMalformed => formatter.write_str("approval-malformed"),
+            Self::ApprovalWindowExceeded => formatter.write_str("approval-window-exceeded"),
+            Self::ApprovalNotYetValid => formatter.write_str("approval-not-yet-valid"),
+            Self::ApprovalExpired => formatter.write_str("approval-expired"),
+            Self::EvaluationTimeMissing => formatter.write_str("evaluation-time-missing"),
+        }
     }
 }
 
@@ -155,6 +154,8 @@ pub fn decide_production(input: &ProductionInput<'_>) -> ProductionDecision {
     else {
         return ProductionDecision::Denied(issues);
     };
+    debug_assert!(issues.is_empty());
+    debug_assert!(!approval.approval_ref.trim().is_empty());
     ProductionDecision::Admitted(alloc::boxed::Box::new(AdmittedProductionScope {
         acceleration: request.descriptor.identity.clone(),
         base: request.descriptor.base.clone(),

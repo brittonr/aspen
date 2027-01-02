@@ -78,6 +78,8 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
             values.push(raw_lint_artifact_value(RawArtifactMeta { label, schema, name }, file));
         }
     }
+    debug_assert!(values.len() <= entries.len());
+    debug_assert!(values.len() <= MAX_OCTET_ARTIFACT_VALUES);
     values
 }
 
@@ -141,6 +143,8 @@ pub fn build_review_manifest(input: &ReviewManifestInput) -> Result<ReviewManife
         ]),
     ]);
     let review_ref = canonical_hash(&review_value)?;
+    debug_assert!(!input.finding_keys.is_empty());
+    debug_assert!(!review_ref.is_empty());
     Ok(ReviewManifestArtifact {
         review_ref,
         review_value,
@@ -212,6 +216,8 @@ pub fn check_warning_snapshot(input: &BaselineCheckInput) -> Result<BaselineEval
         checks: &checks,
     });
     let receipt_ref = canonical_hash(&receipt_value)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(BaselineEvaluation {
         decision,
         receipt_ref,
@@ -241,38 +247,33 @@ pub(in super::super) fn push_baseline_diagnostics(
     diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     context: DiagnosticInput<'_>,
 ) {
-    if !context.facts.is_profile_allowed {
+    let (f, b, r) = (&context.facts, context.baseline, context.run);
+    if !f.is_profile_allowed {
         push_diagnostic(diagnostics, format!("baseline does not allow profile `{}`", context.input.profile));
     }
-    if !context.facts.is_baseline_current {
-        push_diagnostic(
-            diagnostics,
-            format!("octet warning baseline expired at {} as_of {}", context.baseline.expires_at, context.input.as_of),
-        );
+    if !f.is_baseline_current {
+        let msg = format!("octet warning baseline expired at {} as_of {}", b.expires_at, context.input.as_of);
+        push_diagnostic(diagnostics, msg);
     }
-    if !context.facts.is_config_current {
-        push_diagnostic(
-            diagnostics,
-            format!(
-                "baseline config hash mismatch: baseline={} current={}",
-                context.baseline.config_hash, context.run.status.metadata.config_hash
-            ),
+    if !f.is_config_current {
+        let msg = format!(
+            "baseline config hash mismatch: baseline={} current={}",
+            b.config_hash, r.status.metadata.config_hash
         );
+        push_diagnostic(diagnostics, msg);
     }
-    if !context.facts.is_profile_hash_current {
-        push_diagnostic(
-            diagnostics,
-            format!(
-                "baseline profile hash mismatch: baseline={} current={}",
-                context.baseline.profile_hash, context.run.status.metadata.profile_hash
-            ),
+    if !f.is_profile_hash_current {
+        let msg = format!(
+            "baseline profile hash mismatch: baseline={} current={}",
+            b.profile_hash, r.status.metadata.profile_hash
         );
+        push_diagnostic(diagnostics, msg);
     }
     if !context.new_findings.is_empty() {
         push_diagnostic(diagnostics, format!("new or increased octet findings: {}", context.new_findings.len()));
     }
-    if !context.facts.has_zero_unkeyed_findings {
-        push_diagnostic(diagnostics, format!("unkeyed octet findings: {}", context.run.unkeyed_findings));
+    if !f.has_zero_unkeyed_findings {
+        push_diagnostic(diagnostics, format!("unkeyed octet findings: {}", r.unkeyed_findings));
     }
     if !context.critical_unreviewed.is_empty() {
         push_diagnostic(
@@ -280,16 +281,14 @@ pub(in super::super) fn push_baseline_diagnostics(
             format!("unreviewed critical baseline findings: {}", context.critical_unreviewed.len()),
         );
     }
-    if !context.facts.has_bound_review_refs {
+    if !f.has_bound_review_refs {
         push_diagnostic(diagnostics, "baseline references review manifests not supplied to check".to_string());
     }
-    if !context.facts.is_within_shrink_target {
-        push_diagnostic(
-            diagnostics,
-            format!(
-                "baseline burn-down target exceeded: current={} target={}",
-                context.run.status.total_findings, context.baseline.target_next
-            ),
-        );
+    if !f.is_within_shrink_target {
+        let msg =
+            format!("baseline burn-down target exceeded: current={} target={}", r.status.total_findings, b.target_next);
+        push_diagnostic(diagnostics, msg);
     }
+    debug_assert!(!context.input.profile.is_empty());
+    debug_assert!(!b.expires_at.is_empty());
 }

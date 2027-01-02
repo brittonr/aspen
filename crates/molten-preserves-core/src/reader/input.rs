@@ -68,6 +68,8 @@ impl<'a> Cursor<'a> {
             return Err(super::failure::DecodeError::InvalidFloatWidth);
         }
         let payload = self.take(count_bytes)?;
+        debug_assert_eq!(payload.len(), count_bytes);
+        debug_assert!(tag != crate::tags::Tag::Ieee754 || payload.len() == crate::tags::IEEE754_WIDTH);
         match tag {
             crate::tags::Tag::Ieee754 => Ok(double(payload)),
             crate::tags::Tag::SignedInteger => crate::model::signed::PackedInteger::from_be_bytes(payload)

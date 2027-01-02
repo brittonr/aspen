@@ -24,6 +24,9 @@ pub fn ucan_verification_receipt(input: &UcanVerificationInput) -> Result<UcanVe
         DECISION_DENY
     };
     let value = ucan_verification_receipt_value(input, decision, &diagnostics);
+    let receipt_ref = canonical_hash(&value);
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(UcanVerificationReceipt {
         decision: String::from(decision),
         diagnostics,
@@ -42,7 +45,7 @@ pub fn ucan_verification_receipt(input: &UcanVerificationInput) -> Result<UcanVe
         resource_ref: input.resource_ref.clone(),
         ability: input.ability.clone(),
         scope: input.scope.clone(),
-        receipt_ref: canonical_hash(&value),
+        receipt_ref,
         value,
     })
 }
@@ -61,6 +64,8 @@ pub fn parse_ucan_verification_receipt_value(value: &PackedValue) -> Result<Ucan
             value: decision,
         });
     }
+    debug_assert_eq!(receipt.len() as u64, UCAN_VERIFICATION_RECEIPT_ARITY);
+    debug_assert!(!decision.is_empty());
     Ok(UcanVerificationReceipt {
         diagnostics: labelled_strings(&receipt[2], "diagnostics")?,
         compact_token_ref: labelled_ref(&receipt[3], "compact-token-ref")?,
@@ -146,6 +151,8 @@ fn validate_checks(value: &PackedValue, decision: &str) -> Result<()> {
     if !is_decision_bound {
         return Err(KernelError::Denied("UCAN verification receipt missing decision-bound check"));
     }
+    debug_assert!(is_decision_bound);
+    debug_assert!(!entries.is_empty());
     Ok(())
 }
 

@@ -40,6 +40,8 @@ pub fn validate_runtime(profile: &crate::component::model::RuntimeProfile) -> cr
         blockers.push("component profile non-claims do not match the reviewed set".to_string());
     }
     if blockers.is_empty() {
+        debug_assert!(is_imports_admitted);
+        debug_assert!(profile.allowed_wasi_interfaces.is_empty());
         Ok(())
     } else {
         Err(crate::component::model::Denial::from_blockers(blockers))
@@ -66,6 +68,8 @@ pub(super) fn validate_export(
     if !blockers.is_empty() {
         return Err(crate::component::model::Denial::from_blockers(blockers));
     }
+    debug_assert_eq!(exported.schema_id, super::COMPONENT_PROFILE_SCHEMA);
+    debug_assert_eq!(exported.schema_version, super::COMPONENT_PROFILE_SCHEMA_VERSION);
     validate_runtime(&exported.profile)
 }
 
@@ -100,6 +104,12 @@ fn validate_slicing(
         }
         (false, None) => {}
     }
+    if blockers.is_empty() {
+        debug_assert_eq!(is_time_sliced, profile.slicing.is_some());
+        if let Some(slicing) = profile.slicing {
+            debug_assert!(slicing.total_budget_fuel >= slicing.quantum_fuel);
+        }
+    }
     blockers
 }
 
@@ -129,6 +139,8 @@ fn validate_wit(profile: &crate::component::model::RuntimeProfile) -> alloc::vec
     } else {
         (super::COMPONENT_WIT_PACKAGE, super::COMPONENT_WIT_WORLD, super::COMPONENT_WIT_SOURCE_REF)
     };
+    debug_assert!(!package.is_empty());
+    debug_assert!(!world.is_empty());
     [
         ("WIT package", profile.wit.package.as_str(), package),
         ("WIT world", profile.wit.world.as_str(), world),
@@ -173,6 +185,8 @@ fn validate_features(profile: &crate::component::model::RuntimeProfile) -> alloc
     if unsupported.into_iter().any(|enabled| enabled) {
         blockers.push("component profile enables an unsupported Wasm feature".to_string());
     }
+    debug_assert_eq!(unsupported.len(), 12);
+    debug_assert!(blockers.len() <= 2);
     blockers
 }
 
@@ -197,22 +211,21 @@ fn validate_determinism(profile: &crate::component::model::RuntimeProfile) -> al
 }
 
 fn validate_resources(profile: &crate::component::model::RuntimeProfile) -> alloc::vec::Vec<alloc::string::String> {
-    let actual = &profile.resources;
     [
-        ("fuel", actual.fuel, super::COMPONENT_FUEL_LIMIT),
-        ("component bytes", actual.max_component_bytes, super::COMPONENT_MAX_BYTES),
-        ("WIT bytes", actual.max_wit_bytes, super::COMPONENT_MAX_WIT_BYTES),
-        ("memory bytes", actual.max_memory_bytes, super::COMPONENT_MAX_MEMORY_BYTES),
-        ("table elements", actual.max_table_elements, super::COMPONENT_MAX_TABLE_ELEMENTS),
-        ("instances", actual.max_instances, super::COMPONENT_MAX_INSTANCES),
-        ("memories", actual.max_memories, super::COMPONENT_MAX_MEMORIES),
-        ("tables", actual.max_tables, super::COMPONENT_MAX_TABLES),
-        ("stack bytes", actual.max_stack_bytes, super::COMPONENT_MAX_STACK_BYTES),
-        ("hostcall bytes", actual.max_hostcall_bytes, super::COMPONENT_MAX_HOSTCALL_BYTES),
-        ("result bytes", actual.max_result_bytes, super::COMPONENT_MAX_RESULT_BYTES),
-        ("concurrency", actual.max_concurrency, super::COMPONENT_MAX_CONCURRENCY),
-        ("imports", actual.max_imports, super::COMPONENT_MAX_IMPORTS),
-        ("exports", actual.max_exports, super::COMPONENT_MAX_EXPORTS),
+        ("fuel", profile.resources.fuel, super::COMPONENT_FUEL_LIMIT),
+        ("component bytes", profile.resources.max_component_bytes, super::COMPONENT_MAX_BYTES),
+        ("WIT bytes", profile.resources.max_wit_bytes, super::COMPONENT_MAX_WIT_BYTES),
+        ("memory bytes", profile.resources.max_memory_bytes, super::COMPONENT_MAX_MEMORY_BYTES),
+        ("table elements", profile.resources.max_table_elements, super::COMPONENT_MAX_TABLE_ELEMENTS),
+        ("instances", profile.resources.max_instances, super::COMPONENT_MAX_INSTANCES),
+        ("memories", profile.resources.max_memories, super::COMPONENT_MAX_MEMORIES),
+        ("tables", profile.resources.max_tables, super::COMPONENT_MAX_TABLES),
+        ("stack bytes", profile.resources.max_stack_bytes, super::COMPONENT_MAX_STACK_BYTES),
+        ("hostcall bytes", profile.resources.max_hostcall_bytes, super::COMPONENT_MAX_HOSTCALL_BYTES),
+        ("result bytes", profile.resources.max_result_bytes, super::COMPONENT_MAX_RESULT_BYTES),
+        ("concurrency", profile.resources.max_concurrency, super::COMPONENT_MAX_CONCURRENCY),
+        ("imports", profile.resources.max_imports, super::COMPONENT_MAX_IMPORTS),
+        ("exports", profile.resources.max_exports, super::COMPONENT_MAX_EXPORTS),
     ]
     .into_iter()
     .filter(|(_, actual, expected)| actual != expected)

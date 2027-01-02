@@ -77,6 +77,8 @@ pub(super) fn admit_initialization(
             "assignment successor denied: {issues:?}"
         )));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert!(!assignment.assignment_id.is_empty());
     Ok(())
 }
 

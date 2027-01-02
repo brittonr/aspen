@@ -74,6 +74,8 @@ pub fn install_artifact_with_root_and_chunk_store(
     let diagnostics = install_diagnostics(&missing_dependencies)?;
     let receipt_value = install_receipt_value(&artifact, decision, &refs, &diagnostics, &missing_dependencies)?;
     commit_install(root, &artifact, &payload.payload_bytes, &receipt_value, missing_dependencies.is_empty())?;
+    debug_assert_eq!(identity_receipt.decision, "pass");
+    debug_assert_eq!(decision == "pass", missing_dependencies.is_empty());
     Ok(ArtifactInstall {
         artifact_ref: artifact.artifact_ref.clone(),
         decision: decision.to_string(),

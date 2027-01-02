@@ -30,6 +30,8 @@ pub fn project_replica_dag(input: &ReplicaDagProjectionInput) -> Result<ReplicaD
         }],
         nodes: commit_parts.nodes,
     };
+    debug_assert_eq!(graph.nodes.len(), commit_parts.objects.len());
+    debug_assert_eq!(graph.roots.len(), 1);
     Ok(ReplicaDagProjection {
         requested: input.requested.clone(),
         graph,
@@ -79,19 +81,9 @@ fn index_and_validate_dag_inputs(
     if !issues.is_empty() {
         return Err(normalize_issues(issues));
     }
+    debug_assert_eq!(commits.len(), input.commits.len());
+    debug_assert!(commits.contains_key(&input.requested));
     Ok((commits, roots))
-}
-
-fn duplicate_commit_issue(commit_ref: &crate::world_commit::WorldCommitRef) -> ReplicaMeshIssue {
-    ReplicaMeshIssue::DuplicateCommit(commit_ref.as_str().to_string())
-}
-
-fn duplicate_root_issue(root: &crate::world_commit::RevisionRootRef) -> ReplicaMeshIssue {
-    ReplicaMeshIssue::DuplicateRoot(root.as_str().to_string())
-}
-
-fn empty_root_issue(root: &crate::world_commit::RevisionRootRef) -> ReplicaMeshIssue {
-    ReplicaMeshIssue::EmptyRootObject(root.as_str().to_string())
 }
 
 fn project_commit_nodes(
@@ -150,6 +142,8 @@ fn project_commit_node(
         schema_ref: commit_schema.clone(),
         encoded_bytes,
     };
+    debug_assert_eq!(node.encoded_bytes, object.encoded_bytes);
+    debug_assert_eq!(node.edges.len(), commit.core.parents.len().saturating_add(commit.core.roots.len()));
     Ok((node, object, encoded_bytes))
 }
 
@@ -178,6 +172,8 @@ fn project_root_nodes(
             encoded_bytes: root.encoded_bytes,
         });
     }
+    debug_assert_eq!(nodes.len(), roots.len());
+    debug_assert_eq!(objects.len(), roots.len());
     Ok(ProjectedDagParts {
         nodes,
         objects,
@@ -209,6 +205,8 @@ fn validate_bundle_context(
     if !issues.is_empty() {
         return Err(normalize_issues(issues));
     }
+    debug_assert!(context.bounds.max_nodes <= MAX_WORLD_DISTRIBUTION_OBJECTS);
+    debug_assert!(context.bounds.max_bytes <= MAX_WORLD_DISTRIBUTION_BYTES);
     Ok(())
 }
 
@@ -256,6 +254,8 @@ pub fn plan_replica_bundle(
         })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|issue| vec![issue])?;
+    debug_assert_eq!(missing.len(), shared_plan.missing.len());
+    debug_assert_eq!(request.root_refs.len(), 1);
     Ok(ReplicaBundlePlan {
         projection: projection.clone(),
         request,
@@ -269,19 +269,18 @@ pub fn plan_replica_bundle(
 
 // r[impl molten.world_distribution.closure]
 pub fn admit_replica_activation(facts: &ReplicaActivationFacts) -> ReplicaActivationDecision {
-    let checks = [
+    let diagnostics = [
         ("closure-incomplete", facts.closure_complete),
         ("object-domain-unverified", facts.domains_verified),
         ("schema-not-admitted", facts.schemas_admitted),
         ("current-policy-denied", facts.current_policy_admitted),
         ("current-authority-denied", facts.current_authority_admitted),
         ("head-claim-not-admitted", facts.claim_admitted),
-    ];
-    let diagnostics = checks
-        .into_iter()
-        .filter(|(_diagnostic, admitted)| !admitted)
-        .map(|(diagnostic, _admitted)| diagnostic.to_string())
-        .collect::<Vec<_>>();
+    ]
+    .into_iter()
+    .filter(|(_diagnostic, admitted)| !admitted)
+    .map(|(diagnostic, _admitted)| diagnostic.to_string())
+    .collect::<Vec<_>>();
     ReplicaActivationDecision {
         admitted: diagnostics.is_empty(),
         diagnostics,

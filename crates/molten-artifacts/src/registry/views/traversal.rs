@@ -47,6 +47,8 @@ pub fn dependency_closure_with_root(root: &CapabilityArtifactRoot, roots: &[Stri
         ],
     })?;
     store_receipt(root, &receipt_value)?;
+    debug_assert!(!closure_hash.is_empty());
+    debug_assert_eq!(decision == "pass", missing_refs.is_empty());
     Ok(ArtifactClosure {
         roots: sorted_unique(roots),
         closure_refs,
@@ -81,6 +83,8 @@ pub fn impact_with_root(root: &CapabilityArtifactRoot, seeds: &[String]) -> Resu
         checks: &[("reverse-dependency-impact", "pass"), ("impact-hash", "pass")],
     })?;
     store_receipt(root, &receipt_value)?;
+    debug_assert!(!impact_hash.is_empty());
+    debug_assert!(refs.len() >= impacted_refs.len());
     Ok(ArtifactImpact {
         seeds: sorted_unique(seeds),
         impacted_refs,

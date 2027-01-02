@@ -61,6 +61,8 @@ fn epoch_gate_diagnostics(input: &super::types::ConsensusEngineEpochGateInput) -
             input.presented_engine_epoch
         ));
     }
+    debug_assert!(diagnostics.len() <= 3);
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     diagnostics
 }
 
@@ -71,6 +73,8 @@ fn consensus_engine_epoch_gate_value(
 ) -> molten_preserves_core::model::PackedValue {
     let is_stale = diagnostics.iter().any(|value| value.contains("stale engine epoch"));
     let is_inactive = diagnostics.iter().any(|value| value.contains("not activated"));
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!input.operation.is_empty());
     molten_preserves_core::build::record("consensus-engine-epoch-gate-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_EPOCH_GATE_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),

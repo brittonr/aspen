@@ -133,7 +133,6 @@ struct PeriodicOfferClock {
 }
 
 fn sample_periodic_offer(clock: PeriodicOfferClock) -> molten_core::compute_capacity::Offer {
-    let PeriodicOfferClock { revision, now_secs } = clock;
     molten_core::compute_capacity::Offer {
         schema: String::from(molten_core::compute_capacity::OFFER_SCHEMA),
         host_id: String::from("aspen1"),
@@ -141,11 +140,11 @@ fn sample_periodic_offer(clock: PeriodicOfferClock) -> molten_core::compute_capa
         device_incarnation: String::from("dev-1"),
         provider_profile_ref: String::from("blake3:0000000000000000000000000000000000000000000000000000000000000001"),
         source_profile_ref: String::from("blake3:0000000000000000000000000000000000000000000000000000000000000002"),
-        revision,
+        revision: clock.revision,
         topology_generation: 1,
-        observed_at: now_secs,
+        observed_at: clock.now_secs,
         observation_charge_cursor: None,
-        expires_at: now_secs + 10,
+        expires_at: clock.now_secs + 10,
         health: molten_core::compute_capacity::Health::Healthy,
         label_authority: molten_core::fabric_membership::LabelAuthority::Measured,
         compatibility: molten_core::compute_capacity::Compatibility {

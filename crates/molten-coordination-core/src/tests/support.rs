@@ -34,5 +34,7 @@ pub(super) fn leased_state(expiries: LeaseExpiries) -> crate::committed::Control
         token_ref: content_ref('2'),
         lease_expires_at: expiries.election_expiry,
     });
+    assert_eq!(state.locks.len(), 1);
+    assert_eq!(state.elections.len(), 1);
     state
 }

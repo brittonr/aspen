@@ -47,6 +47,7 @@ pub fn profile(kind: DurableAdapterKind) -> DurableProfile {
         non_claims: REQUIRED_DURABILITY_NON_CLAIMS.to_vec(),
     };
     let built = durable_profile(&raw);
+    assert_eq!(raw.adapter_kind, kind);
     assert!(built.is_ok(), "canonical durability profile must validate: {built:?}");
     match built {
         Ok(profile) => profile,

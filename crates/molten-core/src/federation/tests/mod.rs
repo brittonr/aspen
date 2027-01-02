@@ -13,8 +13,6 @@ struct Scenario {
 }
 impl Scenario {
     fn new() -> Self {
-        let peer_ref = reference('1');
-        let signer_ref = reference('2');
         Self {
             bounds: PullBounds {
                 inventory_entries: 8,
@@ -30,16 +28,16 @@ impl Scenario {
                 retained_status: 32,
             },
             peers: vec![PeerHint {
-                peer_ref: peer_ref.clone(),
-                signer_ref: signer_ref.clone(),
+                peer_ref: reference('1'),
+                signer_ref: reference('2'),
                 source: LocatorSource::Static,
                 observed_at: 1,
                 expires_at: 100,
                 available: true,
             }],
             inventory: InventoryObservation {
-                peer_ref,
-                signer_ref,
+                peer_ref: reference('1'),
+                signer_ref: reference('2'),
                 generation: 1,
                 issued_at: 10,
                 expires_at: 30,

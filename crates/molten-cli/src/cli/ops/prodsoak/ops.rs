@@ -35,6 +35,8 @@ fn evidence_export(args: super::def::soak::EvidenceExportArgs) -> Outcome<()> {
         log_refs: &log_refs,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(value.is_record());
     emit_value(out.as_ref(), &value, &format!("prod-soak evidence-export ref={reference} node={node}"))
 }
 
@@ -63,6 +65,8 @@ fn durability(args: super::def::soak::DurabilityArgs) -> Outcome<()> {
         caveats: &caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(value.is_record());
     emit_value(
         out.as_ref(),
         &value,
@@ -97,6 +101,8 @@ fn fault_case(args: super::def::soak::FaultCaseArgs) -> Outcome<()> {
         caveats: &caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(value.is_record());
     emit_value(
         out.as_ref(),
         &value,
@@ -143,6 +149,8 @@ fn resource_envelope(args: super::def::soak::ResourceEnvelopeArgs) -> Outcome<()
         caveats: &caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(value.is_record());
     emit_value(
         out.as_ref(),
         &value,
@@ -172,6 +180,8 @@ fn fault_matrix(args: super::def::soak::FaultMatrixArgs) -> Outcome<()> {
         caveats: &caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(value.is_record());
     emit_value(
         out.as_ref(),
         &value,
@@ -226,6 +236,8 @@ fn run_receipt(args: super::def::soak::RunReceiptArgs) -> Outcome<()> {
         caveats: &caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(value.is_record());
     emit_value(
         out.as_ref(),
         &value,

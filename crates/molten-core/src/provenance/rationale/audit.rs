@@ -84,6 +84,8 @@ pub fn verify_explanation_references(
         }
         verify_explanation(snapshot, binding.collections, explanation)?;
     }
+    debug_assert_eq!(binding.snapshot_ref, actual);
+    debug_assert!(output_bytes <= binding.limits.max_output_bytes);
     Ok(())
 }
 
@@ -102,15 +104,22 @@ fn verify_explanation(
             verify_field(snapshot, explanation, ARCHIVE_PATH, expected)?;
             verify_absence(snapshot, collections, explanation, evidence)
         }
-        grammar::RuleShape::ArchiveReportedAbsent => {
-            verify_field(snapshot, explanation, ARCHIVE_PATH, expected)?;
-            let reported = verify_field(snapshot, explanation, ARCHIVE_PRESENT, evidence)?;
-            if reported != Some(REPORTED_ABSENT_VALUE) {
-                return Err(ReferenceIssue::NotDerived { rule });
-            }
-            Ok(())
-        }
+        grammar::RuleShape::ArchiveReportedAbsent => verify_reported_absent(snapshot, explanation, expected, evidence),
     }
+}
+
+fn verify_reported_absent(
+    snapshot: &ReleaseDependencyInput,
+    explanation: &Explanation,
+    expected: &SupportRef,
+    evidence: &SupportRef,
+) -> Result<(), ReferenceIssue> {
+    verify_field(snapshot, explanation, ARCHIVE_PATH, expected)?;
+    let reported = verify_field(snapshot, explanation, ARCHIVE_PRESENT, evidence)?;
+    if reported != Some(REPORTED_ABSENT_VALUE) {
+        return Err(ReferenceIssue::NotDerived { rule: explanation.rule });
+    }
+    Ok(())
 }
 
 const ARCHIVE_PATH: (FactRelation, ExplainedField) = (FactRelation::ArchiveExpectation, ExplainedField::ArchivePath);
@@ -191,5 +200,7 @@ fn verify_field<'a>(
     {
         return Err(ReferenceIssue::NonEffectiveOccurrence { relation, occurrence });
     }
+    debug_assert_eq!((relation, field), slot);
+    debug_assert_eq!(resolved.key, explanation.subject);
     Ok(resolved.value)
 }

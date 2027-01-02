@@ -138,31 +138,28 @@ pub(super) fn benchmark_material(benchmark: &BenchmarkDecision) -> Material {
 }
 
 fn run_material(run: &ArmRun) -> Material {
-    let metrics = run.metrics;
-    let latency = metrics.latency;
-    let contention = metrics.contention;
     super::canon::record("arm-run", [
         Material::Symbol(arm(run.arm)),
         Material::Count(u64::from(run.replicas)),
         super::canon::record("metrics", [
-            Material::Count(metrics.operations),
-            Material::Count(metrics.elapsed_micros),
+            Material::Count(run.metrics.operations),
+            Material::Count(run.metrics.elapsed_micros),
             super::canon::record("latency-profile", [
-                Material::Count(latency.samples),
-                Material::Count(latency.p50_micros),
-                Material::Count(latency.p99_micros),
-                Material::Count(latency.max_micros),
+                Material::Count(run.metrics.latency.samples),
+                Material::Count(run.metrics.latency.p50_micros),
+                Material::Count(run.metrics.latency.p99_micros),
+                Material::Count(run.metrics.latency.max_micros),
             ]),
-            Material::Count(metrics.throughput_milliops),
-            Material::Count(metrics.cpu_micros),
-            Material::Count(metrics.peak_rss_kib),
-            Material::Count(metrics.network_bytes),
+            Material::Count(run.metrics.throughput_milliops),
+            Material::Count(run.metrics.cpu_micros),
+            Material::Count(run.metrics.peak_rss_kib),
+            Material::Count(run.metrics.network_bytes),
             super::canon::record("contention", [
-                Material::Count(contention.fast_commits),
-                Material::Count(contention.conflicts),
-                Material::Count(contention.fallbacks),
+                Material::Count(run.metrics.contention.fast_commits),
+                Material::Count(run.metrics.contention.conflicts),
+                Material::Count(run.metrics.contention.fallbacks),
             ]),
-            Material::optional(metrics.recovery_micros.map(Material::Count)),
+            Material::optional(run.metrics.recovery_micros.map(Material::Count)),
         ]),
     ])
 }
@@ -196,6 +193,8 @@ pub(super) fn benchmark_issues(benchmark: &BenchmarkDecision) -> alloc::vec::Vec
         is_bound.then_some(Issue::EnvironmentBound),
     ];
     let measurements = benchmark.runs.iter().flat_map(run_issues);
+    debug_assert!(arms.len() <= benchmark.runs.len());
+    debug_assert_eq!(labels[0].is_some(), !has_baseline);
     empty.chain(labels.into_iter().flatten()).chain(measurements).collect()
 }
 

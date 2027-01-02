@@ -244,11 +244,11 @@ fn dependency_boundary_reports_each_chorus_marker_case_insensitively() {
     ]);
 }
 
-/// Gates the request-response lifecycle with its first send receipt re-signed over `authority`
-/// and `resource`; returns the forged receipt ref and the gate diagnostics.
+/// Gates the request-response lifecycle with its first send receipt re-signed.
 fn forged_send_gate(authority: Vec<String>, resource: Vec<String>) -> (String, Vec<String>) {
     let lifecycle = request_response_lifecycle(&ScriptProjector).expect("lifecycle");
     let receipt = &lifecycle.operations[0].receipt;
+    assert_eq!(receipt.operation, "send");
     let forged = operation_receipt_value(&OperationReceiptValueInput {
         operation: &receipt.operation,
         decision: &receipt.decision,

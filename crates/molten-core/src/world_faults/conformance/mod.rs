@@ -106,6 +106,8 @@ pub fn build_chaos_compliance_receipt(
         cleanup_authorized_by_evidence: false,
         non_claims: REQUIRED_WORLD_FAULT_NON_CLAIMS.to_vec(),
     };
+    debug_assert!(!receipt.mutation_authorized_by_evidence && !receipt.cleanup_authorized_by_evidence);
+    debug_assert_eq!(receipt.schedule_refs.len(), profile.schedules.len());
     let issues = validate_chaos_voucher(&receipt, profile);
     if issues.is_empty() { Ok(receipt) } else { Err(issues) }
 }
@@ -142,6 +144,8 @@ fn validate_receipt_inputs(
         structural.dedup();
         return Err(structural);
     }
+    debug_assert_eq!(inventory_ref, profile.inventory_ref);
+    debug_assert!(observations.len() <= profile.limits.max_observations);
     Ok(inventory_ref)
 }
 
@@ -173,6 +177,8 @@ fn evaluate_profile_cases(
         case_id: PHYSICAL_FAILURE_PROFILE_CASE.to_string(),
         reason: UnsupportedReason::PhysicalFailureProfileNotExercised,
     });
+    debug_assert!(!unsupported_rows.is_empty());
+    debug_assert_eq!(results.len().saturating_add(unsupported_rows.len()), profile.cases.len().saturating_add(1));
     Ok((results, unsupported_rows))
 }
 
@@ -197,6 +203,8 @@ fn normalize_schedule_results(
         schedule_results.push(missing_schedule_result(missing, schedule.mutation));
     }
     schedule_results.sort_by(|left, right| left.schedule_id.cmp(&right.schedule_id));
+    debug_assert!(schedule_results.len() >= expected_schedules.len());
+    debug_assert!(schedule_results.windows(2).all(|pair| pair[0].schedule_id <= pair[1].schedule_id));
     schedule_results
 }
 

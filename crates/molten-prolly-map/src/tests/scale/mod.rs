@@ -46,6 +46,7 @@ fn seed_shards(
 ) -> SeedStats {
     let shard_cap = usize::try_from(profile.limits.max_entries).expect("max_entries");
     let shard_count = total_entries.div_ceil(shard_cap);
+    assert!(shard_count > 0);
     let seed_start = clock.now();
     let mut total_blocks = 0usize;
     let mut total_bytes = 0usize;
@@ -159,6 +160,7 @@ fn measure_partitioned(
 
     // 3. Cold snapshot reload from redb + point-lookup latency.
     let updated_root = store.read_root(&seed.mid_shard_id).expect("read updated root").expect("updated root");
+    assert_eq!(updated_root.generation, seed.mid_root.generation + 1);
     let load_start = clock.now();
     let loaded = load_snapshot(store, profile, updated_root.root).expect("load snapshot");
     let load_elapsed = clock.elapsed(load_start);

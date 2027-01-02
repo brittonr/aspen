@@ -25,6 +25,8 @@ pub fn evaluate_placement_fit(request: &PlacementRequest) -> Result<PlacementDec
             diagnostics: vec!["resource request exceeds available capacity".to_string()],
         });
     };
+    debug_assert!(remaining.cpu_millis <= capacity.available_cpu_millis);
+    debug_assert!(remaining.memory_bytes <= capacity.available_memory_bytes);
     Ok(PlacementDecision {
         decision: "pass".to_string(),
         target_ref: Some(capacity.target_ref.clone()),

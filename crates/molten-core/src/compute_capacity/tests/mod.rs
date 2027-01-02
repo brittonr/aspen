@@ -23,7 +23,7 @@ fn pool(id: &str, kind: PoolKind, total: u64, free: Option<u64>, includes: bool)
 
 fn offer(host: &str, unified: bool) -> Offer {
     let memory = if unified { "shared-memory" } else { "device-memory" };
-    Offer {
+    let res = Offer {
         schema: OFFER_SCHEMA.into(),
         host_id: host.into(),
         host_incarnation: "host-1".into(),
@@ -66,7 +66,10 @@ fn offer(host: &str, unified: bool) -> Offer {
             backing_pools: vec![memory.into(), "chip".into()],
             is_grouping_enforced: true,
         }],
-    }
+    };
+    debug_assert_eq!(res.host_id, host);
+    debug_assert_eq!(res.pools.len(), 2);
+    res
 }
 
 struct TestRequest<'a> {
@@ -77,14 +80,8 @@ struct TestRequest<'a> {
 }
 
 fn input(spec: TestRequest<'_>) -> ReservationInput {
-    let TestRequest {
-        host,
-        operation,
-        memory,
-        amount,
-    } = spec;
     ReservationInput {
-        host_id: host.into(),
+        host_id: spec.host.into(),
         host_incarnation: "host-1".into(),
         device_incarnation: "device-1".into(),
         offer_revision: 1,
@@ -94,27 +91,27 @@ fn input(spec: TestRequest<'_>) -> ReservationInput {
         granularity: Granularity::MmioBundle,
         compatibility: RequiredCompatibility {
             backend: Some("backend-a".into()),
-            runtime: Some(if host == "host-b" { "unified" } else { "cuda" }.into()),
+            runtime: Some(if spec.host == "host-b" { "unified" } else { "cuda" }.into()),
             architecture: Some("arch-a".into()),
             topology: Some("single".into()),
         },
         minimum_label_authority: crate::fabric_membership::LabelAuthority::Authoritative,
-        consumer_id: format!("consumer-{operation}"),
-        operation_id: operation.into(),
-        attempt_id: format!("attempt-{operation}"),
+        consumer_id: format!("consumer-{}", spec.operation),
+        operation_id: spec.operation.into(),
+        attempt_id: format!("attempt-{}", spec.operation),
         owner_generation: 1,
-        grant_ref: format!("grant-{operation}"),
+        grant_ref: format!("grant-{}", spec.operation),
         grant: GrantFacts {
-            grant_ref: format!("grant-{operation}"),
-            consumer_id: format!("consumer-{operation}"),
+            grant_ref: format!("grant-{}", spec.operation),
+            consumer_id: format!("consumer-{}", spec.operation),
             is_valid: true,
             is_revoked: false,
             expires_at: 80,
         },
         claims: vec![
             Claim {
-                pool_id: memory.into(),
-                quantity: amount,
+                pool_id: spec.memory.into(),
+                quantity: spec.amount,
             },
             Claim {
                 pool_id: "chip".into(),

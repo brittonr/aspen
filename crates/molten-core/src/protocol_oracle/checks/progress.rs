@@ -96,6 +96,8 @@ pub fn evaluate_participant_liveness(
         (None, Some(end)) if end > facts.start_progress => LivenessVerdict::Pass,
         (None, Some(_)) => LivenessVerdict::Fail,
     };
+    debug_assert_eq!(missing.is_some(), matches!(verdict, LivenessVerdict::NotEvaluated(_)));
+    debug_assert!(verdict != LivenessVerdict::Pass || facts.observed_ticks >= preconditions.virtual_progress_horizon);
     LivenessResult {
         participant: facts.participant.clone(),
         verdict,

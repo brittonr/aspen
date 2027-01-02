@@ -123,6 +123,8 @@ pub(super) fn window() -> crate::acceleration::ledger::AggregateWindow {
         p50_micros: P50_MICROS,
         p99_micros: P99_MICROS,
     };
+    assert!(latency.p50_micros <= latency.p99_micros);
+    assert_eq!(FAST_COMMITS + FALLBACKS, ATTEMPTS);
     crate::acceleration::ledger::AggregateWindow {
         window_ref: "window-0".to_owned(),
         first_tick: 0,

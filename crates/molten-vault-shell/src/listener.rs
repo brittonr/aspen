@@ -161,6 +161,8 @@ async fn dispatch_http_request(
         _ => crate::AuthorityResponse::error(404, "vault_not_found", "unknown vault endpoint"),
     };
 
+    debug_assert!((collected.len() as u64) <= MAX_HTTP_REQUEST_BYTES);
+    debug_assert!((100..600).contains(&reply.status));
     into_hyper_response(reply)
 }
 
@@ -228,6 +230,8 @@ pub(crate) async fn dispatch_unix_peer_request(
         _ => crate::AuthorityResponse::error(404, "vault_not_found", "unknown vault endpoint"),
     };
 
+    debug_assert!((collected.len() as u64) <= MAX_HTTP_REQUEST_BYTES);
+    debug_assert!(!verified_principal.is_empty());
     into_hyper_response(reply)
 }
 

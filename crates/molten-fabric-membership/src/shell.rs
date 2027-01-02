@@ -36,6 +36,8 @@ pub fn observe_provider(
         &snapshot.failure_observations,
         snapshot.observed_now_ticks,
     )?;
+    debug_assert_eq!(provider.provider_kind(), snapshot.profile.provider_kind);
+    debug_assert!(!membership.view_ref.is_empty());
     Ok(AdmittedProviderSnapshot {
         membership,
         failures,
@@ -118,6 +120,8 @@ fn record_intent_step(
             effect_may_have_happened: false,
         }));
     }
+    debug_assert!(valid_evidence_ref(&intent_ref));
+    debug_assert!(!intent_ref.is_empty());
     Ok(intent_ref)
 }
 
@@ -146,6 +150,8 @@ fn role_effect_step(
             effect_may_have_happened: true,
         }));
     }
+    debug_assert!(role_effect_ref.as_deref().is_none_or(valid_evidence_ref));
+    debug_assert!(!intent_ref.is_empty());
     Ok(role_effect_ref)
 }
 
@@ -174,6 +180,8 @@ fn commit_transition_step(
             message: "assignment persistence returned a malformed commit ref".to_string(),
         });
     }
+    debug_assert!(valid_evidence_ref(&persistence_ref));
+    debug_assert!(!intent_ref.is_empty());
     match assignment_transition(&transition, AssignmentEvidence {
         intent_ref: &intent_ref,
         role_effect_ref: role_effect_ref.as_deref(),

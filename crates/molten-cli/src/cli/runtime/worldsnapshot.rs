@@ -156,6 +156,8 @@ fn restore_plan(
         ))
     })?;
     let canonical = molten::world_snapshot::canonical_checkpoint_restore_plan(&plan)?;
+    debug_assert!(!canonical.artifact_ref.is_empty(), "restore plan artifact_ref must be non-empty");
+    debug_assert!(!canonical.bytes.is_empty(), "canonical restore plan bytes must be non-empty");
     ops::write_optional(out, &canonical.bytes)?;
     println!("restore_plan_ref={}", canonical.artifact_ref);
     println!("step_count={}", plan.steps.len());
@@ -181,6 +183,8 @@ fn clone_plan(source: &std::path::Path, children: u32, out: Option<&std::path::P
             .collect::<molten::failures::Result<Vec<_>>>()?,
     };
     let canonical = molten::world_snapshot::canonical_checkpoint_clone_plan(&request)?;
+    debug_assert_eq!(request.children.len(), child_count, "clone plan children must match requested count");
+    debug_assert!(!canonical.bytes.is_empty(), "canonical clone plan bytes must be non-empty");
     ops::write_optional(out, &canonical.bytes)?;
     println!("clone_plan_ref={}", canonical.artifact_ref);
     println!("child_count={children}");

@@ -69,6 +69,8 @@ impl<'a> Database<'a> {
                     .map_err(failure)?;
             }
         }
+        debug_assert!(!stage.bytes.is_empty());
+        debug_assert!(!stage.claim_bytes.is_empty());
         Ok(match write.commit() {
             Ok(()) => molten_world_head::TipMutationOutcome::Applied,
             Err(_) => molten_world_head::TipMutationOutcome::Uncertain,

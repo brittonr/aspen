@@ -38,6 +38,8 @@ fn validate_bounds(request: &super::TipPlanRequest) -> Vec<super::TipError> {
     if request.policy.max_conflicts == 0 || request.policy.max_conflicts > request.bounds.max_conflicts {
         issues.push(super::TipError::InvalidBounds(super::TipBound::PolicyMaxConflicts));
     }
+    debug_assert!(!issues.is_empty() || request.bounds.max_history_nodes > 0);
+    debug_assert!(!issues.is_empty() || request.policy.signature_threshold <= request.bounds.max_signers);
     issues
 }
 
@@ -73,6 +75,8 @@ fn validate_policy_and_claim(request: &super::TipPlanRequest) -> Vec<super::TipE
             }
         }
     }
+    debug_assert!(!issues.is_empty() || request.claim.policy_ref == request.policy.policy_ref);
+    debug_assert!(!issues.is_empty() || request.policy.allowed_purposes.contains(&request.claim.purpose));
     issues
 }
 
@@ -113,6 +117,8 @@ fn validate_generation(request: &super::TipPlanRequest) -> Vec<super::TipError> 
     } else if request.claim.expected_generation > current.generation {
         issues.push(super::TipError::SkippedGeneration);
     }
+    debug_assert!(!issues.is_empty() || request.claim.successor_generation == next_generation);
+    debug_assert!(!issues.is_empty() || request.claim.expected_generation == current.generation);
     issues
 }
 
@@ -172,6 +178,8 @@ fn validate_authentication(request: &super::TipPlanRequest) -> Vec<super::TipErr
     if admitted < request.policy.signature_threshold {
         issues.push(super::TipError::SignerThresholdMiss);
     }
+    debug_assert!(admitted <= seen.len());
+    debug_assert!(!issues.is_empty() || admitted >= request.policy.signature_threshold);
     issues
 }
 
@@ -195,6 +203,8 @@ fn validate_authority_currentness(request: &super::TipPlanRequest) -> Vec<super:
     {
         issues.push(super::TipError::IndependentCurrentnessRequired);
     }
+    debug_assert!(!issues.is_empty() || request.authority.admitted);
+    debug_assert!(!issues.is_empty() || request.currentness.durable_generation_observed);
     issues
 }
 
@@ -234,5 +244,11 @@ fn validate_ancestry(request: &super::TipPlanRequest) -> Vec<super::TipError> {
             }
         }
     }
+    debug_assert_eq!(successor.commit, request.claim.successor_head);
+    debug_assert!(
+        !issues.is_empty()
+            || request.claim.purpose != super::TipPurpose::Merge
+            || request.claim.source_heads.len() >= MINIMUM_MERGE_SOURCE_COUNT
+    );
     issues
 }

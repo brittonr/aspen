@@ -143,6 +143,8 @@ pub fn deduplicate_world_mesh_delivery(
     .map_err(|err| WorldReplicationDedupError::StoreFailure {
         reason: err.to_string(),
     })?;
+    debug_assert!(!scope_ref.is_empty());
+    debug_assert_eq!(evidence_refs.len(), 2);
 
     classify_dedup_decision(request.raft_commit_index, decision)
 }
@@ -173,6 +175,8 @@ fn validate_dedup_request(request: &WorldReplicationDedupRequest<'_>) -> Result<
     for policy_ref in request.policy_refs {
         validate_ref(Field("policy_ref"), policy_ref)?;
     }
+    debug_assert!(request.raft_term > 0 && request.raft_commit_index > 0);
+    debug_assert!(request.policy_refs.len() <= MAX_POLICY_REFS);
     Ok(())
 }
 

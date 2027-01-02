@@ -45,6 +45,8 @@ pub fn admission_receipt_value<V>(input: AdmissionReceiptValueInput<'_, V>) -> R
     let refs = admission_bound_refs(&input);
     let mut checks = input.checks.to_vec();
     checks.push(("canonical-receipt", "pass"));
+    debug_assert!(refs.len() >= 4);
+    debug_assert!(!checks.is_empty());
     Ok(record("job-admission-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_ADMISSION_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -74,6 +76,8 @@ pub fn parse_admission_receipt_value(value: &PackedValue) -> Result<AdmissionRec
     )?;
     let checks = parse_checks(&fields[14])?;
     require_check(&checks, "canonical-receipt", molten_preserves_core::view::FieldLabel("job admission receipt"))?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(ADMISSION_RECEIPT_ARITY));
+    debug_assert!(!checks.is_empty());
     Ok(AdmissionReceipt {
         receipt_ref: canonical_hash(value),
         operation: record_string(&fields[1], "operation")?,

@@ -96,6 +96,8 @@ fn recorded_clock(before: &RuntimeSnapshot, input: RecordedClockInput<'_>) -> Re
     }
     let mut after = before.clone();
     after.logical_time = next_restorable_counter(input.value, "logical time")?;
+    debug_assert!(input.value >= before.logical_time);
+    debug_assert!(after.logical_time > input.value);
     Ok(RuntimeRecordedEffectTransition {
         after,
         response: effect_response(EffectResponseSpec {
@@ -129,6 +131,8 @@ fn recorded_random(
         upper: input.upper,
     });
     after.rng_state = next_state;
+    debug_assert!(input.value < input.upper);
+    debug_assert!(input.upper > 0);
     Ok(RuntimeRecordedEffectTransition {
         after,
         response: effect_response(EffectResponseSpec {
@@ -205,6 +209,8 @@ impl RuntimeState {
         let next_logical_time = next_restorable_counter(value, "logical time")?;
         self.effect_sequence = next_sequence;
         self.logical_time = next_logical_time;
+        debug_assert!(self.effect_sequence > sequence);
+        debug_assert!(self.logical_time > value);
         let request = RuntimeEvent::EffectRequest {
             effect: RuntimeEffect::Clock,
             actor: actor.to_string(),
@@ -235,6 +241,8 @@ impl RuntimeState {
         validate_random_value(RandomRangeCheck { upper, value })?;
         self.effect_sequence = next_sequence;
         self.rng_state = next_state;
+        debug_assert!(self.effect_sequence > sequence);
+        debug_assert!(value < upper);
         let request = RuntimeEvent::EffectRequest {
             effect: RuntimeEffect::Random,
             actor: actor.to_string(),
@@ -268,6 +276,8 @@ impl RuntimeState {
         };
         let sequence = self.effect_sequence;
         self.effect_sequence = next_restorable_counter(sequence, "effect sequence")?;
+        debug_assert!(self.effect_sequence > sequence);
+        debug_assert!(self.effect_sequence < u64::MAX);
         Ok(Some(RuntimeEvent::EffectRequest {
             effect,
             actor: actor.clone(),

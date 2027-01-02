@@ -85,5 +85,7 @@ pub fn validate_executable_conformance(input: &ExecutableConformanceInput) -> Ve
             issues.push(ExecutableConformanceIssue::MalformedExecutionBindingRef(reference.clone()));
         }
     }
+    debug_assert!(!input.required_callbacks.is_empty() || !issues.is_empty());
+    debug_assert!(!input.execution_binding_refs.is_empty() || !issues.is_empty());
     issues
 }

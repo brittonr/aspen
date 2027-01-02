@@ -66,6 +66,8 @@ where
     {
         return Err(super::Issue::Bounds);
     }
+    debug_assert_eq!(history.schema_version, 2);
+    debug_assert_eq!(history.workload_profile, admitted.profile_ref());
     Ok(())
 }
 
@@ -79,6 +81,8 @@ pub(super) fn validate_event<'a>(
     if event_index != index as u64 || time < state.time {
         return Err(super::Issue::Order);
     }
+    debug_assert_eq!(event_index, index as u64);
+    debug_assert!(time >= state.time);
     state.time = time;
     match event {
         super::Event::Invoke {
@@ -221,6 +225,8 @@ fn validate_invoke<'a>(
     state.logical.insert(invocation.logical_operation_id.clone(), ordinal.saturating_add(1));
     state.active.insert(invocation.process.clone(), invocation.id.clone());
     state.attempts.insert(invocation.id.clone(), (operation, None));
+    debug_assert!(state.active.contains_key(invocation.process));
+    debug_assert!(state.attempts.contains_key(invocation.id));
     Ok(state)
 }
 
@@ -256,5 +262,7 @@ fn validate_fault<'a>(
         state.observed = state.observed.saturating_add(1);
     }
     state.faults.insert(record.id.into(), stage);
+    debug_assert!(!record.id.is_empty());
+    debug_assert_eq!(state.faults.get(record.id).copied(), Some(stage));
     Ok(state)
 }

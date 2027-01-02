@@ -48,6 +48,8 @@ impl ReconfigAuthorization {
                 ),
             });
         }
+        debug_assert!(!self.actor_id.trim().is_empty());
+        debug_assert_eq!(self.authorized_group_id, target_group);
         Ok(())
     }
 }

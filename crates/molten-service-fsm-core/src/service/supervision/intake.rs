@@ -60,6 +60,8 @@ pub fn parse_owned_state(value: &PackedValue) -> Result<OwnedState> {
         value: value.clone(),
     };
     validate_owned_state_parsed(&owned_state)?;
+    debug_assert!(!owned_state.state_ref.is_empty());
+    debug_assert!(!owned_state.service_id.is_empty());
     Ok(owned_state)
 }
 
@@ -121,6 +123,8 @@ pub fn parse_supervision_suite(value: &PackedValue) -> Result<SupervisionSuite> 
         value: value.clone(),
     };
     validate_suite_parsed(&suite)?;
+    debug_assert!(!suite.suite_ref.is_empty());
+    debug_assert_eq!(suite.owned_state.service_id, suite.manifest.service_id);
     Ok(suite)
 }
 

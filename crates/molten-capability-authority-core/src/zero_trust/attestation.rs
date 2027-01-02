@@ -252,6 +252,8 @@ pub fn verify_hardware_attestation_evidence(
         molten_preserves_core::model::PackedValue::ByteString(evidence.attestation_payload_bytes.clone()),
     ]);
     let attestation_digest_ref = molten_preserves_core::build::canonical_hash(&payload_record);
+    debug_assert!(evidence.attested_at_secs <= now_secs);
+    debug_assert!(!attestation_digest_ref.is_empty());
 
     Ok(VerifiedHardwareAttestationWitness {
         root_kind: evidence.root_kind,

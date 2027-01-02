@@ -30,6 +30,8 @@ pub(super) fn show(status: std::path::PathBuf) -> molten::failures::Result<()> {
     let source = std::fs::read_to_string(&status).map_err(molten::failures::Failure::from)?;
     let value = molten::codec::parse_text(&source)?;
     let readback = molten::system_extension::parse_operator_status_readback(&value)?;
+    debug_assert!(!readback.extension_id.is_empty(), "system-extension readback id must be non-empty");
+    debug_assert!(!readback.status_ref.is_empty(), "system-extension readback status_ref must be non-empty");
     println!(
         "system-extension status extension={} service={} generation={} phase={} profile={} health={} restarts={} invocations={} checkpoint={} ref={}",
         readback.extension_id,
@@ -70,6 +72,12 @@ fn plan_fixture_artifacts(
         let filename = format!("evidence/{index:0width$}-{kind}.preserves", width = ARTIFACT_INDEX_WIDTH);
         artifacts.push(crate::app::shared::safefs::plan_preserves_artifact(filename, value)?);
     }
+    debug_assert_eq!(
+        artifacts.len(),
+        run.evidence.len().saturating_add(5),
+        "planned artifacts must include 5 fixed plus evidence"
+    );
+    debug_assert!(artifacts.iter().all(|a| a.relative_path.is_relative()), "planned artifact paths must be relative");
     Ok(artifacts)
 }
 

@@ -94,6 +94,8 @@ pub fn sync_jj_repo(
     })?;
 
     let op_heads = store.state().jj_op_heads(repo_name);
+    debug_assert!(!op_heads.is_empty());
+    debug_assert!(!op_id.as_str().is_empty());
     Ok(JjSyncReceiptV1 {
         schema: "aspen.vcs.jj-sync-receipt.v1".to_string(),
         repo: repo_name.to_string(),
@@ -159,6 +161,8 @@ fn capture_jj_op_store(
         }
     }
     op_store_entries.sort_by(|a, b| a.0.cmp(&b.0));
+    debug_assert_eq!(u64::try_from(op_store_entries.len()).ok(), Some(op_store_blobs_captured));
+    debug_assert!(op_store_entries.windows(2).all(|pair| pair[0].0 <= pair[1].0));
     Ok((op_store_entries, op_store_blobs_captured))
 }
 

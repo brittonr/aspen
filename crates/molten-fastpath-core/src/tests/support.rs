@@ -93,6 +93,8 @@ pub(super) fn acknowledgement(
 /// Every admitted replica, the active proposer included, acknowledges in the attempt's view.
 pub(super) fn attempt(node_count: usize) -> crate::quorate::StableViewAttempt {
     let operation = operation("command-a");
+    assert!(node_count > 0);
+    assert_eq!(operation.command_ref, "command-a");
     crate::quorate::StableViewAttempt {
         acknowledgements: (0..node_count).map(|index| acknowledgement(replica(index), &operation)).collect(),
         operation: operation.clone(),

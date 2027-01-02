@@ -52,6 +52,8 @@ pub fn parse_suite(value: &PackedValue) -> Result<Suite> {
     let statuses = status_values.iter().map(parse_unit_status).collect::<Result<Vec<_>>>()?;
     let evidence = parse_evidence(&fields[4])?;
     validate_runtime_evidence(&evidence)?;
+    debug_assert_eq!(manifests.len(), manifest_values.len());
+    debug_assert_eq!(demands.len(), demand_values.len());
     Ok(Suite {
         suite_ref: canonical_hash(value),
         manifests,

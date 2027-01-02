@@ -59,6 +59,8 @@ impl FlakeReplayRecord {
                 return Err(MantleCoordError::BlankNonClaim { index });
             }
         }
+        debug_assert!(ALLOWED_FLAKE_REPLAY_SCHEMAS.contains(&self.schema.as_str()));
+        debug_assert!(kamacite_core::fleet_domain_types::Blake3Hex::is_valid(&self.bundle_blake3));
         Ok(())
     }
 
@@ -73,6 +75,8 @@ impl FlakeReplayRecord {
                     detail: error.pattern,
                 }
             })?;
+        debug_assert!(!self.replay_id.is_empty());
+        debug_assert!(!self.iroh_blob_ticket.is_empty());
         Ok(KamaciteFlakeReplayRecord {
             replay_id: self.replay_id.clone(),
             schema: self.schema.clone(),

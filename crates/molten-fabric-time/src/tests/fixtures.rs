@@ -23,6 +23,8 @@ pub(super) struct DescriptorId<'a> {
 }
 
 pub(super) fn descriptor(kind: TimeProfileKind, identity: DescriptorId<'_>) -> TimeProfileDescriptor {
+    assert!(!identity.id.is_empty());
+    assert!(!identity.profile_ref.is_empty());
     let replay = match kind {
         TimeProfileKind::Live => SchedulerReplayPolicy::RecordedChoiceRequired,
         TimeProfileKind::DeterministicSimulation => SchedulerReplayPolicy::Deterministic,

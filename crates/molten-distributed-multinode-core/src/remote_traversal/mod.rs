@@ -19,6 +19,8 @@ pub fn traversal_descriptor_value(
     descriptor: &TraversalDescriptor,
 ) -> molten_node_host::error::Result<preserves::IOValue> {
     validate_traversal_descriptor(descriptor)?;
+    debug_assert!(!descriptor.traversal_kind.is_empty());
+    debug_assert!(!descriptor.order.is_empty());
     Ok(molten_preserves_shell::record("remote-sync-traversal-descriptor-v1", vec![
         molten_preserves_shell::string(TRAVERSAL_DESCRIPTOR_SCHEMA),
         molten_preserves_shell::record("kind", vec![molten_preserves_shell::string(&descriptor.traversal_kind)]),
@@ -71,6 +73,8 @@ pub fn plan_traversal(
         diagnostics: &diagnostics,
         replayable: is_replayable,
     });
+    debug_assert_eq!(already_present_refs.len().saturating_add(fetch_refs.len()), selected_refs.len());
+    debug_assert!(!descriptor_ref.is_empty());
     Ok(TraversalPlan {
         decision: decision.to_string(),
         descriptor_ref,
@@ -127,6 +131,8 @@ pub fn validate_traversal_response(
             ),
         ])]),
     ]);
+    debug_assert!(decision == "pass" || !diagnostics.is_empty());
+    debug_assert!(expected.len() <= input.plan.fetch_refs.len());
     Ok(TraversalResponseReceipt {
         decision: decision.to_string(),
         diagnostics,
@@ -179,6 +185,8 @@ pub fn validate_external_digest_mapping(
             ),
         ])]),
     ]);
+    debug_assert!(!actual_content_ref.is_empty());
+    debug_assert!(decision == "pass" || !diagnostics.is_empty());
     Ok(ExternalDigestMappingReceipt {
         decision: decision.to_string(),
         content_ref: actual_content_ref,

@@ -257,22 +257,21 @@ fn check_ref_sequence(
 }
 
 fn check_optional_ref(contract: &Contract, value: &PackedValue, label: &str) -> crate::failure::Result<()> {
-    let field_label = FieldLabel(label);
     match molten_preserves_core::identity::decode_optional_ref(value) {
         Ok(_) => Ok(()),
         Err(molten_preserves_core::identity::OptionalRefError::Shape) => {
-            Err(contract.deny_field(field_label, "<none> or <some content-ref>"))
+            Err(contract.deny_field(FieldLabel(label), "<none> or <some content-ref>"))
         }
         Err(molten_preserves_core::identity::OptionalRefError::NotString) => {
-            Err(contract.deny_field(field_label, "canonical content ref string"))
+            Err(contract.deny_field(FieldLabel(label), "canonical content ref string"))
         }
         Err(molten_preserves_core::identity::OptionalRefError::InvalidRef(error)) => {
             let text = value
                 .symbol_record_fields(molten_preserves_core::identity::SOME_LABEL, 1)
                 .and_then(<[_]>::first)
                 .and_then(PackedValue::as_str)
-                .ok_or_else(|| contract.deny_field(field_label, "<none> or <some content-ref>"))?;
-            Err(contract.deny_ref(field_label, text, error))
+                .ok_or_else(|| contract.deny_field(FieldLabel(label), "<none> or <some content-ref>"))?;
+            Err(contract.deny_ref(FieldLabel(label), text, error))
         }
     }
 }

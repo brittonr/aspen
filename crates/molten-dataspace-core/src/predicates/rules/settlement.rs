@@ -61,6 +61,8 @@ pub fn evaluate_promise_state_transition(
         before.to_value(),
         after.to_value(),
     ]);
+    debug_assert!(!before_ref.is_empty());
+    debug_assert!(!after_ref.is_empty());
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: PROMISE_STATE_PREDICATE,
         input_value,
@@ -103,6 +105,8 @@ pub fn evaluate_promise_use(state: &RuntimePromiseUseState) -> PromiseUseResult 
     if is_canonical_ref(&state.dependent_call_ref) {
         state_refs.push(state.dependent_call_ref.clone());
     }
+    debug_assert!(state_refs.len() >= 2);
+    debug_assert!(!PROMISE_USE_CHECKS.is_empty());
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: PROMISE_USE_PREDICATE,
         input_value,
@@ -151,6 +155,8 @@ fn validate_promise_pipeline(state: &RuntimePromisePipelineState) -> Vec<String>
     if has_empty_operation {
         diagnostics.push("pipeline-operation-empty".to_string());
     }
+    debug_assert!(seen_sequences.len() <= state.entries.len());
+    debug_assert_eq!(has_duplicate_sequence, seen_sequences.len() < state.entries.len());
     normalized(diagnostics)
 }
 
@@ -176,6 +182,11 @@ fn validate_promise_use(state: &RuntimePromiseUseState) -> Vec<String> {
         RuntimePromiseUseKind::ResolvedValue => validate_resolved_promise_use(state),
         RuntimePromiseUseKind::PipelineForward => validate_pipeline_promise_use(state),
     });
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
+    debug_assert!(matches!(
+        state.use_kind,
+        RuntimePromiseUseKind::ResolvedValue | RuntimePromiseUseKind::PipelineForward
+    ));
     normalized(diagnostics)
 }
 
@@ -246,6 +257,8 @@ pub(crate) fn validate_promise_shape(state: &RuntimePromiseState, label: &str) -
             }
         }
     }
+    debug_assert!(!label.is_empty());
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     diagnostics
 }
 

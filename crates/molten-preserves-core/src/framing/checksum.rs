@@ -153,18 +153,18 @@ fn strip_prefix_checked(raw: &str, policy: DigestPrefixPolicy) -> Result<&str, C
     if has_duplicate_prefix(raw) {
         return Err(CanonicalDigestError::DuplicatePrefix);
     }
-    match policy {
+    let bare = match policy {
         DigestPrefixPolicy::BareOnly => {
             if has_any_digest_prefix(raw) {
                 return Err(CanonicalDigestError::UnexpectedPrefix);
             }
-            Ok(raw)
+            raw
         }
         DigestPrefixPolicy::OptionalSingleB3 => {
             if raw.starts_with(BLAKE3_LONG_PREFIX) {
                 return Err(CanonicalDigestError::UnexpectedPrefix);
             }
-            Ok(raw.strip_prefix(B3_SHORT_PREFIX).unwrap_or(raw))
+            raw.strip_prefix(B3_SHORT_PREFIX).unwrap_or(raw)
         }
         DigestPrefixPolicy::RequiredB3 => raw.strip_prefix(B3_SHORT_PREFIX).ok_or_else(|| {
             if raw.starts_with(BLAKE3_LONG_PREFIX) {
@@ -172,15 +172,18 @@ fn strip_prefix_checked(raw: &str, policy: DigestPrefixPolicy) -> Result<&str, C
             } else {
                 CanonicalDigestError::MissingPrefix
             }
-        }),
+        })?,
         DigestPrefixPolicy::RequiredBlake3 => raw.strip_prefix(BLAKE3_LONG_PREFIX).ok_or_else(|| {
             if raw.starts_with(B3_SHORT_PREFIX) {
                 CanonicalDigestError::UnexpectedPrefix
             } else {
                 CanonicalDigestError::MissingPrefix
             }
-        }),
-    }
+        })?,
+    };
+    debug_assert!(bare.len() <= raw.len());
+    debug_assert!(!has_any_digest_prefix(bare));
+    Ok(bare)
 }
 
 fn has_any_digest_prefix(raw: &str) -> bool {

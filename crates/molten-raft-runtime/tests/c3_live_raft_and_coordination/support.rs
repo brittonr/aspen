@@ -197,5 +197,7 @@ pub fn elect_leader(
     if role != molten_raft_runtime::molten_raft_core::model::ReplicaRole::Leader {
         return Err(format!("expected {leader_id} to be Leader, got {role:?}"));
     }
+    debug_assert_eq!(role, molten_raft_runtime::molten_raft_core::model::ReplicaRole::Leader);
+    debug_assert!(hosts.contains_key(leader_id));
     Ok(())
 }

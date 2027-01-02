@@ -135,6 +135,8 @@ fn explain_notes(lists: &EvidenceLists<'_>) -> crate::failure::Result<Vec<String
     }
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert_eq!(groups.len(), 10);
+    debug_assert!(lists.pins.is_empty() || diagnostics.iter().any(|d| d == "active-pins-present"));
     Ok(diagnostics)
 }
 
@@ -145,6 +147,8 @@ fn explain_value(
 ) -> crate::failure::Result<PackedValue> {
     validate_explain_parts(scope, lists, diagnostics)?;
     let (object, filters) = scope_fields(scope);
+    debug_assert!(!scope.object_ref.is_empty());
+    debug_assert!(scope.object_ref.starts_with("blake3:"));
     Ok(molten_preserves_core::build::record("retention-candidate-explain-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_CANDIDATE_EXPLAIN_SCHEMA),
         object,
@@ -215,6 +219,8 @@ pub fn parse_candidate_explain(value: &PackedValue) -> crate::failure::Result<Ca
     ] {
         require_check(&checks, name, molten_preserves_core::view::FieldLabel("retention candidate explain"))?;
     }
+    debug_assert!(!scope.object_ref.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(CandidateExplain {
         explain_ref: molten_preserves_core::build::canonical_hash(value),
         object_ref: scope.object_ref,

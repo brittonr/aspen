@@ -13,25 +13,19 @@ struct PlacementSpec<'a> {
 }
 
 fn committed_placement(spec: PlacementSpec<'_>) -> CommittedEntityPlacement {
-    let PlacementSpec {
-        uri,
-        owner,
-        placement_epoch,
-        incarnation_id,
-    } = spec;
     CommittedEntityPlacement {
         schema: ACTOR_CLUSTER_PLACEMENT_SCHEMA.to_string(),
-        actor_uri: EntityLocator::parse(uri).expect("valid actor uri"),
-        owner_node: owner.to_string(),
+        actor_uri: EntityLocator::parse(spec.uri).expect("valid actor uri"),
+        owner_node: spec.owner.to_string(),
         fence: EntityIncarnationFence {
-            placement_epoch,
-            incarnation_id,
+            placement_epoch: spec.placement_epoch,
+            incarnation_id: spec.incarnation_id,
         },
         authority: EntityPlacementAuthority::CommittedRaft {
-            membership_epoch: placement_epoch,
+            membership_epoch: spec.placement_epoch,
             raft_term: 2,
-            raft_log_index: placement_epoch.saturating_mul(10),
-            commit_receipt_ref: reference(&format!("raft-commit-{owner}-{placement_epoch}")),
+            raft_log_index: spec.placement_epoch.saturating_mul(10),
+            commit_receipt_ref: reference(&format!("raft-commit-{}-{}", spec.owner, spec.placement_epoch)),
         },
     }
 }

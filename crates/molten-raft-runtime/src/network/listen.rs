@@ -49,22 +49,12 @@ impl super::IrohPeerTransport {
     pub async fn bind_with_relay_policy(
         config: PeerTransportBindConfig<'_>,
     ) -> Result<(Self, tokio::sync::mpsc::Receiver<crate::protocol::WireFrame>), crate::member::NodeError> {
-        let PeerTransportBindConfig {
-            node_id,
-            bind_addr,
-            peer_addrs,
-            key,
-            relay_policy,
-            pool_limits,
-            isolated,
-            shutdown,
-        } = config;
-        pool_limits.validate()?;
+        config.pool_limits.validate()?;
         const MAX_RAFT_TRANSPORT_PEERS: usize = 64;
-        if peer_addrs.len() > MAX_RAFT_TRANSPORT_PEERS {
+        if config.peer_addrs.len() > MAX_RAFT_TRANSPORT_PEERS {
             return Err(crate::member::NodeError::Transport(format!(
                 "raft transport peer count exceeds maximum: {} > {MAX_RAFT_TRANSPORT_PEERS}",
-                peer_addrs.len()
+                config.peer_addrs.len()
             )));
         }
 
@@ -73,50 +63,53 @@ impl super::IrohPeerTransport {
             local_addr,
             peer_endpoints,
         } = super::driver::bind_endpoint(super::driver::BindEndpointRequest {
-            node_id,
-            bind_addr,
-            peer_addrs,
-            key: &key,
-            relay_policy,
-            pool_limits,
+            node_id: config.node_id,
+            bind_addr: config.bind_addr,
+            peer_addrs: config.peer_addrs,
+            key: &config.key,
+            relay_policy: config.relay_policy,
+            pool_limits: config.pool_limits,
         })
         .await?;
 
         let counters = std::sync::Arc::new(super::TransportCounters::default());
-        let pool = std::sync::Arc::new(super::PeerConnectionPool::new(pool_limits, std::sync::Arc::clone(&counters))?);
+        let pool =
+            std::sync::Arc::new(super::PeerConnectionPool::new(config.pool_limits, std::sync::Arc::clone(&counters))?);
         let (allowed_senders, peers, mut tasks) = spawn_peer_senders(PeerSenderSpawnSpec {
             endpoint: &endpoint,
             pool: &pool,
             peer_endpoints,
             counters: &counters,
-            isolated: &isolated,
-            shutdown: &shutdown,
+            isolated: &config.isolated,
+            shutdown: &config.shutdown,
         });
 
         let (ingress_tx, ingress_rx) =
             tokio::sync::mpsc::channel::<crate::protocol::WireFrame>(super::INGRESS_CHANNEL_CAPACITY);
         tasks.push(super::io::spawn_ingress_loop(super::io::IngressLoopConfig {
             endpoint: endpoint.clone(),
-            local_node_id: node_id.to_owned(),
-            key: key.clone(),
+            local_node_id: config.node_id.to_owned(),
+            key: config.key.clone(),
             allowed_senders: std::sync::Arc::new(allowed_senders),
             ingress_tx,
             counters: std::sync::Arc::clone(&counters),
-            isolated: std::sync::Arc::clone(&isolated),
-            shutdown: std::sync::Arc::clone(&shutdown),
+            isolated: std::sync::Arc::clone(&config.isolated),
+            shutdown: std::sync::Arc::clone(&config.shutdown),
         }));
 
+        debug_assert!(config.peer_addrs.len() <= MAX_RAFT_TRANSPORT_PEERS);
+        debug_assert!(local_addr.port() > 0);
         Ok((
             Self {
                 endpoint,
                 local_addr,
-                key,
-                relay_policy: relay_policy.clone(),
+                key: config.key,
+                relay_policy: config.relay_policy.clone(),
                 pool,
                 peers,
                 counters,
-                isolated,
-                shutdown,
+                isolated: config.isolated,
+                shutdown: config.shutdown,
                 tasks,
             },
             ingress_rx,
@@ -183,5 +176,7 @@ fn spawn_peer_senders(spec: PeerSenderSpawnSpec<'_>) -> PeerSenderSetup {
             snapshot_slot,
         }));
     }
+    debug_assert_eq!(allowed_sender_entries.len(), peer_entries.len());
+    debug_assert_eq!(tasks.len(), peer_entries.len().saturating_mul(2));
     (allowed_sender_entries.into_iter().collect(), peer_entries.into_iter().collect(), tasks)
 }

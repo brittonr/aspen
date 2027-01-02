@@ -263,6 +263,8 @@ fn seal_diagnostic_effect(
     } else {
         output.bytes
     };
+    debug_assert!(!effect.is_non_exportable || is_redacted);
+    debug_assert!(!effect.is_non_exportable || input_bytes == marker_bytes);
     CapsuleEffectRecord {
         sequence: effect.sequence,
         effect_kind: effect.effect_kind.clone(),

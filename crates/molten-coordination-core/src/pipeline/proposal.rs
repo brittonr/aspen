@@ -54,6 +54,8 @@ pub fn control_commit_intent_value(
     )?;
     let claims = input.token_claim.map_or_else(Vec::new, |claim| vec![token_claim_value(claim)]);
     let time = &input.time_sample;
+    debug_assert!(claims.len() <= 1);
+    debug_assert!(!time.time_basis_ref.is_empty());
     Ok(molten_preserves_core::build::record("coordination-commit-intent-v1", vec![
         molten_preserves_core::build::string(COORDINATION_COMMIT_INTENT_SCHEMA),
         molten_preserves_core::build::record("request", vec![molten_preserves_core::build::string(input.request_ref)]),
@@ -140,5 +142,7 @@ pub(super) fn propose_change<C>(
         resource_refs: request.resource_refs.clone(),
         evidence_refs,
     })?;
+    debug_assert!(runtime.next_sequence > 0);
+    debug_assert!(!intent.intent_ref.is_empty());
     Ok(crate::roster::propose_control_registry_command(&mut runtime.raft, &envelope, screen)?)
 }

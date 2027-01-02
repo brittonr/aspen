@@ -117,6 +117,8 @@ pub fn assemble_cohort(
     if !issues.is_empty() {
         return Err(issues.into_iter().collect());
     }
+    debug_assert!(total_bytes <= profile.bounds.max_total_bytes);
+    debug_assert_eq!(admitted.len(), run_sequences.len());
     Ok(ProtocolCohort {
         projections: admitted,
         gaps: gaps.into_iter().collect(),
@@ -158,4 +160,9 @@ fn check_order(
         });
     }
     last_by_participant.insert(projection.participant.clone(), (projection.source_sequence, projection.generation));
+    debug_assert_eq!(
+        last_by_participant.get(&projection.participant),
+        Some(&(projection.source_sequence, projection.generation))
+    );
+    debug_assert!(projection.source_sequence >= expected);
 }

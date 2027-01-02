@@ -126,6 +126,8 @@ impl EntityInvocationDedupKey {
         framed.field("logical-request-id").text(logical_request_id);
         framed.field("payload-ref").text(&payload_ref);
         let dedup_ref = framed.finish();
+        debug_assert!(crate::fabric::valid_blake3_ref(&payload_ref));
+        debug_assert!(crate::fabric::valid_blake3_ref(&dedup_ref));
         Ok(Self {
             schema: ACTOR_DEDUP_KEY_SCHEMA.to_string(),
             actor_uri: canonical_uri,

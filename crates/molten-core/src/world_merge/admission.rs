@@ -40,6 +40,8 @@ pub fn plan_join(
         migrations: &migrations,
     })
     .map_err(|issue| vec![issue])?;
+    debug_assert!(source_heads.windows(2).all(|pair| pair[0] <= pair[1]));
+    debug_assert!(outputs.len() <= maximum_roots);
     Ok(super::JoinPlan {
         plan_ref,
         base_head: request.base_head,
@@ -82,6 +84,10 @@ fn reduce_roots(
             break;
         }
     }
+    debug_assert!(roots.windows(2).all(|pair| pair[0].kind <= pair[1].kind));
+    debug_assert!(
+        !issues.is_empty() || (outputs.len() <= limits.maximum_roots && conflicts.len() <= limits.maximum_conflicts)
+    );
     (outputs, conflicts, issues)
 }
 
@@ -117,6 +123,8 @@ fn reduce_root(
         reduction.issues.push(super::JoinIssue::ModeNotDeclared(root.kind));
         return;
     };
+    debug_assert!(!is_runtime_sensitive(root.kind));
+    debug_assert!(root.left.root.is_some() || root.right.root.is_some());
     if root.left.root == root.right.root {
         if mode == super::JoinMode::ApplicationHandler
             && let Err(issue) = super::planning::application::admitted_handler_profile(request, root)
@@ -195,6 +203,8 @@ pub(super) fn validate_request(request: &super::JoinRequest) -> Vec<super::JoinI
         Ok(_) => {}
         Err(_) => issues.push(super::JoinIssue::InvalidBounds("max_roots")),
     }
+    debug_assert!(unique_sources.len() <= request.source_heads.len());
+    debug_assert!(!issues.is_empty() || (request.common_ancestor_verified && !request.common_ancestor_ambiguous));
     issues
 }
 

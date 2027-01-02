@@ -40,6 +40,7 @@ impl SchedulerCommandDecision {
 
     pub fn apply(self, state: &mut super::SchedulerState, command: super::SchedulerCommand) -> super::SchedulerAction {
         let index = self.slot(state);
+        debug_assert!(index <= state.runnables.len());
         if let Some(phase) = self.phase {
             if let Some(runnable) = self.index.and_then(|index| state.runnables[index].as_mut()) {
                 runnable.phase = phase;
@@ -75,6 +76,7 @@ impl SchedulerCommandDecision {
                 super::upkeep::reclaim_terminal_history(state);
             }
         }
+        debug_assert!(self.phase.is_none() || index < state.runnables.len());
         self.action
     }
 }
@@ -137,6 +139,8 @@ pub fn preview_scheduler_command(
     } else {
         None
     };
+    debug_assert_eq!(key.generation, active_generation);
+    debug_assert!(index.is_some() || new_index.is_some());
     Ok(SchedulerCommandDecision {
         action: change.action,
         index,
@@ -167,7 +171,7 @@ fn stage_phase(
             should_enqueue,
         })
     };
-    Ok(match command {
+    let step = match command {
         super::SchedulerCommand::Wake { priority, .. } => {
             if before.is_some() && before != Some(super::RunnablePhase::Blocked) {
                 return Err(super::SchedulerError::DuplicateRunnable(key.clone()));
@@ -209,7 +213,10 @@ fn stage_phase(
             }
             change(super::RunnablePhase::Cancelled, super::SchedulerAction::Cancelled, None, false)
         }
-    })
+    };
+    debug_assert!(!matches!(step, CommandStep::Change(ref c) if before == Some(c.phase)));
+    debug_assert!(!matches!(step, CommandStep::Change(ref c) if c.phase == super::RunnablePhase::Running));
+    Ok(step)
 }
 
 fn unchanged(

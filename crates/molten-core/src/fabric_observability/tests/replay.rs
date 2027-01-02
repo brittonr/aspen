@@ -10,10 +10,9 @@ fn entries(pairs: &[(&str, &[u8])]) -> BTreeMap<String, Vec<u8>> {
 
 fn complete_flight_capsule() -> FlightCapsule {
     let root0 = test_ref("empty-root-0");
-    let root1 = test_ref("state-root-1");
-    let root2 = test_ref("state-root-2");
-    let root3 = test_ref("state-root-3");
-
+    let turns = complete_flight_turns(root0.clone());
+    debug_assert_eq!(turns.len(), 3);
+    debug_assert_eq!(turns[0].before_state_root, root0);
     FlightCapsule {
         schema: FLIGHT_CAPSULE_SCHEMA.to_string(),
         capsule_id: "cap-replay-01".to_string(),
@@ -21,62 +20,72 @@ fn complete_flight_capsule() -> FlightCapsule {
         capture_grant_generation: 7,
         eviction_watermark: EvictionWatermark::zero(),
         closure: CapsuleClosure {
-            starting_state_root: root0.clone(),
+            starting_state_root: root0,
             starting_state_entries: BTreeMap::new(),
             artifact_refs: vec![test_ref("artifact-component")],
             schema_refs: vec![test_ref("schema-v1")],
             policy_refs: vec![test_ref("policy-v1")],
             is_closure_complete: true,
         },
-        turns: vec![
-            CapsuleTurnRecord {
-                turn_index: 0,
-                turn_ref: test_ref("turn-0"),
-                actor: "actor:ledger".to_string(),
-                actor_incarnation_id: Some("inc-ledger".to_string()),
-                actor_generation: Some(1),
-                cause_kind: "external".to_string(),
-                causal_parent_ref: Some(test_ref("cross-node-parent-0")),
-                before_state_root: root0,
-                after_state_root: root1.clone(),
-                state_entries_after: entries(&[("account/alice", b"100"), ("status", b"open")]),
-                effects: vec![CapsuleEffectRecord {
-                    sequence: 0,
-                    effect_kind: "clock".to_string(),
-                    input_bytes: b"tick".to_vec(),
-                    output_bytes: b"1000".to_vec(),
-                    is_redacted: false,
-                    is_non_exportable: false,
-                }],
-            },
-            CapsuleTurnRecord {
-                turn_index: 1,
-                turn_ref: test_ref("turn-1"),
-                actor: "actor:ledger".to_string(),
-                actor_incarnation_id: Some("inc-ledger".to_string()),
-                actor_generation: Some(1),
-                cause_kind: "prior-turn".to_string(),
-                causal_parent_ref: Some(test_ref("cross-node-parent-0")),
-                before_state_root: root1,
-                after_state_root: root2.clone(),
-                state_entries_after: entries(&[("account/alice", b"75"), ("account/bob", b"25"), ("status", b"open")]),
-                effects: Vec::new(),
-            },
-            CapsuleTurnRecord {
-                turn_index: 2,
-                turn_ref: test_ref("turn-2"),
-                actor: "actor:ledger".to_string(),
-                actor_incarnation_id: Some("inc-ledger".to_string()),
-                actor_generation: Some(1),
-                cause_kind: "prior-turn".to_string(),
-                causal_parent_ref: Some(test_ref("cross-node-parent-0")),
-                before_state_root: root2,
-                after_state_root: root3,
-                state_entries_after: entries(&[("account/alice", b"75"), ("account/bob", b"25")]),
-                effects: Vec::new(),
-            },
-        ],
+        turns,
     }
+}
+
+fn complete_flight_turns(root0: String) -> Vec<CapsuleTurnRecord> {
+    let root1 = test_ref("state-root-1");
+    let root2 = test_ref("state-root-2");
+    let root3 = test_ref("state-root-3");
+    let turns = vec![
+        CapsuleTurnRecord {
+            turn_index: 0,
+            turn_ref: test_ref("turn-0"),
+            actor: "actor:ledger".to_string(),
+            actor_incarnation_id: Some("inc-ledger".to_string()),
+            actor_generation: Some(1),
+            cause_kind: "external".to_string(),
+            causal_parent_ref: Some(test_ref("cross-node-parent-0")),
+            before_state_root: root0,
+            after_state_root: root1.clone(),
+            state_entries_after: entries(&[("account/alice", b"100"), ("status", b"open")]),
+            effects: vec![CapsuleEffectRecord {
+                sequence: 0,
+                effect_kind: "clock".to_string(),
+                input_bytes: b"tick".to_vec(),
+                output_bytes: b"1000".to_vec(),
+                is_redacted: false,
+                is_non_exportable: false,
+            }],
+        },
+        CapsuleTurnRecord {
+            turn_index: 1,
+            turn_ref: test_ref("turn-1"),
+            actor: "actor:ledger".to_string(),
+            actor_incarnation_id: Some("inc-ledger".to_string()),
+            actor_generation: Some(1),
+            cause_kind: "prior-turn".to_string(),
+            causal_parent_ref: Some(test_ref("cross-node-parent-0")),
+            before_state_root: root1,
+            after_state_root: root2.clone(),
+            state_entries_after: entries(&[("account/alice", b"75"), ("account/bob", b"25"), ("status", b"open")]),
+            effects: Vec::new(),
+        },
+        CapsuleTurnRecord {
+            turn_index: 2,
+            turn_ref: test_ref("turn-2"),
+            actor: "actor:ledger".to_string(),
+            actor_incarnation_id: Some("inc-ledger".to_string()),
+            actor_generation: Some(1),
+            cause_kind: "prior-turn".to_string(),
+            causal_parent_ref: Some(test_ref("cross-node-parent-0")),
+            before_state_root: root2,
+            after_state_root: root3,
+            state_entries_after: entries(&[("account/alice", b"75"), ("account/bob", b"25")]),
+            effects: Vec::new(),
+        },
+    ];
+    debug_assert_eq!(turns.len(), 3);
+    debug_assert_eq!(turns[0].after_state_root, turns[1].before_state_root);
+    turns
 }
 
 // r[verify molten.operator_workflow.live_tui_and_time_travel_debugger]

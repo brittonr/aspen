@@ -27,6 +27,8 @@ pub(super) fn validate_checked(profile: &Checked) -> Result<()> {
     validate_refs(&profile.resource_refs, "checked node profile resource ref")?;
     validate_refs(&profile.effect_profile_refs, "checked node profile effect profile ref")?;
     ensure_count_at_most(profile.overrideable_fields.len(), MAX_OVERRIDES, "node profile overrideable fields")?;
+    debug_assert!(profile.overrideable_fields.len() <= MAX_OVERRIDES);
+    debug_assert!(!profile.profile_identity.trim().is_empty());
     profile.overrideable_fields.iter().try_for_each(|field| validate_override_field(field))
 }
 

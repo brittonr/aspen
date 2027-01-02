@@ -79,6 +79,8 @@ impl StorageRoot {
         }
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).map_err(Failure::from)?;
+        debug_assert!(!path.as_path().as_os_str().is_empty());
+        debug_assert!(file.metadata().is_ok_and(|meta| meta.is_file()));
         Ok(bytes)
     }
 
@@ -116,6 +118,8 @@ impl StorageRoot {
             )));
         }
         file.write_all(contents).map_err(Failure::from)?;
+        debug_assert!(!path.as_path().as_os_str().is_empty());
+        debug_assert!(file.metadata().is_ok_and(|meta| meta.is_file()));
         file.flush().map_err(Failure::from)
     }
 
@@ -190,6 +194,8 @@ impl StorageRoot {
             });
         }
         entries.sort_by(|left, right| left.name.cmp(&right.name));
+        debug_assert!(entries.len() <= super::paths::MAX_LOCAL_STORE_ENTRIES);
+        debug_assert!(entries.windows(2).all(|pair| pair[0].name <= pair[1].name));
         Ok(entries)
     }
 
@@ -248,6 +254,8 @@ impl StorageRoot {
                 path.display()
             )));
         }
+        debug_assert!(!path.as_path().as_os_str().is_empty());
+        debug_assert!(file.metadata().is_ok_and(|meta| meta.is_file()));
         Ok(file.into_std())
     }
 }

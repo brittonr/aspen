@@ -79,6 +79,8 @@ pub fn coalesce_step_batches(batches: &[DurableStepBatch]) -> molten_node_host::
         durability: DurabilityLevel::MachineLoss,
     };
     validate_durable_step_batch(&combined)?;
+    debug_assert!(!combined.is_empty());
+    debug_assert_eq!(combined.appends.len(), append_cap);
     Ok(combined)
 }
 

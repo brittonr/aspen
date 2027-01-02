@@ -16,6 +16,8 @@ pub(in super::super) fn dependency_edge_value(input: DependencyEdgeInput<'_>) ->
     validate_dependency_label(relation, molten_preserves_shell::FieldLabel("artifact dependency edge relation"))?;
     validate_dependency_label(scope, molten_preserves_shell::FieldLabel("artifact dependency edge scope"))?;
     validate_refs(evidence_refs, "artifact dependency edge evidence ref")?;
+    debug_assert!(!source_ref.is_empty());
+    debug_assert!(!target_ref.is_empty());
     Ok(record("artifact-dependency-edge-v1", vec![
         string(molten_preserves_shell::ARTIFACT_DEPENDENCY_EDGE_SCHEMA),
         record("source", vec![string(source_ref)]),
@@ -45,6 +47,8 @@ pub(in super::super) fn parse_dependency_edge_value(value: &IoValue) -> Result<A
     let is_required = required_record[0]
         .as_boolean()
         .ok_or_else(|| Failure::invalid_harness("artifact dependency edge required must be bool"))?;
+    debug_assert!(checks.iter().any(|check| check == "direct-edge"));
+    debug_assert!(!checks.is_empty());
     Ok(ArtifactDependencyEdge {
         edge_ref: canonical_hash(value)?,
         source_ref: record_ref(&fields[1], "source")?,

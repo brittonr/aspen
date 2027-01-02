@@ -79,6 +79,8 @@ pub(in crate::engine) fn append_jj_op(
     };
     log_state.operations.insert(op_id.clone(), op);
     let op_heads = log_state.op_heads.clone();
+    debug_assert!(log_state.operations.contains_key(&op_id));
+    debug_assert!(!log_state.op_heads.is_empty());
 
     Ok(crate::engine::ApplyOutcome::JjOpAppended { repo, op_id, op_heads })
 }
@@ -120,7 +122,7 @@ pub(in crate::engine) fn upsert_cob(
     })?;
 
     machine.known_objects.insert(payload_digest.clone());
-    machine.cobs.insert(key, crate::engine::CobRecord {
+    machine.cobs.insert(key.clone(), crate::engine::CobRecord {
         repo: repo.clone(),
         cob_type: cob_type.clone(),
         object_id: object_id.clone(),
@@ -131,6 +133,8 @@ pub(in crate::engine) fn upsert_cob(
         updated_log_index: pos.log_index,
         updated_term: pos.term,
     });
+    debug_assert_eq!(new_epoch, expected_epoch.saturating_add(1));
+    debug_assert!(machine.cobs.contains_key(&key));
     Ok(crate::engine::ApplyOutcome::CobUpserted {
         repo,
         cob_type,
@@ -162,5 +166,7 @@ fn validate_cob_payload(
             message: alloc::format!("invalid COB JSON payload: {err}"),
         })
     })?;
+    debug_assert!(payload_json.len() <= crate::engine::MAX_COB_PAYLOAD_BYTES);
+    debug_assert_eq!(&actual_digest, payload_digest);
     Ok(())
 }

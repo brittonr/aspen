@@ -29,6 +29,8 @@ pub(super) fn run_matrix(args: super::input::MatrixArgs) -> molten::failures::Re
         &trusted_keys,
     );
     matrix.rejected_receipts.extend(tampered);
+    debug_assert_eq!(matrix.evaluated_at_unix_secs, now_unix_secs, "matrix timestamp must match evaluation time");
+    debug_assert!(!trusted_keys.is_empty(), "matrix evaluation requires non-empty trusted keys");
 
     if args.json {
         let rendered = serde_json::to_string_pretty(&matrix)
@@ -86,6 +88,11 @@ pub(super) fn run_promote_check(args: super::input::PromoteCheckArgs) -> molten:
             trusted_pubkeys: &trusted_keys,
         });
     verdict.rejected_receipts.extend(tampered);
+    debug_assert_eq!(
+        verdict.candidate_generation_blake3, args.candidate_gen,
+        "verdict must target requested candidate_gen"
+    );
+    debug_assert!(!trusted_keys.is_empty(), "promotion check requires non-empty trusted keys");
 
     let rendered = if args.json {
         serde_json::to_string_pretty(&verdict)
@@ -155,6 +162,11 @@ fn load_receipts(
         }
         receipts.push(receipt);
     }
+    debug_assert!(
+        receipts.iter().all(|r| !r.receipt_blake3().is_empty()),
+        "loaded receipts must have non-empty digest"
+    );
+    debug_assert!(tampered.iter().all(|t| !t.detail.is_empty()), "rejected receipts must carry detail");
     Ok((receipts, tampered))
 }
 
@@ -212,5 +224,7 @@ fn resolve_trusted_pubkeys(raw_keys: &[String]) -> molten::failures::Result<Vec<
             .map_err(|error| crate::app::shared::safefs::invalid(format!("invalid trusted pubkey `{raw}`: {error}")))?;
         keys.push(key);
     }
+    debug_assert_eq!(keys.len(), hex_keys.len(), "parsed verifying keys must match input count");
+    debug_assert!(!keys.is_empty(), "resolved trusted pubkeys must be non-empty");
     Ok(keys)
 }

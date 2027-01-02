@@ -1,7 +1,6 @@
 use super::super::*;
 
 pub(in super::super) fn warning_baseline_value(input: &WarningBaselineValueInput<'_>) -> IoValue {
-    let critical_keys = critical_keys(&input.run.findings);
     record("octet-warning-baseline-v1", vec![
         string(OCTET_WARNING_BASELINE_SCHEMA),
         record("scope", vec![string("workspace")]),
@@ -12,7 +11,9 @@ pub(in super::super) fn warning_baseline_value(input: &WarningBaselineValueInput
         record("toolchain", vec![string(&input.run.status.metadata.toolchain)]),
         record("source-snapshot", vec![string(input.source_snapshot_ref)]),
         record("finding-keys", vec![sequence(input.run.findings.values().map(finding_entry_value).collect())]),
-        record("critical-finding-keys", vec![sequence(critical_keys.iter().map(string).collect())]),
+        record("critical-finding-keys", vec![sequence(
+            critical_keys(&input.run.findings).iter().map(string).collect(),
+        )]),
         record("allowed-profiles", vec![sequence(vec![string(QUARANTINE_PROFILE)])]),
         record("burn-down", vec![
             record("total", vec![u64_value(input.run.status.total_findings)]),

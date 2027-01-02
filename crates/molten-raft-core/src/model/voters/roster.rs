@@ -129,9 +129,12 @@ impl ClusterMemberConfig {
                 return Err(crate::denial::ReplicaError::Denied("live Raft membership contains a duplicate member"));
             }
         }
+        debug_assert_eq!(unique.len(), voting_total.saturating_add(self.learners.len()));
+        drop(unique);
         self.voters.sort();
         self.witnesses.sort();
         self.learners.sort();
+        debug_assert!(!self.voters.is_empty());
         Ok(self)
     }
 

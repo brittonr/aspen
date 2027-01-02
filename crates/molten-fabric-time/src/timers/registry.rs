@@ -70,6 +70,8 @@ impl DurableScheduleLedger {
             evaluate_schedule_cadence(schedule, now_tick, &self.completed_slots, &mut outcome)?;
         }
 
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert!(outcome.due_slots.len() <= super::MAX_DURABLE_SCHEDULES);
         Ok(outcome)
     }
 
@@ -167,6 +169,8 @@ fn evaluate_schedule_cadence(
         return Ok(());
     }
     schedule.next_due_tick = latest_due;
+    debug_assert!(latest_due <= now_tick);
+    debug_assert!(total_in_window >= 1);
     push_due_slot(outcome, super::DueScheduleSlot {
         schedule_id: schedule.schedule_id.clone(),
         target_job: schedule.target_job.clone(),

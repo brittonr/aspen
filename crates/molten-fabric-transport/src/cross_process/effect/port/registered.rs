@@ -83,6 +83,7 @@ impl Registered {
             self.queued_payload_bytes = self.queued_payload_bytes.checked_add(payload_bytes).ok_or_else(|| {
                 molten_node_host::error::Failure::invalid_harness("queued payload accounting overflow")
             })?;
+            debug_assert!(self.queued_payload_bytes <= self.profile.profile.limits.max_queued_bytes);
         }
         Ok(())
     }
@@ -168,6 +169,8 @@ impl Registered {
             stream_id,
             payload_bytes,
         })?;
+        debug_assert!(self.routed_requests.contains(&effect.request_ref));
+        debug_assert_eq!(evidence.payload_bytes, payload_bytes);
         Ok(output(effect, acknowledged.transition_ref))
     }
 
@@ -256,6 +259,8 @@ pub(super) fn admit_registered_payload(
                     "cross-process effect payload ref does not match its request-bound bytes",
                 ));
             }
+            debug_assert_eq!(observed_bytes, *payload_bytes);
+            debug_assert_eq!(payload_ref, &expected_ref);
             Ok(Some(payload.to_vec()))
         }
         (TransportCommand::SendFrame { .. }, None) => Err(molten_node_host::error::Failure::invalid_harness(

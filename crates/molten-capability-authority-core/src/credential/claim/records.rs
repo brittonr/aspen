@@ -31,6 +31,8 @@ pub fn subject_selector_value(selector: &SubjectSelector) -> Result<PackedValue>
 // r[impl molten.claim_authority.claim_records]
 pub fn value(claim: &Statement) -> Result<PackedValue> {
     validate(claim)?;
+    debug_assert!(!claim.issuer_ref.is_empty());
+    debug_assert!(!claim.claim_kind.is_empty());
     Ok(record("authority-claim-v1", vec![
         string(AUTHORITY_CLAIM_SCHEMA),
         text_field(crate::wire::RecordTag("issuer"), &claim.issuer_ref),
@@ -65,6 +67,8 @@ pub(super) fn admission_value<V>(input: &AdmissionInput<V>, receipt: &AdmissionR
         .as_ref()
         .map(|admission| vec![admission.receipt_ref.clone()])
         .unwrap_or_default();
+    debug_assert!(!receipt.decision.is_empty());
+    debug_assert!(!receipt.claim_ref.is_empty());
     Ok(record("authority-claim-admission-v1", vec![
         string(CLAIM_ADMISSION_SCHEMA),
         text_field(crate::wire::RecordTag("decision"), receipt.decision),
@@ -148,6 +152,8 @@ fn validate_selector(selector: &SubjectSelector) -> Result<()> {
     validate_text(crate::wire::FieldLabel("claim selector subject kind"), &selector.subject_kind)?;
     validate_refs(&selector.policy_refs, "claim selector policy ref")?;
     validate_refs(&selector.resource_refs, "claim selector resource ref")?;
+    debug_assert!(!selector.selector_value.is_empty());
+    debug_assert!(!selector.subject_kind.is_empty());
     validate_caveats(&selector.caveats)
 }
 

@@ -69,6 +69,8 @@ fn gate_admissions<S: crate::port::Store + ?Sized>(
         scope,
         required_remote_refs: &evidence.remote_refs,
     })?;
+    debug_assert!(policy.admitted_refs.len() <= evidence.policy_refs.len());
+    debug_assert!(authority.admitted_refs.len() <= evidence.authority_refs.len());
     Ok(GateAdmissions {
         policy,
         authority,

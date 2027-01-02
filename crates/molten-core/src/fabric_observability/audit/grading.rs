@@ -87,9 +87,12 @@ impl<'a> FindingLedger<'a> {
             };
             self.push(finding);
         }
+        debug_assert!(self.findings.len() <= self.plan.max_findings);
+        debug_assert!(completion_class.is_none() || !self.findings.is_empty() || !self.issues.is_empty());
     }
 
     fn classify_present(&mut self, target: &IntegrityTarget, observation: &ScanObservation) {
+        debug_assert_eq!(observation.status, ScanItemStatus::Present);
         if let Some(expected_ref) = target.expected_content_ref.as_deref()
             && observation.observed_content_ref.as_deref() != Some(expected_ref)
         {
@@ -110,6 +113,7 @@ impl<'a> FindingLedger<'a> {
                 RepairRecommendation::RepairCandidate,
             );
         }
+        debug_assert!(self.findings.len() <= self.plan.max_findings);
     }
 
     fn push_classified(
@@ -186,6 +190,8 @@ pub(super) fn integrity_decision(
     if plan.require_complete && !is_complete {
         return IntegrityDecision::Partial;
     }
+    debug_assert!(!completion.cancelled && !completion.unavailable);
+    debug_assert!(!plan.require_complete || is_complete);
     if findings.is_empty() {
         IntegrityDecision::Pass
     } else {

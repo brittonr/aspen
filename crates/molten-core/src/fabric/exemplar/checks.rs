@@ -131,6 +131,8 @@ fn validate_capabilities(matrix: &ReferenceSystemMatrix, issues: &mut impl VecSi
             });
         }
     }
+    debug_assert!(!BASE_REFERENCE_CAPABILITIES.is_empty());
+    debug_assert!(crate::fabric::MAX_FABRIC_COLLECTION_ITEMS >= BASE_REFERENCE_CAPABILITIES.len());
 }
 
 fn validate_semantics(
@@ -175,6 +177,8 @@ fn validate_semantics(
             });
         }
     }
+    debug_assert_eq!(semantics.len(), matrix.semantics.len());
+    debug_assert!(matrix.semantics.iter().all(|ownership| semantics.contains(&ownership.semantic)));
 }
 
 fn validate_ambient_access(matrix: &ReferenceSystemMatrix, issues: &mut impl VecSink<ReferenceMatrixIssue>) {

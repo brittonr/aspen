@@ -96,7 +96,6 @@ pub(super) fn advance_claim(successor: &str) -> molten_core::world_head::TipClai
 }
 
 pub(super) fn authentication_policy(carrier: &TipSignatureCarrier) -> artifact_auth_core::AuthenticationPolicy {
-    let key_identity = artifact_auth_ed25519::public_key_identity(&carrier.public_key_bytes);
     artifact_auth_core::AuthenticationPolicy {
         schema: artifact_auth_core::POLICY_SCHEMA_V1.to_string(),
         profile_id: molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_PROFILE.to_string(),
@@ -104,7 +103,7 @@ pub(super) fn authentication_policy(carrier: &TipSignatureCarrier) -> artifact_a
         trusted_keys: vec![artifact_auth_core::TrustedKeyObservation {
             producer_id: carrier.producer_id.clone(),
             key_id: carrier.key_id.clone(),
-            key_identity,
+            key_identity: artifact_auth_ed25519::public_key_identity(&carrier.public_key_bytes),
             allowed_purposes: vec![molten_core::world_head::WORLD_HEAD_ARTIFACT_AUTH_PURPOSE.to_string()],
             generation: carrier.key_generation,
             currentness: artifact_auth_core::KeyCurrentness::Current,

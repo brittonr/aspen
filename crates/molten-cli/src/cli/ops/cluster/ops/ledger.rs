@@ -60,6 +60,8 @@ impl JoinLedgerLock {
                 lock_path.display()
             ))
         })?;
+        debug_assert!(lock_path.exists());
+        debug_assert!(lock_path.starts_with(state_root));
         Ok(Self { path: lock_path })
     }
 }
@@ -95,6 +97,8 @@ pub(super) fn read_bounded_regular_text(path: &std::path::Path, max_bytes: u64) 
             path.display()
         )));
     }
+    debug_assert!((bytes.len() as u64) <= max_bytes);
+    debug_assert!(meta.file_type().is_file());
     String::from_utf8(bytes).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("{} is not valid UTF-8: {err}", path.display()))
     })
@@ -152,6 +156,8 @@ pub(super) fn write_atomic_0600(path: &std::path::Path, contents: &[u8]) -> molt
         }
         return Err(molten::failures::Failure::from(err));
     }
+    debug_assert!(path.exists());
+    debug_assert!(!temp_path.exists());
     Ok(())
 }
 

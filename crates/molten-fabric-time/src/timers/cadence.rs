@@ -165,6 +165,8 @@ impl ScheduleCadence {
         if first > last {
             return 0;
         }
+        debug_assert!(start_tick <= first);
+        debug_assert!(last <= end_tick);
         match *self {
             Self::Interval { every_ticks, .. } => {
                 let Some(steps) = last.saturating_sub(first).checked_div(every_ticks) else {

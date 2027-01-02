@@ -5,10 +5,21 @@ use super::*;
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 
+mod pins;
+
 pub(super) fn validate_bounds(
     input: &ReleaseDependencyInput,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
+    validate_collection_bounds(input, diagnostics);
+    validate_receipt_evidence_bounds(&input.archive_receipts, diagnostics);
+}
+
+fn validate_collection_bounds(
+    input: &ReleaseDependencyInput,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    let exports = input.distribution.source_export_artifacts.len();
     for (subject, actual, maximum) in [
         ("dependency rows", input.dependencies.len(), MAX_DEPENDENCY_ROWS),
         ("dependency observations", input.observations.len(), MAX_DEPENDENCY_ROWS),
@@ -18,15 +29,17 @@ pub(super) fn validate_bounds(
         ("archive receipts", input.archive_receipts.len(), MAX_ARCHIVE_RECEIPTS),
         ("archive observations", input.archive_observations.len(), MAX_ARCHIVE_RECEIPTS),
         ("notice artifacts", input.distribution.notice_artifacts.len(), MAX_DISTRIBUTION_ARTIFACTS),
-        (
-            "source export artifacts",
-            input.distribution.source_export_artifacts.len(),
-            MAX_DISTRIBUTION_ARTIFACTS,
-        ),
+        ("source export artifacts", exports, MAX_DISTRIBUTION_ARTIFACTS),
     ] {
         check_bound(subject, crate::shared::UsizeBound { actual, maximum }, diagnostics);
     }
-    for receipt in &input.archive_receipts {
+}
+
+fn validate_receipt_evidence_bounds(
+    receipts: &[ArchiveReceiptExpectation],
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    for receipt in receipts {
         check_bound(
             &format!("archive evidence files for {}", receipt.id),
             crate::shared::UsizeBound {
@@ -59,12 +72,13 @@ pub(super) fn validate_dependency_rows(
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
     let observations = observation_index(&input.observations, diagnostics);
+    debug_assert!(observations.len() <= input.observations.len());
     let mut manifest_dependencies = alloc::collections::BTreeSet::new();
     let mut package_identities =
         alloc::collections::BTreeMap::<(String, String), alloc::collections::BTreeSet<(String, String)>>::new();
 
     for expectation in &input.dependencies {
-        validate_expectation(expectation, diagnostics);
+        pins::validate_expectation(expectation, diagnostics);
         if !manifest_dependencies.insert(expectation.manifest_dependency.clone()) {
             push_diagnostic(
                 diagnostics,
@@ -87,9 +101,10 @@ pub(super) fn validate_dependency_rows(
             );
             continue;
         };
-        validate_pins(expectation, observation, diagnostics);
-        validate_nix_and_package(expectation, observation, diagnostics);
+        pins::validate_manifest_and_lock(expectation, observation, diagnostics);
+        pins::validate_nix_and_package(expectation, observation, diagnostics);
     }
+    debug_assert!(manifest_dependencies.len() <= input.dependencies.len());
 
     for ((package_name, package_version), sources) in package_identities {
         if sources.len() <= 1 {
@@ -120,142 +135,4 @@ fn observation_index<'a>(
         }
     }
     index
-}
-
-fn validate_expectation(
-    expectation: &DependencyExpectation,
-    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
-) {
-    let required_fields = [
-        expectation.manifest_dependency.as_str(),
-        expectation.package_name.as_str(),
-        expectation.package_version.as_str(),
-        expectation.source_coordinate.as_str(),
-        expectation.nix_input.as_str(),
-    ];
-    if required_fields.iter().any(|field| field.trim().is_empty()) {
-        push_diagnostic(
-            diagnostics,
-            DiagnosticCode::InvalidSourceRow,
-            &expectation.manifest_dependency,
-            "source row contains an empty required field",
-        );
-    }
-    if !is_exact_revision(&expectation.immutable_revision) {
-        push_diagnostic(
-            diagnostics,
-            DiagnosticCode::FloatingRevision,
-            &expectation.manifest_dependency,
-            format!("immutable revision must be {SHA1_HEX_LENGTH} lowercase hexadecimal characters"),
-        );
-    }
-    let is_transport_valid = match expectation.transport_policy {
-        TransportPolicy::Https => expectation.source_coordinate.starts_with(REQUIRED_HTTPS_PREFIX),
-        TransportPolicy::PrivateRadicle => {
-            expectation.source_coordinate.starts_with(REQUIRED_RADICLE_PREFIX)
-                && !expectation.nix_input.trim().is_empty()
-        }
-        TransportPolicy::SshPinnedWithNixArchive => {
-            expectation.source_coordinate.starts_with("ssh://git@github.com/")
-                && !expectation.nix_input.trim().is_empty()
-        }
-        TransportPolicy::CratesIo => false,
-    };
-    if expectation.source_kind != SourceKind::Git || !is_transport_valid {
-        push_diagnostic(
-            diagnostics,
-            DiagnosticCode::InvalidSourceRow,
-            &expectation.manifest_dependency,
-            "release Git source transport does not match its reviewed HTTPS or pinned-SSH-with-Nix policy",
-        );
-    }
-}
-
-/// Manifest and lock pins of one observed row.
-fn validate_pins(
-    expectation: &DependencyExpectation,
-    observation: &DependencyObservation,
-    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
-) {
-    let subject = expectation.manifest_dependency.as_str();
-    let pins = [
-        (
-            DiagnosticCode::ManifestDrift,
-            "manifest source coordinate",
-            &expectation.source_coordinate,
-            &observation.manifest_source_coordinate,
-        ),
-        (
-            DiagnosticCode::ManifestDrift,
-            "manifest revision",
-            &expectation.immutable_revision,
-            &observation.manifest_revision,
-        ),
-        (
-            DiagnosticCode::LockDrift,
-            "lock source coordinate",
-            &expectation.source_coordinate,
-            &observation.lock_source_coordinate,
-        ),
-        (
-            DiagnosticCode::LockDrift,
-            "lock revision",
-            &expectation.immutable_revision,
-            &observation.lock_revision,
-        ),
-    ];
-    for (code, field, expected, observed) in pins {
-        compare_required(
-            FieldComparison {
-                code,
-                subject,
-                field,
-                expected,
-                observed: observed.as_deref(),
-            },
-            diagnostics,
-        );
-    }
-}
-
-/// Nix input, Nix revision, and package identity of one observed row.
-fn validate_nix_and_package(
-    expectation: &DependencyExpectation,
-    observation: &DependencyObservation,
-    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
-) {
-    if expectation.nix_input != observation.nix_input {
-        push_diagnostic(
-            diagnostics,
-            DiagnosticCode::NixDrift,
-            &expectation.manifest_dependency,
-            format!("expected Nix input {}, observed {}", expectation.nix_input, observation.nix_input),
-        );
-    }
-    compare_required(
-        FieldComparison {
-            code: DiagnosticCode::NixDrift,
-            subject: &expectation.manifest_dependency,
-            field: "Nix revision",
-            expected: &expectation.immutable_revision,
-            observed: observation.nix_revision.as_deref(),
-        },
-        diagnostics,
-    );
-    if expectation.package_name != observation.package_name
-        || expectation.package_version != observation.package_version
-    {
-        push_diagnostic(
-            diagnostics,
-            DiagnosticCode::InvalidSourceRow,
-            &expectation.manifest_dependency,
-            format!(
-                "expected package {}@{}, observed {}@{}",
-                expectation.package_name,
-                expectation.package_version,
-                observation.package_name,
-                observation.package_version
-            ),
-        );
-    }
 }

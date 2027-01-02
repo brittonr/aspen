@@ -26,6 +26,8 @@ pub(super) fn prepare_queue_enqueue(
         "coordination queue items",
     )?;
     queue.push(item.clone());
+    debug_assert!(current_len < committed.manifest.max_queue_items);
+    debug_assert!(!queue.is_empty());
     let fact = molten_preserves_core::build::record("queue-depth", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(current_len.saturating_add(1)),
@@ -54,6 +56,8 @@ pub(super) fn prepare_queue_dequeue(
         .ok_or(crate::denial::ControlError::Denied("coordination queue missing during dequeue"))?;
     remaining.remove(0);
     let depth = super::len_u64(remaining.len(), VECTOR_OVERFLOW)?;
+    debug_assert_eq!(remaining.len().saturating_add(1), queue.len());
+    debug_assert!(!item.is_empty());
     let fact = molten_preserves_core::build::record("queue-depth", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(depth),
@@ -85,6 +89,8 @@ pub(super) fn prepare_semaphore_acquire(
     )?;
     holders.insert(request.client_session.clone());
     let available = max_holders.saturating_sub(super::len_u64(holders.len(), SET_OVERFLOW)?);
+    debug_assert!(holders.contains(&request.client_session));
+    debug_assert!(available < max_holders);
     let fact = molten_preserves_core::build::record("semaphore-available", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(available),
@@ -111,6 +117,8 @@ pub(super) fn prepare_semaphore_release(
         .manifest
         .max_semaphore_holders
         .saturating_sub(super::len_u64(holders.len(), SET_OVERFLOW)?);
+    debug_assert!(!holders.contains(&request.client_session));
+    debug_assert!(available <= committed.manifest.max_semaphore_holders);
     let fact = molten_preserves_core::build::record("semaphore-available", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(available),

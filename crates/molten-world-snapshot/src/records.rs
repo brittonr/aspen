@@ -63,6 +63,8 @@ pub fn canonical_checkpoint_descriptor(
             ),
         ),
     ]);
+    debug_assert_eq!(report.verdict, CompatibilityVerdict::Compatible);
+    debug_assert_eq!(components.len(), descriptor.components.len());
     canonical(CheckpointDigestKind::Descriptor, value)
 }
 
@@ -116,6 +118,8 @@ pub fn parse_canonical_checkpoint_descriptor(
             "snapshot descriptor is canonical Preserves but not normalized snapshot order",
         ));
     }
+    debug_assert_eq!(schema, SNAPSHOT_DESCRIPTOR_SCHEMA);
+    debug_assert_eq!(canonical.bytes, decoded.canonical_bytes);
     Ok((descriptor, canonical))
 }
 
@@ -213,6 +217,8 @@ pub fn canonical_checkpoint_clone_plan(
         ),
         non_claims(),
     ]);
+    debug_assert_eq!(children.len(), plan.children.len());
+    debug_assert!(!plan.parent_ref.as_str().is_empty());
     canonical(CheckpointDigestKind::ClonePlan, value)
 }
 

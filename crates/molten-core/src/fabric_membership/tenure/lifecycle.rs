@@ -7,6 +7,37 @@ use crate::no_std_prelude::*;
 // r[impl molten.fabric_membership.recruitment]
 // r[impl molten.fabric_membership.fencing]
 pub fn propose_assignment(proposal: &AssignmentProposal) -> Result<RoleAssignment, Vec<AssignmentIssue>> {
+    let issues = validate_proposal(proposal);
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+    debug_assert!(proposal.service_generation > 0 && proposal.assignment_epoch > 0);
+    debug_assert!(proposal.fencing_token > 0);
+    Ok(RoleAssignment {
+        schema: ROLE_ASSIGNMENT_SCHEMA.to_string(),
+        assignment_id: proposal.assignment_id.clone(),
+        extension_id: proposal.extension_id.clone(),
+        service_id: proposal.service_id.clone(),
+        role_id: proposal.role_id.clone(),
+        role_kind: proposal.role_kind.clone(),
+        node_id: proposal.node_id.clone(),
+        service_generation: proposal.service_generation,
+        assignment_epoch: proposal.assignment_epoch,
+        fencing_token: proposal.fencing_token,
+        fencing_profile_ref: proposal.fencing_profile_ref.clone(),
+        resource_reservation_ref: proposal.resource_reservation_ref.clone(),
+        placement_plan_ref: proposal.placement_plan_ref.clone(),
+        authority_ref: proposal.authority_ref.clone(),
+        durable_state_ref: proposal.durable_state_ref.clone(),
+        predecessor_assignment_ref: proposal.predecessor_assignment_ref.clone(),
+        predecessor_epoch: proposal.predecessor_epoch,
+        state: AssignmentState::Proposed,
+        uncertain_old_owner: false,
+        transition_refs: Vec::new(),
+    })
+}
+
+fn validate_proposal(proposal: &AssignmentProposal) -> Vec<AssignmentIssue> {
     let mut issues = Vec::new();
     for (field, value) in [
         ("assignment-id", proposal.assignment_id.as_str()),
@@ -49,31 +80,9 @@ pub fn propose_assignment(proposal: &AssignmentProposal) -> Result<RoleAssignmen
     if proposal.predecessor_epoch.is_some_and(|epoch| proposal.assignment_epoch <= epoch) {
         issues.push(AssignmentIssue::SuccessorEpochNotAdvanced);
     }
-    if !issues.is_empty() {
-        return Err(issues);
-    }
-    Ok(RoleAssignment {
-        schema: ROLE_ASSIGNMENT_SCHEMA.to_string(),
-        assignment_id: proposal.assignment_id.clone(),
-        extension_id: proposal.extension_id.clone(),
-        service_id: proposal.service_id.clone(),
-        role_id: proposal.role_id.clone(),
-        role_kind: proposal.role_kind.clone(),
-        node_id: proposal.node_id.clone(),
-        service_generation: proposal.service_generation,
-        assignment_epoch: proposal.assignment_epoch,
-        fencing_token: proposal.fencing_token,
-        fencing_profile_ref: proposal.fencing_profile_ref.clone(),
-        resource_reservation_ref: proposal.resource_reservation_ref.clone(),
-        placement_plan_ref: proposal.placement_plan_ref.clone(),
-        authority_ref: proposal.authority_ref.clone(),
-        durable_state_ref: proposal.durable_state_ref.clone(),
-        predecessor_assignment_ref: proposal.predecessor_assignment_ref.clone(),
-        predecessor_epoch: proposal.predecessor_epoch,
-        state: AssignmentState::Proposed,
-        uncertain_old_owner: false,
-        transition_refs: Vec::new(),
-    })
+    debug_assert!(!issues.is_empty() || proposal.service_generation > 0);
+    debug_assert!(!issues.is_empty() || proposal.fencing_token > 0);
+    issues
 }
 
 // r[impl molten.modularity.fabric_boundary.core]
@@ -138,6 +147,8 @@ pub fn apply_assignment_command(
     next.state = next_state;
     next.uncertain_old_owner |= command.uncertain_old_owner;
     next.transition_refs.push(command.transition_ref.clone());
+    debug_assert_eq!(next.transition_refs.len(), assignment.transition_refs.len().saturating_add(1));
+    debug_assert_ne!(next.state, assignment.state);
     Ok(AssignmentTransition {
         previous_state: assignment.state,
         next,
@@ -236,6 +247,8 @@ pub fn validate_assignment(assignment: &RoleAssignment) -> Vec<AssignmentIssue> 
     for transition_ref in &assignment.transition_refs {
         validate_assignment_ref(crate::shared::FieldTag("assignment-transition-ref"), transition_ref, &mut issues);
     }
+    debug_assert!(!issues.is_empty() || assignment.service_generation > 0);
+    debug_assert!(!issues.is_empty() || assignment.fencing_token > 0);
     issues
 }
 

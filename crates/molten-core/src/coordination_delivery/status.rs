@@ -25,7 +25,7 @@ pub fn plan_dispatch_worker_dispatch(
         && admission.resource_admitted
         && admission.execution_admitted
         && is_reference_set_valid;
-    DispatchWorkerPlan {
+    let plan = DispatchWorkerPlan {
         schema: DELIVERY_WORKER_PLAN_SCHEMA.to_string(),
         admitted: is_admitted,
         delivery_id: active.token.delivery_id.clone(),
@@ -34,7 +34,10 @@ pub fn plan_dispatch_worker_dispatch(
         issue: (!is_admitted).then_some(DispatchError::WorkerAdmissionIncomplete),
         external_effect_authorized: false,
         exact_once_claimed: false,
-    }
+    };
+    debug_assert_eq!(plan.admitted, plan.issue.is_none());
+    debug_assert!(!plan.external_effect_authorized && !plan.exact_once_claimed);
+    plan
 }
 
 // r[impl molten.coordination_delivery.retry_dlq_policy]
@@ -79,6 +82,8 @@ pub fn project_dispatch_phase(
     let mut evidence_refs = input.evidence_refs.to_vec();
     evidence_refs.sort();
     evidence_refs.dedup();
+    debug_assert!(active_claims.len() <= requested_max);
+    debug_assert!(!resource_refs.is_empty() && !evidence_refs.is_empty());
     Ok(DispatchStatus {
         schema: DELIVERY_STATUS_SCHEMA.to_string(),
         queue_id: state.queue_id.clone(),

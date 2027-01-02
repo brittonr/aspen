@@ -59,6 +59,8 @@ pub fn validate_effect_log(input: EffectLogValidationInput<'_>) -> Result<Effect
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let value = effect_log_validation_value(input, &decision, &diagnostics)?;
     let validation_ref = canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!validation_ref.is_empty());
     Ok(EffectLogValidation {
         decision,
         validation_ref,
@@ -86,6 +88,8 @@ pub(super) fn validate_replay_run_effects(parts: ReplayRunParts) -> Result<Effec
         boundary_ref: parts.scheduler_ref.clone(),
         used_live_fallback: false,
     };
+    debug_assert_eq!(entry.request_ref, consumed.request_ref);
+    debug_assert_eq!(entry.response_ref, consumed.response_ref);
     validate_effect_log(EffectLogValidationInput {
         expected_run_identity_ref: &parts.identity_ref,
         expected_handler_profile_ref: DEFAULT_HANDLER_PROFILE_REF,
@@ -116,6 +120,8 @@ fn first_effect_log_diagnostic(input: EffectLogValidationInput<'_>) -> Result<Op
     if input.consumed.iter().any(|consumed| consumed.used_live_fallback) {
         return Ok(Some("replay attempted live effect fallback".to_string()));
     }
+    debug_assert_eq!(input.entries.len(), input.consumed.len());
+    debug_assert!(input.consumed.iter().all(|consumed| !consumed.used_live_fallback));
     Ok(None)
 }
 

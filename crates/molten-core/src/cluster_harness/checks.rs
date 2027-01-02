@@ -64,6 +64,8 @@ pub(super) fn assess_indexed_artifact(
     if !observation.pass_eligible {
         record_divergence(triage, entry, Divergence::NotPassEligible);
     }
+    debug_assert!(observation.artifact_kind == entry.artifact_kind || !triage.diagnostics.is_empty());
+    debug_assert!(observation.pass_eligible || !triage.diagnostics.is_empty());
 }
 
 pub(super) fn record_divergence(triage: &mut Triage, entry: &RunArtifactIndexEntry, kind: Divergence<'_>) {
@@ -82,6 +84,7 @@ pub(super) fn record_divergence(triage: &mut Triage, entry: &RunArtifactIndexEnt
         Divergence::Unreadable => ("unreadable", "unreadable-artifact"),
         Divergence::NotPassEligible => ("deny", "artifact-not-pass-eligible"),
     };
+    debug_assert!(!reason.is_empty());
     triage.diverge(format!("cluster-run-{reason}:{}", entry.relative_path), |diagnostic| FirstDivergence {
         relative_path: entry.relative_path.clone(),
         artifact_kind: entry.artifact_kind.clone(),
@@ -90,6 +93,7 @@ pub(super) fn record_divergence(triage: &mut Triage, entry: &RunArtifactIndexEnt
         reason: diagnostic,
         diagnostic_only: true,
     });
+    debug_assert!(triage.first_divergence.is_some());
 }
 
 fn safe_relative_path(path: &str) -> bool {

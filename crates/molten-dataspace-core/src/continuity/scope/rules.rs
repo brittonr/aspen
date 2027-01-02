@@ -121,6 +121,8 @@ pub fn validate_namespace_descriptor(descriptor: &ContinuityNamespaceDescriptor)
             max_ticks: MAX_CONTINUITY_LEASE_TTL_TICKS,
         });
     }
+    debug_assert!(!descriptor.allowed_schema_refs.is_empty());
+    debug_assert!(!descriptor.allowed_record_kinds.is_empty());
     Ok(())
 }
 
@@ -161,6 +163,8 @@ pub fn validate_continuity_payload(
             label: label.to_string(),
         });
     }
+    debug_assert!(namespace.allowed_schema_refs.contains(schema_ref));
+    debug_assert!(grant.allowed_record_kinds.contains(&kind));
     Ok(ValidatedContinuityAssertion {
         kind,
         value: crate::datum::RuntimeValue::new(decoded),

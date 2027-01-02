@@ -102,6 +102,8 @@ impl IrohAdapter {
             stream_id: stream_id.clone(),
             payload_bytes,
         })?;
+        debug_assert_eq!(echoed_payload_ref, payload_ref);
+        debug_assert!(!remote_transport_identity_ref.is_empty());
         Ok(LiveIrohLoopbackResult {
             submitted,
             acknowledged,
@@ -189,6 +191,8 @@ pub(super) async fn run_iroh_loopback(
     if received != payload {
         return Err(molten_node_host::error::Failure::invalid_harness("live Iroh server observed a different frame"));
     }
+    debug_assert_eq!(received, payload);
+    debug_assert!(!remote_transport_identity_ref.is_empty());
     Ok((echoed, remote_transport_identity_ref))
 }
 
@@ -240,6 +244,8 @@ pub(super) async fn echo_one_stream(
     tokio::time::timeout(timeout, connection.closed())
         .await
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("live Iroh peer close timed out"))?;
+    debug_assert!(received.len() as u64 <= max_frame_bytes);
+    debug_assert!(!remote_transport_identity_ref.is_empty());
     Ok((received, remote_transport_identity_ref))
 }
 

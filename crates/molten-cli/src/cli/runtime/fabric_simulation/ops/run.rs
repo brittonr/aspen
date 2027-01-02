@@ -62,6 +62,8 @@ pub(in super::super) fn replay(report: std::path::PathBuf) -> molten::failures::
             expected.run_ref, replay.run.run_ref
         )));
     }
+    debug_assert_eq!(expected.world_ref, replay.world.world_ref, "replayed world_ref must match");
+    debug_assert_eq!(expected.run_ref, replay.run.run_ref, "replayed run_ref must match");
     println!(
         "fabric-simulation replay ok world={} run={} choices={} events={} decision={}",
         replay.world.world_ref,
@@ -93,6 +95,8 @@ pub(in super::super) fn shrink(out: std::path::PathBuf) -> molten::failures::Res
 pub(in super::super) fn inspect(report: std::path::PathBuf) -> molten::failures::Result<()> {
     let value = read_report(&report)?;
     let readback = molten::fabric_simulation::parse_run_readback(&value)?;
+    debug_assert!(!readback.world_ref.is_empty(), "readback world_ref must be non-empty");
+    debug_assert!(!readback.run_ref.is_empty(), "readback run_ref must be non-empty");
     println!(
         "fabric-simulation report ok profile={} decision={} world={} choices={} events={} invariants={} resources={} virtual-ticks={} final-states={} divergence={} run={}",
         readback.profile,
@@ -144,23 +148,25 @@ pub(super) fn plan_run_artifacts(
         )));
     }
     let mut artifacts = vec![
-        world_artifact("world.preserves", &fixture.world)?,
-        run_artifact("report.preserves", &fixture.run)?,
-        bundle_artifact("bundle.preserves", &fixture.bundle)?,
-        differential_artifact("differential.preserves", &fixture.differential)?,
-        execution_differential_artifact("execution-differential.preserves", &fixture.execution_differential)?,
-        differential_evidence_artifact("differential-evidence.preserves", &fixture.differential_evidence)?,
+        planned("world.preserves", &fixture.world.value)?,
+        planned("report.preserves", &fixture.run.value)?,
+        planned("bundle.preserves", &fixture.bundle.value)?,
+        planned("differential.preserves", &fixture.differential.value)?,
+        planned("execution-differential.preserves", &fixture.execution_differential.value)?,
+        planned("differential-evidence.preserves", &fixture.differential_evidence.value)?,
     ];
     for (index, observation) in fixture.observations.iter().enumerate() {
         let path = format!("observations/{index:0width$}.preserves", width = ARTIFACT_INDEX_WIDTH);
-        artifacts.push(observation_artifact(path, observation)?);
+        artifacts.push(planned(path, &observation.value)?);
     }
     for (index, event) in fixture.port_events.iter().enumerate() {
         let path =
             format!("port-events/{index:0width$}-{}.preserves", event.class.as_str(), width = ARTIFACT_INDEX_WIDTH);
-        artifacts.push(event_artifact(path, event)?);
+        artifacts.push(planned(path, &event.value)?);
     }
     validate_artifact_plan(&artifacts)?;
+    debug_assert_eq!(artifacts.len(), artifact_count, "planned artifact count must match computed total");
+    debug_assert!(artifacts.len() <= MAX_ARTIFACTS, "planned artifacts must stay within MAX_ARTIFACTS");
     Ok(artifacts)
 }
 
@@ -168,12 +174,12 @@ pub(super) fn plan_export_artifacts(
     fixture: &molten::fabric_simulation::ReferenceFixtureRun,
 ) -> molten::failures::Result<Vec<PlannedArtifact>> {
     let artifacts = vec![
-        world_artifact("world.preserves", &fixture.world)?,
-        run_artifact("report.preserves", &fixture.run)?,
-        bundle_artifact("bundle.preserves", &fixture.bundle)?,
-        differential_artifact("differential.preserves", &fixture.differential)?,
-        execution_differential_artifact("execution-differential.preserves", &fixture.execution_differential)?,
-        differential_evidence_artifact("differential-evidence.preserves", &fixture.differential_evidence)?,
+        planned("world.preserves", &fixture.world.value)?,
+        planned("report.preserves", &fixture.run.value)?,
+        planned("bundle.preserves", &fixture.bundle.value)?,
+        planned("differential.preserves", &fixture.differential.value)?,
+        planned("execution-differential.preserves", &fixture.execution_differential.value)?,
+        planned("differential-evidence.preserves", &fixture.differential_evidence.value)?,
     ];
     if artifacts.len() != EXPORT_ARTIFACT_COUNT {
         return Err(molten::failures::Failure::invalid_harness("fabric-simulation export artifact count drifted"));
@@ -186,78 +192,15 @@ pub(super) fn plan_shrink_artifacts(
     fixture: &molten::fabric_simulation::ReferenceShrinkFixture,
 ) -> molten::failures::Result<Vec<PlannedArtifact>> {
     let artifacts = vec![
-        world_artifact("original-world.preserves", &fixture.original_world)?,
-        world_artifact("shrunk-world.preserves", &fixture.shrunk_world)?,
-        shrink_artifact("shrink.preserves", &fixture.shrink)?,
+        planned("original-world.preserves", &fixture.original_world.value)?,
+        planned("shrunk-world.preserves", &fixture.shrunk_world.value)?,
+        planned("shrink.preserves", &fixture.shrink.value)?,
     ];
     if artifacts.len() != SHRINK_ARTIFACT_COUNT {
         return Err(molten::failures::Failure::invalid_harness("fabric-simulation shrink artifact count drifted"));
     }
     validate_artifact_plan(&artifacts)?;
     Ok(artifacts)
-}
-
-fn world_artifact(
-    path: impl Into<std::path::PathBuf>,
-    world: &molten::fabric_simulation::SimulatedWorld,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &world.value)
-}
-
-fn run_artifact(
-    path: impl Into<std::path::PathBuf>,
-    run: &molten::fabric_simulation::Run,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &run.value)
-}
-
-fn bundle_artifact(
-    path: impl Into<std::path::PathBuf>,
-    bundle: &molten::fabric_simulation::ReproBundle,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &bundle.value)
-}
-
-fn differential_artifact(
-    path: impl Into<std::path::PathBuf>,
-    differential: &molten::fabric_simulation::Differential,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &differential.value)
-}
-
-fn execution_differential_artifact(
-    path: impl Into<std::path::PathBuf>,
-    differential: &molten::fabric_simulation::ExecutionDifferential,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &differential.value)
-}
-
-fn differential_evidence_artifact(
-    path: impl Into<std::path::PathBuf>,
-    evidence: &molten::fabric_simulation::DifferentialEvidence,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &evidence.value)
-}
-
-fn observation_artifact(
-    path: impl Into<std::path::PathBuf>,
-    observation: &molten::fabric_simulation::Observation,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &observation.value)
-}
-
-fn event_artifact(
-    path: impl Into<std::path::PathBuf>,
-    event: &molten::fabric_simulation::PortEvent,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &event.value)
-}
-
-fn shrink_artifact(
-    path: impl Into<std::path::PathBuf>,
-    shrink: &molten::fabric_simulation::Shrink,
-) -> molten::failures::Result<PlannedArtifact> {
-    planned(path, &shrink.value)
 }
 
 fn planned(

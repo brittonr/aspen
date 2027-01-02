@@ -78,6 +78,8 @@ impl JoinToken {
             cluster_secret_ref: input.cluster_secret_ref,
         });
 
+        debug_assert!(input.expires_at_epoch > 0);
+        debug_assert!(!digest_blake3.is_empty());
         Ok(Self {
             token_id: String::from(input.token_id),
             audience: String::from(input.audience),
@@ -158,6 +160,8 @@ impl JoinToken {
         codec::validate_canonical_join_ref(nonce_blake3, crate::wire::FieldLabel("nonce_blake3"))?;
         codec::validate_canonical_join_ref(issuer_ref, crate::wire::FieldLabel("issuer_ref"))?;
         codec::validate_canonical_join_ref(digest_blake3, crate::wire::FieldLabel("digest_blake3"))?;
+        debug_assert!(config_epoch > 0);
+        debug_assert!(expires_at_epoch > 0);
 
         Ok(Self {
             token_id: String::from(token_id),
@@ -235,6 +239,8 @@ impl JoinToken {
         }) {
             return Err(JoinTokenDenial::DigestVerificationFailed);
         }
+        debug_assert_eq!(self.config_epoch, context.expected_config_epoch);
+        debug_assert!(context.now_epoch < self.expires_at_epoch);
         Ok(())
     }
 

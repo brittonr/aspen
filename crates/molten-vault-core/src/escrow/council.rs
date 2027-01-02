@@ -167,6 +167,8 @@ pub fn verify_frost_root_quorum(
         agg_sig_digest: &aggregated_signature_digest_blake3,
         now_ms: request.now_ms,
     });
+    debug_assert!(participating_slots.len() >= usize::from(policy.threshold_k));
+    debug_assert!(!receipt_ref.is_empty());
     Ok(FrostRootQuorumReceipt {
         schema: alloc::string::String::from(super::FROST_ROOT_QUORUM_RECEIPT_SCHEMA),
         action_kind: request.action_kind,
@@ -208,6 +210,8 @@ fn collect_frost_participants(
         participating_slots.push(sub.domain_slot);
         participating_indices.push(sub.shard_index);
     }
+    debug_assert_eq!(participating_slots.len(), request.submissions.len());
+    debug_assert_eq!(participating_indices.len(), participating_slots.len());
     Ok((participating_slots, participating_indices))
 }
 
@@ -266,6 +270,8 @@ fn validate_frost_submission(
             )));
         }
     }
+    debug_assert_eq!(sub.shard_index, expected_index);
+    debug_assert!(!sub.partial_signature_bytes.is_empty());
     Ok(())
 }
 

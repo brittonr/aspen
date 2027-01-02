@@ -53,6 +53,8 @@ pub fn build_boundary_coverage_gate(input: &BoundaryCoverageGateInput) -> Result
     let observed_classes = observed.into_iter().collect::<Vec<_>>();
     let decision = decision_for(&diagnostics);
     let value = super::encode::boundary_gate_value(input, decision, &observed_classes, &missing, &diagnostics)?;
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(missing.len() <= input.required.len());
     Ok(BoundaryCoverageGate {
         decision: decision.to_owned(),
         observed_classes,
@@ -107,6 +109,8 @@ pub fn build_matrix_manifest(input: &MatrixInput) -> Result<MatrixManifest> {
     diagnostics.dedup();
     let decision = decision_for(&diagnostics);
     let value = super::encode::matrix_value(input, decision, &missing_positive, &missing_negative, &diagnostics)?;
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(missing_positive.len() <= requirements.len());
     Ok(MatrixManifest {
         decision: decision.to_owned(),
         diagnostics,
@@ -229,6 +233,8 @@ fn validate_matrix_entry(entry: &MatrixEntryInput, requirements: &Requirements) 
         .chain(entry.receipt_ref.as_ref())
         .filter(|reference| is_placeholder_ref(reference))
         .map(|reference| format!("placeholder-ref:{id}:{reference}"));
+    debug_assert!(!entry.requirement_id.trim().is_empty());
+    debug_assert!(!entry.target.trim().is_empty());
     Ok(findings.into_iter().flatten().chain(stale).chain(placeholders).collect())
 }
 

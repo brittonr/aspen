@@ -71,6 +71,8 @@ pub fn admit_local_unix_peer(
         holder_ref: &holder_binding.holder_ref,
         cap_admission_receipt_ref: &cap_receipt.receipt_ref,
     });
+    debug_assert_eq!(cap_receipt.decision, crate::credential::tokens::DECISION_PASS);
+    debug_assert!(!receipt.receipt_ref.is_empty());
     let witness = VerifiedLocalPeerSessionWitness {
         verified_uid: request.observation.uid,
         verified_gid: request.observation.gid,
@@ -129,6 +131,8 @@ fn resolve_holder_binding<'a>(
     if !binding.allowed_ports.iter().any(|p| p == &cap.requested_port) {
         return Err(LocalPeerError::PortNotAdmittedForHolder);
     }
+    debug_assert_eq!(binding.uid, obs.uid);
+    debug_assert_eq!(binding.systemd_unit_ref, obs.systemd_unit_ref);
     Ok(binding)
 }
 
@@ -188,6 +192,8 @@ fn build_local_peer_receipt(input: &LocalPeerReceiptInput<'_>) -> LocalPeerRecei
         ]),
     ]);
     let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!holder_ref.is_empty());
     LocalPeerReceipt {
         schema: alloc::string::String::from(LOCAL_PEER_AUTHORITY_RECEIPT_SCHEMA),
         profile_id: alloc::string::String::from(

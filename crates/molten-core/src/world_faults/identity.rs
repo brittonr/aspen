@@ -94,7 +94,10 @@ pub fn identify_chaos_mutation_inventory(inventory: &ChaosMutationInventory) -> 
             TamperSupport::UnsupportedIndependentWitness => "unsupported-independent-witness",
         });
     }
-    Ok(content_ref(&encoder.finish()?))
+    let digest = content_ref(&encoder.finish()?);
+    debug_assert!(is_blake3_ref(&digest));
+    debug_assert!(!inventory.rows.is_empty());
+    Ok(digest)
 }
 
 // r[impl molten.world_faults.profile]
@@ -139,7 +142,10 @@ pub fn identify_chaos_profile(profile: &ChaosSpec) -> Result<String, Vec<ChaosEr
     encoder.push_u64(profile.subscriber.stream_epoch);
     encoder.push_u64(u64::from(profile.subscriber.event_count));
     encoder.push_u64(u64::from(profile.subscriber.buffer_bound));
-    Ok(content_ref(&encoder.finish()?))
+    let digest = content_ref(&encoder.finish()?);
+    debug_assert!(is_blake3_ref(&digest));
+    debug_assert_ne!(digest, profile.inventory_ref);
+    Ok(digest)
 }
 
 pub fn identify_concurrent_schedule(schedule: &ConcurrentSchedule) -> Result<String, Vec<ChaosError>> {

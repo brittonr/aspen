@@ -201,6 +201,8 @@ impl MetricsScrapeHandler {
                 .verify_zero_leakage(&[("openmetrics_body", body.as_str())], forbidden_raw_secrets)
                 .map_err(MetricsHandlerError::Leakage)?;
         }
+        debug_assert!(body.ends_with("# EOF\n"));
+        debug_assert!(body.len() <= super::MAX_PROMETHEUS_EXPOSITION_BYTES);
         Ok(OpenMetricsScrapeResponse {
             content_type: OPENMETRICS_CONTENT_TYPE,
             body,
@@ -258,6 +260,8 @@ impl MetricsScrapeHandler {
             },
         ];
         combined.extend_from_slice(extra_samples);
+        debug_assert!(!snapshot.node_id.is_empty());
+        debug_assert_eq!(combined.len(), extra_samples.len().saturating_add(4));
         self.handle_scrape(&combined, capability, now_ms, forbidden_raw_secrets)
     }
 }

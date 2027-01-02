@@ -79,6 +79,8 @@ pub fn try_promote_shadow_rebase<G: ShadowUpgradeGatesPort>(
         active_catalog_ref: proposal.candidate_catalog_ref.clone(),
     };
     state.audit_trail.push(receipt.clone());
+    debug_assert_eq!(state.active_world.generation, next_generation);
+    debug_assert!(state.rollback_target.is_some());
     Ok(receipt)
 }
 
@@ -158,6 +160,8 @@ pub fn auto_rollback_on_slo_regression(
     state.active_world = target;
     state.rollback_target = None;
     state.audit_trail.push(receipt.clone());
+    debug_assert!(state.rollback_target.is_none());
+    debug_assert_eq!(receipt.action, "auto-rollback");
     Ok(receipt)
 }
 
@@ -195,6 +199,8 @@ fn validate_proposal(proposal: &ShadowRebaseProposal) -> Result<(), ShadowUpgrad
         return Err(ShadowUpgradeError::MissingTestEvidence);
     }
     model::validate_id(molten_preserves_core::view::FieldLabel("test_evidence_ref"), &proposal.test_evidence_ref)?;
+    debug_assert!(!proposal.rollback_recipe_ref.is_empty());
+    debug_assert!(!proposal.test_evidence_ref.is_empty());
     Ok(())
 }
 
@@ -225,6 +231,8 @@ fn build_receipt(input: ReceiptInput<'_>) -> ShadowUpgradeReceipt {
         molten_preserves_core::build::string(input.slo_digest),
     ]);
     let receipt_ref = molten_preserves_core::build::canonical_hash(&value);
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!input.action.is_empty());
     ShadowUpgradeReceipt {
         schema: SHADOW_REBASE_UPGRADE_SCHEMA_V1.to_string(),
         action: input.action.to_string(),

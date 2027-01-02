@@ -91,6 +91,8 @@ pub(in super::super) fn release_snapshot_install_evidence_refs(
             "release snapshot evidence refs",
         )?;
     }
+    debug_assert!(refs.len() >= 3);
+    debug_assert!(refs.len() <= MAX_ARTIFACT_REF_LIST);
     Ok(sorted_unique(&refs))
 }
 
@@ -135,6 +137,8 @@ pub(in super::super) fn release_snapshot_verify_refs(
         "release snapshot verify refs",
     )?;
     extend_cloned_bounded(&mut refs, &snapshot.policy_refs, MAX_ARTIFACT_REF_LIST, "release snapshot verify refs")?;
+    debug_assert!(refs.len() >= 2);
+    debug_assert!(refs.len() <= MAX_ARTIFACT_REF_LIST);
     Ok(sorted_unique(&refs))
 }
 
@@ -175,6 +179,8 @@ pub(in super::super) fn release_snapshot_caveats_rendered(
             )?;
         }
     }
+    debug_assert!(!is_rendered || !snapshot.caveats.is_empty());
+    debug_assert!(!is_rendered || required_caveats.iter().all(|req| snapshot.caveats.iter().any(|c| c == req)));
     Ok(is_rendered)
 }
 

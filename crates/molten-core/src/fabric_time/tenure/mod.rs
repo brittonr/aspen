@@ -115,6 +115,8 @@ pub fn evaluate_deadline(
         target: deadline.target.ticks(),
         uncertainty: deadline.uncertainty_ticks,
     });
+    debug_assert_eq!(deadline.target.domain(), observed.domain());
+    debug_assert_eq!(deadline.generation, active_generation);
     Ok(DeadlineDecision {
         subject_id: deadline.subject_id.clone(),
         generation: deadline.generation,
@@ -149,6 +151,8 @@ pub fn evaluate_lease(
         }
         (LeaseAction::AcquireExclusive, DeadlineStatus::Pending) => classify_exclusive_lease(request),
     };
+    debug_assert_eq!(request.generation, active_generation);
+    debug_assert_eq!(request.now.domain(), request.expires_at.domain());
     Ok(LeaseDecision {
         lease_id: request.lease_id.clone(),
         owner_id: request.owner_id.clone(),
@@ -172,9 +176,6 @@ fn validate_deadline(
             value: deadline.subject_id.clone(),
         });
     }
-    if deadline.generation == 0 {
-        return Err(DeadlineLeaseError::ZeroGeneration);
-    }
     ensure_generation(crate::shared::GenerationCheck {
         expected: active_generation,
         actual: deadline.generation,
@@ -197,9 +198,6 @@ fn validate_lease_request(
             });
         }
     }
-    if request.generation == 0 {
-        return Err(DeadlineLeaseError::ZeroGeneration);
-    }
     ensure_generation(crate::shared::GenerationCheck {
         expected: active_generation,
         actual: request.generation,
@@ -210,7 +208,10 @@ fn validate_lease_request(
         return Err(DeadlineLeaseError::DomainMismatch);
     }
     validate_deadline_domain(request.now.domain())?;
-    validate_uncertainty(profile, request.uncertainty_ticks)
+    validate_uncertainty(profile, request.uncertainty_ticks)?;
+    debug_assert_eq!(request.now.domain(), request.expires_at.domain());
+    debug_assert!(request.uncertainty_ticks <= profile.max_uncertainty_ticks);
+    Ok(())
 }
 
 fn validate_deadline_domain(domain: super::TimeDomain) -> Result<(), DeadlineLeaseError> {
@@ -259,11 +260,7 @@ fn classify_exclusive_lease(request: &LeaseRequest) -> LeaseDecisionKind {
     LeaseDecisionKind::ExclusiveActionAllowed
 }
 
-/// A renewal must match its consistency level. A `LocalObservationOnly` renewal
-/// extends a local observation only and cannot carry fencing tokens it has no
-/// authority to enforce. A `FencedExclusive` renewal must present its fencing
-/// token and the lease's current fence (`previous_fencing_token`); a token below
-/// that fence belongs to a superseded holder and is denied.
+/// Renewal must match consistency: local denies tokens; fenced requires token >= previous.
 fn classify_lease_renewal(request: &LeaseRequest) -> LeaseDecisionKind {
     match request.consistency {
         LeaseConsistency::LocalObservationOnly => {
@@ -287,6 +284,9 @@ fn classify_lease_renewal(request: &LeaseRequest) -> LeaseDecisionKind {
 }
 
 fn ensure_generation(check: crate::shared::GenerationCheck) -> Result<(), DeadlineLeaseError> {
+    if check.actual == 0 {
+        return Err(DeadlineLeaseError::ZeroGeneration);
+    }
     if check.expected != check.actual {
         return Err(DeadlineLeaseError::StaleGeneration {
             expected: check.expected,

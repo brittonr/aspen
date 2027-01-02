@@ -131,7 +131,10 @@ impl PortableActorSnapshotV1 {
         for key in &self.idempotency_keys {
             hash_len_prefixed(&mut hasher, key.as_bytes());
         }
-        format!("blake3:{}", hasher.finalize().to_hex())
+        let digest = format!("blake3:{}", hasher.finalize().to_hex());
+        debug_assert!(is_valid_blake3_ref(&digest));
+        debug_assert_eq!(digest.len(), 71);
+        digest
     }
 
     /// Verifies schema, memory page bounds, `module_blake3` parity, `linear_memory_blake3`,
@@ -196,6 +199,8 @@ impl PortableActorSnapshotV1 {
                 actual: computed_digest,
             });
         }
+        debug_assert_eq!(computed_digest, self.snapshot_digest);
+        debug_assert_eq!(self.schema, super::PORTABLE_SNAPSHOT_SCHEMA_V1);
         Ok(())
     }
 
@@ -226,6 +231,8 @@ impl PortableActorSnapshotV1 {
                 actual: computed_mem_ref,
             });
         }
+        debug_assert_eq!(self.linear_memory.len(), expected_len);
+        debug_assert_eq!(computed_mem_ref, self.linear_memory_blake3);
         Ok(())
     }
 }

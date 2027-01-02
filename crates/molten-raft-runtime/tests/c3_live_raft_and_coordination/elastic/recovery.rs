@@ -30,7 +30,41 @@ fn verify_static_profile_reconfig_denied() -> TestResult<bool> {
         })
     );
     assert!(is_static_reconfig_denied, "expected StaticProfileForbidsDynamicOp, got {static_reconfig:?}");
+    assert!(
+        host.group_state(molten_raft_runtime::molten_raft_core::multiraft::ConsensusGroupId::ControlPlane)
+            .is_some()
+    );
     Ok(is_static_reconfig_denied)
+}
+
+fn peer_report_envelope(
+    base: &molten_raft_runtime::molten_raft_core::model::ReplicaState,
+    round_ref: String,
+    from: &str,
+    term: u64,
+) -> molten_raft_runtime::molten_raft_core::model::ReplicaMessageEnvelope {
+    molten_raft_runtime::molten_raft_core::model::ReplicaMessageEnvelope {
+        group_binding_ref: base.profile.group_binding_ref.clone(),
+        service_generation: 1,
+        from: from.to_owned(),
+        to: NODE_D.to_owned(),
+        message: molten_raft_runtime::molten_raft_core::model::Message::RecoveryReport {
+            term,
+            peer_id: from.to_owned(),
+            round_ref,
+            observation_ref: molten_raft_runtime::labeled_ref(
+                molten_raft_runtime::RefDomain("obs"),
+                &format!("{from}-{term}"),
+            ),
+            from_index: u64::MAX,
+            last_log_index: 10,
+            commit_index: 10,
+            entries: Vec::new(),
+            snapshot: None,
+            config_epoch: 2,
+            fencing_epoch: 1,
+        },
+    }
 }
 
 fn setup_rebuilding_member_with_two_reports() -> TestResult<molten_raft_runtime::molten_raft_core::model::ReplicaState>
@@ -56,32 +90,10 @@ fn setup_rebuilding_member_with_two_reports() -> TestResult<molten_raft_runtime:
         &molten_raft_runtime::ClusterNodeIdentity,
     )
     .map_err(|e| e.to_string())?;
-    let report = |from: &str, term: u64| molten_raft_runtime::molten_raft_core::model::ReplicaMessageEnvelope {
-        group_binding_ref: base.profile.group_binding_ref.clone(),
-        service_generation: 1,
-        from: from.to_owned(),
-        to: NODE_D.to_owned(),
-        message: molten_raft_runtime::molten_raft_core::model::Message::RecoveryReport {
-            term,
-            peer_id: from.to_owned(),
-            round_ref: round.clone(),
-            observation_ref: molten_raft_runtime::labeled_ref(
-                molten_raft_runtime::RefDomain("obs"),
-                &format!("{from}-{term}"),
-            ),
-            from_index: u64::MAX,
-            last_log_index: 10,
-            commit_index: 10,
-            entries: Vec::new(),
-            snapshot: None,
-            config_epoch: 2,
-            fencing_epoch: 1,
-        },
-    };
     let s1 = molten_raft_runtime::molten_raft_core::transition::apply_replica_event(
         &rebuilding,
         molten_raft_runtime::molten_raft_core::model::ReplicaEvent::Message {
-            envelope: report(NODE_B, 4),
+            envelope: peer_report_envelope(&base, round.clone(), NODE_B, 4),
         },
         &molten_raft_runtime::ClusterNodeIdentity,
     )
@@ -89,11 +101,12 @@ fn setup_rebuilding_member_with_two_reports() -> TestResult<molten_raft_runtime:
     let s2 = molten_raft_runtime::molten_raft_core::transition::apply_replica_event(
         &s1.next,
         molten_raft_runtime::molten_raft_core::model::ReplicaEvent::Message {
-            envelope: report(NODE_C, 5),
+            envelope: peer_report_envelope(&base, round, NODE_C, 5),
         },
         &molten_raft_runtime::ClusterNodeIdentity,
     )
     .map_err(|e| e.to_string())?;
+    assert_eq!(s2.next.node_id, NODE_D);
     assert!(matches!(
         s2.next.rejoin,
         molten_raft_runtime::molten_raft_core::model::ReplicaRejoin::Rebuilding(

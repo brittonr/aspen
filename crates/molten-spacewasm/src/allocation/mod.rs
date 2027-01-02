@@ -64,6 +64,8 @@ impl Budget {
                 allocated_i32: 0,
                 reserved: None,
             });
+            debug_assert!(state.get().active);
+            debug_assert_eq!(state.get().usage.limit_bytes, limit_bytes);
             Ok(Self {
                 thread: std::marker::PhantomData,
             })
@@ -121,7 +123,9 @@ pub fn reserve<T>(value: &T) -> Result<(), BudgetError> {
         let mut current = state.get();
         current.reserved = Some((pointer, layout));
         state.set(current);
+        debug_assert!(state.get().reserved.is_some());
     });
+    debug_assert!(layout.size() > 0);
     Ok(())
 }
 
@@ -159,6 +163,8 @@ fn uncharge(current: &mut State, layout: std::alloc::Layout) {
     if is_faulted {
         current.usage.accounting_faults = current.usage.accounting_faults.saturating_add(1);
     }
+    debug_assert!(current.allocated_i32 >= 0);
+    debug_assert!(!is_faulted || current.usage.accounting_faults > 0);
 }
 
 fn allocate(layout: std::alloc::Layout) -> Result<std::ptr::NonNull<u8>, ::spacewasm::AllocError> {

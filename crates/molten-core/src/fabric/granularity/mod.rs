@@ -18,6 +18,11 @@ pub fn default_production_evidence_profile(aggregate_limit_ref: impl Into<String
         boundary: *boundary,
         emission: EvidenceEmission::BoundedAggregate,
     }));
+    debug_assert_eq!(
+        rules.len(),
+        REQUIRED_SEMANTIC_EVIDENCE_BOUNDARIES.len().saturating_add(INTERNAL_EVIDENCE_BOUNDARIES.len())
+    );
+    debug_assert!(!rules.is_empty());
     FabricEvidenceProfile {
         schema: FABRIC_EVIDENCE_PROFILE_SCHEMA.to_string(),
         profile_id: "molten.fabric.production-evidence.v1".to_string(),
@@ -46,6 +51,8 @@ pub fn validate_fabric_evidence_profile(
     rules.sort();
     let mut non_claims = profile.non_claims.clone();
     non_claims.sort();
+    debug_assert_eq!(rules.len(), profile.rules.len());
+    debug_assert_eq!(non_claims.len(), profile.non_claims.len());
     Ok(FabricEvidenceProfileSummary {
         profile_id: profile.profile_id.clone(),
         class: profile.class,
@@ -100,6 +107,8 @@ fn validate_evidence_rules(profile: &FabricEvidenceProfile, issues: &mut impl Ve
             }
         }
     }
+    debug_assert_eq!(boundaries.len(), profile.rules.len());
+    debug_assert!(!ALL_EVIDENCE_BOUNDARIES.is_empty());
 }
 
 fn validate_aggregate_limit(profile: &FabricEvidenceProfile, issues: &mut impl VecSink<FabricEvidenceIssue>) {

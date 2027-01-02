@@ -111,6 +111,8 @@ pub fn reconcile_participant(input: &ReconcileInput) -> Reconciliation {
         hard_state: hard_state.clone(),
         current_term: input.current_term,
     });
+    debug_assert!(!is_reconciled || snapshot == SnapshotRepairDecision::KeepLocal);
+    debug_assert!(!is_reconciled || hard_state != HardStateDecision::Wait);
     Reconciliation {
         decisions,
         hard_state,
@@ -136,25 +138,27 @@ fn decide_entries(
         participant_id: input.participant_id.clone(),
         peer_reports: Vec::with_capacity(peers.len()),
     };
-    indices
-        .into_iter()
-        .map(|index| {
-            entry_input.peer_reports.clear();
-            entry_input
-                .peer_reports
-                .extend(peers.iter().filter(|peer| !observations::is_compacted(peer, index)).map(|peer| {
-                    PeerEntryReport {
+    let decisions =
+        indices
+            .into_iter()
+            .map(|index| {
+                entry_input.peer_reports.clear();
+                entry_input.peer_reports.extend(
+                    peers.iter().filter(|peer| !observations::is_compacted(peer, index)).map(|peer| PeerEntryReport {
                         peer_id: peer.peer_id.clone(),
                         entry: peer.entries.get(&index).cloned(),
                         commit_index: peer.commit_index,
-                    }
-                }));
-            let local = input.local_entries.get(&index);
-            entry_input.index = index;
-            entry_input.local = local.cloned().unwrap_or(LocalEntry::Missing);
-            (index, settle_entry(input, index, local, decide_entry_repair(&entry_input)))
-        })
-        .collect::<Vec<_>>()
+                    }),
+                );
+                let local = input.local_entries.get(&index);
+                entry_input.index = index;
+                entry_input.local = local.cloned().unwrap_or(LocalEntry::Missing);
+                (index, settle_entry(input, index, local, decide_entry_repair(&entry_input)))
+            })
+            .collect::<Vec<_>>();
+    debug_assert!(decisions.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    debug_assert!(decisions.len() <= MAX_RECONCILED_INDICES);
+    decisions
 }
 
 /// Correct one index decision with the participant's own commitment: a committed local entry is

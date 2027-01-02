@@ -65,6 +65,8 @@ pub fn validate_worker_schedule_replay<V>(
     };
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = replay_value(&input, decision, &completed_indices, &diagnostics);
+    debug_assert_eq!(diagnostics.is_empty(), decision == "pass");
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     Ok(WorkerScheduleReplayReport {
         replay_ref: canonical_hash(&value),
         decision: decision.to_string(),
@@ -115,6 +117,8 @@ fn result_completion<V>(
             REPLAY_DIAGNOSTICS_LABEL,
         )?;
     }
+    debug_assert_eq!(completed_indices.len(), actual_stage_order.len());
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     Ok((completed_indices, diagnostics))
 }
 

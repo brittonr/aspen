@@ -37,6 +37,8 @@ pub fn bind_lineage_release_reservation(
         external_effects_completed: promotion_plan.external_effects_completed,
         dispatch_authorized: false,
     };
+    debug_assert_eq!(facts.reservation_ref, selected_reservation_ref.as_str());
+    debug_assert!(!facts.dispatch_authorized);
     molten_core::world_branch_authority::plan_lineage_rollout_admission(authority_plan, &facts).map_err(|diagnostic| {
         molten_node_host::error::Failure::invalid_harness(format!(
             "promotion reservation admission denied: {diagnostic:?}"

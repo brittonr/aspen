@@ -19,7 +19,10 @@ pub(crate) fn control_request(input: super::command::authority::Request) -> molt
         evidence_refs: &evidence_refs,
     })?;
     crate::app::shared::io::write_file(&out, &molten::codec::to_text(&value)?)?;
-    println!("node control request {} written to {}", molten::codec::canonical_hash(&value)?, out.display());
+    let request_ref = molten::codec::canonical_hash(&value)?;
+    println!("node control request {} written to {}", request_ref, out.display());
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -72,6 +75,8 @@ pub(crate) fn grant_fixture(input: super::command::authority::GrantFixture) -> m
         molten::daemon_core::import_control_authority_grant(state_root, &value)?;
     }
     println!("node authority grant {} written to {}", grant_ref, out.display());
+    debug_assert!(!grant_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -112,6 +117,8 @@ pub(crate) fn grant_import(input: super::command::authority::GrantImport) -> mol
         imported.imported_refs.len(),
         imported.diagnostics.len()
     );
+    debug_assert!(!imported.grant_ref.is_empty());
+    debug_assert!(!imported.decision.is_empty());
     Ok(())
 }
 
@@ -143,6 +150,8 @@ pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) ->
         molten::daemon_core::import_control_supervisor_policy(state_root, &value)?;
     }
     println!("node supervisor policy {} written to {}", policy_ref, out.display());
+    debug_assert!(!policy_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -204,6 +213,8 @@ pub(crate) fn ticket_import(input: super::command::authority::TicketImport) -> m
         imported.imported_refs.len(),
         imported.diagnostics.len()
     );
+    debug_assert!(!imported.ticket_ref.is_empty());
+    debug_assert!(!imported.decision.is_empty());
     Ok(())
 }
 
@@ -235,5 +246,7 @@ pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten:
         "node live peer admit decision={} admission={} peer={} node={} topic={}",
         admission.decision, admission.admission_ref, admission.peer_id, admission.node_id, admission.topic
     );
+    debug_assert!(!admission.admission_ref.is_empty());
+    debug_assert!(!admission.decision.is_empty());
     Ok(())
 }

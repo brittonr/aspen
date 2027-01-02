@@ -120,6 +120,8 @@ pub fn parse_checks(value: &PackedValue) -> crate::failure::Result<Vec<(String, 
         );
         crate::guard::push_bounded(&mut checks, pair, crate::vocab::MAX_REFS, "retention checks")?;
     }
+    debug_assert_eq!(checks.len(), entries.len());
+    debug_assert!(u64::try_from(checks.len()).is_ok_and(|n| n <= crate::vocab::MAX_REFS));
     Ok(checks)
 }
 

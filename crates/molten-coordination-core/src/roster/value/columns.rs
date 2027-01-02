@@ -272,6 +272,8 @@ pub(crate) fn parse_receipt_envelope<T>(
     let decision = record_string(&fields[1], "decision")?;
     let extra = parse_extra(fields)?;
     let diagnostics = parse_string_sequence(&fields[spec.diagnostics_index], "diagnostics")?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(spec.arity));
+    debug_assert!(!spec.label.is_empty());
     Ok(ParsedReceiptEnvelope {
         receipt_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

@@ -93,6 +93,8 @@ fn sample_bundle_envelope(
 ) -> molten_transport_fabric::hybrid_pq_mesh::MeshNpkgV3BundleEnvelope {
     let bundle_bytes = b"fat-x86_64-aarch64-npkg-v3-hybrid-pq-crypto-bundle".to_vec();
     let nld1_proof_bytes = b"NLD1-lean-4.35-hybrid-pq-proof-stream".to_vec();
+    debug_assert!(!bundle_bytes.is_empty());
+    debug_assert!(nld1_proof_bytes.starts_with(b"NLD1"));
     molten_transport_fabric::hybrid_pq_mesh::MeshNpkgV3BundleEnvelope {
         descriptor: molten_core::fabric_transport::NpkgV3BundleDescriptor {
             schema: molten_core::fabric_transport::NPKG_V3_BUNDLE_SCHEMA.to_owned(),
@@ -138,6 +140,8 @@ fn sample_wire_exchange(
         },
     )
     .map_err(|e| format!("transcript computes: {e:?}"))?;
+    debug_assert_eq!(ct.len(), ML_KEM_1024_CT_LEN);
+    debug_assert!(transcript.starts_with("blake3:"));
 
     Ok(molten_transport_fabric::hybrid_pq_mesh::MeshHybridPqWireExchange {
         offered_suite_id: molten_core::fabric_transport::HYBRID_PQ_SUITE_ID.to_owned(),

@@ -41,6 +41,7 @@ impl PromWriter {
     }
 
     fn write_cluster_metrics(&mut self, snapshot: &MetricsSnapshot) {
+        let start_len = self.out.len();
         self.push(
             &PromMetric {
                 name: "aspen_raft_term",
@@ -74,9 +75,12 @@ impl PromWriter {
             },
             snapshot.peers_total,
         );
+        debug_assert!(self.out.len() > start_len);
+        debug_assert!(self.out.ends_with('\n'));
     }
 
     fn write_vault_and_runtime_metrics(&mut self, snapshot: &MetricsSnapshot) {
+        let start_len = self.out.len();
         self.push(
             &PromMetric {
                 name: "aspen_vault_reveals_total",
@@ -125,6 +129,8 @@ impl PromWriter {
             },
             snapshot.leases_active,
         );
+        debug_assert!(self.out.len() > start_len);
+        debug_assert!(self.out.ends_with('\n'));
     }
 
     fn push(&mut self, metric: &PromMetric, value: u64) {
@@ -148,6 +154,7 @@ impl PromWriter {
     }
 
     pub(super) fn write_compute_metrics(&mut self, compute_metrics: &crate::compute_agent::ComputeMetricsSnapshot) {
+        let start_len = self.out.len();
         self.push(
             &PromMetric {
                 name: "aspen_compute_offers_published_total",
@@ -188,5 +195,7 @@ impl PromWriter {
             },
             compute_metrics.reservations_reaped_total,
         );
+        debug_assert!(self.out.len() > start_len);
+        debug_assert!(self.out.ends_with('\n'));
     }
 }

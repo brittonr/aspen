@@ -66,6 +66,8 @@ pub fn bounded_exec_source_cohort(
         ),
     ]);
     let source_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!source_ref.is_empty());
+    debug_assert!(!REQUIRED_EXECUTION_NON_CLAIMS.is_empty());
     Ok(BoundedExecSourceCohort {
         repository: BOUNDED_EXEC_REPOSITORY.to_string(),
         revision: BOUNDED_EXEC_REVISION.to_string(),
@@ -129,6 +131,8 @@ pub fn receipt(
     .map_err(|issues| validation_error("execution completion", &issues))?;
     let value = receipt_value(request, profile, &process, &stdout_publication, &stderr_publication);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!request.request_ref.is_empty());
     Ok(Receipt {
         receipt_ref,
         request_ref: request.request_ref.clone(),
@@ -155,6 +159,8 @@ pub fn runner_port_descriptor(profile: &Profile) -> molten_transport_fabric::fab
             molten_transport_fabric::fabric::ReplayClass::Recompute,
         ),
     };
+    debug_assert!(!profile.profile.descriptor.profile_id.is_empty());
+    debug_assert!(!molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.is_empty());
     molten_transport_fabric::fabric::FabricPortDescriptor {
         schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: EXECUTION_PORT_ID.to_string(),

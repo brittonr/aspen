@@ -63,21 +63,10 @@ pub fn arg_bool(args: &[PackedValue], label: &str, default: bool) -> Result<bool
     let Some(field) = args.iter().find_map(|arg| arg_field(arg, label)) else {
         return Ok(default);
     };
-    match field {
-        PackedValue::Boolean(value) => Ok(*value),
-        PackedValue::Double(_)
-        | PackedValue::SignedInteger(_)
-        | PackedValue::String(_)
-        | PackedValue::ByteString(_)
-        | PackedValue::Symbol(_)
-        | PackedValue::Record(_)
-        | PackedValue::Sequence(_)
-        | PackedValue::Set(_)
-        | PackedValue::Dictionary(_)
-        | PackedValue::Embedded(_) => {
-            Err(KernelError::invalid_harness(format!("catalog MCP arg {label} must be bool")))
-        }
-    }
+    let PackedValue::Boolean(value) = field else {
+        return Err(KernelError::invalid_harness(format!("catalog MCP arg {label} must be bool")));
+    };
+    Ok(*value)
 }
 
 /// The first `<label n>`, `None` when the arguments name none.

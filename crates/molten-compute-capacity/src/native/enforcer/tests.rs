@@ -16,6 +16,8 @@ fn sample_allocation(
     valid_until: u64,
 ) -> molten_core::compute_capacity::Allocation {
     let AllocationTarget { id, view_id } = target;
+    assert!(!id.is_empty());
+    assert!(!view_id.is_empty());
     molten_core::compute_capacity::Allocation {
         schema: String::from(molten_core::compute_capacity::RESERVATION_SCHEMA),
         id: String::from(id),
@@ -90,7 +92,7 @@ fn probed_hybrid_host() -> crate::live_probe::ProbedHostResources {
         }],
         ..crate::live_probe::HostSysfsSnapshot::default()
     };
-    crate::live_probe::probe_from_snapshot(
+    let probed = crate::live_probe::probe_from_snapshot(
         &snap,
         &crate::live_probe::ProbeConfig::new("authority:britton-desktop"),
         crate::live_probe::ObservationStamp {
@@ -98,5 +100,8 @@ fn probed_hybrid_host() -> crate::live_probe::ProbedHostResources {
             observed_at: 100,
         },
     )
-    .expect("probe")
+    .expect("probe");
+    assert_eq!(probed.inventory.host_id, "britton-desktop");
+    assert!(!probed.offer.pools.is_empty());
+    probed
 }

@@ -47,15 +47,6 @@ fn rail_artifact(item: &VerificationArtifact) -> IoValue {
 }
 
 fn rail_entry(entry: &TraceabilityEntry) -> IoValue {
-    let exemption = entry.exemption.as_ref().map_or_else(
-        || record("none", Vec::new()),
-        |value| {
-            record("some", vec![
-                record("class", vec![string(&value.class)]),
-                record("evidence", vec![string(&value.evidence)]),
-            ])
-        },
-    );
     record("entry", vec![
         record("requirement", vec![string(&entry.requirement_id)]),
         record("source", vec![string(&entry.source)]),
@@ -64,7 +55,15 @@ fn rail_entry(entry: &TraceabilityEntry) -> IoValue {
         record("status", vec![string(&entry.status)]),
         record("positive", vec![sequence(entry.positive.iter().map(rail_artifact).collect())]),
         record("negative", vec![sequence(entry.negative.iter().map(rail_artifact).collect())]),
-        record("exemption", vec![exemption]),
+        record("exemption", vec![entry.exemption.as_ref().map_or_else(
+            || record("none", Vec::new()),
+            |value| {
+                record("some", vec![
+                    record("class", vec![string(&value.class)]),
+                    record("evidence", vec![string(&value.evidence)]),
+                ])
+            },
+        )]),
         record("diagnostics", vec![strings(&entry.diagnostics)]),
     ])
 }
@@ -99,24 +98,23 @@ fn rail_manifest(manifest: &TraceabilityManifest, require_receipt_backed: bool) 
 }
 
 fn rail_gate(manifest: &TraceabilityManifest) -> IoValue {
-    let summary = &manifest.summary;
     record("requirement-traceability-gate-v1", vec![
         string("molten.testing.requirement-traceability.gate.v1"),
         record("decision", vec![string(&manifest.decision)]),
         record("manifest", vec![string(&manifest.manifest_ref)]),
-        record("summary", vec![rail_summary(summary)]),
+        record("summary", vec![rail_summary(&manifest.summary)]),
         record("checks", vec![sequence(vec![
             check(
                 molten_preserves_shell::FieldLabel("positive-coverage-recorded"),
-                status(summary.missing_positive.is_empty()),
+                status(manifest.summary.missing_positive.is_empty()),
             ),
             check(
                 molten_preserves_shell::FieldLabel("negative-coverage-recorded"),
-                status(summary.missing_negative.is_empty()),
+                status(manifest.summary.missing_negative.is_empty()),
             ),
             check(
                 molten_preserves_shell::FieldLabel("stale-references-denied"),
-                status(summary.stale_reference.is_empty()),
+                status(manifest.summary.stale_reference.is_empty()),
             ),
             check(molten_preserves_shell::FieldLabel("raw-coverage-claims-labeled"), "pass"),
             check(molten_preserves_shell::FieldLabel("documentation-exemptions-explicit"), "pass"),

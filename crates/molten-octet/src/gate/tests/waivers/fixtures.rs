@@ -65,6 +65,8 @@ pub(super) fn clean_gate_receipt_with_fingerprint_ref(fingerprint_ref: &str, che
         profile: STRICT_PROFILE.to_string(),
     });
     let counts = FindingCounts::default();
+    assert!(!fingerprint_ref.is_empty());
+    assert!(!metadata.config_hash.is_empty());
     lint_attestation_value(LintAttestationInput {
         decision: "pass",
         policy_ref: &canonical_hash(&policy).expect("policy ref"),

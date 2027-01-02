@@ -168,6 +168,8 @@ impl ProllyBlockStorePort for MemoryPort {
         next: &PublishedTreeRoot,
     ) -> StorageBoundaryResult<PublicationObservation> {
         self.compare_calls += 1;
+        assert!(self.compare_calls > 0);
+        assert!(!next.root.root_ref.as_str().is_empty());
         match self.unknown_mode {
             UnknownMode::BeforeApply => {
                 Err(StorageBoundaryError::new("scripted-unknown", "before apply", crate::OutcomeCertainty::Unknown))
@@ -239,6 +241,8 @@ impl ProllyRetentionPort for MemoryPort {
         for node_ref in candidates {
             self.blocks.remove(node_ref.as_str());
         }
+        assert_eq!(current.roots, expected.roots);
+        assert_eq!(current.retention_generation, expected.retention_generation);
         Ok(GcDeletionOutcome::Deleted {
             deleted: candidates.to_vec(),
         })
@@ -272,6 +276,8 @@ impl ProllyReadSession for MemorySession<'_> {
         let bytes = self.blocks.get(node_ref.as_str()).cloned();
         self.blocks_read += 1;
         self.bytes_copied += bytes.as_ref().map_or(0, |bytes| bytes.len() as u64);
+        assert!(!self.is_closed);
+        assert!(self.blocks_read <= self.bounds.max_blocks);
         Ok(bytes)
     }
 

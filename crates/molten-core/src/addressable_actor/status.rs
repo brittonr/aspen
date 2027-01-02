@@ -47,6 +47,8 @@ pub fn project_entity_phase(
     }
     let completed_event_refs =
         state.completed_event_refs.iter().take(input.maximum_events).cloned().collect::<Vec<_>>();
+    debug_assert!(input.maximum_events > 0);
+    debug_assert!(completed_event_refs.len() <= input.maximum_events);
     Ok(EntitySummary {
         schema: ACTOR_STATUS_SCHEMA.to_string(),
         actor_key_ref: state.actor_key_ref.clone(),

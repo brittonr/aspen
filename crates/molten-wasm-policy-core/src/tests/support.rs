@@ -167,6 +167,8 @@ fn suite(lane: crate::performance::model::BenchmarkLane) -> crate::performance::
             crate::performance::profile::DEEP_MAX_SAMPLES,
         ),
     };
+    assert!(processes > 0);
+    assert!(max_samples >= processes * iterations);
     crate::performance::model::BenchmarkSuite {
         lane,
         suite_id: suite_id.into(),

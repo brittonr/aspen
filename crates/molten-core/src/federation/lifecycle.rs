@@ -101,10 +101,13 @@ pub fn advance_session(
     if next.evidence_refs.len() > bounds.retained_status {
         return Err(SessionIssue::Bounds);
     }
+    debug_assert_eq!(next.generation, clock.generation);
+    debug_assert!(next.evidence_refs.len() <= bounds.retained_status);
     Ok(next)
 }
 
 fn apply_event(state: &mut Session, event: &SessionEvent, bounds: &PullBounds) -> Result<(), SessionIssue> {
+    let prior_attempts = state.attempts;
     match event {
         SessionEvent::BeginFetch => {
             if state.attempts > bounds.retries {
@@ -159,6 +162,8 @@ fn apply_event(state: &mut Session, event: &SessionEvent, bounds: &PullBounds) -
             state.phase = SessionPhase::Denied;
         }
     }
+    debug_assert!(state.attempts >= prior_attempts);
+    debug_assert!(state.committed.len() <= state.plan.missing.len());
     Ok(())
 }
 

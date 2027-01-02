@@ -86,6 +86,7 @@ pub(super) fn elect_dynamic_uncommitted(voters: &[&str], leader_id: &str) -> (Re
         }
     }
     assert_eq!(leader.role, ReplicaRole::Leader);
+    assert_eq!(leader.node_id, leader_id);
     let followers = nodes.into_iter().filter(|n| n.node_id != leader_id).collect();
     (leader, followers)
 }
@@ -160,6 +161,8 @@ pub(super) fn replicate_dynamic_step(
         let resp = sent_envelope_to(&rep, &leader.node_id);
         leader = apply_replica_event(&leader, ReplicaEvent::Message { envelope: resp }).expect("leader ack").next;
     }
+    assert_eq!(leader.role, ReplicaRole::Leader);
+    assert!(leader.dynamic_membership.is_some());
     (leader, followers)
 }
 

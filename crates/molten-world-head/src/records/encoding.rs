@@ -71,6 +71,8 @@ pub fn parse_canonical_tip_state(bytes: &[u8]) -> molten_node_host::error::Resul
     if canonical != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness("world-head state bytes are not canonical"));
     }
+    debug_assert_eq!(schema, molten_core::world_head::WORLD_HEAD_TRANSITION_SCHEMA);
+    debug_assert_eq!(canonical, decoded.canonical_bytes);
     Ok(state)
 }
 
@@ -98,8 +100,11 @@ pub fn canonical_tip_conflict(
     ]);
     molten_preserves_shell::validate_boundary_schema(&value, &WORLD_HEAD_CONFLICT_BOUNDARY_SCHEMA)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    let conflict_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!conflict_ref.is_empty());
     Ok(CanonicalTipConflict {
-        conflict_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
+        conflict_ref,
         value,
         bytes,
     })
@@ -152,8 +157,11 @@ pub fn canonical_tip_transition_receipt(
     ]);
     molten_preserves_shell::validate_boundary_schema(&value, &WORLD_HEAD_TRANSITION_RECEIPT_BOUNDARY_SCHEMA)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    let receipt_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(CanonicalTipTransitionReceipt {
-        receipt_ref: molten_preserves_shell::content_ref_from_bytes(&bytes),
+        receipt_ref,
         value,
         bytes,
     })
@@ -163,6 +171,8 @@ pub(super) fn tip_claim_value(claim: &molten_core::world_head::TipClaim) -> pres
     let mut source_heads =
         claim.source_heads.iter().map(molten_core::world_commit::WorldCommitRef::as_str).collect::<Vec<_>>();
     source_heads.sort_unstable();
+    debug_assert_eq!(source_heads.len(), claim.source_heads.len());
+    debug_assert!(source_heads.windows(2).all(|pair| pair[0] <= pair[1]));
     molten_preserves_shell::record(WORLD_HEAD_CLAIM_RECORD, vec![
         molten_preserves_shell::string(molten_core::world_head::WORLD_HEAD_CLAIM_SCHEMA),
         named_field("branch-id", molten_preserves_shell::string(claim.branch_id.as_str())),

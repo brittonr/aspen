@@ -106,6 +106,8 @@ impl WorldHeadStatePort for LocalTipLedger {
         }
 
         let (_, state_bytes) = super::canonical_tip_state(&plan.after).map_err(port_codec_error)?;
+        debug_assert!(fresh.authentication_passed && fresh.authority.admitted);
+        debug_assert_eq!(fresh.authority.observed_generation, expected_generation);
         {
             let mut heads = write.open_table(WORLD_HEADS_TABLE).map_err(port_ledger_error)?;
             heads.insert(plan.after.branch_id.as_str(), state_bytes.as_slice()).map_err(port_ledger_error)?;

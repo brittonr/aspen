@@ -49,6 +49,8 @@ impl LinuxObservationStream {
         let bounded_gaps = usize::try_from(retention.max_gaps)
             .unwrap_or(MAX_EBPF_GAP_WATERMARKS)
             .clamp(1, MAX_EBPF_GAP_WATERMARKS);
+        debug_assert!((1..=MAX_EBPF_RETAINED_PROJECTIONS).contains(&bounded_projections));
+        debug_assert!((1..=MAX_EBPF_GAP_WATERMARKS).contains(&bounded_gaps));
         Self {
             observation_profile,
             ebpf_profile,
@@ -199,6 +201,8 @@ impl LinuxObservationStream {
         }
         self.projections.push_back(projection);
         self.ingested_projections = self.ingested_projections.saturating_add(1);
+        debug_assert!(self.projections.len() <= self.max_projections);
+        debug_assert_eq!(self.last_generation, Some(window.generation));
 
         EbpfIngestOutcome::Projected {
             state: self.state,

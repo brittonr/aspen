@@ -50,6 +50,8 @@ impl super::runner::ChaosSim {
             }
         }
         self.network.clear_links_for(asym_from);
+        debug_assert!(self.nodes[0].alive);
+        debug_assert!(self.stats.sigkill_crashes >= 1);
     }
 
     fn run_phase2_failover_b_to_c(&mut self) {
@@ -89,6 +91,8 @@ impl super::runner::ChaosSim {
             let delta = (self.rng.next_range(23) as i64) + 1;
             let _ = self.commit_on_owner(2, 2, format!("c2-cmd-{i}"), delta);
         }
+        debug_assert_eq!(self.lease.owner, 2);
+        debug_assert_eq!(self.lease.epoch, 2);
     }
 
     fn run_phase3_disk_loss_recovery(&mut self) -> bool {
@@ -132,6 +136,8 @@ impl super::runner::ChaosSim {
             seq: self.next_seq,
         };
         self.record_trace("disk-loss-rebuilt", victim_idx, cursor, rebuilt_val);
+        debug_assert!(self.nodes[victim_idx].alive);
+        debug_assert!(victim_idx < self.nodes.len());
         is_disk_loss_recovered
     }
 
@@ -187,6 +193,8 @@ impl super::runner::ChaosSim {
             self.record_trace("unauthorized-effect-denied", 1, cursor, 0);
         }
 
+        debug_assert_eq!(self.lease.owner, 1);
+        debug_assert_eq!(self.lease.epoch, 3);
         self.lease.owner == 1 && self.lease.epoch == 3
     }
 }
@@ -212,6 +220,8 @@ pub fn run_chaos_seed(
     })?;
     let trace_digest = sim.compute_trace_digest();
     let final_actor_state = sim.nodes[sim.lease.owner].durable.current_value(super::runner::ChaosSim::actor_id());
+    debug_assert!(!trace_digest.is_empty());
+    debug_assert!(!sim.trace.is_empty());
     Ok(super::super::types::ChaosSeedReport {
         seed: config.seed,
         repro_token,
@@ -271,12 +281,15 @@ pub fn run_qualification_campaign(
         digest_accumulator.push(b'\n');
     }
 
+    let aggregate_trace_digest = molten_preserves_shell::content_ref_from_bytes(&digest_accumulator);
+    debug_assert!(!aggregate_trace_digest.is_empty());
+    debug_assert!(seed_count == 0 || total_writes > 0);
     Ok(super::super::types::ChaosCampaignReport {
         cluster_size,
         seeds_executed: seed_count,
         total_committed_writes: total_writes,
         total_disk_loss_recoveries: total_disk_loss,
         total_failovers_b_c_b: total_b_c_b,
-        aggregate_trace_digest: molten_preserves_shell::content_ref_from_bytes(&digest_accumulator),
+        aggregate_trace_digest,
     })
 }

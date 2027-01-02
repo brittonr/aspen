@@ -101,6 +101,11 @@ pub fn plan_short_circuit(
         receipt_digest: String::new(),
     };
     receipt.receipt_digest = compute_receipt_digest(&receipt);
+    debug_assert_eq!(
+        receipt.shared_unchanged_blocks.saturating_add(receipt.changed_blocks_to_sync),
+        receipt.total_next_blocks
+    );
+    debug_assert!(!receipt.receipt_digest.is_empty());
     Ok(receipt)
 }
 
@@ -139,6 +144,8 @@ pub fn verify_short_circuit_receipt(receipt: &ShortCircuitReceipt) -> TreeEngine
     if receipt.receipt_digest != expected {
         return Err(TreeEngineError::Receipt("prolly early cutoff receipt_digest verification failed".to_string()));
     }
+    debug_assert_eq!(receipt.schema, PROLLY_EARLY_CUTOFF_RECEIPT_SCHEMA_V1);
+    debug_assert_eq!(receipt.receipt_digest, expected);
     Ok(())
 }
 
@@ -178,7 +185,10 @@ fn compute_receipt_digest(receipt: &ShortCircuitReceipt) -> String {
             value: node_ref,
         });
     }
-    hasher.finalize().to_hex().to_string()
+    let digest = hasher.finalize().to_hex().to_string();
+    debug_assert_eq!(digest.len(), 64);
+    debug_assert!(!receipt.schema.is_empty());
+    digest
 }
 
 struct TextField<'a> {

@@ -44,6 +44,8 @@ where
             recovered.push(settle_attempting_reservation(reservation, transaction, receipts)?);
         }
     }
+    debug_assert!(recovered.iter().all(|item| item.state != RolloutReleaseState::Attempting));
+    debug_assert!(attempts.iter().all(|item| !item.attempt_ref.as_str().is_empty()));
     Ok(recovered)
 }
 
@@ -81,6 +83,8 @@ where
     let attempt_ref = initial_attempt_ref(&reservation).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world attempt identity failed: {issues:?}"))
     })?;
+    debug_assert_eq!(reservation.state, RolloutReleaseState::Attempting);
+    debug_assert!(!attempt_ref.as_str().is_empty());
     match transaction.read_attempt(&attempt_ref)? {
         None => record_uncertain_attempt(&reservation, &attempt_ref, transaction, receipts),
         Some(attempt)

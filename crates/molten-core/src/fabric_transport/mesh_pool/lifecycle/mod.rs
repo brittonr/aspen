@@ -50,6 +50,10 @@ pub fn acquire_pooled_connection(
         ConnectionDisposition::Opened
     };
     insert_new_connection(&mut next_state, request);
+    debug_assert!(next_state.connections.contains_key(&request.key));
+    debug_assert!(
+        u64::try_from(next_state.connections.len()).is_ok_and(|n| n <= u64::from(next_state.bounds.capacity.get()))
+    );
     Ok(PoolAcquireOutcome {
         next_state,
         key: request.key.clone(),
@@ -95,6 +99,8 @@ pub fn rotate_pool_generation(
     }
     next_state.drained_count =
         next_state.drained_count.checked_add(closed_count).ok_or(MeshPoolIssue::CounterOverflow)?;
+    debug_assert_eq!(next_state.active_generation, next_generation);
+    debug_assert_eq!(closed_idle_keys.len().saturating_add(draining_keys.len()), state.connections.len());
     Ok(GenerationRotationOutcome {
         next_state,
         closed_idle_keys,
@@ -138,6 +144,8 @@ pub fn reserve_pool_stream(
         }
     }
     conn.last_used_ms = now_ms;
+    debug_assert_eq!(conn.last_used_ms, now_ms);
+    debug_assert!(!conn.is_idle());
     Ok(next_state)
 }
 
@@ -167,6 +175,8 @@ pub fn release_pool_stream(
         next_state.connections.remove(key);
         next_state.drained_count = next_state.drained_count.checked_add(1).ok_or(MeshPoolIssue::CounterOverflow)?;
     }
+    debug_assert!(!should_reap || !next_state.connections.contains_key(key));
+    debug_assert!(next_state.connections.len() <= state.connections.len());
     Ok(next_state)
 }
 

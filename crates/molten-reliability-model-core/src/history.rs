@@ -139,6 +139,8 @@ pub fn project_attempt(
     if !crate::profile::is_ref(&observation.source_artifact) {
         return Err(Issue::Identity);
     }
+    debug_assert!(observation.completed_ns >= observation.started_ns);
+    debug_assert!(observation.ordinal < admitted.profile().evidence.max_attempts_per_operation);
     let id = attempt_id(operation, observation.ordinal);
     let mut events = alloc::vec![Event::Invoke {
         event_index: observation.event_index,
@@ -237,5 +239,7 @@ where
     if state.uncertain.saturating_add(pending) > u64::from(admitted.profile().evidence.max_uncertain) {
         return Err(Issue::Bounds);
     }
+    debug_assert_eq!(state.logical.len(), plan.operations.len());
+    debug_assert!(state.uncertain.saturating_add(pending) <= u64::from(admitted.profile().evidence.max_uncertain));
     Ok(())
 }

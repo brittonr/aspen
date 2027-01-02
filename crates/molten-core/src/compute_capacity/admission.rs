@@ -11,25 +11,26 @@ fn has_invalid_optional_ids(ids: [Option<&str>; 4]) -> bool {
 
 // r[impl molten.compute_capacity.offers]
 pub fn validate_offer(offer: &Offer) -> Result<(), CapacityIssue> {
-    let header_ids = [
-        &offer.host_id,
-        &offer.host_incarnation,
-        &offer.device_incarnation,
-        &offer.provider_profile_ref,
-        &offer.source_profile_ref,
-    ];
-    let has_valid_header = offer.schema == OFFER_SCHEMA
-        && header_ids.into_iter().all(|id| valid_id(id))
+    let is_valid = offer.schema == OFFER_SCHEMA
+        && [
+            &offer.host_id,
+            &offer.host_incarnation,
+            &offer.device_incarnation,
+            &offer.provider_profile_ref,
+            &offer.source_profile_ref,
+        ]
+        .into_iter()
+        .all(|id| valid_id(id))
         && offer.revision > 0
         && offer.topology_generation > 0
-        && offer.expires_at > offer.observed_at;
-    let has_valid_collections = !offer.pools.is_empty()
+        && offer.expires_at > offer.observed_at
+        && !offer.pools.is_empty()
         && !offer.views.is_empty()
         && offer.pools.len() <= MAX_ITEMS
         && offer.views.len() <= MAX_ITEMS
         && bounded_unique(offer.pools.iter().map(|pool| pool.id.as_str()))
-        && bounded_unique(offer.views.iter().map(|view| view.id.as_str()));
-    let has_valid_compat = offer.compatibility.qualification_refs.len() <= MAX_ITEMS
+        && bounded_unique(offer.views.iter().map(|view| view.id.as_str()))
+        && offer.compatibility.qualification_refs.len() <= MAX_ITEMS
         && bounded_unique(offer.compatibility.qualification_refs.iter().map(String::as_str))
         && !has_invalid_optional_ids([
             offer.compatibility.backend.as_deref(),
@@ -37,7 +38,7 @@ pub fn validate_offer(offer: &Offer) -> Result<(), CapacityIssue> {
             offer.compatibility.architecture.as_deref(),
             offer.compatibility.topology.as_deref(),
         ]);
-    if !has_valid_header || !has_valid_collections || !has_valid_compat {
+    if !is_valid {
         return Err(CapacityIssue::InvalidInput);
     }
     for pool in &offer.pools {
@@ -50,15 +51,18 @@ pub fn validate_offer(offer: &Offer) -> Result<(), CapacityIssue> {
         }
     }
     for view in &offer.views {
-        let has_valid_view_ids = valid_id(&view.device_id) && view.partition_id.as_deref().is_none_or(valid_id);
-        let has_valid_backing = !view.backing_pools.is_empty()
+        let is_valid_view = valid_id(&view.device_id)
+            && view.partition_id.as_deref().is_none_or(valid_id)
+            && !view.backing_pools.is_empty()
             && view.backing_pools.len() <= MAX_ITEMS
             && bounded_unique(view.backing_pools.iter().map(String::as_str))
             && view.backing_pools.iter().all(|id| offer.pools.iter().any(|pool| pool.id == *id));
-        if !has_valid_view_ids || !has_valid_backing {
+        if !is_valid_view {
             return Err(CapacityIssue::InvalidInput);
         }
     }
+    debug_assert!(!offer.pools.is_empty() && !offer.views.is_empty());
+    debug_assert!(offer.expires_at > offer.observed_at);
     Ok(())
 }
 
@@ -103,28 +107,25 @@ pub fn observe(state: &CapacityState, offer: Offer) -> Result<CapacityState, Cap
     }
     let mut next = state.clone();
     next.offers.insert(offer.host_id.clone(), offer);
+    debug_assert!(next.offers.len() >= state.offers.len());
+    debug_assert!(next.offers.len() <= MAX_ITEMS);
     Ok(next)
 }
 
 fn compatibility_issue(actual: &Compatibility, required: &RequiredCompatibility) -> Option<CapacityIssue> {
-    for (required, actual) in [
+    for pair in [
         (&required.backend, &actual.backend),
         (&required.runtime, &actual.runtime),
         (&required.architecture, &actual.architecture),
         (&required.topology, &actual.topology),
     ] {
-        if let Some(required) = required {
-            match actual {
-                None => return Some(CapacityIssue::InsufficientEvidence),
-                Some(actual) if actual != required => return Some(CapacityIssue::Incompatible),
-                Some(_) => {}
-            }
+        match pair {
+            (Some(_), None) => return Some(CapacityIssue::InsufficientEvidence),
+            (Some(req), Some(act)) if act != req => return Some(CapacityIssue::Incompatible),
+            _ => {}
         }
     }
-    if actual.qualification_refs.is_empty() {
-        return Some(CapacityIssue::InsufficientEvidence);
-    }
-    None
+    actual.qualification_refs.is_empty().then_some(CapacityIssue::InsufficientEvidence)
 }
 
 #[derive(Clone, Copy)]
@@ -132,16 +133,13 @@ pub(super) struct PoolKey<'a> {
     pub(super) host_id: &'a str,
     pub(super) pool_id: &'a str,
 }
-
 struct PoolCharges {
     charged: u64,
     unobserved_charged: u64,
 }
-
 pub(super) fn charged(state: &CapacityState, key: PoolKey<'_>) -> Option<u64> {
     charged_since(state, key, None)
 }
-
 fn charged_since(state: &CapacityState, key: PoolKey<'_>, basis: Option<u64>) -> Option<u64> {
     state
         .allocations
@@ -162,30 +160,28 @@ fn available(pool: &Pool, charges: PoolCharges) -> Result<u64, CapacityIssue> {
         (None, Some(used)) => pool.total.checked_sub(used).ok_or(CapacityIssue::InvalidInput)?,
         (None, None) => return Err(CapacityIssue::InsufficientEvidence),
     };
-    let policy_left = pool.allocatable.saturating_sub(charges.charged);
-    let observed_left = observed.saturating_sub(charges.unobserved_charged);
-    Ok(policy_left.min(observed_left))
+    Ok(pool
+        .allocatable
+        .saturating_sub(charges.charged)
+        .min(observed.saturating_sub(charges.unobserved_charged)))
 }
-
 // r[impl molten.compute_capacity.backing_pools]
 // r[impl molten.compute_capacity.reservation_authority]
 pub fn eligibility(state: &CapacityState, input: &ReservationInput) -> Eligibility {
-    match admit(state, input) {
-        Ok(()) => Eligibility::Eligible,
-        Err(issue) => Eligibility::Rejected(issue),
-    }
+    admit(state, input).map_or_else(Eligibility::Rejected, |()| Eligibility::Eligible)
 }
 
 /// Applies the eligibility checks in their fixed order; the first failed check names the issue.
 fn admit(state: &CapacityState, input: &ReservationInput) -> Result<(), CapacityIssue> {
     let offer = state.offers.get(&input.host_id).ok_or(CapacityIssue::Unavailable)?;
     check_request_shape(offer, input)?;
-    let is_offer_matched = input.host_incarnation == offer.host_incarnation
+    let is_fresh = input.host_incarnation == offer.host_incarnation
         && input.device_incarnation == offer.device_incarnation
         && input.offer_revision == offer.revision
-        && input.topology_generation == offer.topology_generation;
-    let is_within_window = input.now >= offer.observed_at && input.now < offer.expires_at;
-    if !is_offer_matched || !is_within_window {
+        && input.topology_generation == offer.topology_generation
+        && input.now >= offer.observed_at
+        && input.now < offer.expires_at;
+    if !is_fresh {
         return Err(CapacityIssue::Stale);
     }
     if offer.health != Health::Healthy {
@@ -209,11 +205,13 @@ fn admit(state: &CapacityState, input: &ReservationInput) -> Result<(), Capacity
     if view.backing_pools.iter().any(|pool_id| !input.claims.iter().any(|claim| &claim.pool_id == pool_id)) {
         return Err(CapacityIssue::Unsupported);
     }
+    debug_assert_eq!(offer.health, Health::Healthy);
+    debug_assert_eq!(view.granularity, input.granularity);
     Ok(())
 }
 
 fn check_request_shape(offer: &Offer, input: &ReservationInput) -> Result<(), CapacityIssue> {
-    let required_ids = [
+    let ids = [
         &input.consumer_id,
         &input.operation_id,
         &input.attempt_id,
@@ -225,9 +223,9 @@ fn check_request_shape(offer: &Offer, input: &ReservationInput) -> Result<(), Ca
     let has_valid_claims = validate_offer(offer).is_ok()
         && !input.claims.is_empty()
         && input.claims.len() <= MAX_ITEMS
-        && bounded_unique(input.claims.iter().map(|claim| claim.pool_id.as_str()))
-        && input.claims.iter().all(|claim| claim.quantity > 0);
-    let has_valid_ids = required_ids.into_iter().all(|id| valid_id(id))
+        && bounded_unique(input.claims.iter().map(|c| c.pool_id.as_str()))
+        && input.claims.iter().all(|c| c.quantity > 0);
+    let has_valid_ids = ids.into_iter().all(|id| valid_id(id))
         && input.serving_allocation_id.as_deref().is_none_or(valid_id)
         && input.owner_generation > 0
         && !has_invalid_optional_ids([
@@ -239,6 +237,8 @@ fn check_request_shape(offer: &Offer, input: &ReservationInput) -> Result<(), Ca
     if !has_valid_claims || !has_valid_ids {
         return Err(CapacityIssue::InvalidInput);
     }
+    debug_assert!(!input.claims.is_empty() && input.claims.len() <= MAX_ITEMS);
+    debug_assert!(input.owner_generation > 0);
     Ok(())
 }
 
@@ -246,11 +246,11 @@ fn check_grant(input: &ReservationInput) -> Result<(), CapacityIssue> {
     if input.grant.is_revoked {
         return Err(CapacityIssue::RevokedGrant);
     }
-    let is_grant_matched = input.grant.is_valid
+    if !(input.grant.is_valid
         && input.grant.grant_ref == input.grant_ref
         && input.grant.consumer_id == input.consumer_id
-        && input.now < input.grant.expires_at;
-    if !is_grant_matched {
+        && input.now < input.grant.expires_at)
+    {
         return Err(CapacityIssue::InvalidGrant);
     }
     Ok(())
@@ -284,16 +284,16 @@ fn check_claims(
             host_id: &input.host_id,
             pool_id: &claim.pool_id,
         };
-        let used = charged(state, key).ok_or(CapacityIssue::InsufficientEvidence)?;
         let basis = pool.is_observation_debited.then_some(offer.observation_charge_cursor).flatten();
-        let unobserved = charged_since(state, key, basis).ok_or(CapacityIssue::InsufficientEvidence)?;
-        if available(pool, PoolCharges {
-            charged: used,
-            unobserved_charged: unobserved,
-        })? < claim.quantity
-        {
+        let charges = PoolCharges {
+            charged: charged(state, key).ok_or(CapacityIssue::InsufficientEvidence)?,
+            unobserved_charged: charged_since(state, key, basis).ok_or(CapacityIssue::InsufficientEvidence)?,
+        };
+        if available(pool, charges)? < claim.quantity {
             return Err(CapacityIssue::InsufficientCapacity);
         }
     }
+    debug_assert!(!input.claims.is_empty());
+    debug_assert!(input.claims.iter().all(|c| view.backing_pools.contains(&c.pool_id)));
     Ok(())
 }

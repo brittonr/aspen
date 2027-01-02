@@ -65,6 +65,8 @@ pub(super) fn capture_process_identity() -> molten::failures::Result<molten::mac
     let cap_eff = field("CapEff:")?.trim().to_string();
     u64::from_str_radix(&cap_eff, 16)
         .map_err(|_| molten::failures::Failure::invalid_harness("invalid process capabilities"))?;
+    debug_assert!(!normalized_groups.is_empty());
+    debug_assert!(!cap_eff.is_empty());
     Ok(molten::machine::VmProcessIdentity {
         uid: effective("Uid:")?,
         gid: effective("Gid:")?,
@@ -98,5 +100,7 @@ pub(super) fn capture_process_executable_ref() -> molten::failures::Result<Strin
         }
         hasher.update(&buffer[..bytes]);
     }
+    debug_assert!(total <= maximum);
+    debug_assert!(total > 0);
     Ok(format!("blake3:{}", hasher.finalize().to_hex()))
 }

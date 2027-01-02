@@ -24,8 +24,11 @@ pub(crate) fn parse_raft_log_entry(
         "append-consistency",
         crate::roster::screening::RegistryLabel("raft log entry"),
     )?;
+    let entry_ref = molten_preserves_core::build::canonical_hash(value);
+    debug_assert_eq!(fields.len(), 9);
+    debug_assert!(!entry_ref.is_empty());
     Ok(super::types::RaftLogEntry {
-        entry_ref: molten_preserves_core::build::canonical_hash(value),
+        entry_ref,
         group_ref: super::columns::record_ref(&fields[1], "group")?,
         term: super::columns::record_u64(&fields[2], "term")?,
         index: super::columns::record_u64(&fields[3], "index")?,
@@ -51,8 +54,11 @@ pub(crate) fn parse_commit_receipt(
         molten_preserves_core::schema::RAFT_COMMIT_RECEIPT_SCHEMA,
         crate::roster::screening::RegistryLabel("raft commit receipt schema"),
     )?;
+    let receipt_ref = molten_preserves_core::build::canonical_hash(value);
+    debug_assert_eq!(fields.len(), 11);
+    debug_assert!(!receipt_ref.is_empty());
     Ok(super::types::RaftCommitReceipt {
-        receipt_ref: molten_preserves_core::build::canonical_hash(value),
+        receipt_ref,
         decision: super::columns::record_string(&fields[1], "decision")?,
         group_ref: super::columns::record_ref(&fields[2], "group")?,
         term: super::columns::record_u64(&fields[3], "term")?,
@@ -77,8 +83,11 @@ pub(crate) fn parse_registry_receipt(
         molten_preserves_core::schema::CONTROL_REGISTRY_RECEIPT_SCHEMA,
         crate::roster::screening::RegistryLabel("control registry receipt schema"),
     )?;
+    let receipt_ref = molten_preserves_core::build::canonical_hash(value);
+    debug_assert_eq!(fields.len(), 15);
+    debug_assert!(!receipt_ref.is_empty());
     Ok(super::types::ControlRegistryReceipt {
-        receipt_ref: molten_preserves_core::build::canonical_hash(value),
+        receipt_ref,
         decision: super::columns::record_string(&fields[1], "decision")?,
         operation: super::columns::record_string(&fields[2], "operation")?,
         command_ref: super::columns::record_ref(&fields[3], "command")?,
@@ -109,8 +118,11 @@ pub(crate) fn parse_predicate_receipt(
         super::IN_PROCESS_REGISTRY_CHECK,
         crate::roster::screening::RegistryLabel("raft predicate receipt"),
     )?;
+    let predicate_ref = molten_preserves_core::build::canonical_hash(value);
+    debug_assert_eq!(fields.len(), 9);
+    debug_assert!(!predicate_ref.is_empty());
     Ok(super::types::RaftPredicateReceipt {
-        predicate_ref: molten_preserves_core::build::canonical_hash(value),
+        predicate_ref,
         predicate: super::columns::record_string(&fields[1], "predicate")?,
         decision: super::columns::record_string(&fields[2], "decision")?,
         value: value.clone(),

@@ -175,6 +175,8 @@ impl Profile {
         if has_invalid_alloc_ratios || is_hostcall_over_memory {
             return Err("invalid independent resource envelope".into());
         }
+        debug_assert!(!self.production && !self.release);
+        debug_assert!(l.segment_fuel <= l.total_fuel);
         Ok(())
     }
 
@@ -207,6 +209,8 @@ impl Profile {
             molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(self.release)),
             molten_preserves_shell::sequence(self.non_claims.iter().map(molten_preserves_shell::string).collect()),
         ]);
+        debug_assert_eq!(bounds.len(), 13);
+        debug_assert!(value.is_record());
         molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())
     }
 }

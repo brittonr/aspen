@@ -70,6 +70,8 @@ impl GroupClusterManager {
             snapshot_bytes: recovered.snapshot_bytes,
             command_schema_ref,
         });
+        debug_assert!(self.groups.contains_key(&group_id));
+        debug_assert!(self.router.group_state(group_id).is_some());
         self.summary(group_id)
     }
 
@@ -129,6 +131,8 @@ impl GroupClusterManager {
             .map(|state| state.profile.group_binding_ref.clone())
             .unwrap_or_default();
         super::registration::validate_scoped_frame_ingress(expected_key, &expected_binding, &frame)?;
+        debug_assert_eq!(frame.routing_key, expected_key);
+        debug_assert_eq!(frame.envelope.group_binding_ref, expected_binding);
         if let Some(ctx) = self.groups.get_mut(&group_id) {
             for (command_ref, bytes) in frame.command_payloads {
                 ctx.payloads.insert(command_ref, bytes);
@@ -212,6 +216,8 @@ impl GroupClusterManager {
             voters: dynamic.active_config().voters.clone(),
             learners: dynamic.active_config().learners.clone(),
         };
+        debug_assert_eq!(receipt.group_id, group_id);
+        debug_assert!(!receipt.config_ref.is_empty());
         Ok((receipt, report))
     }
 

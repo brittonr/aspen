@@ -105,6 +105,8 @@ pub fn parse_store_choice(json: &str) -> StorageBoundaryResult<StoreChoice> {
     if !validate_store_profile(&marble).is_empty() {
         return Err(choice_error("the marble store profile is out of bounds"));
     }
+    debug_assert_eq!(document.schema, PROLLY_STORE_SELECTION_SCHEMA);
+    debug_assert!(!document.non_claims.is_empty());
     Ok(StoreChoice { backend, marble })
 }
 

@@ -196,6 +196,8 @@ impl DecodedNodeMemo {
                 self.set_position(key, new_tick, Segment::Protected);
             }
         }
+        debug_assert_eq!(self.tick, new_tick);
+        debug_assert!(self.entries.contains_key(key));
         Some(node)
     }
 

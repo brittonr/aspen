@@ -52,7 +52,7 @@ pub fn select_head_for_verification(
         return (discovered_heads.first().cloned(), fork);
     };
     let refs = vec![expected_head.to_owned()];
-    match index.links_by_ref.get(expected_head) {
+    let result = match index.links_by_ref.get(expected_head) {
         Some(head) if &head.chain == chain => {
             let stale = (!discovered_heads.iter().any(|head| head == expected_head))
                 .then(|| ChainDiagnostic::new("stale-head", "expected head is not a current chain head", refs));
@@ -67,7 +67,12 @@ pub fn select_head_for_verification(
             )),
         ),
         None => (None, Some(ChainDiagnostic::new("missing-head", "expected head is unavailable in the ledger", refs))),
+    };
+    debug_assert!(!expected_head.is_empty());
+    if result.0.is_none() {
+        debug_assert!(result.1.is_some());
     }
+    result
 }
 
 /// The diagnostics of a walked segment that does not start at the anchor (or a valid genesis), or
@@ -107,6 +112,8 @@ pub fn validate_verified_segment(
             next_ref: &window[1],
         }));
     }
+    debug_assert!(!verified_links.is_empty());
+    debug_assert_eq!(first_ref, &verified_links[0]);
     diagnostics
 }
 

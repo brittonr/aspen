@@ -49,6 +49,8 @@ pub fn plan_state_migration(
         });
     }
     if issues.is_empty() {
+        debug_assert_eq!(schemas.target_schema, manifest.state_schema);
+        debug_assert!(manifest.compatible_state_schemas.iter().any(|schema| schema == schemas.source_schema));
         Ok(StateMigrationPlan {
             source_schema: schemas.source_schema.to_string(),
             target_schema: schemas.target_schema.to_string(),

@@ -23,6 +23,8 @@ pub fn delta_join_roots(request: &super::JoinRequest) -> Result<super::JoinDiffR
     roots.sort_by_key(|root| root.kind);
     let mut source_heads = request.source_heads.clone();
     source_heads.sort();
+    debug_assert_eq!(roots.len(), request.roots.len());
+    debug_assert!(roots.windows(2).all(|pair| pair[0].kind < pair[1].kind));
     Ok(super::JoinDiffReport {
         base_head: request.base_head.clone(),
         source_heads,
@@ -48,6 +50,8 @@ fn classify_root(input: &super::JoinRootInput, is_profile_included: bool) -> sup
     if !schemas_compatible(present) {
         return super::JoinRootDiffClass::Incompatible;
     }
+    debug_assert!(is_profile_included);
+    debug_assert!(input.base.available && input.left.available && input.right.available);
     if input.left.root.is_some() && input.left.root == input.right.root {
         super::JoinRootDiffClass::Equal
     } else {

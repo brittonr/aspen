@@ -115,6 +115,8 @@ fn replica(spec: ReplicaSpec<'_>) -> Replica {
 fn input() -> ReconcileInput {
     let manifest = manifest();
     let content_ref = manifest.contents[0].content_ref.clone();
+    debug_assert!(!manifest.contents.is_empty());
+    debug_assert!(valid_ref(&content_ref));
     ReconcileInput {
         manifest,
         inventory: Inventory {

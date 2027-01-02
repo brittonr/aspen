@@ -76,6 +76,7 @@ impl<T: 'static> StoreWorker<T> {
                 worker_error("prolly-marble-executor-stopped", "the worker is stopped", false)
             }
         })?;
+        debug_assert!(self.worker.is_some());
         reply.recv().map_err(|_| {
             worker_error("prolly-marble-executor-stopped", "the worker stopped during the operation", true)
         })

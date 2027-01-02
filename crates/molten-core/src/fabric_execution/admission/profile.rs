@@ -5,6 +5,7 @@ use super::*;
 use crate::no_std_prelude::*;
 
 pub(super) fn validate_spec_shape(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {
+    let before = issues.len();
     if descriptor.schema != EXECUTION_PROFILE_SCHEMA {
         issues.push(RunnerIntakeIssue::SchemaMismatch {
             field: "profile-schema",
@@ -32,6 +33,8 @@ pub(super) fn validate_spec_shape(descriptor: &RunnerSpecDescriptor, issues: &mu
     {
         issues.push(RunnerIntakeIssue::PlatformTerminationMismatch);
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || !descriptor.conformance_refs.is_empty());
 }
 
 pub(super) fn validate_component_pin(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {
@@ -45,6 +48,7 @@ pub(super) fn validate_component_pin(descriptor: &RunnerSpecDescriptor, issues: 
 }
 
 pub(super) fn validate_spec_bounds(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {
+    let before = issues.len();
     for (field, bound) in [
         ("max-timeout-ms", descriptor.max_timeout_ms),
         ("max-stdin-bytes", descriptor.max_stdin_bytes),
@@ -73,6 +77,8 @@ pub(super) fn validate_spec_bounds(descriptor: &RunnerSpecDescriptor, issues: &m
     if descriptor.max_poll_interval_ms > descriptor.max_timeout_ms {
         issues.push(RunnerIntakeIssue::PollIntervalExceedsTimeout);
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || descriptor.max_poll_interval_ms <= descriptor.max_timeout_ms);
 }
 
 pub(super) fn validate_spec_non_claims(descriptor: &RunnerSpecDescriptor, issues: &mut Vec<RunnerIntakeIssue>) {

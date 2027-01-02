@@ -25,7 +25,7 @@ pub fn request_response_manifest_value() -> Result<Value> {
             label: "response",
         }),
     ])?;
-    super::super::admit::exchange_manifest_value(&super::super::kinds::ExchangeManifestInput {
+    let manifest = super::super::admit::exchange_manifest_value(&super::super::kinds::ExchangeManifestInput {
         protocol_id: "proto:request-response".to_string(),
         roles: vec!["client".to_string(), "server".to_string()],
         labels: vec!["request".to_string(), "response".to_string()],
@@ -43,7 +43,10 @@ pub fn request_response_manifest_value() -> Result<Value> {
         policy_refs: vec![synthetic_ref("policy")],
         capability_refs: vec![synthetic_ref("capability")],
         resource_refs: vec![synthetic_ref("resource")],
-    })
+    })?;
+    debug_assert!(manifest.symbol_record_fields("protocol-manifest-v1", 10).is_some());
+    debug_assert!(!canonical_hash(&manifest).is_empty());
+    Ok(manifest)
 }
 
 /// Installs the request-response protocol through `projector` and runs the request and the
@@ -88,6 +91,8 @@ pub fn request_response_lifecycle(
     let response_message = super::required_message(&send_response)?;
     let client1 = super::required_next_state(&send_request)?;
     let receive_response = receive(&client1.value, &response_message.value, gates())?;
+    debug_assert_eq!(install.decision, "pass");
+    debug_assert_eq!(receive_response.decision, "pass");
     Ok(super::super::kinds::RequestResponseLifecycle {
         manifest_value,
         install,

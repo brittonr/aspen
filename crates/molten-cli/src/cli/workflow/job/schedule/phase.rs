@@ -79,6 +79,7 @@ pub(super) fn run_or_release(input: WorkerInput<'_>) -> molten::failures::Result
         return Ok(());
     };
     let effective_token = input.input.lease_token.unwrap_or(token.token);
+    debug_assert!(!input.lease_key.is_empty(), "lease_key must be non-empty");
     if effective_token != token.token {
         let result = release_once(ReleaseInput {
             runtime: input.runtime,
@@ -116,6 +117,7 @@ pub(super) fn run_or_release(input: WorkerInput<'_>) -> molten::failures::Result
         input.diagnostics.extend(result.receipt.diagnostics.clone());
     }
     *input.release = Some(result);
+    debug_assert!(input.release.is_some(), "successful worker run must record lease release");
     Ok(())
 }
 

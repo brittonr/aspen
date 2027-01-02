@@ -38,7 +38,7 @@ fn passing_observations(profile: &ChaosSpec) -> Vec<ChaosOperationSighting> {
 fn passing_observation(case: &ChaosCase) -> ChaosOperationSighting {
     let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
     let is_before_submit = case.phase == FaultPhase::BeforeSubmit;
-    ChaosOperationSighting {
+    let observation = ChaosOperationSighting {
         case_id: case.case_id.clone(),
         operation_id: case.operation_id.clone(),
         phase: case.phase,
@@ -84,7 +84,10 @@ fn passing_observation(case: &ChaosCase) -> ChaosOperationSighting {
         owner_decision: case.expected_decision,
         whole_store_rollback: false,
         cleanup_authorized: false,
-    }
+    };
+    debug_assert_eq!(observation.case_id, case.case_id);
+    debug_assert_eq!(observation.owner_decision, case.expected_decision);
+    observation
 }
 
 fn passing_schedules(profile: &ChaosSpec) -> Vec<ConcurrentScheduleResult> {
@@ -172,7 +175,7 @@ fn scheduler_chaos() -> crate::fabric_simulation::AdmittedSimulatedWorld {
         },
         required_port_classes: Vec::new(),
     };
-    crate::fabric_simulation::AdmittedSimulatedWorld {
+    let world = crate::fabric_simulation::AdmittedSimulatedWorld {
         manifest: crate::fabric_simulation::SimulatedWorldManifest {
             schema: crate::fabric_simulation::FABRIC_SIMULATION_WORLD_SCHEMA.to_string(),
             runtime_ref: reference("runtime"),
@@ -203,5 +206,8 @@ fn scheduler_chaos() -> crate::fabric_simulation::AdmittedSimulatedWorld {
             ambient_inputs: Vec::new(),
         },
         installed: None,
-    }
+    };
+    debug_assert_eq!(world.manifest.nodes.len(), 2);
+    debug_assert!(world.installed.is_none());
+    world
 }

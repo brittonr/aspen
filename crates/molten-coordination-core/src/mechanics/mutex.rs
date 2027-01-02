@@ -25,6 +25,8 @@ pub(super) fn prepare_lock_acquire(
         owner: &request.client_session,
         lease_expires_at: lease,
     })?;
+    debug_assert!(claim.token > 0);
+    debug_assert_eq!(claim.lease_expires_at, lease);
     Ok(super::PreparedMutation {
         state,
         status_fact: molten_preserves_core::build::record("lock-held", vec![
@@ -114,6 +116,8 @@ pub(super) fn prepare_lease_expiry(
         molten_preserves_core::build::u64_value(lease.token),
         molten_preserves_core::build::u64_value(lease.expires_at),
     ]);
+    debug_assert!(now >= lease.expires_at);
+    debug_assert!(request.payload.is_none());
     Ok(super::PreparedMutation::untokened(state, fact, &[
         ("lease-expiry-checked", "pass"),
         ("shell-clock-sampled", "pass"),
@@ -138,6 +142,8 @@ pub(super) fn prepare_lock_release(
     }
     let mut state = committed.state.clone();
     state.locks.remove(&request.key);
+    debug_assert_eq!(token, lock.token);
+    debug_assert!(!state.locks.contains_key(&request.key));
     let fact = molten_preserves_core::build::record("lock-free", vec![
         molten_preserves_core::build::string(&request.key),
         molten_preserves_core::build::u64_value(token),

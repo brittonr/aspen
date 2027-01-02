@@ -30,6 +30,8 @@ pub fn evaluate_router_operation(
         shutdown_evidence_ref: input.shutdown_evidence_ref.as_deref(),
         diagnostics: &evaluation.diagnostics,
     })?;
+    debug_assert_eq!(decision == "pass", evaluation.diagnostics.is_empty());
+    debug_assert!(!evaluation.mutation.outcome.is_empty());
     Ok(RouterDecision {
         decision,
         operation: input.operation.clone(),

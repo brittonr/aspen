@@ -20,31 +20,22 @@ pub(super) struct RecoveryReportInput<'a> {
 }
 
 pub(super) fn recovery_report(input: RecoveryReportInput<'_>) -> ReplicaMessageEnvelope {
-    let RecoveryReportInput {
-        from,
-        to,
-        round_ref,
-        term,
-        last_log_index,
-        commit_index,
-        config_epoch,
-    } = input;
     ReplicaMessageEnvelope {
         group_binding_ref: profile().group_binding_ref,
         service_generation: 1,
-        from: from.to_owned(),
-        to: to.to_owned(),
+        from: input.from.to_owned(),
+        to: input.to.to_owned(),
         message: Message::RecoveryReport {
-            term,
-            peer_id: from.to_owned(),
-            round_ref: round_ref.to_owned(),
-            observation_ref: test_ref(&format!("obs-{from}-{term}-{last_log_index}")),
+            term: input.term,
+            peer_id: input.from.to_owned(),
+            round_ref: input.round_ref.to_owned(),
+            observation_ref: test_ref(&format!("obs-{}-{}-{}", input.from, input.term, input.last_log_index)),
             from_index: u64::MAX,
-            last_log_index,
-            commit_index,
+            last_log_index: input.last_log_index,
+            commit_index: input.commit_index,
             entries: Vec::new(),
             snapshot: None,
-            config_epoch,
+            config_epoch: input.config_epoch,
             fencing_epoch: 1,
         },
     }

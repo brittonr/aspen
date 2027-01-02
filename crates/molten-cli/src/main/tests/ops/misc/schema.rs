@@ -58,6 +58,8 @@ fn run_schema_identities(dir: &Path, files: &SchemaFiles) -> SchemaRefs {
         receipt_out: Some(dir.join("actual-identity-receipt.preserves")),
     })
     .expect("schema actual identity");
+    assert!(files.expected_identity.exists());
+    assert!(files.actual_identity.exists());
     SchemaRefs { expected, actual }
 }
 
@@ -70,6 +72,7 @@ fn run_schema_alias_and_compat(dir: &Path, files: &SchemaFiles, refs: &SchemaRef
         receipt_out: Some(dir.join("alias-receipt.preserves")),
     })
     .expect("schema alias");
+    assert!(files.alias.exists());
     crate::cli_schema::run(crate::cli_schema::Command::Compat {
         expected_identity: files.expected_identity.clone(),
         actual_identity: files.actual_identity.clone(),
@@ -106,6 +109,8 @@ fn run_schema_fingerprint_search(registry: &Path, shape: &str) {
     })
     .expect("identity value");
     let identity = molten::descriptor::parse_identity(&identity_value).expect("parse identity");
+    assert!(!schema_artifact.artifact_ref.is_empty());
+    assert!(!identity.structural_fingerprint.is_empty());
     molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "schema-identity".to_string(),
         payload: identity_value,

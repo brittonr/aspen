@@ -13,6 +13,8 @@ pub(super) fn run(mut command: std::process::Command) -> Result<(), String> {
         match child.process.try_wait().map_err(|error| format!("verifier wait: {error}"))? {
             Some(status) => {
                 child.active = false;
+                debug_assert!(!child.active);
+                debug_assert!(VERIFIER_MAX_POLL_STEPS > 0);
                 return if status.success() {
                     Ok(())
                 } else {

@@ -39,6 +39,8 @@ pub(super) fn field(
     schema_id: &str,
 ) -> Result<()> {
     let label = label.as_str();
+    debug_assert!(!label.is_empty());
+    debug_assert!(!schema_id.is_empty());
     match kind {
         FieldKind::SchemaId => schema(judge, value, schema_id),
         FieldKind::ChecksRecord => checks(judge, judge.single(value, label)?, label),

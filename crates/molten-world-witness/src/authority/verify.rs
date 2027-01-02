@@ -51,6 +51,8 @@ pub(super) fn authenticate(
     if !has_valid_observation || !is_signer_admitted {
         return Err(super::denied());
     }
+    debug_assert!(result.observation.passed);
+    debug_assert_eq!(result.observation.signers.len(), 1);
     Ok(result)
 }
 

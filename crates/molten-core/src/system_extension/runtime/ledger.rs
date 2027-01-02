@@ -60,6 +60,8 @@ pub fn release_callback_resources(
         .effect_requests
         .checked_sub(release.effect_count)
         .ok_or_else(|| vec![super::ResourceIssue::CounterUnderflow("effect-requests")])?;
+    debug_assert!(concurrent_callbacks < usage.concurrent_callbacks);
+    debug_assert!(inflight_bytes <= usage.inflight_bytes);
     Ok(super::ResourceUsage {
         concurrent_callbacks,
         inflight_bytes,

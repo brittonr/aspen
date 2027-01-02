@@ -178,7 +178,8 @@ pub(super) fn inventory_rules() -> Vec<AuditRule> {
             negative_fixture: NODE_STATE_CARRIED_NEGATIVE_FIXTURE_PATH,
         },
     ];
-    inventory
+    let expected_len = inventory.len().saturating_add(blocking.len());
+    let rules: Vec<AuditRule> = inventory
         .into_iter()
         .map(|(id, category, pattern_summary)| {
             inventory_rule(InventoryRuleSpec {
@@ -188,7 +189,10 @@ pub(super) fn inventory_rules() -> Vec<AuditRule> {
             })
         })
         .chain(blocking.into_iter().map(blocking_rule))
-        .collect()
+        .collect();
+    debug_assert_eq!(rules.len(), expected_len);
+    debug_assert!(!rules.is_empty());
+    rules
 }
 
 fn surface(id: &str, scan_scopes: &[&str]) -> AuditSurface {

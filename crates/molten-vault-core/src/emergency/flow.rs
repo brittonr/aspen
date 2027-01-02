@@ -106,6 +106,8 @@ impl BreakGlassLocalRecoveryMachine {
 
         let challenge = super::prep::build_console_challenge(&self.anchor, input, expires_at_ms);
         self.pending_challenges.insert(input.entropy, challenge.clone());
+        debug_assert!(expires_at_ms > input.now_ms);
+        debug_assert!(self.pending_challenges.contains_key(&input.entropy));
         Ok(challenge)
     }
 
@@ -165,6 +167,8 @@ impl BreakGlassLocalRecoveryMachine {
         let audit_receipt =
             super::journal::build_local_audit_receipt(&self.anchor, request, &verified, &capability.capability_ref);
         self.phase = super::BreakGlassRecoveryPhase::CapabilityMinted;
+        debug_assert_eq!(self.phase, super::BreakGlassRecoveryPhase::CapabilityMinted);
+        debug_assert!(!capability.is_delegable);
 
         Ok(super::BreakGlassRecoveryOutcome {
             recovered_kek: verified.recovered_kek,
@@ -220,6 +224,8 @@ impl BreakGlassLocalRecoveryMachine {
                 "console recovery challenge binding mismatch",
             )));
         }
+        debug_assert!(self.used_challenge_nonces.contains_key(&nonce_bytes));
+        debug_assert!(req.now_ms < challenge.expires_at_ms);
         Ok(nonce_bytes)
     }
 
@@ -271,6 +277,8 @@ impl BreakGlassLocalRecoveryMachine {
         let cap_signing_key = ports
             .recovery_signing_key_port
             .unseal_local_recovery_signing_key(&self.anchor.node_id, self.anchor.generation)?;
+        debug_assert_eq!(admitted.root_kind, req.root_kind);
+        debug_assert!(!public_key_bytes.iter().all(|&b| b == 0));
         Ok(super::types::VerifiedBreakGlassProof {
             recovered_kek: None,
             cap_signing_key,

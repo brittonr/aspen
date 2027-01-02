@@ -177,6 +177,7 @@ pub(super) fn promotion_material(
         reservation.state = RolloutReleaseState::Committed;
     }
     let selected_ref = committed[0].reservation_ref.clone();
+    assert!(!committed.is_empty());
     assert_eq!(plan.mode, Some(LineageMode::PromotionGated));
     (promotion, committed, selected_ref)
 }

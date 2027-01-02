@@ -24,6 +24,8 @@ pub fn effect_binding_receipt_value(input: &EffectBindingReceiptInput) -> Result
     validate_operation(&input.operation)?;
     validate_handler_profile(&input.handler_profile)?;
     validate_refs(&input.evidence_refs, "effect binding evidence ref")?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.effect_id.is_empty());
     Ok(record("effect-binding-receipt-v1", vec![
         string(EFFECT_BINDING_RECEIPT_SCHEMA),
         text_field(crate::wire::RecordTag("decision"), &input.decision),
@@ -61,6 +63,8 @@ pub fn parse_effect_binding_receipt(value: &PackedValue) -> Result<EffectBinding
     validate_handler_profile(&profile)?;
     let checks = passed_checks(&fields[8])?;
     require_checks(&checks, &["deny-undeclared-effects"], "effect binding receipt")?;
+    debug_assert_eq!(fields.len(), 9);
+    debug_assert!(!decision.is_empty());
     Ok(EffectBindingReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -100,6 +104,8 @@ pub fn admit_effect_request(
         None => diagnostics.push(String::from("effect id or operation is not declared by artifact manifest")),
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!manifest.manifest_ref.is_empty());
     let receipt_value = effect_binding_receipt_value(&EffectBindingReceiptInput {
         decision: String::from(decision),
         manifest_ref: manifest.manifest_ref,
@@ -157,6 +163,8 @@ pub fn admit_handler_profile_for_manifest(
     let value = handler_profile_admission_receipt_value(&receipt, &input.supported_effects)?;
     let mut receipt = receipt.try_map_value(|()| Ok::<_, KernelError>(value))?;
     receipt.receipt_ref = canonical_hash(&receipt.value);
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert_eq!(receipt.decision == "pass", receipt.diagnostics.is_empty());
     Ok(receipt)
 }
 
@@ -174,6 +182,8 @@ pub fn parse_handler_profile_admission_receipt(value: &PackedValue) -> Result<Ha
     let policy = super::read::fields(&fields[7], "policy", 2)?;
     let checks = passed_checks(&fields[11])?;
     require_checks(&checks, &["handler-profile-admission-receipt"], "handler profile admission receipt")?;
+    debug_assert_eq!(fields.len() as u64, HANDLER_PROFILE_ADMISSION_RECEIPT_FIELD_COUNT);
+    debug_assert!(!decision.is_empty());
     Ok(HandlerProfileAdmissionReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -220,6 +230,8 @@ fn handler_profile_admission_receipt_value<V>(
     )?;
     validate_refs(&receipt.resource_refs, "handler profile admission resource ref")?;
     validate_refs(&receipt.evidence_refs, "handler profile admission evidence ref")?;
+    debug_assert!(!receipt.decision.is_empty());
+    debug_assert!(!receipt.handler_profile.is_empty());
     Ok(record("handler-profile-admission-receipt-v1", vec![
         string(HANDLER_PROFILE_ADMISSION_RECEIPT_SCHEMA),
         text_field(crate::wire::RecordTag("decision"), &receipt.decision),

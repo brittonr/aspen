@@ -63,6 +63,8 @@ fn plans(workload: &Workload) -> Vec<EditPlan> {
             .collect::<Vec<_>>();
         plans.push(plan_edits(&profile, &prior, &edits).expect("update plan"));
     }
+    assert_eq!(plans.len(), usize::try_from(workload.rounds).expect("rounds") + 1);
+    assert!(workload.entries > 0);
     plans
 }
 
@@ -83,6 +85,7 @@ fn run_benchmark<S: ProllyBlockStorePort + ProllyRetentionPort>(
     open: &dyn Fn() -> S,
     disk_bytes: &dyn Fn(&mut S) -> u64,
 ) -> Observed {
+    assert!(!plans.is_empty());
     let profile = profile();
     let mut store = open();
     let mut expected = ExpectedTreeRoot {

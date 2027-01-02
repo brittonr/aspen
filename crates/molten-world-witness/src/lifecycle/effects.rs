@@ -23,6 +23,8 @@ pub(crate) fn finalize<T: crate::provider::Transport, P: crate::provider::Ports>
         },
         &mut recheck,
     )?;
+    debug_assert!(!input.stage.operation_ref.is_empty());
+    debug_assert!(!input.stage.bytes.is_empty());
     match outcome {
         molten_world_head::TipMutationOutcome::Stale => {
             if provider.orphan(input.reservation).is_err() {
@@ -73,6 +75,8 @@ fn normalized<T: crate::provider::Transport, P: crate::provider::Ports>(
             })
             .map_err(crate::store::failure)?,
     );
+    debug_assert_eq!(currentness.operation_id, stage.operation_ref);
+    debug_assert!(currentness.observation.is_some());
     Ok(currentness)
 }
 

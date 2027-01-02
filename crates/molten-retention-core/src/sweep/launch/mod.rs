@@ -86,6 +86,8 @@ pub fn gate_gc_execution<S: crate::port::Store + ?Sized>(
         tombstone_ref: parts.tombstone_ref.as_deref(),
         diagnostics: &parts.diagnostics,
     })?;
+    debug_assert!(!input.object_ref.is_empty());
+    debug_assert!(!input.subsystem.is_empty());
     Ok(parse_gc_execution_gate(&value)?)
 }
 
@@ -108,6 +110,8 @@ pub fn execution_gate_value(input: &ExecutionGateValueInput<'_>) -> crate::failu
     validate_execution_gate_value_input(input)?;
     let is_plan_unchanged = input.plan_ref.is_some() && input.plan_ref == input.recomputed_plan_ref;
     let is_tombstone_bound = !is_destructive_action(input.action) || input.tombstone_ref.is_some();
+    debug_assert!(!input.object_ref.is_empty());
+    debug_assert!(!input.decision.is_empty());
     Ok(molten_preserves_core::build::record("retention-gc-execute-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_GC_EXECUTE_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
@@ -172,6 +176,8 @@ pub fn parse_gc_execution_gate(value: &PackedValue) -> crate::failure::Result<Gc
         "remote-clearance-import-still-required",
         molten_preserves_core::view::FieldLabel("retention GC execution"),
     )?;
+    debug_assert!(!heading.object_ref.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(GcExecutionGate {
         execution_ref: molten_preserves_core::build::canonical_hash(value),
         decision: heading.decision,

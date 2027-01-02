@@ -116,6 +116,8 @@ pub fn generate(admitted: &crate::profile::Admitted) -> Result<OperationPlan, Pl
         .iter()
         .map(|choice| operation(admitted, choice))
         .collect::<Result<alloc::vec::Vec<_>, _>>()?;
+    debug_assert_eq!(choices.len(), operations.len());
+    debug_assert_eq!(choices.len() as u64, u64::from(profile.operations));
     Ok(OperationPlan {
         schema: "onixos.live-operation-plan.v1".into(),
         generator_ref: profile.generator_ref.clone(),
@@ -166,6 +168,8 @@ fn operation(admitted: &crate::profile::Admitted, choice: &Choice) -> Result<Pla
             .ok_or(PlanIssue::Bounds)?,
         None => pick(&profile.endpoints, choice.endpoint_draw)?,
     };
+    debug_assert!(!endpoint.is_empty());
+    debug_assert!(slot < profile.concurrency);
     Ok(PlannedOperation {
         id: alloc::format!("{}:operation:{}", admitted.profile_ref(), choice.operation),
         process: pick(&profile.clients, u64::from(wave).saturating_add(u64::from(slot)))?.clone(),

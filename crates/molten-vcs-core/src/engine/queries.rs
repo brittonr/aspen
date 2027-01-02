@@ -36,6 +36,7 @@ impl super::RepositoryStateMachine {
         if ancestor == descendant {
             return true;
         }
+        debug_assert_ne!(ancestor, descendant);
         let mut visited = alloc::collections::BTreeSet::new();
         let mut stack = alloc::vec![descendant.clone()];
         let mut steps = 0usize;
@@ -58,6 +59,7 @@ impl super::RepositoryStateMachine {
                 }
             }
         }
+        debug_assert!(steps <= super::MAX_ANCESTRY_WALK_STEPS);
         false
     }
 
@@ -108,6 +110,8 @@ impl super::RepositoryStateMachine {
         for cob in self.cobs.values() {
             all.insert(cob.payload_digest.clone());
         }
+        debug_assert!(all.len() >= self.known_objects.len());
+        debug_assert!(all.len() >= self.commit_trees.len());
         all
     }
 

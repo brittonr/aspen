@@ -15,6 +15,8 @@ pub type CanonicalGraphEntry = molten_preserves_shell::CanonicalRecord;
 pub fn canonical_graph_node(node: &GraphNode) -> molten_node_host::error::Result<CanonicalGraphEntry> {
     let mut edges = node.edges.clone();
     edges.sort();
+    debug_assert_eq!(edges.len(), node.edges.len());
+    debug_assert!(edges.windows(2).all(|w| w[0] <= w[1]));
     let value = record(DAG_NODE_RECORD, vec![
         field("node-ref", string(node.node_ref.as_str())),
         field("schema-ref", string(node.schema_ref.as_str())),
@@ -55,6 +57,8 @@ pub fn canonical_graph_request(request: &GraphPullRequest) -> molten_node_host::
     available.sort();
     let mut peers = request.peers.clone();
     peers.sort();
+    debug_assert_eq!(roots.len(), request.root_refs.len());
+    debug_assert_eq!(peers.len(), request.peers.len());
     canonical(
         "request",
         record(DAG_REQUEST_RECORD, vec![
@@ -136,6 +140,8 @@ pub fn canonical_graph_receipt(receipt: &GraphPullReceipt) -> molten_node_host::
     if receipt.non_claims != expected_non_claims {
         return Err(molten_node_host::error::Failure::invalid_harness("DAG-sync receipt non-claims are incomplete"));
     }
+    debug_assert_eq!(receipt.non_claims.len(), DAG_SYNC_NON_CLAIMS.len());
+    debug_assert!(!receipt.epoch_ref.as_str().is_empty());
     canonical(
         "receipt",
         record(DAG_RECEIPT_RECORD, vec![

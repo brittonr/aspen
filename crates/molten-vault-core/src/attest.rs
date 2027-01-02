@@ -165,6 +165,8 @@ pub fn build_reveal_receipt(input: &RevealReceiptInput<'_>) -> RevealReceipt {
         hasher.update(deny_reason.as_bytes());
     }
     let receipt_ref = alloc::format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(input.decision == RevealDecision::Pass || encrypted_ref.is_none());
 
     RevealReceipt {
         schema: alloc::string::String::from(VAULT_REVEAL_RECEIPT_SCHEMA),

@@ -93,6 +93,8 @@ impl IrohPeerMesh {
             connections: std::collections::BTreeMap::new(),
             ack_tracker: MultiplexAckTracker::new(config.bounds.stream_budget.max_inflight_frames),
         };
+        debug_assert!(config.max_per_peer_inflight_ops > 0);
+        debug_assert!(inner.connections.is_empty());
         Ok(Self {
             endpoint,
             local_addr,

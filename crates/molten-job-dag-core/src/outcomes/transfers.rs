@@ -42,6 +42,8 @@ pub fn sync_receipt_value<V>(input: SyncReceiptValueInput<'_, V>) -> Result<Pack
     extend_cloned_bounded(&mut refs, input.provenance_receipt_refs, MAX_JOB_REFS, LABEL)?;
     push_bounded(&mut refs, input.plan_ref.to_string(), MAX_JOB_REFS, LABEL)?;
     let is_clean = input.diagnostics.is_empty();
+    debug_assert!(!refs.is_empty());
+    debug_assert_eq!(refs.last().map(String::as_str), Some(input.plan_ref));
     Ok(record("job-sync-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_SYNC_RECEIPT_SCHEMA),
         record("operation", vec![string("sync-loopback")]),

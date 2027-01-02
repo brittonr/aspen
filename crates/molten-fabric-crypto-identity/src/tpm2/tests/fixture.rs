@@ -66,6 +66,8 @@ impl Provisioned {
             entropy_profile_ref: reference("os-csprng"),
         }))
         .expect("production profile");
+        assert!(!policy.public_object.is_empty());
+        assert!(policy.executable_ref.starts_with("blake3:"));
         Self {
             scope,
             executable,
@@ -83,6 +85,7 @@ fn load_object(
     workspace: &molten_node_host::node_state::Workspace,
     record: &[u8],
 ) {
+    assert!(!record.is_empty());
     fixture_tool(
         executable,
         workspace,
@@ -129,4 +132,5 @@ fn load_object(
         bounded_exec::Input::Null,
     );
     fixture_tool(executable, workspace, &["flushcontext", "-t"], bounded_exec::Input::Null);
+    assert!(record.len() >= 16);
 }

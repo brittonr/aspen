@@ -107,6 +107,8 @@ impl ContinuityReplica {
             retracted_assertion_refs: report.retracted_keys.into_iter().map(|k| k.value_ref).collect(),
             post_retraction_state_hash: self.state_hash(),
         });
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert!(next_gen >= input.generation);
         Ok(ContinuityRetractionOutcome {
             receipt,
             notifications: filter_namespace_notifications(&input.namespace_id, report.notifications),
@@ -171,6 +173,8 @@ impl ContinuityReplica {
             retracted_assertion_refs: report.retracted_keys.into_iter().map(|k| k.value_ref).collect(),
             post_retraction_state_hash: self.state_hash(),
         });
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert!(input.new_generation > input.superseded_generation);
         Ok(ContinuityRetractionOutcome {
             receipt,
             notifications: filter_namespace_notifications(&input.namespace_id, report.notifications),
@@ -236,6 +240,8 @@ impl ContinuityReplica {
             retracted_assertion_refs: report.retracted_keys.into_iter().map(|k| k.value_ref).collect(),
             post_retraction_state_hash: self.state_hash(),
         });
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert!(self.revoked_capabilities.contains(&input.capability_id));
         Ok(ContinuityRetractionOutcome {
             receipt,
             notifications: filter_namespace_notifications(&input.namespace_id, report.notifications),

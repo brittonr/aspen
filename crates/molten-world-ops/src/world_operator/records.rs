@@ -27,6 +27,8 @@ pub fn canonical_workflow_request(
     observations.sort_by(|left, right| {
         (left.kind, left.observation_ref.as_str()).cmp(&(right.kind, right.observation_ref.as_str()))
     });
+    debug_assert!(!request.request_ref.is_empty());
+    debug_assert_eq!(profiles.len(), request.profiles.len());
     canonical(
         CanonicalKind {
             identity_kind: "request",
@@ -57,6 +59,8 @@ pub fn canonical_workflow_plan(
             "world workflow plan schema or non-claims are invalid",
         ));
     }
+    debug_assert_eq!(plan.schema, WORLD_WORKFLOW_PLAN_SCHEMA);
+    debug_assert_eq!(plan.non_claims, workflow_non_claims());
     canonical(
         CanonicalKind {
             identity_kind: "plan",
@@ -92,6 +96,8 @@ pub fn canonical_workflow_receipt(
             "world workflow receipt identity or non-claims are invalid",
         ));
     }
+    debug_assert_eq!(receipt.schema, WORLD_WORKFLOW_RECEIPT_SCHEMA);
+    debug_assert_eq!(receipt.receipt_ref, identity);
     canonical(
         CanonicalKind {
             identity_kind: "receipt",
@@ -121,6 +127,8 @@ pub fn canonical_workflow_summary(
             "world workflow summary identity or non-claims are invalid",
         ));
     }
+    debug_assert_eq!(summary.schema, WORLD_WORKFLOW_SUMMARY_SCHEMA);
+    debug_assert_eq!(summary.summary_ref, identity);
     canonical(
         CanonicalKind {
             identity_kind: "summary",
@@ -200,7 +208,7 @@ fn optional_blocker_value(blocker: Option<&OpsWorkflowBlocker>) -> preserves::IO
             record("some", vec![record("blocker", vec![
                 field("operation-id", string(&blocker.operation_id)),
                 field("code", string(blocker.code.as_str())),
-                field("evidence-ref", optional_ref(blocker.evidence_ref.as_deref())),
+                field("evidence-ref", molten_preserves_shell::optional_ref_value(blocker.evidence_ref.as_deref())),
             ])])
         },
     )
@@ -228,6 +236,8 @@ fn canonical(
         molten_preserves_shell::FieldLabel("world workflow identity field"),
     )?;
     molten_preserves_shell::hash_length_prefixed_be_bytes(&mut hasher, &bytes, "world workflow canonical length")?;
+    debug_assert!(bytes.len() <= MAX_WORLD_OPERATOR_CANONICAL_BYTES);
+    debug_assert!(!kind.identity_kind.is_empty());
     Ok(CanonicalWorkflowRecord {
         kind: kind.record_kind,
         record_ref: format!("blake3:{}", hasher.finalize().to_hex()),
@@ -252,10 +262,6 @@ fn core_issue(issue: OpsWorkflowIssue) -> molten_node_host::error::Failure {
 
 fn non_claims_value(non_claims: &[String]) -> preserves::IOValue {
     field("non-claims", sequence(non_claims.iter().map(string).collect()))
-}
-
-fn optional_ref(reference: Option<&str>) -> preserves::IOValue {
-    molten_preserves_shell::optional_ref_value(reference)
 }
 
 fn boolean(value: bool) -> preserves::IOValue {

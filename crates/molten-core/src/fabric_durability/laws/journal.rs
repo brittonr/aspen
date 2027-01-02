@@ -43,6 +43,8 @@ fn validate_append_log(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(request.expected_sequence, expected_sequence);
+    debug_assert!(actual_records <= profile.max_log_records);
     Ok(())
 }
 
@@ -82,6 +84,8 @@ pub fn append_log(
         MutationOutcome::Buffered
     };
     ensure_quota(&next)?;
+    debug_assert!(next.buffered_bytes.saturating_add(next.durable_bytes) <= next.descriptor.quota_bytes);
+    debug_assert!(!request.durability.is_durable() || next.buffered_log.is_empty());
     Ok(DurableTransition {
         next,
         outcome,
@@ -123,6 +127,8 @@ pub fn flush_log(
         delta: affected_bytes,
     })?;
     next.buffered_bytes = 0;
+    debug_assert!(next.buffered_log.is_empty());
+    debug_assert_eq!(next.buffered_bytes, 0);
     Ok(DurableTransition {
         next,
         outcome: MutationOutcome::Durable,
@@ -183,6 +189,8 @@ pub fn truncate_log(
     })?;
     let affected_items = u64::try_from(before.saturating_sub(next.durable_log.len()))
         .map_err(|_| vec![DurabilityIssue::CollectionLimitExceeded])?;
+    debug_assert!(next.durable_log.iter().all(|record| record.sequence >= retain_from_sequence));
+    debug_assert!(next.durable_log.len() <= before);
     Ok(DurableTransition {
         next,
         outcome: MutationOutcome::Durable,
@@ -231,6 +239,8 @@ pub fn scan_log(state: &DurableState, request: LogScanRequest) -> Result<LogScan
         }
         records.push(record.clone());
     }
+    debug_assert!(records.len() <= max_records);
+    debug_assert!(continuation.is_none() || records.len() == max_records);
     Ok(LogScanPage { records, continuation })
 }
 

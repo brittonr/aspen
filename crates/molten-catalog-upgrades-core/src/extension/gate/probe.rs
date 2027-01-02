@@ -49,6 +49,8 @@ pub(crate) fn matching_grant<'a>(
     bound: &BoundDescriptor<'_>,
     input: &HostcallReceiptInput<'a>,
 ) -> GrantMatch<'a> {
+    debug_assert!(!manifest.plugin_ref.is_empty());
+    debug_assert!(!bound.contract_ref.is_empty());
     let mut is_any_attenuation_invalid = false;
     let mut is_any_revocation_invalid = false;
     for grant in input.capability_grants.iter().filter(|grant| identity_matches(manifest, bound, grant)) {

@@ -135,6 +135,8 @@ pub(super) fn run_scheduler_conformance(
         occurrence_sequence,
     };
     let context = super::ExtensionClockContext::for_application(service_id.to_string(), generation, profile);
+    debug_assert!(!service_id.is_empty());
+    debug_assert!(!profile.profile_ref.is_empty());
     match profile.kind {
         super::TimeProfileKind::Live => {
             let mut owner =

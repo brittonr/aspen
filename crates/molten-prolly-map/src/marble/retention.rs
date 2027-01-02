@@ -85,6 +85,8 @@ impl HeapStorage {
         if let Some(reason) = mismatch {
             return Ok(GcDeletionOutcome::InventoryMismatch { reason });
         }
+        debug_assert_eq!(current.roots, expected.roots);
+        debug_assert_eq!(current.retention_generation, expected.retention_generation);
         let mut deletions = Vec::with_capacity(candidates.len());
         for digest in candidates.iter().filter_map(|candidate| digest_of_node_ref(candidate).ok()) {
             if let Some(object_id) = self.index.get(&digest).copied() {

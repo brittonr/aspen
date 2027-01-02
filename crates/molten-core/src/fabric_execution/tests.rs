@@ -114,6 +114,8 @@ fn request() -> RunnerJob {
 
 fn authority() -> RunnerAuthorityFacts {
     let request = request();
+    debug_assert_eq!(request.generation, GENERATION);
+    debug_assert_eq!(request.profile_ref, HASH_A);
     RunnerAuthorityFacts {
         authority_ref: request.authority_ref,
         executable_authority_ref: HASH_A.to_string(),

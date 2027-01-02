@@ -36,6 +36,8 @@ fn validate_rotation_preconditions(input: &HotRotationEvalInput<'_>) -> core::re
             "grant issued_at_secs is ahead of now_secs beyond max_clock_skew_secs",
         ));
     }
+    debug_assert!(grant.epoch >= input.min_epoch);
+    debug_assert!(input.now_secs < grant.expires_at_secs);
     Ok(())
 }
 
@@ -81,6 +83,8 @@ pub fn evaluate_hot_rotation(input: &HotRotationEvalInput<'_>) -> UcanHotRotatio
         carried_revocation_epoch,
     });
 
+    debug_assert!(next_epoch > grant.epoch);
+    debug_assert!(next_expires_at_secs > input.now_secs);
     UcanHotRotationDecision::RotateInPlace(UcanHotRotationPlan {
         previous_grant_id: grant.grant_id.clone(),
         previous_grant_ref: grant.grant_ref.clone(),
@@ -114,6 +118,8 @@ fn validate_grant_state(grant: &UcanGrantState) -> core::result::Result<(), &'st
     if grant.expires_at_secs <= grant.issued_at_secs {
         return Err("grant expires_at_secs must be strictly greater than issued_at_secs");
     }
+    debug_assert!(!grant.grant_id.is_empty());
+    debug_assert!(grant.expires_at_secs > grant.issued_at_secs);
     Ok(())
 }
 
@@ -138,6 +144,8 @@ fn first_revoked_ref(
     {
         return Some(parent.clone());
     }
+    debug_assert!(!revoked_refs.contains(&grant.grant_ref));
+    debug_assert!(!revoked_refs.contains(&grant.issuer_ref));
     None
 }
 

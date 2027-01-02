@@ -41,6 +41,8 @@ fn parse_amd_drm_card(
         device_path: card.render_node.clone().unwrap_or(device_path),
         label: String::from("AMD VCN"),
     };
+    debug_assert!(!device.id.is_empty());
+    debug_assert!(!encoder.device_path.is_empty());
     (device, encoder)
 }
 
@@ -62,6 +64,8 @@ fn build_apple_drm_device(
     } else {
         String::from("Apple Silicon AGX GPU")
     };
+    debug_assert!(unified_budget <= raw_mem_total);
+    debug_assert!(!model.is_empty());
     super::super::AcceleratorDevice {
         id: format!("apple-gpu-{idx}"),
         kind: super::super::AcceleratorKind::AppleG14dGpu,
@@ -109,6 +113,8 @@ fn parse_drm_cards(
             ));
         }
     }
+    debug_assert!(devices.len() <= snapshot.drm_cards.len());
+    debug_assert!(encoders.len() <= devices.len());
     (devices, encoders)
 }
 
@@ -125,6 +131,8 @@ fn build_tenstorrent_device(chip: &super::super::snapshot::TenstorrentChipSnapsh
     } else {
         (String::from("Tenstorrent Accelerator"), Some(String::from("tenstorrent")), 0)
     };
+    debug_assert!(!model.is_empty());
+    debug_assert!(arch_target.is_some());
     super::super::AcceleratorDevice {
         id: format!("tenstorrent-{}", chip.index),
         kind: super::super::AcceleratorKind::TenstorrentBlackhole,
@@ -209,6 +217,8 @@ fn build_nvidia_device_and_encoder(
         device_path: gpu.device_path.clone(),
         label: format!("NVENC ({model})"),
     };
+    debug_assert!(device.is_hotplug);
+    debug_assert!(!encoder.label.is_empty());
     (device, encoder)
 }
 

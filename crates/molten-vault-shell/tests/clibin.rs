@@ -94,6 +94,8 @@ fn collect_rust_files(dir: &std::path::Path) -> core::result::Result<Vec<std::pa
             }
         }
     }
+    assert!(pending.is_empty());
+    assert!(out.len() <= MAX_WALK_RUST_FILES);
     Ok(out)
 }
 

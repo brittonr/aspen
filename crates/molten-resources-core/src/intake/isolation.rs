@@ -42,8 +42,11 @@ pub fn validate_status_operation(input: &StatusOperationInput) -> StatusOperatio
         .filter(|(is_violated, _)| *is_violated)
         .map(|(_, diagnostic)| (*diagnostic).to_string())
         .collect();
+    let is_pass = diagnostics.is_empty();
+    debug_assert!(diagnostics.len() <= violations.len());
+    debug_assert!(!is_pass || input.has_status_condition_evidence);
     StatusOperationDecision {
-        pass: diagnostics.is_empty(),
+        pass: is_pass,
         diagnostics,
     }
 }

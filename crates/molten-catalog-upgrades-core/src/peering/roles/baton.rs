@@ -109,6 +109,8 @@ pub fn verify_peer(input: &PeerVerifyInput) -> Result<TransferReceipt> {
     );
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = receipt_value(decision, &diagnostics, &imported_member_refs, bundle);
+    debug_assert_eq!(imported_member_refs.len(), bundle.members.len());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(TransferReceipt {
         decision: decision.to_string(),
         diagnostics,
@@ -143,6 +145,8 @@ pub fn as_authority_denial(request: BundleDenialRequest<'_>) -> Result<TransferR
             "handoff-import-does-not-grant-operation-authority",
         ),
     ]);
+    debug_assert!(!diagnostics.is_empty());
+    debug_assert!(!request.bundle_ref.is_empty());
     Ok(TransferReceipt {
         decision: "deny".to_string(),
         diagnostics,

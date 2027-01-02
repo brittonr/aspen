@@ -73,7 +73,7 @@ fn policy_issues(
         .any(|required| !descriptor.non_claims.contains(*required));
     let is_overclaiming = descriptor.claim_profile != crate::acceleration::blueprint::EXPERIMENTAL_DEFAULT_OFF_CLAIM;
     let is_disabled = descriptor.enablement == crate::acceleration::blueprint::EnablementPosture::Disabled;
-    [
+    let issues = [
         (descriptor.schema != crate::acceleration::blueprint::ACCELERATION_DESCRIPTOR_SCHEMA)
             .then_some(super::CompatibilityIssue::UnsupportedSchema),
         (descriptor.identity.version == 0).then_some(super::CompatibilityIssue::EmptyField("acceleration version")),
@@ -82,7 +82,10 @@ fn policy_issues(
         is_substituted.then_some(super::CompatibilityIssue::FallbackSubstitution),
         (is_overclaiming || is_missing_non_claim).then_some(super::CompatibilityIssue::ClaimOverreach),
         is_disabled.then_some(super::CompatibilityIssue::Disabled),
-    ]
+    ];
+    debug_assert_eq!(issues[6].is_some(), is_disabled);
+    debug_assert_eq!(issues[3].is_some(), is_unbounded);
+    issues
 }
 
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
@@ -100,6 +103,8 @@ fn capability_issues(
         .any(|mode| !crate::acceleration::blueprint::supported_read_modes().contains(mode));
     let is_dynamic = scope.membership != crate::acceleration::blueprint::MembershipMode::Static;
     let is_byzantine = scope.fault_model != crate::acceleration::blueprint::FaultModel::CrashFault;
+    debug_assert!(!crate::acceleration::blueprint::supported_command_classes().is_empty());
+    debug_assert!(!crate::acceleration::blueprint::supported_read_modes().is_empty());
     [
         (is_dynamic, super::Capability::DynamicMembership),
         (is_byzantine, super::Capability::ByzantineFaults),
@@ -178,7 +183,10 @@ pub(super) fn group_issues(
         .into_iter()
         .flatten()
         .map(super::CompatibilityIssue::BaseOrdering);
-    scalar.into_iter().flatten().chain(ordering).collect()
+    let issues: alloc::vec::Vec<_> = scalar.into_iter().flatten().chain(ordering).collect();
+    debug_assert_eq!(scalar[1].is_some(), !group.base.live_engine);
+    debug_assert_eq!(scalar[5].is_some(), is_wrong_domain);
+    issues
 }
 
 /// Model and simulation selections may admit an experimental composite. A live selection denies:
@@ -258,6 +266,8 @@ fn production_issues<P: crate::acceleration::warrant::BaseProductionAdmissionPor
         approval: None,
         rollback_ref: &descriptor.rollback_posture_ref,
     };
+    debug_assert!(input.evidence.is_none());
+    debug_assert!(input.approval.is_none());
     match crate::acceleration::verdict::decide_production(&input) {
         crate::acceleration::verdict::ProductionDecision::Admitted(_) => alloc::vec::Vec::new(),
         crate::acceleration::verdict::ProductionDecision::Denied(issues) => {

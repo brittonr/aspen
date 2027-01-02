@@ -59,6 +59,8 @@ impl<T: super::Transport, P: super::Ports> super::Index<T, P> {
             });
         }
         let predecessor = consistency(input.retained, input.subject, candidate, snapshot.revision)?;
+        debug_assert_eq!(snapshot, observation.snapshot);
+        debug_assert!(!checkpoint_id.is_empty());
         Ok(build_available_observation(input, checkpoint_id, snapshot.revision, predecessor, phase))
     }
 
@@ -119,6 +121,8 @@ fn build_available_observation(
     };
     let subject = input.subject.clone();
     let operation_id = input.operation_id.to_owned();
+    debug_assert!(!checkpoint_id.is_empty());
+    debug_assert!(!operation_id.is_empty());
     molten_core::world_witness::WitnessObservation::Available(Box::new(
         molten_core::world_witness::AvailableWitnessObservation {
             contract: input.contract.clone(),

@@ -27,11 +27,13 @@ pub(super) struct MigrationRoute {
 
 impl CrossIsaChaosSim {
     pub(super) fn new(config: super::super::types::CrossIsaFleetConfig) -> Self {
-        let nodes = super::super::types::HETEROGENEOUS_FLEET_5
+        let nodes: Vec<_> = super::super::types::HETEROGENEOUS_FLEET_5
             .iter()
             .map(|(name, _)| super::super::journal::SimNode::new((*name).to_string()))
             .collect();
-        let node_arches = super::super::types::HETEROGENEOUS_FLEET_5.iter().map(|(_, arch)| *arch).collect();
+        let node_arches: Vec<_> = super::super::types::HETEROGENEOUS_FLEET_5.iter().map(|(_, arch)| *arch).collect();
+        debug_assert_eq!(nodes.len(), node_arches.len());
+        debug_assert_eq!(nodes.len(), 5);
         Self {
             config,
             rng: super::super::types::SplitMix64::new(config.seed),
@@ -114,6 +116,8 @@ impl CrossIsaChaosSim {
             return true;
         }
         self.apply_and_replicate_write(owner_idx, presented_epoch, command_id, delta);
+        debug_assert_eq!(owner_idx, self.lease.owner);
+        debug_assert_eq!(presented_epoch, self.lease.epoch);
         true
     }
 
@@ -163,6 +167,8 @@ impl CrossIsaChaosSim {
             seq,
             state_value: after,
         }));
+        debug_assert_eq!(self.trace.last().map(|e| e.seq), Some(seq));
+        debug_assert_eq!(self.acked_writes.last().map(|w| w.seq), Some(seq));
     }
 
     pub(super) fn migrate_portable(
@@ -223,6 +229,8 @@ impl CrossIsaChaosSim {
             committed_seq: source_seq,
             snapshot_digest: snapshot.snapshot_digest,
         });
+        debug_assert_eq!(self.lease.owner, target_idx);
+        debug_assert_eq!(self.lease.epoch, new_epoch);
         Ok(())
     }
 }

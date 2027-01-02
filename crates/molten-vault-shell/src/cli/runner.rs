@@ -27,9 +27,8 @@ pub fn run_command(command: super::spec::AuthoritySubcommand) -> core::result::R
 }
 
 async fn run_async(command: super::spec::AuthoritySubcommand) -> core::result::Result<(), String> {
-    type Cmd = super::spec::AuthoritySubcommand;
     match command {
-        Cmd::Serve {
+        super::spec::AuthoritySubcommand::Serve {
             listen,
             kek_file,
             kek_shares,
@@ -60,10 +59,9 @@ async fn run_async(command: super::spec::AuthoritySubcommand) -> core::result::R
 }
 
 async fn run_client_command(command: super::spec::AuthoritySubcommand) -> core::result::Result<(), String> {
-    type Cmd = super::spec::AuthoritySubcommand;
     match command {
-        Cmd::Serve { .. } => Ok(()),
-        Cmd::SplitKek {
+        super::spec::AuthoritySubcommand::Serve { .. } => Ok(()),
+        super::spec::AuthoritySubcommand::SplitKek {
             kek_file,
             threshold,
             shares,
@@ -76,7 +74,7 @@ async fn run_client_command(command: super::spec::AuthoritySubcommand) -> core::
             },
             &out_dir,
         ),
-        Cmd::Put {
+        super::spec::AuthoritySubcommand::Put {
             id,
             file,
             machines,
@@ -96,8 +94,8 @@ async fn run_client_command(command: super::spec::AuthoritySubcommand) -> core::
             })
             .await
         }
-        Cmd::List { server, json } => super::ops::list_secrets(&server, json).await,
-        Cmd::Rotate { id, file, server } => {
+        super::spec::AuthoritySubcommand::List { server, json } => super::ops::list_secrets(&server, json).await,
+        super::spec::AuthoritySubcommand::Rotate { id, file, server } => {
             super::ops::rotate_secret(super::ops::RotateArgs {
                 id: &id,
                 file: &file,
@@ -105,7 +103,7 @@ async fn run_client_command(command: super::spec::AuthoritySubcommand) -> core::
             })
             .await
         }
-        Cmd::RevokeMachine {
+        super::spec::AuthoritySubcommand::RevokeMachine {
             machine,
             reason,
             server,
@@ -117,14 +115,16 @@ async fn run_client_command(command: super::spec::AuthoritySubcommand) -> core::
             })
             .await
         }
-        Cmd::RestoreMachine { machine, server } => {
+        super::spec::AuthoritySubcommand::RestoreMachine { machine, server } => {
             super::ops::restore_machine(super::ops::RestoreMachineArgs {
                 machine: &machine,
                 server: &server,
             })
             .await
         }
-        Cmd::Audit { limit, server, json } => super::ops::audit_log(limit, &server, json).await,
+        super::spec::AuthoritySubcommand::Audit { limit, server, json } => {
+            super::ops::audit_log(limit, &server, json).await
+        }
     }
 }
 
@@ -159,6 +159,8 @@ fn open_authority_service(args: &ServeArgs) -> core::result::Result<crate::Secre
         let policy = crate::load_uki_policy_file(policy_path)?;
         service = service.with_uki_policy(policy);
     }
+    debug_assert!(args.kek_file.is_some() ^ args.kek_shares.is_some());
+    debug_assert!(!args.state_dir.as_os_str().is_empty());
     Ok(service)
 }
 
@@ -216,6 +218,7 @@ async fn bind_optional_iroh_server(
 async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
     let service = open_authority_service(&args)?;
     let http_server = crate::AuthorityHttpServer::bind(args.listen, service.clone()).await?;
+    debug_assert_ne!(http_server.local_addr().port(), 0);
     println!("aspen vault HTTP listening on http://{}", http_server.local_addr());
 
     #[cfg(unix)]
@@ -226,6 +229,7 @@ async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
     }
 
     let iroh_server = bind_optional_iroh_server(&args, service).await?;
+    debug_assert_eq!(iroh_server.is_some(), args.iroh_key_file.is_some());
 
     tokio::signal::ctrl_c().await.map_err(|err| format!("failed waiting for shutdown signal: {err}"))?;
     http_server.shutdown().await;

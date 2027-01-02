@@ -32,6 +32,8 @@ pub struct SummaryValueInput<'a> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn summary_value(input: &SummaryValueInput<'_>) -> Result<PackedValue> {
     validate_summary_input(input)?;
+    debug_assert!(!input.artifact_ref.is_empty());
+    debug_assert!(!input.artifact_kind.is_empty());
     Ok(record("catalog-summary-v1", vec![
         string(CATALOG_SUMMARY_SCHEMA),
         record("artifact", vec![

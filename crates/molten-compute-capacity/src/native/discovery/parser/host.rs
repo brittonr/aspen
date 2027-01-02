@@ -27,6 +27,8 @@ pub(super) fn parse_meminfo(
     }
     let effective_avail = available_bytes.min(total_bytes);
     let effective_free = free_bytes.min(total_bytes);
+    debug_assert!(total_bytes > 0);
+    debug_assert!(effective_avail <= total_bytes);
     Ok((
         super::super::MemoryInventory {
             total_bytes,
@@ -65,6 +67,11 @@ pub(super) fn update_unified_memory(
         memory.unified_gpu_total_bytes = capped_total;
         memory.unified_gpu_used_bytes = used.min(capped_total);
         memory.unified_gpu_headroom_bytes = capped_total.saturating_sub(memory.unified_gpu_used_bytes);
+        debug_assert!(memory.unified_gpu_used_bytes <= memory.unified_gpu_total_bytes);
+        debug_assert_eq!(
+            memory.unified_gpu_used_bytes.saturating_add(memory.unified_gpu_headroom_bytes),
+            memory.unified_gpu_total_bytes
+        );
     }
 }
 

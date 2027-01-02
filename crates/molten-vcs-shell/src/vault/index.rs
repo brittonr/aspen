@@ -53,6 +53,8 @@ impl super::cas::AspenRepositoryStore {
                 message: err.to_string(),
             }
         })?;
+        debug_assert!(!key.is_empty());
+        debug_assert!(key.contains('\0'));
         match table.get(key.as_str()).map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "get REF_INDEX_TABLE".to_string(),
             message: err.to_string(),
@@ -87,6 +89,8 @@ impl super::cas::AspenRepositoryStore {
                     context: "open JJ_OP_TABLE".to_string(),
                     message: err.to_string(),
                 })?;
+        debug_assert!(!key.is_empty());
+        debug_assert!(key.contains('\0'));
         match table.get(key.as_str()).map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "get JJ_OP_TABLE".to_string(),
             message: err.to_string(),
@@ -120,6 +124,8 @@ impl super::cas::AspenRepositoryStore {
                 message: err.to_string(),
             }
         })?;
+        debug_assert!(!key.is_empty());
+        debug_assert!(key.contains('\0'));
         match table.get(key.as_str()).map_err(|err| super::fault::RepositoryStoreError::Database {
             context: "get COB_INDEX_TABLE".to_string(),
             message: err.to_string(),

@@ -56,6 +56,8 @@ impl super::SecretAuthorityService {
         };
 
         let effective_actor = actor.unwrap_or(self.default_actor.as_str());
+        debug_assert_eq!(envelope.version, next_version);
+        debug_assert!(!effective_actor.is_empty());
         match self.store.put_or_rotate(molten_vault_core::PutSecretInput {
             id,
             envelope,

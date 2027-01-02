@@ -16,7 +16,10 @@ pub(crate) fn shutdown(input: super::command::health::Shutdown) -> molten::failu
         diagnostics: &[],
     })?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "node shutdown receipt", &receipt)?;
-    println!("node shutdown receipt={}", molten::codec::canonical_hash(&receipt)?);
+    let receipt_ref = molten::codec::canonical_hash(&receipt)?;
+    println!("node shutdown receipt={receipt_ref}");
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(receipt.is_record());
     Ok(())
 }
 
@@ -40,7 +43,10 @@ pub(crate) fn restart(input: super::command::health::Restart) -> molten::failure
         diagnostics: &[],
     })?;
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "node health receipt", &receipt)?;
-    println!("node health receipt={}", molten::codec::canonical_hash(&receipt)?);
+    let receipt_ref = molten::codec::canonical_hash(&receipt)?;
+    println!("node health receipt={receipt_ref}");
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(receipt.is_record());
     Ok(())
 }
 

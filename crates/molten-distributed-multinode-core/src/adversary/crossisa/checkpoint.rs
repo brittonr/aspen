@@ -94,6 +94,8 @@ impl SimPortableSnapshot {
         };
         let mut raw = [0u8; 8];
         raw.copy_from_slice(slice);
+        debug_assert_eq!(self.module_blake3, expected_module_blake3);
+        debug_assert_eq!(observed_digest, self.snapshot_digest);
         Ok(i64::from_le_bytes(raw))
     }
 }
@@ -121,6 +123,8 @@ pub fn run_cross_isa_chaos_seed(
     let trace_digest = sim.compute_trace_digest();
     let final_actor_state =
         sim.nodes[sim.lease.owner].durable.current_value(super::runner::CrossIsaChaosSim::actor_id());
+    debug_assert!(!trace_digest.is_empty());
+    debug_assert!(!sim.trace.is_empty());
     Ok(super::super::types::CrossIsaSeedReport {
         seed: config.seed,
         repro_token,
@@ -181,6 +185,9 @@ pub fn run_cross_isa_qualification_campaign(
         digest_accumulator.push(b'\n');
     }
 
+    let aggregate_trace_digest = molten_preserves_shell::content_ref_from_bytes(&digest_accumulator);
+    debug_assert!(!aggregate_trace_digest.is_empty());
+    debug_assert!(seed_count == 0 || total_writes > 0);
     Ok(super::super::types::CrossIsaCampaignReport {
         seeds_executed: seed_count,
         total_committed_writes: total_writes,
@@ -188,6 +195,6 @@ pub fn run_cross_isa_qualification_campaign(
         total_disk_loss_recoveries: total_disk_loss,
         total_duplicate_commands_suppressed: total_dups,
         total_stale_epoch_rejections: total_stale,
-        aggregate_trace_digest: molten_preserves_shell::content_ref_from_bytes(&digest_accumulator),
+        aggregate_trace_digest,
     })
 }

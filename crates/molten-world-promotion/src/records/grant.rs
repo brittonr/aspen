@@ -59,5 +59,7 @@ fn permit_target(target: &RolloutPermitTarget) -> preserves::IOValue {
             named("attempt-ref", string(attempt_ref.as_str())),
         ],
     };
+    debug_assert!(!fields.is_empty());
+    debug_assert!(!target.action().as_str().is_empty());
     molten_preserves_shell::record(target.action().as_str(), fields)
 }

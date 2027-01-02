@@ -116,6 +116,8 @@ pub fn evaluate_rights_amplification(state: &RuntimeRightsAmplificationState) ->
         state.sealed_value_ref.as_str(),
         state.sealer_brand_ref.as_str(),
     ];
+    debug_assert!(!amplification_ref.is_empty());
+    debug_assert!(!RIGHTS_AMPLIFICATION_CHECKS.is_empty());
     RuntimePredicateResult::from_diagnostics(PredicateResultInput {
         predicate: RIGHTS_AMPLIFICATION_PREDICATE,
         input_value,
@@ -161,6 +163,8 @@ fn validate_object_authority(state: &RuntimeObjectAuthorityState) -> Vec<String>
     if !is_subset(&endowed_refs, &admitted_refs) {
         diagnostics.push("object-authority-endowment-not-admitted".to_string());
     }
+    debug_assert!(endowed_refs.len() <= state.endowed_authority_refs.len());
+    debug_assert!(admitted_refs.len() <= state.admitted_authority_refs.len());
     diagnostics
 }
 
@@ -196,6 +200,8 @@ fn validate_amplification_refs(state: &RuntimeRightsAmplificationState) -> Vec<S
             field: "recovered-authority",
         },
     ));
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
+    debug_assert!(diagnostics.capacity() >= diagnostics.len());
     diagnostics
 }
 

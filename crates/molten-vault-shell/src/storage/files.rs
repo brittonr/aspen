@@ -39,6 +39,8 @@ pub fn reject_immutable_store_path(path: &std::path::Path, label: &str) -> core:
         }
         cursor = candidate.parent().filter(|parent| !parent.as_os_str().is_empty());
     }
+    debug_assert!(!molten_vault_core::has_control_or_nul(raw));
+    debug_assert!(!molten_vault_core::is_immutable_store_path(raw));
     Ok(())
 }
 
@@ -69,6 +71,8 @@ pub fn read_bounded_regular_file(path: &std::path::Path, max_bytes: u64) -> core
         zeroize::Zeroize::zeroize(&mut out);
         return Err(format!("{} exceeds {max_bytes}-byte bound", path.display()));
     }
+    debug_assert!(!meta.file_type().is_symlink());
+    debug_assert!((out.len() as u64) <= max_bytes);
     Ok(out)
 }
 
@@ -142,6 +146,8 @@ pub(crate) fn read_bounded_declarative_config_file_with_roots(
         )?;
         return read_bounded_regular_file(&canonical, max_bytes);
     }
+    debug_assert!(!meta.file_type().is_symlink());
+    debug_assert!(!molten_vault_core::has_control_or_nul(raw_path));
     read_bounded_regular_file(path, max_bytes)
 }
 

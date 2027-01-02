@@ -31,6 +31,8 @@ pub fn compare_replay(segmented: Report, uninterrupted: Report) -> Result<Replay
     terminal_evidence(&segmented, left)?;
     terminal_evidence(&uninterrupted, right)?;
     let receipt = crate::receipt::replay(left, right)?;
+    debug_assert!(segmented.passed && uninterrupted.passed);
+    debug_assert!(!receipt.is_empty());
     Ok(Replay {
         segmented,
         uninterrupted,
@@ -121,5 +123,7 @@ pub fn admission_denial(name: &str, request: crate::admission::Request<'_>) -> R
         == vec![crate::admission::Blocker::Module(
             "explicit bounded MVP memory maximum required".into(),
         )];
+    debug_assert!(!report.blockers.is_empty());
+    debug_assert_eq!(report.name, "molten-abi-memory-limit");
     Ok(report)
 }

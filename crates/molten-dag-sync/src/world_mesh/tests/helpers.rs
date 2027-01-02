@@ -85,7 +85,7 @@ pub(super) fn fixture_artifacts() -> Vec<super::super::ReplicatedArtifact> {
     let commit = hex_digest("world-commit-42");
     let proof = hex_digest("derive-world-proof-42");
 
-    vec![
+    let artifacts = vec![
         super::super::ReplicatedArtifact {
             kind: super::super::ReplicatedArtifactKind::ProllySubtree,
             digest: unchanged_leaf.clone(),
@@ -121,5 +121,8 @@ pub(super) fn fixture_artifacts() -> Vec<super::super::ReplicatedArtifact> {
             schema_id: "aspen.derive-world-evidence-proof.v1".into(),
             encoded_bytes: 384,
         },
-    ]
+    ];
+    assert_eq!(artifacts.len(), 5);
+    assert_eq!(artifacts[2].parent_digests.len(), 2);
+    artifacts
 }

@@ -28,13 +28,16 @@ pub fn begin_partial_state(
     if !issues.is_empty() {
         return Err(issues);
     }
-    let missing_chunk_refs = manifest.chunks.iter().skip(verified.len()).map(|chunk| chunk.chunk_ref.clone()).collect();
+    let missing_chunk_refs: Vec<String> =
+        manifest.chunks.iter().skip(verified.len()).map(|chunk| chunk.chunk_ref.clone()).collect();
     let verified_bytes = manifest
         .chunks
         .iter()
         .take(verified.len())
         .try_fold(0_u64, |total, chunk| total.checked_add(chunk.length_bytes).ok_or(ContentIssue::ArithmeticOverflow))
         .map_err(|issue| vec![issue])?;
+    debug_assert!(generation > 0);
+    debug_assert_eq!(verified.len().saturating_add(missing_chunk_refs.len()), manifest.chunks.len());
     Ok(ContentPartialState {
         schema: CONTENT_PARTIAL_STATE_SCHEMA.to_string(),
         operation_ref: command.operation_ref.clone(),
@@ -106,6 +109,8 @@ fn validate_chunk_observation(
     if state.event_count >= profile.bounds.max_events {
         issues.push(ContentIssue::EventLimitExceeded);
     }
+    debug_assert!(!issues.is_empty() || observation.sequence == expected_sequence);
+    debug_assert!(!issues.is_empty() || descriptor.chunk_ref == observation.observed_content_ref);
     issues
 }
 
@@ -137,6 +142,11 @@ pub fn apply_chunk_observation(
     } else {
         ContentTerminal::Streaming
     };
+    debug_assert_eq!(next.verified_bytes, verified_bytes);
+    debug_assert_eq!(
+        next.verified_chunk_refs.len().saturating_add(next.missing_chunk_refs.len()),
+        manifest.chunks.len()
+    );
     Ok(next)
 }
 

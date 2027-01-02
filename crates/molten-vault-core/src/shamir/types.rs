@@ -88,6 +88,8 @@ impl KekShare {
                 self.total_n
             )));
         }
+        debug_assert_eq!(self.schema, super::KEK_SHARE_SCHEMA);
+        debug_assert!((1..=self.total_n).contains(&self.index));
         Ok(())
     }
 

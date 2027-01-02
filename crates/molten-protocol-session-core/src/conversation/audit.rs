@@ -90,6 +90,8 @@ pub fn gate_lifecycle_with_diagnostics(
         final_state_refs: &final_state_refs,
         diagnostics: &diagnostics,
     })?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert_eq!(initial_state_refs.len(), parsed.initial_states.len());
     Ok(LifecycleGate {
         receipt_ref: canonical_hash(&receipt_value),
         decision: decision.to_string(),
@@ -132,6 +134,8 @@ pub fn parse_lifecycle_gate_receipt(value: &Value) -> Result<super::kinds::Lifec
     for session_id in &session_ids {
         crate::rules::validate_conversation_id(session_id)?;
     }
+    debug_assert_eq!(fields.len(), 11);
+    debug_assert!(!decision.is_empty());
     Ok(super::kinds::LifecycleGateReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -173,6 +177,8 @@ pub fn exchange_summary(value: &Value) -> Result<String> {
     }
     if is_record(value, "protocol-session-gate-receipt-v1", 11) {
         let receipt = parse_lifecycle_gate_receipt(value)?;
+        debug_assert!(!receipt.receipt_ref.is_empty());
+        debug_assert!(!receipt.decision.is_empty());
         return Ok(format!(
             "protocol session gate receipt ref={} decision={} protocol={} sessions={} operations={} diagnostics={}",
             receipt.receipt_ref,
@@ -215,6 +221,8 @@ fn parse_gate_evidence(input: LifecycleGateInput) -> Result<GateEvidence> {
         },
         "protocol gate next states",
     )?;
+    debug_assert!(input.initial_states.len() <= MAX_PROTOCOL_ITEMS);
+    debug_assert!(input.operation_receipts.len() <= MAX_PROTOCOL_STEPS);
     Ok(GateEvidence {
         install: super::admit::parse_install_receipt(&input.install_receipt)?,
         initial_states: parse_all(&input.initial_states, super::admit::parse_dialog_state)?,
@@ -262,6 +270,8 @@ fn gate_receipt_value(input: &GateReceiptValueInput<'_>) -> Result<Value> {
         crate::rules::validate_conversation_id(session_id)?;
     }
     let gate_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(matches!(input.decision, "pass" | "deny"));
+    debug_assert_eq!(gate_status == "pass", input.decision == "pass");
     let check = |name: &str, status: &str| record("check", vec![string(name), string(status)]);
     Ok(record("protocol-session-gate-receipt-v1", vec![
         string(PROTOCOL_SESSION_GATE_RECEIPT_SCHEMA),

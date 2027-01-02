@@ -55,6 +55,8 @@ fn verify_attestation(input: VerifyAttestation) -> molten::failures::Result<()> 
         "source attestation verified binding_ref={} provenance_ref={} verification_ref={}",
         verified.binding_ref, verified.provenance_ref, verified.verification_ref
     );
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(input.out.exists());
     Ok(())
 }
 

@@ -109,6 +109,7 @@ impl ClusterTopView {
     }
 
     fn render_nodes(&self, buf: &mut crate::canvas::ScreenBuffer) -> u16 {
+        debug_assert!(buf.height() > 0);
         let mut row = 4_u16;
         let max_node_rows = buf.height().saturating_sub(6);
         for snapshot in self.nodes.values() {
@@ -140,6 +141,7 @@ impl ClusterTopView {
             buf.write_str(crate::canvas::CellPos { col: 1, row }, &line, style);
             row = row.saturating_add(1);
         }
+        debug_assert!(row >= 4);
         row
     }
 
@@ -147,6 +149,7 @@ impl ClusterTopView {
         if row >= buf.height().saturating_sub(2) {
             return;
         }
+        debug_assert!(row < buf.height());
         buf.write_divider(row);
         row = row.saturating_add(1);
         buf.write_str(
@@ -163,6 +166,7 @@ impl ClusterTopView {
             buf.write_str(crate::canvas::CellPos { col: 1, row }, &line, crate::canvas::CellStyle::PLAIN);
             row = row.saturating_add(1);
         }
+        debug_assert!(row >= 2);
     }
 }
 

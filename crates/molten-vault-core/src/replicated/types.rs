@@ -94,6 +94,8 @@ impl ThresholdCustodyPolicy {
         for custodian in &self.custodians {
             crate::identity::validate_slug(crate::identity::FieldName("custodian"), custodian)?;
         }
+        debug_assert!(self.threshold >= crate::threshold::MIN_THRESHOLD_K);
+        debug_assert!(usize::from(self.threshold) <= self.custodians.len());
         Ok(())
     }
 }

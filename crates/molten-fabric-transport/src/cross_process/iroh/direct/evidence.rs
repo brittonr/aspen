@@ -88,6 +88,8 @@ pub(super) fn build(input: Input<'_>) -> molten_transport_fabric::fabric::Bounda
         molten_preserves_shell::string("transport-ack-not-durable-publication-or-resume-authority"),
     ]);
     let evidence_ref = molten_preserves_shell::canonical_hash(&value).map_err(port_error)?;
+    debug_assert!(!evidence_ref.is_empty());
+    debug_assert!(!input.descriptor_ref.is_empty());
     Ok(Evidence {
         delivery,
         terminal: input.terminal,

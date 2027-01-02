@@ -81,6 +81,8 @@ pub fn preflight(input: &ChangeRequest) -> Result<Receipt> {
         input,
     )?;
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(Receipt {
         decision: decision.to_string(),
         diagnostics,
@@ -120,6 +122,8 @@ pub fn commit(input: &ChangeRequest, preflight: &Receipt) -> Result<Receipt> {
         input,
     )?;
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(Receipt {
         decision: decision.to_string(),
         diagnostics,
@@ -160,6 +164,8 @@ fn binding_diagnostics(supplied: &IoValue, expected: &IoValue) -> Vec<String> {
     else {
         return vec!["expected preflight receipt is malformed".to_string()];
     };
+    debug_assert_eq!(supplied_fields.fields_iter().count(), RECEIPT_FIELDS);
+    debug_assert_eq!(expected_fields.fields_iter().count(), RECEIPT_FIELDS);
     BOUND_FIELDS
         .into_iter()
         .filter(|(index, _)| supplied_fields[*index] != expected_fields[*index])

@@ -43,6 +43,8 @@ impl Harness {
         } else {
             None
         };
+        assert_eq!(worker.is_some(), profile.kind == TimeProfileKind::Live);
+        assert_eq!(owner.state().generation, generation);
         Self {
             owner: std::sync::Mutex::new(owner),
             worker,

@@ -54,6 +54,8 @@ fn fixture_record_from_parts(parts: &ReplayRunParts) -> Result<ReplayFixtureReco
         ]),
     ]);
     let record_ref = canonical_hash(&value)?;
+    debug_assert!(!record_ref.is_empty());
+    debug_assert!(!parts.identity_ref.is_empty());
     Ok(ReplayFixtureRecord {
         value,
         record_ref,
@@ -109,6 +111,8 @@ pub fn replay_snapshot_manifest_bundle_with(
         ]),
     ]);
     let bundle_ref = canonical_hash(&value)?;
+    debug_assert!(!bundle_ref.is_empty());
+    debug_assert_eq!(first_divergence_manifest_ref.is_some(), divergence != ReplayDivergenceKind::None);
     Ok(ReplaySnapshotManifestBundle {
         value,
         bundle_ref,
@@ -185,6 +189,8 @@ fn replay_verify_receipt(
         sequence(verify_checks(decision, divergence)),
     ]);
     let receipt_ref = canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", divergence == ReplayDivergenceKind::None);
+    debug_assert!(!receipt_ref.is_empty());
     Ok(ReplayVerifyReceipt {
         value,
         receipt_ref,

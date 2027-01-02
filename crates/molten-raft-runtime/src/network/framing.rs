@@ -53,10 +53,12 @@ pub(super) async fn send_bi_with_digest_ack(
         counters.digest_acks_rejected.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return Err(err);
     }
+    debug_assert_eq!(ack.len(), super::COMPACT_DIGEST_ACK_BYTES);
     let digest: [u8; super::COMPACT_DIGEST_ACK_BYTES] = ack
         .try_into()
         .map_err(|_| crate::member::NodeError::Transport("compact digest ACK length mismatch".to_owned()))?;
     counters.digest_acks_verified.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    debug_assert_eq!(digest, compute_compact_digest_ack(bytes));
     Ok(digest)
 }
 

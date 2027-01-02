@@ -66,6 +66,8 @@ fn ci_diagnostics(input: &CiTestRunInput) -> Result<Vec<String>> {
         (is_pass && counts.failed > 0, "failed-tests-with-pass-decision"),
         (input.profile_id == "exploratory" && is_pass, "exploratory-pass-is-diagnostic-only"),
     ];
+    debug_assert!(observed >= counts.passed);
+    debug_assert!(observed >= counts.failed);
     Ok(found
         .iter()
         .filter(|(is_found, _)| *is_found)

@@ -21,7 +21,7 @@ pub(super) fn protocol_profile() -> crate::distributed_core::CiProfile {
 
 pub(super) fn valid_fixture() -> ScenarioFixture {
     let profile = protocol_profile();
-    ScenarioFixture {
+    let fixture = ScenarioFixture {
         scenario_id: "protocol-pairwise-smoke".to_string(),
         purpose: "review pairwise protocol metadata".to_string(),
         evidence_scope: "simulated distributed protocol evidence".to_string(),
@@ -38,7 +38,10 @@ pub(super) fn valid_fixture() -> ScenarioFixture {
         unavailable_policy: "unavailable-is-deny".to_string(),
         unsupported_claims_pass: false,
         caveats: vec!["fixture evidence is review evidence only".to_string()],
-    }
+    };
+    debug_assert!(!fixture.expected_artifact_kinds.is_empty());
+    debug_assert!(!fixture.unsupported_claims_pass);
+    fixture
 }
 
 #[test]
@@ -152,7 +155,7 @@ pub(super) fn node_summary(spec: NodeSummarySpec<'_>) -> NodeSummary {
 pub(super) fn reconciliation_input() -> ReconciliationInput {
     let shared_queue = local_ref("queue");
     let shared_commit = local_ref("commit:op-1");
-    ReconciliationInput {
+    let input = ReconciliationInput {
         topology_ref: local_ref("topology"),
         scenario_fixture_ref: local_ref("fixture"),
         required_receipt_refs: vec![local_ref("receipt:workflow")],
@@ -175,7 +178,10 @@ pub(super) fn reconciliation_input() -> ReconciliationInput {
         }],
         allowed_variance_refs: vec![local_ref("variance:clock")],
         caveats: vec!["reconciliation evidence is scoped".to_string()],
-    }
+    };
+    debug_assert_eq!(input.node_summaries.len(), 2);
+    debug_assert!(!input.required_receipt_refs.is_empty());
+    input
 }
 
 #[test]

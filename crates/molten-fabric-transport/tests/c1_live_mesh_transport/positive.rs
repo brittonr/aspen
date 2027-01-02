@@ -55,6 +55,8 @@ async fn run_concurrent_multiplexed_streams(
     if let Some(err) = join_err {
         return Err(err.to_string());
     }
+    debug_assert!(reused_count <= 16);
+    debug_assert!(tasks.is_empty());
     Ok(reused_count)
 }
 

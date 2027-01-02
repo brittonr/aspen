@@ -75,6 +75,8 @@ pub(super) fn validate_initial_members(
             max_learners: crate::model::MAX_STATIC_LEARNERS,
         });
     }
+    debug_assert!(!voter_set.is_empty());
+    debug_assert!(voting_total >= min_safe_voters);
 
     Ok(ValidatedInitialMembers {
         voters: voter_set,
@@ -274,5 +276,7 @@ pub(super) fn apply_change_to_config(
             next.learners.remove(node_id);
         }
     }
+    debug_assert_eq!(next.config_epoch, next_epoch);
+    debug_assert!(!next.config_ref.is_empty());
     next
 }

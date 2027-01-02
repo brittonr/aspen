@@ -95,6 +95,8 @@ pub(crate) fn persist_catalog_atomic(
     if let Err(err) = std::fs::rename(&temp_path, path) {
         return Err(cleanup_staged_temp_file("cannot publish vault catalog", path, &temp_path, &err));
     }
+    debug_assert!((encoded.len() as u64) <= super::MAX_VAULT_CATALOG_BYTES);
+    debug_assert!(path.exists());
     Ok(())
 }
 
@@ -168,6 +170,8 @@ pub(crate) fn persist_state_machine_atomic(
     if let Err(err) = std::fs::rename(&temp_path, path) {
         return Err(cleanup_staged_temp_file("cannot publish vault state", path, &temp_path, &err));
     }
+    debug_assert!((encoded.len() as u64) <= super::MAX_VAULT_CATALOG_BYTES);
+    debug_assert!(path.exists());
     Ok(())
 }
 
@@ -195,5 +199,7 @@ pub(crate) fn append_audit_event_durable(
     file.write_all(&line)
         .and_then(|()| file.sync_all())
         .map_err(|err| format!("cannot write vault audit log {}: {err}", audit_path.display()))?;
+    debug_assert!(line.ends_with(b"\n"));
+    debug_assert!(audit_path.exists());
     Ok(())
 }

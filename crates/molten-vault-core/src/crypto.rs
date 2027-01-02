@@ -168,6 +168,8 @@ pub fn seal_secret(
     };
     envelope.ciphertext_blake3 = compute_ciphertext_blake3(&envelope);
     drop(request.entropy);
+    debug_assert!(envelope.version >= 1);
+    debug_assert!(!envelope.ciphertext_blake3.is_empty());
     Ok(envelope)
 }
 
@@ -222,5 +224,7 @@ pub fn open_secret(
         })?;
 
     drop(dek);
+    debug_assert_eq!(dek_arr.len(), DEK_BYTES_USIZE);
+    debug_assert!(crate::identity::encoding::ct_eq_str([&envelope.aad_blake3, &expected_aad_blake3]));
     Ok(crate::policy::SecretPlaintext::new(plaintext))
 }

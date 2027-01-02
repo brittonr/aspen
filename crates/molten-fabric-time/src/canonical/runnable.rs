@@ -57,6 +57,8 @@ pub(super) fn scheduler_state_value(
             ]))
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
+    debug_assert_eq!(slots.len(), state.runnables.len());
+    debug_assert!(!state.profile_ref.is_empty());
     Ok(molten_preserves_shell::record("fabric-time-scheduler-state-v2", vec![
         field("profile-contract-ref", molten_preserves_shell::string(&state.profile_ref)),
         field("generation", molten_preserves_shell::u64_value(state.generation)),

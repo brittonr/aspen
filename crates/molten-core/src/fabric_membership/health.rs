@@ -94,6 +94,8 @@ pub fn reduce_failure_observations(
         .fold(alloc::collections::BTreeMap::new(), keep_highest_basis_rank);
     // `per_basis` iterates by (subject, time basis), so equal-severity ties keep the smallest basis.
     let reduced = per_basis.into_iter().fold(alloc::collections::BTreeMap::new(), keep_most_severe_class);
+    debug_assert!(reduced.len() <= observations.len());
+    debug_assert!(reduced.len() <= member_ids.len() || !issues.is_empty());
     if issues.is_empty() { Ok(reduced) } else { Err(issues) }
 }
 
@@ -182,6 +184,15 @@ fn validate_observation(
         issues.push_item(MembershipIssue::DetectorProfileMissing(observation.detector_profile_ref.clone()));
         return;
     };
+    validate_observation_freshness_and_evidence(observation, profile, now_ticks, issues);
+}
+
+fn validate_observation_freshness_and_evidence(
+    observation: &FailureObservation,
+    profile: &FailureDetectorProfile,
+    now_ticks: u64,
+    issues: &mut impl VecSink<MembershipIssue>,
+) {
     if profile.profile_ref != observation.detector_profile_ref {
         issues.push_item(MembershipIssue::DetectorProfileMismatch(observation.detector_profile_ref.clone()));
     }
@@ -189,12 +200,16 @@ fn validate_observation(
         issues.push_item(MembershipIssue::ObservationFromFuture);
     }
     let age = now_ticks.saturating_sub(observation.observed_at_ticks);
-    if observation.valid_until_ticks < observation.observed_at_ticks
+    let is_stale = observation.valid_until_ticks < observation.observed_at_ticks
         || now_ticks > observation.valid_until_ticks
-        || age > profile.max_observation_age_ticks
-    {
+        || age > profile.max_observation_age_ticks;
+    if is_stale {
         issues.push_item(MembershipIssue::ObservationStale(observation.subject_node_id.clone()));
     }
+    validate_observation_evidence(observation, issues);
+}
+
+fn validate_observation_evidence(observation: &FailureObservation, issues: &mut impl VecSink<MembershipIssue>) {
     if observation.confidence_basis_points > MAX_CONFIDENCE_BASIS_POINTS {
         issues.push_item(MembershipIssue::ConfidenceOutOfRange);
     }

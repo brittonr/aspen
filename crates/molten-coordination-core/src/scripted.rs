@@ -60,6 +60,8 @@ pub fn fixture_request(
         payload_ref,
         policy_refs: input.refs.policy_refs.to_vec(),
     })?;
+    debug_assert!(!operation_id.operation_ref.is_empty());
+    debug_assert!(!input.service.is_empty());
     crate::petition::control_request_value(&crate::petition::ControlRequestInput {
         service: input.service.to_owned(),
         operation: input.operation.to_owned(),
@@ -106,6 +108,8 @@ fn case_requests(refs: &ControlRefSlices<'_>) -> crate::denial::Result<Vec<molte
         (crate::vocab::SERVICE_REGISTRY, crate::vocab::OP_REGISTER, "svc:api", "client-a", 5, Some(endpoint)),
         (crate::vocab::SERVICE_REGISTRY, crate::vocab::OP_READ, "svc:api", "client-b", 6, None),
     ];
+    debug_assert_eq!(cases.len(), 7);
+    debug_assert!(!refs.policy_refs.is_empty());
     cases
         .into_iter()
         .map(|(service, operation, key, client_session, sequence, payload)| {
@@ -155,6 +159,8 @@ pub fn run_control_fixture<C: CoordinationClockPort>(
         crate::tally::fixture_report_value(manifest_value, &final_state.state_ref, &receipt_refs, &assertion_refs);
     evidence_values.push(final_state.value.clone());
     evidence_values.push(report_value.clone());
+    debug_assert!(!receipt_refs.is_empty());
+    debug_assert!(!final_state.state_ref.is_empty());
     Ok(crate::machine::ControlFixtureRun {
         decision: "pass".to_owned(),
         manifest_ref: crate::values::canonical_hash(manifest_value),

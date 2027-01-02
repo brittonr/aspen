@@ -16,16 +16,19 @@ pub(super) fn validate(input: &super::domain::CurrentnessInput) -> Result<(), su
     labels(&input.policy.allowed_witnesses)?;
     retained(&input.retained)?;
     match input.observation.as_ref() {
-        Some(super::domain::WitnessObservation::Available(value)) => available(value.as_ref()),
+        Some(super::domain::WitnessObservation::Available(value)) => available(value.as_ref())?,
         Some(super::domain::WitnessObservation::Fork {
             provider_id,
             checkpoint_ids,
         }) => {
             label(provider_id)?;
-            labels(checkpoint_ids)
+            labels(checkpoint_ids)?;
         }
-        Some(super::domain::WitnessObservation::Unavailable { .. }) | None => Ok(()),
+        Some(super::domain::WitnessObservation::Unavailable { .. }) | None => {}
     }
+    debug_assert!(input.policy.allowed_witnesses.len() <= super::domain::MAX_WITNESSES);
+    debug_assert!(input.operation_id.len() <= super::domain::MAX_WITNESS_LABEL_BYTES);
+    Ok(())
 }
 
 pub(super) fn validate_stage(staged: &super::planning::StagedClaim) -> Result<(), super::domain::WitnessIssue> {

@@ -11,6 +11,5 @@ pub(super) use self::checks::*;
 pub(super) use self::records::*;
 pub use self::revocation::*;
 pub use self::rotation::*;
-pub use self::signing::FirstBootKeyGeneration;
 pub use self::types::*;
 use super::*;

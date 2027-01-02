@@ -43,7 +43,13 @@ pub fn validate_content_ref_styled_with(
             }
         };
         Failure::invalid_harness(message)
-    })
+    })?;
+    debug_assert!(!field_name.is_empty());
+    debug_assert!(
+        !matches!(style, ContentRefErrorStyle::MustBeCanonicalBlake3 | ContentRefErrorStyle::MustBeCanonicalWithValue)
+            || !reference.is_empty()
+    );
+    Ok(())
 }
 
 /// Decodes an optional Preserves field encoded as `<none>`, `<some value>`, or a bare `value`,

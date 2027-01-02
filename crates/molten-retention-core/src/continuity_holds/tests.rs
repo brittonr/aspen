@@ -84,6 +84,8 @@ fn mint_release_witness(
 }
 
 fn hold_request(name: &str, blob_char: char, window: HoldWindow) -> ContinuitySnapshotHoldRequest {
+    debug_assert!(!name.is_empty());
+    debug_assert!(window.expires_at_tick > window.now_tick);
     let owner = cref('a');
     ContinuitySnapshotHoldRequest {
         hold_name: name.to_string(),

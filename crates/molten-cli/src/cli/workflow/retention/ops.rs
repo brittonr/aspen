@@ -16,6 +16,8 @@ pub(crate) fn explain(args: super::command::ops::Explain) -> molten::failures::R
         action: action.as_deref(),
         subsystem: subsystem.as_deref(),
     })?;
+    debug_assert!(!explain.explain_ref.is_empty(), "explain_ref must be non-empty");
+    debug_assert_eq!(explain.object_ref, object_ref, "explain must match requested object_ref");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &explain.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -53,6 +55,8 @@ pub(crate) fn bundle_export(args: super::command::ops::BundleExport) -> molten::
         out: &out,
         profile,
     })?;
+    debug_assert!(!bundle.bundle_ref.is_empty(), "bundle_ref must be non-empty");
+    debug_assert!(!bundle.explain_ref.is_empty(), "bundle explain_ref must be non-empty");
     eprintln!(
         "retention bundle ref={} explain={} profile={} artifacts={} diagnostics={} out={}",
         bundle.bundle_ref,
@@ -70,6 +74,8 @@ pub(crate) fn bundle_verify(args: super::command::ops::BundleVerify) -> molten::
     let verify =
         molten::custody::verify_candidate_bundle(molten::custody::CandidateBundleVerifyInput { bundle_dir: &bundle })?;
     let text = molten::codec::to_text(&molten::codec::iovalue_from_packed(&verify.value)?)?;
+    debug_assert!(!verify.verify_ref.is_empty(), "bundle verify_ref must be non-empty");
+    debug_assert!(!verify.decision.is_empty(), "bundle verify decision must be non-empty");
     if let Some(path) = receipt_out {
         crate::app::shared::io::write_file(&path, &text)?;
         eprintln!("retention bundle verify receipt {} written to {}", verify.verify_ref, path.display());
@@ -108,6 +114,8 @@ pub(crate) fn gc_plan(args: super::command::ops::GcPlan) -> molten::failures::Re
         action: &action,
         evidence: &evidence,
     })?;
+    debug_assert!(!plan.plan_ref.is_empty(), "gc plan_ref must be non-empty");
+    debug_assert!(!plan.decision.is_empty(), "gc plan decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &plan.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -135,6 +143,8 @@ pub(crate) fn gc_apply_plan(args: super::command::ops::GcApplyPlan) -> molten::f
         root: &root,
         plan_ref: &plan_ref,
     })?;
+    debug_assert!(!apply.apply_ref.is_empty(), "gc apply_ref must be non-empty");
+    debug_assert!(!apply.decision.is_empty(), "gc apply decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &apply.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -162,6 +172,8 @@ pub(crate) fn gc_audit(args: super::command::ops::GcAudit) -> molten::failures::
         root: &root,
         execution_ref: &execution_ref,
     })?;
+    debug_assert!(!audit.audit_ref.is_empty(), "gc audit_ref must be non-empty");
+    debug_assert!(!audit.decision.is_empty(), "gc audit decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &audit.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -212,6 +224,8 @@ pub(crate) fn check(args: super::command::ops::Check) -> molten::failures::Resul
         has_delete_authority,
         has_remote_gc_clearance,
     })?;
+    debug_assert!(!evaluation.receipt.decision.is_empty(), "retention check decision must be non-empty");
+    debug_assert!(!evaluation.receipt.receipt_ref.is_empty(), "retention check receipt_ref must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &evaluation.receipt.value)?;
     let tombstone_ref =
         evaluation.tombstone.as_ref().map(|tombstone| tombstone.tombstone_ref.as_str()).unwrap_or("none");

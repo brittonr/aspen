@@ -131,7 +131,8 @@ pub fn run_executable(selection: Selection) -> molten_node_host::error::Result<E
         simulation_profile.profile_ref.as_str(),
     ];
     let report = run_report(selection, &events, profile_refs, final_time_ticks, boundaries)?;
-
+    debug_assert!(!events.is_empty());
+    debug_assert!(!port_descriptor_refs.is_empty());
     Ok(ExecutableRun {
         selection,
         live_profile,
@@ -227,6 +228,8 @@ pub(super) fn run_report(
     let scheduler_trace_ref = trace_for_kinds(&selected_events, &[EventKind::Scheduler], "scheduler-choice-trace")?;
     let entropy_trace_ref = trace_for_kinds(&selected_events, &[EventKind::Entropy], "entropy-stream-trace")?;
     let fault_plan_ref = trace_for_kinds(&selected_events, &[EventKind::Fault, EventKind::ClockAnomaly], "fault-plan")?;
+    debug_assert_eq!(evidence_refs.len(), selected_events.len());
+    debug_assert!(!profile_ref.is_empty());
     run(RunReport {
         profile_ref,
         profile_kind: selection.as_str().to_string(),
@@ -274,6 +277,8 @@ pub(super) fn run_live_scheduler_scenario(profile: &Profile) -> molten_node_host
         return Err(molten_node_host::error::Failure::invalid_harness("live scheduler wake target cleanup failed"));
     }
     let choice = owner.choose(Some(&key))?;
+    debug_assert_eq!(key.generation, FIXTURE_GENERATION);
+    debug_assert!(choice.eligible_count > 0);
     scheduler_selection(&profile.profile_ref, &SchedulerSelection {
         next: owner.state().clone(),
         selected: key,

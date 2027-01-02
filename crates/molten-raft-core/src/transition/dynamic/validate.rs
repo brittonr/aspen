@@ -32,6 +32,8 @@ pub(in crate::transition) fn validate_dynamic_state(state: &ReplicaState) -> cra
             ));
         }
     }
+    debug_assert!(state.engine_profile.admits_voting_count(dynamic.voting_count()));
+    debug_assert_eq!(state.membership, dynamic.active_config().to_static_membership());
     validate_dynamic_snapshot_boundary(state, dynamic.snapshot_boundary())
 }
 
@@ -128,6 +130,8 @@ fn validate_append_entries_config_payload(
             ));
         }
     }
+    debug_assert!(snapshot_config.is_none());
+    debug_assert_eq!(config_entries.len(), expected_count);
     Ok(())
 }
 

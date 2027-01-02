@@ -80,6 +80,8 @@ pub(super) fn open_session(
     next.counters.sessions_opened = increment(next.counters.sessions_opened)?;
     let mut opened = event(TransportEventKind::SessionEstablished, step, &protocol_id, EventScope::session(session_id));
     opened.peer = Some(peer.clone());
+    debug_assert!(next.sessions.contains_key(&session_id.opaque_ref));
+    debug_assert!(active_sessions < step.profile.limits.max_sessions);
     applied(next, opened)
 }
 
@@ -137,6 +139,8 @@ pub(super) fn open_stream(
         next_receive_sequence: FIRST_SEQUENCE,
     });
     next.counters.streams_opened = increment(next.counters.streams_opened)?;
+    debug_assert!(next_session.streams.contains_key(&stream_id.opaque_ref));
+    debug_assert!(stream_count < step.profile.limits.max_streams_per_session);
     applied(next, event(TransportEventKind::StreamOpened, step, &protocol_id, EventScope::stream(handle)))
 }
 

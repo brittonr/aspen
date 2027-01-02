@@ -108,6 +108,8 @@ pub fn plugin_negotiation_receipt_value(input: &PluginNegotiationInput<'_>) -> R
     let is_conformance_bound = selected_refs.iter().all(|reference| {
         production_profile_ok(contract_for_ref(input.extension_contracts, reference), input.production_profile)
     });
+    debug_assert!(!input.manifest.manifest_ref.is_empty());
+    debug_assert!(!is_required_present || selected_refs.len() >= input.required_contract_refs.len());
     Ok(record("plugin-extension-negotiation-receipt-v1", vec![
         string(PLUGIN_EXTENSION_NEGOTIATION_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
@@ -145,6 +147,8 @@ pub fn parse_plugin_negotiation_receipt(value: &PackedValue) -> Result<PluginNeg
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[7], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginNegotiationReceipt {
         receipt_ref: canonical_hash(value),
         decision,

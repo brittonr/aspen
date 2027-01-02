@@ -76,6 +76,8 @@ pub(super) fn handle_append_entries(
         request_prev_log_index: input.prev_log_index,
         match_index: merged.acknowledged_index,
     })?;
+    debug_assert_eq!(transition.next.role, ReplicaRole::Follower);
+    debug_assert!(transition.next.commit_index <= support::last_log_index(&transition.next));
     arm_election_timer(transition)
 }
 
@@ -103,6 +105,8 @@ pub(super) fn handle_append_response(
             return Ok(());
         }
     }
+    debug_assert_eq!(transition.next.role, ReplicaRole::Leader);
+    debug_assert_eq!(input.follower_id, input.from);
     if input.is_success {
         return apply_successful_response(transition, input);
     }
@@ -132,6 +136,8 @@ fn handle_learner_append_response(
         }
     }
     elastic::mirror::sync_state_from_dynamic(&mut transition.next);
+    debug_assert_eq!(transition.next.commit_index, commit_index);
+    debug_assert!(transition.next.engine_profile.is_dynamic());
     Ok(())
 }
 
@@ -255,4 +261,6 @@ fn apply_leader_commit(transition: &mut MessagePlan<'_>, leader_commit: u64) {
         transition.effects.push(ReplicaEffect::ApplyCommitted { entries });
     }
     elastic::mirror::on_commit_advanced(transition);
+    debug_assert_eq!(transition.next.commit_index, next_commit);
+    debug_assert_eq!(transition.next.last_applied, next_commit);
 }

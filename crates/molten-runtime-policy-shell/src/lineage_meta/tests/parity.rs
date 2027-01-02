@@ -67,6 +67,8 @@ fn provenance_build_record_bytes_match_the_rail_encoding() {
 }
 
 fn rail_build_verify_receipt(decision: &str, verification: &BuildVerification, diagnostics: &[String]) -> IoValue {
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!verification.build_record_ref.is_empty());
     let boundary = [
         "authority",
         "policy",
@@ -132,6 +134,8 @@ struct ReceiptFields<'a> {
 }
 
 fn rail_receipt(operation: &str, fields: &ReceiptFields<'_>) -> IoValue {
+    debug_assert!(!operation.is_empty());
+    debug_assert!(!fields.artifact_ref.is_empty());
     let reproducible_check = if fields.trust_state == TRUST_STATE_REPRODUCIBLE_VERIFIED {
         fields.decision
     } else {

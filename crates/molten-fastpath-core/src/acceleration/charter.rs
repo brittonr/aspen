@@ -134,6 +134,8 @@ pub fn classify_inflight(
     if let Some(cause) = contract_cause(contract).or_else(|| command_cause(contract, candidate)) {
         return BoundDecision::Fallback(cause);
     }
+    debug_assert_eq!(candidate.application_schema_ref, contract.application_schema_ref);
+    debug_assert_eq!(candidate.command_schema_ref, contract.command_schema_ref);
     let decisions = inflight.iter().map(|other| classify_bound(contract, candidate, other));
     let mut is_conflicting = false;
     for decision in decisions {

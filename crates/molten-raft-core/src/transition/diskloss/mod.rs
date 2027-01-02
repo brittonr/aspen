@@ -168,6 +168,8 @@ pub(super) fn retry(
     }
     let timer = support::arm_election_timer(&mut transition.next, identity)?;
     transition.effects.push(timer);
+    debug_assert_eq!(transition.next.role, ReplicaRole::Follower);
+    debug_assert!(!transition.effects.is_empty());
     finish_message(transition)
 }
 
@@ -229,6 +231,8 @@ pub(super) fn validate(state: &ReplicaState) -> crate::denial::Result<()> {
         return Err(crate::denial::ReplicaError::Denied("a Raft member before its rebuild fence follows no leader"));
     }
     let peers = floor_peers(state);
+    debug_assert!(!rebuild.round_ref.is_empty());
+    debug_assert!(state.leader_id.is_none() || rebuild.fence_term().is_some());
     match &rebuild.phase {
         RebuildPhase::Floor { reports, .. } if reports.keys().any(|peer| !peers.contains(peer)) => {
             Err(crate::denial::ReplicaError::Denied("Raft rebuild floor report names no peer"))

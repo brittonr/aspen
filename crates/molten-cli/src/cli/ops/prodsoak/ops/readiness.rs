@@ -28,6 +28,8 @@ pub(super) fn run(command: super::Command) -> super::Outcome<()> {
         _ => return Err(super::wrong_handler("readiness")),
     }?;
     let reference = molten::codec::canonical_hash(&emission.value)?;
+    debug_assert!(!reference.is_empty());
+    debug_assert!(!emission.kind.is_empty());
     super::emit_value(
         emission.out.as_ref(),
         &emission.value,

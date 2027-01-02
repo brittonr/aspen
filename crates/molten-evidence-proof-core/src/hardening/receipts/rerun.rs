@@ -44,6 +44,8 @@ pub fn build_replay_smoke_gate(input: &ReplaySmokeInput) -> Result<ReplaySmokeGa
     diagnostics.dedup();
     let decision = decision_for(&diagnostics);
     let value = crate::hardening::encode::replay_smoke_value(input, decision, &diagnostics)?;
+    debug_assert!(!input.suite_id.trim().is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
     Ok(ReplaySmokeGate {
         decision: decision.to_owned(),
         diagnostics,
@@ -78,6 +80,8 @@ fn replay_deterministic_diagnostics(input: &ReplaySmokeInput) -> Result<Vec<Stri
     if fresh.effect_log_ref == molten_preserves_core::build::content_ref_from_bytes(b"missing") {
         diagnostics.push("missing-effect-log".to_owned());
     }
+    debug_assert!(roles.contains_key("fresh"));
+    debug_assert!(roles.len() <= input.runs.len());
     Ok(diagnostics)
 }
 

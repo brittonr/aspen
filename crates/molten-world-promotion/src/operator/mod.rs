@@ -52,6 +52,8 @@ pub fn deny_reservation<S: WorldPromotionTransactionPort>(
         reservation: Some(denied.clone()),
         attempt: None,
     })?;
+    debug_assert_eq!(denied.state, RolloutReleaseState::Denied);
+    debug_assert_eq!(denied.reservation_ref, reservation.reservation_ref);
     Ok(denied)
 }
 
@@ -108,6 +110,8 @@ pub fn plan_retry_for_reservation<S: WorldPromotionTransactionPort>(
         reservation: None,
         attempt: None,
     })?;
+    debug_assert_eq!(reservation.reservation_ref, *input.reservation_ref);
+    debug_assert_eq!(attempt.attempt_ref, *input.attempt_ref);
     Ok(retry)
 }
 
@@ -162,6 +166,8 @@ pub fn abandon_uncertain_for_attempt<S: WorldPromotionTransactionPort>(
         reservation: Some(abandonment.reservation.clone()),
         attempt: Some(abandonment.attempt.clone()),
     })?;
+    debug_assert_eq!(abandonment.attempt.attempt_ref, *input.attempt_ref);
+    debug_assert_eq!(abandonment.reservation.reservation_ref, attempt.reservation_ref);
     Ok(abandonment)
 }
 
@@ -222,6 +228,8 @@ fn rebuild_committed_plan<S: WorldPromotionCommitPort>(
         Some(StoredRolloutIdentity::Legacy { plan_ref, .. }) => plan_ref == plan.plan_ref,
         None => false,
     };
+    debug_assert!(original.authority.admitted);
+    debug_assert!(original.intent_closure_complete);
     if is_committed {
         Ok(plan)
     } else {

@@ -22,6 +22,8 @@ pub(super) fn draw_generated_trace_len(tc: &TestCase) -> usize {
 
 pub(super) fn generated_trace_step(salt: u64, index: usize) -> RuntimeStep {
     let value = RuntimeValue::string(format!("trace-value-{salt}-{index}"));
+    assert!(!value.value_ref().is_empty());
+    assert!(GENERATED_TRACE_ACTION_KIND_COUNT > 0);
     match index % GENERATED_TRACE_ACTION_KIND_COUNT {
         GENERATED_TRACE_OBSERVE_KIND => RuntimeStep::Observe {
             actor: format!("trace-observer-{salt}"),

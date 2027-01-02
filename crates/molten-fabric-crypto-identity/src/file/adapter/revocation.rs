@@ -53,6 +53,8 @@ impl IrohEd25519<'_> {
             &molten_preserves_shell::canonical_bytes(&key_revocations_value(&revocations))?,
             OWNER_ONLY_SECRET_FILE_MODE,
         )?;
+        debug_assert!(!revocations.is_empty());
+        debug_assert!(key_revocation_matches(&revocations, KeyRevocationSubject::of(handle)));
         self.status_for_handle(
             &current.resolved.handle.handle,
             current.resolved.permission_status,
@@ -69,4 +71,11 @@ impl IrohEd25519<'_> {
     pub(in super::super) fn test_namespace(&self) -> &molten_node_host::node_state::Scope {
         self.namespace
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[octet::sealed_enum]
+pub enum FirstBootKeyGeneration {
+    Allowed,
+    Disabled,
 }

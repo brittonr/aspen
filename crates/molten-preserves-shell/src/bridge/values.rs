@@ -84,6 +84,8 @@ pub(crate) fn packed_from_iovalue(value: &super::IoValue) -> super::Result<Packe
 }
 
 fn enter_iovalue(assembly: &mut Assembly<super::IoValue, Packed>, value: &super::IoValue) -> super::Result<()> {
+    let before_steps = assembly.steps.len();
+    let before_done = assembly.done.len();
     let owned = |child: super::Value<super::IoValue>| super::IoValue::from(child);
     match value.value_class() {
         preserves::ValueClass::Atomic(atom) => assembly.finish(packed_atom(value, atom)?),
@@ -106,6 +108,8 @@ fn enter_iovalue(assembly: &mut Assembly<super::IoValue, Packed>, value: &super:
             assembly.open(Compound::Embedded, vec![inner]);
         }
     }
+    debug_assert!(assembly.steps.len() > before_steps || assembly.done.len() == before_done.saturating_add(1));
+    debug_assert!(assembly.done.len() >= before_done);
     Ok(())
 }
 
@@ -170,6 +174,8 @@ pub(crate) fn iovalue_from_packed(value: &Packed) -> super::Result<super::IoValu
 }
 
 fn enter_packed<'a>(assembly: &mut Assembly<&'a Packed, super::IoValue>, value: &'a Packed) -> super::Result<()> {
+    let before_steps = assembly.steps.len();
+    let before_done = assembly.done.len();
     match value {
         Packed::Boolean(flag) => assembly.finish(super::IoValue::new(*flag)),
         Packed::Double(double) => assembly.finish(super::IoValue::new(double.to_f64())),
@@ -188,6 +194,8 @@ fn enter_packed<'a>(assembly: &mut Assembly<&'a Packed, super::IoValue>, value: 
         }
         Packed::Embedded(inner) => assembly.open(Compound::Embedded, vec![&**inner]),
     }
+    debug_assert!(assembly.steps.len() > before_steps || assembly.done.len() == before_done.saturating_add(1));
+    debug_assert!(assembly.done.len() >= before_done);
     Ok(())
 }
 

@@ -124,6 +124,8 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
                 max_pages: limits.max_memory_pages,
             });
         }
+        debug_assert!(!actor_id.is_empty());
+        debug_assert!(initial_pages > 0 && initial_pages <= limits.max_memory_pages);
 
         Ok(Self {
             actor_id,
@@ -159,6 +161,8 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         let (return_value, fuel_consumed) = self.call_export_i64(request.export_name, request.arg)?;
         self.committed_seq = next_seq;
         self.idempotency_keys.insert(request.command_id.to_string());
+        debug_assert!(self.idempotency_keys.contains(request.command_id));
+        debug_assert_eq!(self.committed_seq, next_seq);
         Ok(super::WasmTurnOutcome {
             return_value,
             deduplicated: false,
@@ -181,6 +185,8 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
             Ok(value) => {
                 let remaining = self.store.get_fuel().map_err(|e| super::WasmtimeHostError::Trap(e.to_string()))?;
                 let consumed = self.limits.turn_fuel_budget.saturating_sub(remaining);
+                debug_assert!(remaining <= self.limits.turn_fuel_budget);
+                debug_assert!(consumed <= self.limits.turn_fuel_budget);
                 Ok((value, consumed))
             }
             Err(err) => {
@@ -228,6 +234,8 @@ impl<B: EffectBackend + 'static> WasmtimeEffectHost<B> {
         memory
             .read(&self.store, offset_bytes, &mut buf)
             .map_err(|e| super::WasmtimeHostError::MemoryOutOfBounds(e.to_string()))?;
+        debug_assert_eq!(buf.len(), len);
+        debug_assert!(offset_bytes.saturating_add(len) <= mem_len);
         Ok(buf)
     }
 

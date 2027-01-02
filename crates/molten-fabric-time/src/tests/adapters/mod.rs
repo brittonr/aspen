@@ -126,6 +126,8 @@ impl SchedulerWakePort for Effects {
             token,
             sequence: self.deliveries,
         };
+        assert!(self.deliveries <= self.preparations);
+        assert_eq!(boundary.token, token);
         match (&mut self.concrete, prepared) {
             (ConcreteEffects::Live(port), Prepared::Live(target)) => {
                 self.live_receiver
@@ -156,6 +158,8 @@ fn boundary_is_committed(boundary: &DeliveryBoundary, key: &RunnableKey) -> bool
         .filter(|row| matches!(row.phase, RunnablePhase::Ready | RunnablePhase::Running | RunnablePhase::Blocked))
         .count();
     let ready = state.runnables.iter().flatten().filter(|row| row.phase == RunnablePhase::Ready).count();
+    assert!(ready <= active);
+    assert!(boundary.sequence > 0);
     &row.key == key
         && row.phase == RunnablePhase::Ready
         && !capacity.is_released

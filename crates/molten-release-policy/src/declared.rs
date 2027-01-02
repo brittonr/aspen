@@ -141,6 +141,8 @@ impl DependencyRow {
             manifest_dependency: &self.manifest_dependency,
             disposition: &self.disposition,
         })?;
+        debug_assert_eq!(source_kind, molten_core::release_dependency::SourceKind::Git);
+        debug_assert!(!self.transport_policy.is_empty());
         Ok(molten_core::release_dependency::DependencyExpectation {
             manifest_dependency: self.manifest_dependency.clone(),
             package_name: self.package_name.clone(),
@@ -178,6 +180,8 @@ impl RegistryDependencyRow {
             manifest_dependency: &self.manifest_dependency,
             disposition: &self.disposition,
         })?;
+        debug_assert_eq!(source_kind, molten_core::release_dependency::SourceKind::CratesIo);
+        debug_assert_eq!(transport_policy, molten_core::release_dependency::TransportPolicy::CratesIo);
         Ok(molten_core::release_dependency::RegistryDependencyExpectation {
             manifest_dependency: self.manifest_dependency.clone(),
             package_name: self.package_name.clone(),

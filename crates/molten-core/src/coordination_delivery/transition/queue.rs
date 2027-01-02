@@ -34,6 +34,8 @@ pub(super) fn enqueue(
         cycle: INITIAL_DELIVERY_CYCLE,
         attempts_in_cycle: 0,
     });
+    debug_assert!(next.ready.contains_key(fields.item_ref));
+    debug_assert_eq!(next.next_sequence, sequence.saturating_add(1));
     Ok(AppliedStep {
         kind: DispatchTransitionKind::Enqueued,
         item_ref: Some(fields.item_ref.to_string()),
@@ -85,6 +87,8 @@ pub(super) fn claim(
         item: ready.item,
         token: token.clone(),
     });
+    debug_assert!(!next.ready.contains_key(&item_ref));
+    debug_assert!(next.in_flight.contains_key(&item_ref));
     Ok(AppliedStep {
         kind: DispatchTransitionKind::Claimed,
         item_ref: Some(item_ref.clone()),

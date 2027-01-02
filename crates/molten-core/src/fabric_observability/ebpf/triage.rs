@@ -85,7 +85,7 @@ pub fn decide_ebpf_service(requirement: ReadinessRequirement, fact: EbpfLifecycl
         ReadinessRequirement::Optional => false,
         ReadinessRequirement::Required => true,
     };
-    EbpfServiceDecision {
+    let decision = EbpfServiceDecision {
         kind,
         health: if is_complete {
             HealthState::Healthy
@@ -93,7 +93,10 @@ pub fn decide_ebpf_service(requirement: ReadinessRequirement, fact: EbpfLifecycl
             HealthState::Unavailable
         },
         deny_required_readiness: is_required && !is_complete,
-    }
+    };
+    debug_assert_eq!(decision.health == HealthState::Healthy, is_complete);
+    debug_assert_eq!(decision.kind == AdapterOutcomeKind::Exported, is_complete);
+    decision
 }
 
 #[cfg(test)]

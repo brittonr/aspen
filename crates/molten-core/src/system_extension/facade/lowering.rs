@@ -148,6 +148,8 @@ pub fn lower_facade_turn(
         return Err(vec![FacadeTurnIssue::UndeclaredPhase { phase: next_phase }]);
     }
     let effects = lower_effect_intents(extension, state, &model_turn.effect_intents)?;
+    debug_assert_eq!(timer_intents.len(), model_turn.timer_requests.len());
+    debug_assert_eq!(effects.len(), model_turn.effect_intents.len());
     Ok(FacadeTurn {
         next_phase,
         next_state_ref: model_turn.next_state_ref.clone(),
@@ -197,6 +199,8 @@ fn lower_timer_requests(
         });
     }
     if issues.is_empty() {
+        debug_assert_eq!(timer_intents.len(), requests.len());
+        debug_assert!(timer_intents.iter().all(|intent| intent.incarnation == state.incarnation));
         Ok(timer_intents)
     } else {
         Err(issues)
@@ -224,7 +228,7 @@ fn lower_effect_intents(
     if !issues.is_empty() {
         return Err(issues);
     }
-    Ok(intents
+    let effects: Vec<_> = intents
         .iter()
         .map(|intent| super::super::TypedEffectRequest {
             target: super::super::EffectTarget::FabricPort(crate::fabric::FabricPortKey {
@@ -239,7 +243,10 @@ fn lower_effect_intents(
             incarnation: state.incarnation,
             accounted_bytes: intent.accounted_bytes,
         })
-        .collect())
+        .collect();
+    debug_assert_eq!(effects.len(), intents.len());
+    debug_assert!(effects.iter().all(|effect| effect.generation == state.generation));
+    Ok(effects)
 }
 
 /// Lower the facade's turn into the callback outcome the extension interface

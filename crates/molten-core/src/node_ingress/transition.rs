@@ -18,6 +18,8 @@ pub fn reconcile(input: &super::ReconcileInput<'_>) -> super::PublicationDecisio
     if super::validation::has_unavailable_observation(input) {
         return super::PublicationDecision::OutcomeUnknown;
     }
+    debug_assert!(super::validation::has_valid_identity(input));
+    debug_assert!(!super::validation::has_conflicting_observation(input));
     match input.dedup {
         super::DedupObservation::Unobserved => super::PublicationDecision::CheckDedup,
         super::DedupObservation::Rejected => super::PublicationDecision::Rejected,
@@ -32,6 +34,10 @@ fn reconcile_accepted(
     input: &super::ReconcileInput<'_>,
     reserved_decision: super::PublicationDecision,
 ) -> super::PublicationDecision {
+    debug_assert!(matches!(
+        reserved_decision,
+        super::PublicationDecision::PublishFresh | super::PublicationDecision::RecoverPublication
+    ));
     match input.dispatch {
         super::PublicationObservation::Bound { .. } => return super::PublicationDecision::CompletedDispatch,
         super::PublicationObservation::Conflict => return super::PublicationDecision::Conflict,
@@ -46,6 +52,7 @@ fn reconcile_accepted(
     }) {
         return super::PublicationDecision::OutcomeUnknown;
     }
+    debug_assert!(matches!(input.dispatch, super::PublicationObservation::Absent));
     match input.inbox {
         super::PublicationObservation::Bound { .. } => match input.queue {
             super::PublicationObservation::Bound { .. } => super::PublicationDecision::ReusePublication,

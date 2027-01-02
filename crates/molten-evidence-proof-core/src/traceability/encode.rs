@@ -15,6 +15,8 @@ pub(super) fn manifest_value(
 ) -> Result<molten_preserves_core::model::PackedValue> {
     validate_decision(decision)?;
     let entry_values = entries.iter().map(entry_value).collect::<Result<Vec<_>>>()?;
+    debug_assert!(matches!(decision, "pass" | "deny"));
+    debug_assert_eq!(entry_values.len(), entries.len());
     Ok(molten_preserves_core::build::record("requirement-traceability-manifest-v1", vec![
         molten_preserves_core::build::string(TRACEABILITY_MANIFEST_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),
@@ -78,6 +80,8 @@ pub(super) fn summary_groups(summary: &TraceabilitySummary) -> [(&'static str, &
 fn entry_value(entry: &TraceabilityEntry) -> Result<molten_preserves_core::model::PackedValue> {
     validate_text(molten_preserves_core::view::FieldLabel("entry requirement"), &entry.requirement_id)?;
     validate_kind(&entry.kind)?;
+    debug_assert!(!entry.requirement_id.trim().is_empty());
+    debug_assert!(!entry.kind.is_empty());
     Ok(molten_preserves_core::build::record("entry", vec![
         molten_preserves_core::build::record("requirement", vec![molten_preserves_core::build::string(
             &entry.requirement_id,

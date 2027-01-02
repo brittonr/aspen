@@ -34,8 +34,6 @@ pub fn default_consensus_engine_registry() -> crate::roster::denial::Result<supe
 
 // r[impl molten.fabric_consistency.production_admission]
 pub fn default_raft_engine_descriptor() -> crate::roster::denial::Result<super::types::ConsensusEngineDescriptor> {
-    let mut caveats = crate::roster::tuning::default_consensus_caveats();
-    caveats.push("in-process-model-does-not-prove-live-quorum".to_owned());
     descriptor(&ConsensusEngineDescriptorInput {
         profile_id: crate::roster::CONSENSUS_PROFILE_RAFT,
         profile_version: crate::roster::CONSENSUS_PROFILE_VERSION_RAFT,
@@ -69,7 +67,10 @@ pub fn default_raft_engine_descriptor() -> crate::roster::denial::Result<super::
             crate::roster::synthetic_ref("raft-membership-model-evidence"),
         ],
         conformance_receipt_refs: vec![crate::roster::synthetic_ref("raft-model-conformance-receipt")],
-        caveats,
+        caveats: crate::roster::tuning::default_consensus_caveats()
+            .into_iter()
+            .chain(["in-process-model-does-not-prove-live-quorum".to_owned()])
+            .collect(),
     })
 }
 
@@ -129,6 +130,8 @@ fn consensus_engine_descriptor_value(
     validate_refs(&input.required_evidence_refs, "consensus engine evidence ref")?;
     validate_refs(&input.conformance_receipt_refs, "consensus engine conformance ref")?;
     validate_caveats(&input.caveats)?;
+    debug_assert!(!input.profile_id.is_empty());
+    debug_assert!(!input.implementation_id.is_empty());
     Ok(molten_preserves_core::build::record("consensus-engine-descriptor-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_DESCRIPTOR_SCHEMA),
         molten_preserves_core::build::record("profile", vec![molten_preserves_core::build::string(input.profile_id)]),
@@ -205,6 +208,8 @@ pub fn parse_consensus_engine_descriptor(
         value: value.clone(),
     };
     validate_engine_descriptor_kernel(&descriptor)?;
+    debug_assert!(!descriptor.profile_id.is_empty());
+    debug_assert!(!descriptor.descriptor_ref.is_empty());
     Ok(descriptor)
 }
 
@@ -231,6 +236,8 @@ fn consensus_engine_registry_value(
     if entries.is_empty() {
         return Err(crate::roster::denial::RegistryError::Denied("consensus engine registry requires entries"));
     }
+    debug_assert!(!entries.is_empty());
+    debug_assert!(entries.len() <= crate::roster::MAX_RAFT_REFS);
     Ok(molten_preserves_core::build::record("consensus-engine-registry-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_REGISTRY_SCHEMA),
         molten_preserves_core::build::record("entries", vec![molten_preserves_core::build::sequence(
@@ -269,6 +276,8 @@ pub fn parse_consensus_engine_registry(
         .collect::<crate::roster::denial::Result<Vec<_>>>()?;
     require_unique_engine_keys(&entries)?;
     require_check(&parse_checks(&fields[2])?, "explicit-engine-registry", RegistryLabel("consensus engine registry"))?;
+    debug_assert_eq!(entries.len(), values.len());
+    debug_assert!(entries.len() <= crate::roster::MAX_RAFT_REFS);
     Ok(super::types::ConsensusEngineRegistry {
         registry_ref: molten_preserves_core::build::canonical_hash(value),
         entries,

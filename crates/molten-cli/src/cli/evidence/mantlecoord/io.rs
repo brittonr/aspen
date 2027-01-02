@@ -51,6 +51,8 @@ pub(super) fn acquire_state_lock(state_root: &std::path::Path) -> molten::failur
     rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive).map_err(|error| {
         crate::app::shared::safefs::invalid(format!("acquire mantle-coord lock {}: {error}", lock_path.display()))
     })?;
+    debug_assert!(meta.is_file(), "acquired lock target must be a regular file");
+    debug_assert!(lock_path.exists(), "lock file must exist on disk while held");
     Ok(file)
 }
 
@@ -139,5 +141,7 @@ pub(super) fn decode_host_gc_fence_envelope(
         last_decision_digest_blake3: req_str(&fields[4], "last_decision_digest_blake3")?,
         updated_at_ms: req_u64(&fields[5], "updated_at_ms")?,
     };
+    debug_assert_eq!(fields.len(), 6, "host GC fence record must have 6 fields");
+    debug_assert!(!envelope.canonical_bytes().is_empty(), "decoded host GC fence envelope must be non-empty");
     Ok((state, envelope))
 }

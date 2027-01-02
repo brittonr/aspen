@@ -18,6 +18,8 @@ use crate::roster::*;
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn supervision_report_value(input: ReportValueInput<'_>) -> Result<PackedValue> {
     validate_report_input(&input)?;
+    debug_assert!(input.statuses.len() <= MAX_SUPERVISION_ITEMS);
+    debug_assert!(input.failure_markers.len() <= MAX_SUPERVISION_ITEMS);
     Ok(record("service-supervision-report-v1", vec![
         string(SERVICE_SUPERVISION_REPORT_SCHEMA),
         record("suite", vec![input.suite_value.clone()]),
@@ -56,10 +58,14 @@ pub fn parse_supervision_report(value: &PackedValue) -> Result<SupervisionRun> {
     let checks = parse_checks(&fields[11])?;
     require_check(&checks, "canonical-service-supervision-report", field("service supervision report"))?;
     let suite_value = record_value(&fields[1], "suite")?;
+    let suite_ref = canonical_hash(&suite_value);
+    let report_ref = canonical_hash(value);
+    debug_assert!(!suite_ref.is_empty());
+    debug_assert!(!report_ref.is_empty());
     Ok(SupervisionRun {
-        suite_ref: canonical_hash(&suite_value),
+        suite_ref,
         suite_value,
-        report_ref: canonical_hash(value),
+        report_ref,
         failure_markers: parse_value_sequence(&fields[2], "failures")?,
         statuses: parse_value_sequence(&fields[3], "statuses")?,
         lifecycle_receipts: parse_value_sequence(&fields[4], "lifecycle")?,
@@ -148,6 +154,8 @@ pub fn gate_supervision_report(value: &PackedValue) -> Result<SupervisionGate> {
         diagnostics: &diagnostics,
     })?;
     diagnostics.shrink_to_fit();
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!report.report_ref.is_empty());
     Ok(SupervisionGate {
         receipt_ref: canonical_hash(&receipt_value),
         report_ref: report.report_ref,
@@ -189,6 +197,8 @@ pub fn parse_supervision_gate_receipt(value: &PackedValue) -> Result<Supervision
     if let Some(decision) = &restart_decision {
         validate_restart_decision(decision, field("service supervision restart decision"))?;
     }
+    debug_assert!(!report_ref.is_empty());
+    debug_assert!(!suite_ref.is_empty());
     Ok(SupervisionGateReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -241,6 +251,8 @@ fn validate_evidence_records(report: &SupervisionRun) -> Result<()> {
     for value in &report.retractions {
         super::intake::parse_retraction_ref(value)?;
     }
+    debug_assert!(!report.report_ref.is_empty());
+    debug_assert!(!report.suite_ref.is_empty());
     Ok(())
 }
 
@@ -248,6 +260,8 @@ fn supervision_gate_receipt_value(input: &GateReceiptValueInput<'_>) -> Result<P
     let field = molten_preserves_core::view::FieldLabel;
     validate_decision(input.decision, field("service supervision gate receipt decision"))?;
     let gate_status = if input.decision == "pass" { "pass" } else { "fail" };
+    debug_assert!(matches!(gate_status, "pass" | "fail"));
+    debug_assert!(!input.report_ref.is_empty());
     Ok(record("service-supervision-gate-receipt-v1", vec![
         string(SERVICE_SUPERVISION_GATE_RECEIPT_SCHEMA),
         string_field(field("decision"), input.decision),

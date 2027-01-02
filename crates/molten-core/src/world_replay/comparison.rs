@@ -43,6 +43,8 @@ pub fn compare_playback(
             make_divergence(PlaybackDivergenceKind::UnexpectedObservation, last, Some(extra), None, Vec::new())?,
         );
     }
+    debug_assert_eq!(observations.len(), trace.steps.len());
+    debug_assert!(issues.is_empty());
     Ok(PlaybackComparison {
         complete: true,
         matched_steps: trace.steps.len(),
@@ -65,6 +67,8 @@ fn compare_step(
         return make_divergence(PlaybackDivergenceKind::ParentMismatch, step, Some(observation), None, Vec::new())
             .map(Some);
     }
+    debug_assert_eq!(observation.position, step.position);
+    debug_assert_eq!(observation.observed_parent, step.expected_parent);
     let Some(expected_commit) = expected.get(step.expected_successor.as_str()) else {
         return Err(vec![PlaybackIssue::MissingCommit(
             step.expected_successor.as_str().to_string(),
@@ -143,7 +147,10 @@ fn validate_observations(
             }
         }
     }
-    bounded_sorted_issues(issues, bounds.max_diagnostics)
+    let sorted = bounded_sorted_issues(issues, bounds.max_diagnostics);
+    debug_assert!(sorted.len() <= bounds.max_diagnostics);
+    debug_assert!(!sorted.is_empty() || observations.len() <= bounds.max_steps);
+    sorted
 }
 
 fn validate_observed_roots(observation: &PlaybackTransitionObservation) -> Vec<PlaybackIssue> {

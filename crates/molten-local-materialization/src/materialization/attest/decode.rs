@@ -54,6 +54,8 @@ pub(in super::super) fn parse_plan_value(value: &preserves::IOValue) -> molten_n
     if plan.members.len() != summary_count || plan.total_bytes != summary_bytes || plan.value != *value {
         return Err(invalid("materialization plan summary or canonical value is inconsistent"));
     }
+    debug_assert_eq!(plan.members.len(), summary_count);
+    debug_assert_eq!(plan.total_bytes, summary_bytes);
     Ok(plan)
 }
 
@@ -91,6 +93,8 @@ fn parse_plan_members(
             expected_bytes: required_preserves_u64(size_field, "materialization plan member size")?,
         });
     }
+    debug_assert_eq!(inputs.len(), member_values.len());
+    debug_assert!(inputs.len() <= HARD_MAX_MATERIALIZATION_MEMBERS);
     Ok(inputs)
 }
 

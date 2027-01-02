@@ -64,6 +64,8 @@ pub fn read_local_logical_runtime(
         ));
     }
     molten_preserves_shell::required_content_ref_string(&fields[3], "activation admission")?;
+    debug_assert!(is_identity_match && is_runtime_match);
+    debug_assert!(generation > 0);
     Ok(EmbeddedExecutionAudit {
         descriptor_ref: canonical.artifact_ref,
         activation_ref: molten_preserves_shell::content_ref_from_bytes(&activation),

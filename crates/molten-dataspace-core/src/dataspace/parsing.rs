@@ -59,6 +59,8 @@ impl RuntimeSnapshot {
             return Err(snapshot_error("runtime snapshot is not normalized or has crossed value refs".into()));
         }
         snapshot.validate_for_restore()?;
+        debug_assert_eq!(fields.len(), 7);
+        debug_assert!(snapshot.rng_state != 0);
         Ok(snapshot)
     }
 }

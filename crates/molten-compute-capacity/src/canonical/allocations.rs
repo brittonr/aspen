@@ -37,6 +37,8 @@ fn has_valid_allocation_envelope(allocation: &molten_core::compute_capacity::All
     if !has_valid_claims || has_invalid_active || has_invalid_intent {
         return false;
     }
+    debug_assert!(has_valid_schema);
+    debug_assert!(has_valid_claims);
     !has_invalid_serving
 }
 
@@ -91,6 +93,8 @@ fn validate_allocation(allocation: &molten_core::compute_capacity::Allocation) -
             return Err(invalid("claim quantity must be positive"));
         }
     }
+    debug_assert_eq!(seen.len(), allocation.claims.len());
+    debug_assert_eq!(allocation.authority_ids.len(), allocation.claims.len());
     Ok(())
 }
 
@@ -99,6 +103,8 @@ fn validate_allocation(allocation: &molten_core::compute_capacity::Allocation) -
 // r[impl molten.compute_capacity.uncertainty_release]
 pub fn allocation(allocation: &molten_core::compute_capacity::Allocation) -> Result<Record> {
     validate_allocation(allocation)?;
+    debug_assert!(!allocation.id.is_empty());
+    debug_assert!(!allocation.claims.is_empty());
     materialize(molten_preserves_shell::record(ALLOCATION_RECORD, vec![
         molten_preserves_shell::string(&allocation.schema),
         molten_preserves_shell::string(&allocation.id),
@@ -158,5 +164,7 @@ pub fn parse_allocation(value: &preserves::IOValue) -> Result<molten_core::compu
         activation_backend_ref: optional(&f[23], |v| text(v, "activation backend ref"))?,
     };
     validate_allocation(&allocation)?;
+    debug_assert_eq!(allocation.id, allocation.operation_id);
+    debug_assert!(!allocation.claims.is_empty());
     Ok(allocation)
 }

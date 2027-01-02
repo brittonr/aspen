@@ -87,5 +87,7 @@ pub fn admit_repaired_participant(input: &RepairAdmissionInput) -> RepairAdmissi
         _ => None,
     };
     blockers.extend(vote_blocker);
+    debug_assert!(role != Some(RejoinRole::Voter) || blockers.is_empty());
+    debug_assert!(role != Some(RejoinRole::NonVoting) || blockers == [AdmissionBlocker::VoteFenced]);
     RepairAdmission { role, blockers }
 }

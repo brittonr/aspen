@@ -37,6 +37,8 @@ pub fn compare_with_doltlite(
     } else {
         DifferentialDecision::Agreement
     };
+    debug_assert_eq!(rows.len(), read.entries.len());
+    debug_assert!(!matches!(decision, DifferentialDecision::Agreement) || first_divergence.is_none());
     Ok(MerkleDifferentialEvidence {
         map_root_ref: snapshot.root.root_ref.clone(),
         oracle_observation_ref: oracle.observation_ref.clone(),

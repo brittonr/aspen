@@ -4,6 +4,7 @@
 impl super::TraceDebugView {
     /// Deterministically render the offline time-travel debugger into `buf`.
     pub fn render(&self, buf: &mut crate::canvas::ScreenBuffer) {
+        debug_assert!(buf.width() > 0 && buf.height() > 0);
         buf.clear();
         let net_tag = if self.session.is_network_disabled() {
             "NETWORK DISABLED"
@@ -38,6 +39,7 @@ impl super::TraceDebugView {
 
         row = self.render_turn_metadata(buf, row);
         row = self.render_state_or_diff(buf, row);
+        debug_assert!(row >= 4);
         self.render_divergence_panel(buf, row);
     }
 
@@ -46,6 +48,7 @@ impl super::TraceDebugView {
         if row >= buf.height() {
             return row;
         }
+        debug_assert!(row < buf.height());
         match self.session.current_turn() {
             Some(turn) => {
                 let inc = turn.actor_incarnation_id.as_deref().unwrap_or("<none>");
@@ -80,6 +83,7 @@ impl super::TraceDebugView {
                 row = row.saturating_add(1);
             }
         }
+        debug_assert!(row > start_row);
         row
     }
 
@@ -93,6 +97,7 @@ impl super::TraceDebugView {
         if row >= max_row {
             return row;
         }
+        debug_assert!(row < max_row);
         buf.write_divider(row);
         row = row.saturating_add(1);
 
@@ -119,6 +124,7 @@ impl super::TraceDebugView {
             );
             row = row.saturating_add(1);
         }
+        debug_assert!(row > start_row);
         row
     }
 
@@ -130,6 +136,7 @@ impl super::TraceDebugView {
         if row >= buf.height() {
             return;
         }
+        debug_assert!(row < buf.height());
         buf.write_divider(row);
         row = row.saturating_add(1);
         if row < buf.height() {
@@ -153,6 +160,7 @@ impl super::TraceDebugView {
                 crate::canvas::CellStyle::ALERT,
             );
         }
+        debug_assert!(row > start_row);
     }
 }
 
@@ -166,6 +174,7 @@ fn draw_diff_entries(
     diff: &molten_core::fabric_observability::StateDiff,
     rows: RowRange,
 ) -> u16 {
+    debug_assert!(rows.start <= rows.max);
     let mut row = rows.start;
     buf.write_str(
         crate::canvas::CellPos { col: 1, row },
@@ -210,6 +219,7 @@ fn draw_diff_entries(
         );
         row = row.saturating_add(1);
     }
+    debug_assert!(row > rows.start);
     row
 }
 

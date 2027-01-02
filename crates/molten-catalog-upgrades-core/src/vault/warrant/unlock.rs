@@ -141,6 +141,8 @@ pub fn parse_decrypt_receipt(value: &PackedValue) -> Result<DecryptReceipt> {
     )?;
     let diagnostics = read_diagnostics(&fields[8])?;
     require_checks(&fields[9], if decision == "pass" { &PASS_CHECKS } else { &DENY_CHECKS })?;
+    debug_assert_eq!(fields.len(), 10);
+    debug_assert!(!decision.is_empty());
     Ok(DecryptReceipt {
         receipt_ref: canonical_hash(value),
         decision,

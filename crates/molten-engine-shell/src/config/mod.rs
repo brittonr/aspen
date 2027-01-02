@@ -79,6 +79,8 @@ impl RuntimeStartupConfig {
                 )));
             }
         }
+        debug_assert_eq!(self.source_language, RuntimeConfigSource::Nickel);
+        debug_assert!(self.actors.len() <= MAX_RUNTIME_ACTORS);
         Ok(())
     }
 }

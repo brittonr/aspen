@@ -157,6 +157,8 @@ impl FenceGuard {
         };
         self.high_water.insert(key.clone(), fence);
         self.active_claims.insert(key, claim.clone());
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert!(claim.lease_until_tick > now_tick);
         Ok(claim)
     }
 
@@ -208,10 +210,13 @@ impl FenceGuard {
             });
         }
         self.logical_tick = now_tick;
-        self.active_claims.remove(&key).ok_or_else(|| FenceError::ClaimNotFound {
+        let completed = self.active_claims.remove(&key).ok_or_else(|| FenceError::ClaimNotFound {
             queue_id: queue_id.to_owned(),
             item_ref: item_ref.to_owned(),
-        })
+        })?;
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert_eq!(completed.fence, fence);
+        Ok(completed)
     }
 
     /// Expire all elapsed delivery claims at `now_tick` in deterministic sorted order.

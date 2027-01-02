@@ -149,10 +149,7 @@ impl ReconfigError {
 
 impl core::fmt::Display for ReconfigError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        if let Some(result) = self.fmt_membership_or_proof(formatter) {
-            return result;
-        }
-        match self {
+        self.fmt_membership_or_proof(formatter).unwrap_or_else(|| match self {
             Self::InvalidNodeId { node_id, detail } => {
                 write!(formatter, "invalid Raft member id `{node_id}`: {detail}")
             }
@@ -192,7 +189,7 @@ impl core::fmt::Display for ReconfigError {
                 write!(formatter, "expected config_epoch {expected}, got {actual}")
             }
             _ => Ok(()),
-        }
+        })
     }
 }
 

@@ -35,6 +35,8 @@ pub(super) fn live_authority(paths: Paths) -> molten::failures::Result<()> {
         keys: &keys,
         operator,
     };
+    debug_assert!(!cohort.members.is_empty());
+    debug_assert!(now > 0);
     match (paths.node, paths.controller) {
         (Some(name), false) => node(&material, &paths.keys, &name, &paths.out),
         (None, true) => controller(&material, &cohort, &paths.keys, &paths.out),
@@ -199,6 +201,8 @@ pub(super) fn verify_policy(paths: VerifyPaths) -> molten::failures::Result<()> 
     if !decision.is_admitted() {
         return Err(denied("production policy does not admit this startup source binding"));
     }
+    debug_assert!(decision.is_admitted());
+    debug_assert!(!decision.receipt_ref.is_empty());
     Ok(())
 }
 

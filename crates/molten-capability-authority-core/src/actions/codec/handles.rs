@@ -24,6 +24,8 @@ pub fn handler_binding_value(input: &HandlerBindingInput) -> Result<PackedValue>
     validate_refs(&input.resource_refs, "handler resource ref")?;
     validate_operations(&input.operations)?;
     validate_refs(&input.evidence_refs, "handler evidence ref")?;
+    debug_assert!(!input.profile.is_empty());
+    debug_assert!(!input.operations.is_empty());
     Ok(record("handler-binding-v1", vec![
         string(EFFECT_HANDLER_BINDING_SCHEMA),
         text_field(crate::wire::RecordTag("profile"), &input.profile),
@@ -61,6 +63,8 @@ pub fn parse_handler_binding(value: &PackedValue) -> Result<HandlerBinding> {
     let policy = fields(&binding[4], "policy", 3)?;
     let checks = passed_checks(&binding[8])?;
     require_checks(&checks, &["deny-ambient-effects", "handler-binding-available"], "handler binding")?;
+    debug_assert_eq!(binding.len(), 9);
+    debug_assert_eq!(implementation.len(), 3);
     Ok(HandlerBinding {
         binding_ref: canonical_hash(value),
         profile: record_text(&binding[1], crate::wire::RecordTag("profile"), "handler binding profile")?,
@@ -92,6 +96,8 @@ pub fn effect_handle_value(input: &EffectHandleInput) -> Result<PackedValue> {
     validate_transfer(&input.transfer)?;
     require_optional_ref(input.parent_handle_ref.as_deref(), "effect handle parent ref")?;
     validate_refs(&input.evidence_refs, "effect handle evidence ref")?;
+    debug_assert!(!input.kind.is_empty());
+    debug_assert!(!input.operations.is_empty());
     Ok(record("effect-handle-v1", vec![
         string(EFFECT_HANDLE_SCHEMA),
         text_field(crate::wire::RecordTag("kind"), &input.kind),
@@ -138,6 +144,8 @@ pub fn parse_effect_handle(value: &PackedValue) -> Result<EffectHandle> {
     let not_before = optional_u64(&validity[0])?;
     let expires_at = optional_u64(&validity[1])?;
     validate_handle_validity(not_before, expires_at)?;
+    debug_assert_eq!(handle.len(), 12);
+    debug_assert_eq!(authority.len(), 2);
     Ok(EffectHandle {
         handle_ref: canonical_hash(value),
         kind: record_text(&handle[1], crate::wire::RecordTag("kind"), "effect handle kind")?,

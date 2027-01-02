@@ -93,38 +93,49 @@ pub(super) fn validate_payload(
     datagram: bool,
     issues: &mut impl VecSink<TransportIssue>,
 ) {
-    let Payload {
-        payload_ref,
-        payload_bytes,
-    } = payload;
-    if !crate::fabric::valid_blake3_ref(payload_ref) {
+    if !crate::fabric::valid_blake3_ref(payload.payload_ref) {
         issues.push_item(TransportIssue::MalformedContentRef("payload-ref"));
     }
-    if payload_bytes == 0 {
+    if payload.payload_bytes == 0 {
         issues.push_item(TransportIssue::EmptyPayload);
     }
-    let registration = step.state.protocols.get(&session.alpn);
-    let frame_maximum = registration
-        .map(|registered| registered.descriptor.framing.max_frame_bytes)
-        .unwrap_or(step.profile.limits.max_frame_bytes);
-    let maximum = if datagram {
-        step.profile.limits.max_datagram_bytes
-    } else {
-        step.profile.limits.max_frame_bytes.min(frame_maximum)
-    };
+    validate_payload_bounds(step, session, payload.payload_bytes, datagram, issues);
+}
+
+fn validate_payload_bounds(
+    step: Step<'_>,
+    session: &TransportSession,
+    payload_bytes: u64,
+    datagram: bool,
+    issues: &mut impl VecSink<TransportIssue>,
+) {
+    let maximum = payload_limit(step, session, datagram);
     if payload_bytes > maximum {
-        if datagram {
-            issues.push_item(TransportIssue::DatagramLimitExceeded {
+        let issue = if datagram {
+            TransportIssue::DatagramLimitExceeded {
                 actual: payload_bytes,
                 maximum,
-            });
+            }
         } else {
-            issues.push_item(TransportIssue::FrameLimitExceeded {
+            TransportIssue::FrameLimitExceeded {
                 actual: payload_bytes,
                 maximum,
-            });
-        }
+            }
+        };
+        issues.push_item(issue);
     }
+}
+
+fn payload_limit(step: Step<'_>, session: &TransportSession, datagram: bool) -> u64 {
+    if datagram {
+        return step.profile.limits.max_datagram_bytes;
+    }
+    let frame_maximum = step
+        .state
+        .protocols
+        .get(&session.alpn)
+        .map_or(step.profile.limits.max_frame_bytes, |registered| registered.descriptor.framing.max_frame_bytes);
+    step.profile.limits.max_frame_bytes.min(frame_maximum)
 }
 
 pub(super) struct DeadlineWindow {

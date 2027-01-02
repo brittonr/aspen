@@ -68,6 +68,8 @@ pub(super) fn detached_setup_script(request: &ExternalCaseRequest) -> String {
         ));
     }
     sql.push_str("SELECT dolt_commit('-Am','later');\n");
+    debug_assert!(sql.contains("dolt_hashof('HEAD')"));
+    debug_assert!(sql.contains("WITHOUT ROWID"));
     sql
 }
 

@@ -95,6 +95,8 @@ pub fn read_bounded_nul_separated_text(path: &std::path::Path, max_bytes: u64) -
         }
     }
     let trimmed = out.trim().to_string();
+    debug_assert!(buf.len() <= cap);
+    debug_assert!(!trimmed.contains('\0'));
     if trimmed.is_empty() { None } else { Some(trimmed) }
 }
 
@@ -136,6 +138,8 @@ pub fn list_dir_names_with_prefix_sorted(path: &std::path::Path, prefix: &str, m
     }
     names.sort();
     names.truncate(cap);
+    debug_assert!(names.len() <= cap);
+    debug_assert!(names.iter().all(|name| name.starts_with(prefix)));
     names
 }
 
@@ -257,6 +261,8 @@ pub fn is_cgroup_v2_delegated_in(cgroup_root: &std::path::Path, proc_self_cgroup
             return false;
         }
     }
+    debug_assert!(!controllers.trim().is_empty());
+    debug_assert!(target_dir.starts_with(cgroup_root));
     true
 }
 

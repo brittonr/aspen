@@ -56,6 +56,7 @@ fn collect_subcommand_paths(command: &clap::Command) -> Vec<String> {
             stack.push((sub, path));
         }
     }
+    assert!(stack.is_empty());
     out
 }
 

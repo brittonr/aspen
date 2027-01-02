@@ -48,7 +48,10 @@ pub fn identify_playback_capsule(capsule: &PlaybackPod) -> Result<String, Playba
     for non_claim in &capsule.non_claims {
         update_text(&mut hasher, non_claim)?;
     }
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(valid_reference(&digest));
+    debug_assert_ne!(digest, capsule.trace_ref);
+    Ok(digest)
 }
 
 pub fn identify_playback_plan(plan: &PlaybackBlueprint) -> Result<String, PlaybackIssue> {
@@ -69,7 +72,10 @@ pub fn identify_playback_plan(plan: &PlaybackBlueprint) -> Result<String, Playba
     for non_claim in &plan.non_claims {
         update_text(&mut hasher, non_claim)?;
     }
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(valid_reference(&digest));
+    debug_assert_ne!(digest, plan.capsule_ref);
+    Ok(digest)
 }
 
 pub fn identify_playback_divergence(divergence: &PlaybackDivergence) -> Result<String, PlaybackIssue> {
@@ -98,7 +104,10 @@ pub fn identify_playback_divergence(divergence: &PlaybackDivergence) -> Result<S
     for segment in &divergence.field_path {
         update_text(&mut hasher, segment)?;
     }
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(valid_reference(&digest));
+    debug_assert_ne!(digest, divergence.expected_commit.as_str());
+    Ok(digest)
 }
 
 fn update_profile(hasher: &mut blake3::Hasher, profile: &PlaybackProfile) -> Result<(), PlaybackIssue> {

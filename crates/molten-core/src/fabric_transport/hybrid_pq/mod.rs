@@ -131,6 +131,8 @@ pub fn validate_hybrid_pq_handshake(
     validate_transcript_and_bundle_binding(offer, descriptor)?;
 
     let receipt_ref = compute_hybrid_pq_receipt_ref(offer, descriptor);
+    debug_assert!(crate::shared::is_canonical_blake3_ref(&receipt_ref));
+    debug_assert_eq!(offer.local_transcript_ref, offer.remote_transcript_ref);
     Ok(HybridPqHandshakeReceipt {
         schema: HYBRID_PQ_RECEIPT_SCHEMA.to_string(),
         suite_id: offer.suite_id.clone(),
@@ -186,6 +188,8 @@ fn validate_pq_wire_bounds_and_verifications(offer: &HybridPqHandshakeOffer) -> 
     {
         return Err(HybridPqIssue::LmsHssLeafRollbackDetected);
     }
+    debug_assert_eq!(offer.x25519_key_share_bytes, X25519_KEY_SHARE_BYTES);
+    debug_assert!(offer.lms_hss_leaf_index < offer.lms_hss_max_leaves);
     Ok(())
 }
 

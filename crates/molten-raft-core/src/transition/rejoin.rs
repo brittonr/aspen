@@ -46,6 +46,8 @@ pub(super) fn retry(
     {
         repair::reconcile(&mut transition)?;
     }
+    debug_assert!(!transition.effects.is_empty());
+    debug_assert_eq!(transition.next.node_id, state.node_id);
     finish_message(transition)
 }
 
@@ -175,6 +177,8 @@ pub(super) fn report(transition: &mut MessagePlan<'_>, target: RecoveryReportTar
         config_epoch: state.membership.config_epoch,
         fencing_epoch: state.profile.fencing_epoch,
     }));
+    debug_assert!(from_index > 0);
+    debug_assert!(!transition.effects.is_empty());
     Ok(())
 }
 
@@ -247,6 +251,8 @@ fn receive(transition: &mut MessagePlan<'_>, from: String, message: Message) -> 
         transition.effects.push(query(&transition.next, from, INITIAL_LOG_INDEX)?);
         return Ok(());
     }
+    debug_assert_eq!(observation.observation_ref, observation_ref);
+    debug_assert_eq!(observation.current_term, term);
     match pages::append(observation, from_index, entries, identity)? {
         pages::Progress::Ignored => Ok(()),
         pages::Progress::More(next_index) => {

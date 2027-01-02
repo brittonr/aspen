@@ -72,6 +72,8 @@ type StoreResult<T, S> = crate::failure::Result<T, crate::failure::PortError<<S 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn pin_value(input: &PinInput) -> crate::failure::Result<PackedValue> {
     validate_pin_input(input)?;
+    debug_assert!(!input.policy_refs.is_empty());
+    debug_assert!(!input.object_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-pin-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_PIN_SCHEMA),
         object_value(crate::codec::shapes::ObjectIdentity {
@@ -130,6 +132,8 @@ pub fn parse_pin(value: &PackedValue) -> crate::failure::Result<Pin> {
     require_check(&checks, "pin-source-bound", molten_preserves_core::view::FieldLabel("retention pin"))?;
     validate_class(&retention_class)?;
     validate_pin_source(&source)?;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(!owner_ref.is_empty());
     Ok(Pin {
         pin_ref: molten_preserves_core::build::canonical_hash(value),
         object_ref,
@@ -180,6 +184,8 @@ pub fn pin_operation<S: crate::port::Store + ?Sized>(
         tombstone_ref: None,
         diagnostics: &diagnostics,
     })?;
+    debug_assert_eq!(receipt.action, ACTION_PIN);
+    debug_assert_eq!(receipt.object_ref, pin.object_ref);
     Ok(PinOperation { pin, receipt })
 }
 
@@ -218,6 +224,8 @@ pub fn begin_unpin<S: crate::port::Store + ?Sized>(store: &S, input: &UnpinInput
             diagnostics: vec!["pin-ref-not-found".to_string()],
         },
     };
+    debug_assert!(unpinning.removable_pin_ref.is_none() || input.has_authority);
+    debug_assert!(unpinning.decision == "pass" || !unpinning.diagnostics.is_empty());
     Ok(unpinning)
 }
 
@@ -251,6 +259,8 @@ pub fn finish_unpin<S: crate::port::Store + ?Sized>(
         tombstone_ref: None,
         diagnostics: &unpinning.diagnostics,
     })?;
+    debug_assert_eq!(receipt.action, ACTION_UNPIN);
+    debug_assert_eq!(receipt.decision, unpinning.decision);
     Ok(receipt)
 }
 

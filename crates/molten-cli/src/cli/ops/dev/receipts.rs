@@ -117,6 +117,8 @@ pub(crate) fn compute_startup_receipt_digest(receipt: &DevClusterStartupReceipt)
         material.push('@');
         material.push_str(&node.listener_addr);
     }
+    debug_assert!(!receipt.schema.is_empty());
+    debug_assert!(!material.is_empty());
     domain_blake3_ref(molten::delegation::isolation::DEV_EPHEMERAL_RECEIPT_SCHEMA, material.as_bytes())
 }
 
@@ -147,6 +149,8 @@ pub(crate) fn load_and_verify_startup_receipt(
     if receipt.receipt_digest_blake3 != expected_digest {
         return Err(molten::failures::Failure::invalid_harness("dev startup receipt digest verification failed"));
     }
+    debug_assert_eq!(receipt.receipt_digest_blake3, expected_digest);
+    debug_assert_eq!(receipt.trust, molten::delegation::isolation::DEV_RECEIPT_TRUST_LABEL);
     Ok(receipt)
 }
 
@@ -182,6 +186,8 @@ pub(crate) fn reconstruct_dev_anchor(
             "reconstructed DevTrustAnchor ref differs from startup receipt anchor_ref",
         ));
     }
+    debug_assert_eq!(anchor.anchor_ref(), receipt.anchor_ref);
+    debug_assert_eq!(key_bytes.len(), 32);
     Ok(anchor)
 }
 
@@ -215,6 +221,8 @@ pub(crate) fn read_bounded_regular_bytes(path: &std::path::Path, max_bytes: u64)
             path.display()
         )));
     }
+    debug_assert!((bytes.len() as u64) <= max_bytes);
+    debug_assert!(meta.file_type().is_file());
     Ok(bytes)
 }
 
@@ -275,6 +283,8 @@ pub(crate) fn write_atomic_restricted(path: &std::path::Path, contents: &[u8]) -
         }
         return Err(err);
     }
+    debug_assert!(path.exists());
+    debug_assert!(!temp_path.exists());
     Ok(())
 }
 

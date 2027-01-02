@@ -36,6 +36,8 @@ pub fn consensus_claim_boundary_receipt(
     crate::roster::screening::validate_refs(&input.evidence_refs, "consensus claim evidence ref")?;
     let diagnostics = claim_boundary_diagnostics(&input.claim);
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
+    debug_assert_eq!(diagnostics.is_empty(), decision == "pass");
+    debug_assert!(!input.claim.is_empty());
     let value = molten_preserves_core::build::record("consensus-non-claim-receipt-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_NON_CLAIM_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),

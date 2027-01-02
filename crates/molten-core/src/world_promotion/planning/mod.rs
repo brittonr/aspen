@@ -48,6 +48,8 @@ pub fn plan_rollout(request: &RolloutRequest) -> Result<RolloutBlueprint, Vec<Ro
         policy_ref: request.policy_ref.clone(),
     };
     let transaction = transaction::transactional_plan(request, &plan_ref, &reservations, successor_generation)?;
+    debug_assert_eq!(after.generation, before.generation.saturating_add(1));
+    debug_assert!(reservations.len() <= request.bounds.max_reservations);
     Ok(RolloutBlueprint {
         plan_ref,
         operation_ref: request.operation_ref.clone(),
@@ -103,6 +105,8 @@ pub fn validate_rollout_transaction(
         issues.push(RolloutIssue::ReservationSetMismatch);
     }
     if issues.is_empty() {
+        debug_assert_eq!(live.head.as_ref(), Some(&plan.before));
+        debug_assert_eq!(facts.grant.generation, plan.before.generation);
         Ok(())
     } else {
         issues.sort();
@@ -160,6 +164,8 @@ fn validate_request(request: &RolloutRequest) -> Vec<RolloutIssue> {
         issues.push(RolloutIssue::AuthorityGenerationMismatch);
     }
     validate_intents(&request.intents, &mut issues);
+    debug_assert!(request.authority.admitted || !issues.is_empty());
+    debug_assert!(request.expected_head != request.candidate_head || !issues.is_empty());
     issues
 }
 
@@ -232,9 +238,12 @@ fn release_reservation(
         intent.intent_ref.as_str(),
         intent.semantic_ref.as_str(),
     ])?;
+    let reservation_ref = WorldReleaseReservationRef::new(reservation_ref)
+        .map_err(|error| vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))])?;
+    debug_assert!(reservation_ref.as_str().starts_with("blake3:"));
+    debug_assert_eq!(reservation_ref.as_str().len(), 71);
     Ok(RolloutReleaseReservation {
-        reservation_ref: WorldReleaseReservationRef::new(reservation_ref)
-            .map_err(|error| vec![RolloutIssue::TransactionalMapping(format!("{error:?}"))])?,
+        reservation_ref,
         promotion_ref: plan_ref.clone(),
         operation_ref: request.operation_ref.clone(),
         candidate_head: request.candidate_head.clone(),

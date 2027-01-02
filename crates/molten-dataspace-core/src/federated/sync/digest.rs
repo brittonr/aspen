@@ -165,6 +165,8 @@ pub(super) fn apply_anti_entropy_delta(
     prune_notes.append(&mut merge.notifications);
     merge.notifications = prune_notes;
     report.merge = merge;
+    debug_assert!(report.stale_assertions_pruned <= pruned.len());
+    debug_assert_eq!(report.stale_assertions_pruned, pruned.len());
     Ok(report)
 }
 
@@ -205,7 +207,10 @@ fn tombstones_fingerprint(state: &FederatedState) -> String {
         }
         bytes.extend_from_slice(&tombstone.revocation_epoch.to_le_bytes());
     }
-    molten_preserves_core::identity::domain_ref(TOMBSTONE_FINGERPRINT_DOMAIN, &bytes).into_string()
+    let digest = molten_preserves_core::identity::domain_ref(TOMBSTONE_FINGERPRINT_DOMAIN, &bytes).into_string();
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!digest.is_empty());
+    digest
 }
 
 fn fences_fingerprint(state: &FederatedState) -> String {
@@ -230,5 +235,8 @@ fn fences_fingerprint(state: &FederatedState) -> String {
         bytes.extend_from_slice(&fence.fenced_through_generation.unwrap_or(0).to_le_bytes());
         bytes.push(u8::from(fence.fenced_through_generation.is_some()));
     }
-    molten_preserves_core::identity::domain_ref(FENCE_FINGERPRINT_DOMAIN, &bytes).into_string()
+    let digest = molten_preserves_core::identity::domain_ref(FENCE_FINGERPRINT_DOMAIN, &bytes).into_string();
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!digest.is_empty());
+    digest
 }

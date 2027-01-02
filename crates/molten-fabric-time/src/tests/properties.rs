@@ -28,6 +28,8 @@ pub(super) fn property_request(tc: &hegel::TestCase, effects: &mut RecordingEffe
                 .insert(job.clone(), molten_transport_fabric::fabric::BoundaryError::uncertain("injected"));
         }
     }
+    assert!(!job.is_empty());
+    assert!(units >= 1);
     request(&job, ResourceRequirements { units, bytes })
 }
 

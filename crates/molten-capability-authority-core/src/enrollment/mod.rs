@@ -98,6 +98,8 @@ impl ClusterJoinToken {
         check_canonical_ref(input.cluster_secret_ref, crate::wire::FieldLabel("cluster_secret_ref"))?;
 
         let digest_blake3 = compute_join_token_digest(input);
+        debug_assert!(input.expires_at_epoch > 0);
+        debug_assert!(!digest_blake3.is_empty());
         Ok(Self {
             token_id: alloc::string::String::from(input.token_id),
             cluster_id: alloc::string::String::from(input.cluster_id),
@@ -140,6 +142,8 @@ impl ClusterJoinToken {
         }) {
             return Err(crate::denial::KernelError::Denied("cluster join token digest verification failed"));
         }
+        debug_assert!(self.expires_at_epoch > 0);
+        debug_assert_eq!(self.digest_blake3, expected);
         Ok(())
     }
 }
@@ -195,5 +199,8 @@ fn compute_join_token_digest(input: &JoinTokenIssueInput<'_>) -> alloc::string::
         bytes.extend_from_slice(&(field.len() as u64).to_le_bytes());
         bytes.extend_from_slice(field);
     }
-    molten_preserves_core::identity::domain_ref(CLUSTER_JOIN_TOKEN_DOMAIN, &bytes).into_string()
+    let digest = molten_preserves_core::identity::domain_ref(CLUSTER_JOIN_TOKEN_DOMAIN, &bytes).into_string();
+    debug_assert_eq!(bytes.len(), capacity_bytes);
+    debug_assert!(!digest.is_empty());
+    digest
 }

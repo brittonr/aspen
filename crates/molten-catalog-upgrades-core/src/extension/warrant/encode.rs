@@ -58,6 +58,8 @@ pub(crate) fn admit(input: &PluginCapabilityGrantInput<'_>) -> Result<()> {
     rule::non_empty_references(input.effect_manifest_refs, "plugin capability grant effect manifest refs")?;
     rule::non_empty_references(input.effect_receipt_refs, "plugin capability grant effect receipt refs")?;
     rule::non_empty_references(input.policy_refs, "plugin capability grant policy refs")?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.resource_refs.is_empty());
     admit_tail(input)
 }
 
@@ -100,6 +102,8 @@ fn attenuation_value(input: &PluginCapabilityGrantAttenuationInput<'_>) -> Packe
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn plugin_capability_grant_value(input: &PluginCapabilityGrantInput<'_>) -> Result<PackedValue> {
     admit(input)?;
+    debug_assert!(!input.plugin_id.is_empty());
+    debug_assert!(input.attenuation.valid_from_turn <= input.attenuation.valid_until_turn);
     Ok(record("plugin-capability-grant-v1", vec![
         string(PLUGIN_CAPABILITY_GRANT_SCHEMA),
         record("subject", vec![

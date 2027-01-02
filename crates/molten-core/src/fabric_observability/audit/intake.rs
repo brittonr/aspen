@@ -14,6 +14,19 @@ pub(super) fn validate_integrity_plan(
     if plan.schema != INTEGRITY_PLAN_SCHEMA {
         issues.push_item(ObservabilityIssue::SchemaMismatch("integrity-plan-schema"));
     }
+    validate_plan_refs(profile, plan, issues);
+    validate_plan_bounds(profile, plan, issues);
+    validate_targets(&plan.targets, issues);
+    validate_ref_list("integrity-policy-ref", &plan.policy_refs, issues);
+    validate_ref_list("integrity-evidence-ref", &plan.evidence_refs, issues);
+    validate_plan_non_claims(&plan.non_claims, issues);
+}
+
+fn validate_plan_refs(
+    profile: &ObservationProfile,
+    plan: &IntegrityPlan,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
     for (field, reference) in [
         ("integrity-plan-ref", plan.plan_ref.as_str()),
         ("integrity-profile-ref", plan.profile_ref.as_str()),
@@ -27,6 +40,13 @@ pub(super) fn validate_integrity_plan(
     if plan.profile_ref != profile.profile_ref {
         issues.push_item(ObservabilityIssue::ProfileMismatch);
     }
+}
+
+fn validate_plan_bounds(
+    profile: &ObservationProfile,
+    plan: &IntegrityPlan,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
     if plan.generation == 0 {
         issues.push_item(ObservabilityIssue::ZeroBound("integrity-generation"));
     }
@@ -43,10 +63,6 @@ pub(super) fn validate_integrity_plan(
     if plan.targets.len() > plan.max_items || plan.targets.len() > profile.bounds.max_scan_items {
         issues.push_item(ObservabilityIssue::CollectionLimitExceeded("integrity-targets"));
     }
-    validate_targets(&plan.targets, issues);
-    validate_ref_list("integrity-policy-ref", &plan.policy_refs, issues);
-    validate_ref_list("integrity-evidence-ref", &plan.evidence_refs, issues);
-    validate_plan_non_claims(&plan.non_claims, issues);
 }
 
 fn validate_targets(targets: &[IntegrityTarget], issues: &mut impl VecSink<ObservabilityIssue>) {
@@ -119,6 +135,14 @@ fn validate_scan_observation_into(
     if observation.schema != SCAN_OBSERVATION_SCHEMA {
         issues.push_item(ObservabilityIssue::SchemaMismatch("scan-observation-schema"));
     }
+    validate_scan_observation_refs(observation, issues);
+    if observation.plan_ref != plan.plan_ref {
+        issues.push_item(ObservabilityIssue::ScanPlanMismatch);
+    }
+    validate_ref_list("scan-evidence-ref", &observation.evidence_refs, issues);
+}
+
+fn validate_scan_observation_refs(observation: &ScanObservation, issues: &mut impl VecSink<ObservabilityIssue>) {
     for (field, reference) in [
         ("scan-observation-ref", observation.observation_ref.as_str()),
         ("scan-plan-ref", observation.plan_ref.as_str()),
@@ -128,15 +152,11 @@ fn validate_scan_observation_into(
             issues.push_item(ObservabilityIssue::MalformedRef(field));
         }
     }
-    if observation.plan_ref != plan.plan_ref {
-        issues.push_item(ObservabilityIssue::ScanPlanMismatch);
-    }
     if let Some(content_ref) = observation.observed_content_ref.as_deref()
         && !crate::fabric::valid_blake3_ref(content_ref)
     {
         issues.push_item(ObservabilityIssue::MalformedRef("scan-observed-content-ref"));
     }
-    validate_ref_list("scan-evidence-ref", &observation.evidence_refs, issues);
 }
 
 fn validate_ref_list(field: &'static str, refs: &[String], issues: &mut impl VecSink<ObservabilityIssue>) {

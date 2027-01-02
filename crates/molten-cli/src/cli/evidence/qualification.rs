@@ -39,6 +39,8 @@ pub(crate) fn run(input: RunInput) -> molten::failures::Result<()> {
     }
     let scenario = molten::capability_qualification::Scenario::parse(&scenario)?;
     let produced = molten::capability_qualification::produce(&root, scenario)?;
+    debug_assert!(!produced.receipt_ref.is_empty(), "qualification receipt ref must be non-empty");
+    debug_assert!(!produced.decision.is_empty(), "qualification decision must be non-empty");
     let parent = out.parent().filter(|path| !path.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
     let filename = out
         .file_name()

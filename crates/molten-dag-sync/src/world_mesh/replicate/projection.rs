@@ -65,6 +65,8 @@ pub(super) fn enforce_linearizable_head(
             observed: observed.claim_digest.clone(),
         });
     }
+    debug_assert_eq!(claimed.raft_term, observed.raft_term);
+    debug_assert_eq!(claimed.claim_digest, observed.claim_digest);
     Ok(())
 }
 
@@ -121,6 +123,8 @@ pub(super) fn validate_and_index_artifacts<'a>(
         }
     }
 
+    debug_assert_eq!(artifact_map.len(), artifacts.len());
+    debug_assert!(inventory_set.len() <= local_inventory_digests.len());
     Ok((artifact_map, inventory_set))
 }
 
@@ -148,6 +152,8 @@ pub(super) fn validate_anchor_coverage(
             prolly_root_digest: anchor.prolly_root_digest.clone(),
         });
     }
+    debug_assert!(has_commit);
+    debug_assert!(has_prolly);
 
     Ok(())
 }
@@ -210,6 +216,8 @@ pub(super) fn build_transfer_graph(
             });
         }
     }
+    debug_assert_eq!(nodes.len(), artifact_map.len());
+    debug_assert!(roots.len() <= nodes.len());
     Ok(molten_core::dag_sync::PullGraph { roots, nodes })
 }
 
@@ -240,6 +248,8 @@ fn build_artifact_edges(
         });
     }
     edges.sort();
+    debug_assert!(edges.len() <= artifact.parent_digests.len());
+    debug_assert!(edges.windows(2).all(|w| w[0] <= w[1]));
     Ok(edges)
 }
 

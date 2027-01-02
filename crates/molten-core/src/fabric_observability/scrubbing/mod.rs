@@ -184,6 +184,8 @@ impl RedactionPolicy {
         if self.custom_substrings.iter().any(|pattern| lower.contains(pattern.as_str())) {
             return Some(SensitiveCategory::CustomPattern);
         }
+        debug_assert!(!lower.starts_with('/'));
+        debug_assert!(!lower.starts_with("ucan:"));
         None
     }
 
@@ -221,6 +223,8 @@ impl RedactionPolicy {
                 category: Some(category),
             };
         }
+        debug_assert!(!self.is_sensitive_field_name(field_name));
+        debug_assert!(!self.marker.is_empty());
         RedactedBytes {
             bytes: payload.to_vec(),
             is_redacted: false,
@@ -269,6 +273,8 @@ impl RedactionPolicy {
                 });
             }
         }
+        debug_assert!(fields.iter().all(|&(_, value)| value == self.marker || self.classify_value(value).is_none()));
+        debug_assert!(!self.marker.is_empty());
         Ok(())
     }
 

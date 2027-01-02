@@ -132,13 +132,16 @@ impl PilotProgram {
             database.values().flatten().flat_map(|tuple| tuple.iter()).map(Value::text_bytes).sum();
         let mut explanations = derived_explanations(&database);
         explanations.sort();
+        debug_assert!(metrics.iterations >= self.strata.len());
+        debug_assert!(explanations.windows(2).all(|pair| pair[0] <= pair[1]));
         PilotResult { explanations, metrics }
     }
 }
 
 fn derived_explanations(database: &Database) -> Vec<Explanation> {
     let heads = DRIFT_HEADS.map(|(head, ..)| head).into_iter().chain([ARCHIVE_ABSENT, ARCHIVE_REPORTED_ABSENT]);
-    let mut explanations = Vec::with_capacity(heads.map(|head| database.get(head).map_or(0, |set| set.len())).sum());
+    let expected_max: usize = heads.map(|head| database.get(head).map_or(0, |set| set.len())).sum();
+    let mut explanations = Vec::with_capacity(expected_max);
     for (head, rule, expected_slot, observed_slot) in DRIFT_HEADS {
         for tuple in database.get(head).into_iter().flatten() {
             if let [
@@ -187,6 +190,8 @@ fn derived_explanations(database: &Database) -> Vec<Explanation> {
             });
         }
     }
+    debug_assert!(explanations.len() <= expected_max);
+    debug_assert!(explanations.iter().all(|explanation| explanation.support.len() == 2));
     explanations
 }
 

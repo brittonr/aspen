@@ -90,6 +90,8 @@ pub fn decode_suite_input(
             "world benchmark dataset projection denied: {dataset_issues:?}"
         )));
     }
+    debug_assert!(profile_issues.is_empty());
+    debug_assert!(dataset_issues.is_empty());
     Ok((profile, dataset))
 }
 

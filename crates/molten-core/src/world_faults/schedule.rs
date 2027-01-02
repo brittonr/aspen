@@ -27,6 +27,8 @@ pub fn eligible_chaos_choices(
         })
         .collect::<Vec<_>>();
     choices.sort();
+    debug_assert!(choices.windows(2).all(|pair| pair[0] <= pair[1]));
+    debug_assert!(choices.iter().all(|choice| choice.ready_at_tick == u64::from(position)));
     choices
 }
 
@@ -50,6 +52,8 @@ pub fn evaluate_concurrent_timetable(
     diagnostics.extend(check_timetable_invariants(schedule, &observations));
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert_ne!(schedule.mutation, ChaosTamperKind::Witness);
+    debug_assert!(diagnostics.windows(2).all(|pair| pair[0] < pair[1]));
     ConcurrentScheduleResult {
         schedule_id: schedule.schedule_id.clone(),
         observations,
@@ -95,6 +99,8 @@ fn validate_timetable_observations(
             diagnostics.push(ChaosError::ConcurrentObservationMissing(operation.clone()));
         }
     }
+    debug_assert!(observed.len() <= observations.len());
+    debug_assert!(!diagnostics.is_empty() || observed.len() == expected.len());
     diagnostics
 }
 
@@ -135,6 +141,8 @@ fn check_timetable_invariants(
             });
         }
     }
+    debug_assert!(applied.len() <= observations.len());
+    debug_assert!(!diagnostics.is_empty() || applied.len() <= 1);
     diagnostics
 }
 

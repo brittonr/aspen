@@ -54,6 +54,8 @@ impl super::runner::CrossIsaChaosSim {
             }
         }
         self.network.clear_links_for(1);
+        debug_assert!(self.nodes[0].alive);
+        debug_assert!(self.stats.sigkill_crashes >= 1);
     }
 
     fn run_phase2_migrate_to_arm(&mut self) -> bool {
@@ -89,6 +91,8 @@ impl super::runner::CrossIsaChaosSim {
             let delta = (self.rng.next_range(23) as i64) + 1;
             let _ = self.commit_on_owner(4, 2, format!("arm-e2-cmd-{i}"), delta, false);
         }
+        debug_assert_eq!(self.lease.owner, 4);
+        debug_assert_eq!(self.lease.epoch, 2);
         true
     }
 
@@ -134,6 +138,8 @@ impl super::runner::CrossIsaChaosSim {
             seq: self.next_seq,
             state_value: rebuilt_val,
         }));
+        debug_assert!(self.nodes[victim_idx].alive);
+        debug_assert!(victim_idx == 2 || victim_idx == 3);
         is_disk_loss_recovered
     }
 
@@ -196,6 +202,8 @@ impl super::runner::CrossIsaChaosSim {
             }));
         }
 
+        debug_assert!(self.nodes[4].alive);
+        debug_assert_eq!(self.lease.owner, 2);
         self.migrations.len() == 2
             && self.migrations[0].from_arch == super::super::types::SimNodeArch::X86_64Linux
             && self.migrations[0].to_arch == super::super::types::SimNodeArch::Aarch64Linux
@@ -229,6 +237,8 @@ impl super::runner::CrossIsaChaosSim {
                 effect_id: effect_id.clone(),
             });
         }
+        debug_assert!(milestones.has_disk_loss_recovered);
+        debug_assert!(milestones.has_x86_to_arm_to_x86);
         Ok(())
     }
 

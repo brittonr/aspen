@@ -32,6 +32,8 @@ pub(super) fn put(command: super::Command) -> molten::failures::Result<()> {
         evidence_refs: admission.evidence_refs.clone(),
         admission,
     })?;
+    debug_assert!(!put.storage_ref.is_empty(), "storage put ref must be non-empty");
+    debug_assert!(!put.value_ref.is_empty(), "storage put value ref must be non-empty");
     if let Some(path) = ref_out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&put.typed_ref_value)?)?;
     }
@@ -85,6 +87,8 @@ pub(super) fn get(command: super::Command) -> molten::failures::Result<()> {
         })?
     };
     let text = molten::codec::to_text(&get.value)?;
+    debug_assert!(!get.storage_ref.is_empty(), "storage get ref must be non-empty");
+    debug_assert!(!text.is_empty(), "encoded storage value must be non-empty");
     if let Some(path) = out.as_ref() {
         crate::app::shared::io::write_file(path, &text)?;
     } else {
@@ -131,8 +135,12 @@ pub(super) fn recipe(command: super::Command) -> molten::failures::Result<()> {
             key: "evidence",
         })?],
     })?;
-    crate::app::shared::io::write_file(&out, &molten::codec::to_text(&recipe)?)?;
-    println!("storage recipe ok recipe_ref={} out={}", molten::codec::canonical_hash(&recipe)?, out.display());
+    let text = molten::codec::to_text(&recipe)?;
+    let recipe_ref = molten::codec::canonical_hash(&recipe)?;
+    debug_assert!(!text.is_empty(), "encoded migration recipe must be non-empty");
+    debug_assert!(!recipe_ref.is_empty(), "migration recipe hash must be non-empty");
+    crate::app::shared::io::write_file(&out, &text)?;
+    println!("storage recipe ok recipe_ref={} out={}", recipe_ref, out.display());
     Ok(())
 }
 
@@ -157,6 +165,8 @@ pub(super) fn migrate(command: super::Command) -> molten::failures::Result<()> {
         migration_recipe_value: &recipe,
         admission: &admission,
     })?;
+    debug_assert!(!migrated.new_storage_ref.is_empty(), "migrated storage ref must be non-empty");
+    debug_assert!(!migrated.recipe_ref.is_empty(), "migrated recipe ref must be non-empty");
     if let Some(path) = ref_out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&migrated.typed_ref_value)?)?;
     }
@@ -184,6 +194,8 @@ pub(super) fn verify(command: super::Command) -> molten::failures::Result<()> {
         return dispatch_mismatch("verify");
     };
     let verified = molten::cells::verify_ref(&store, &storage_ref, schema_ref.as_deref())?;
+    debug_assert_eq!(verified.storage_ref, storage_ref, "verified ref must match requested storage_ref");
+    debug_assert!(!verified.typed_ref.schema_ref.is_empty(), "verified typed ref must carry schema_ref");
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &verified.receipt_value)?;
     println!(
         "storage verify ok storage_ref={} namespace={} key={} schema_ref={} store={}",

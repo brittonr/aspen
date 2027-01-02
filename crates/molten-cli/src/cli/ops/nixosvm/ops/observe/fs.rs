@@ -29,6 +29,8 @@ pub(in super::super) fn read_observed_member(root: &cap_std::fs::Dir, path: &str
     if u64::try_from(bytes.len()).ok() != Some(before.len()) || !has_same_observed_metadata(&before, &after) {
         return Err(molten::failures::Failure::invalid_harness("member changed during observation"));
     }
+    debug_assert_eq!(bytes.len() as u64, before.len());
+    debug_assert!(bytes.len() as u64 <= molten::node_state::MAX_NODE_STATE_FILE_BYTES);
     Ok(bytes)
 }
 
@@ -74,6 +76,8 @@ pub(in super::super) fn hash_observed_member(
     {
         return Err(molten::failures::Failure::invalid_harness("observed file changed during readback"));
     }
+    debug_assert_eq!(total, before.len());
+    debug_assert!(total <= maximum);
     Ok((hasher.finalize(), after))
 }
 

@@ -13,6 +13,16 @@ const PRIVATE_KEY_MARKER: &str = "-----begin private key";
 const UNIX_ABSOLUTE_PATH_PREFIX: &str = "/";
 
 pub(super) fn validate_bounds(bounds: &ObservationBounds, issues: &mut impl VecSink<ObservabilityIssue>) {
+    validate_collection_bounds(bounds, issues);
+    if bounds.max_queued_bytes == 0 {
+        issues.push_item(ObservabilityIssue::ZeroBound("max-queued-bytes"));
+    }
+    if bounds.min_export_cadence_ticks == 0 {
+        issues.push_item(ObservabilityIssue::ZeroBound("min-export-interval-ticks"));
+    }
+}
+
+fn validate_collection_bounds(bounds: &ObservationBounds, issues: &mut impl VecSink<ObservabilityIssue>) {
     for (field, value) in [
         ("max-descriptors", bounds.max_descriptors),
         ("max-labels-per-sample", bounds.max_labels_per_sample),
@@ -29,12 +39,6 @@ pub(super) fn validate_bounds(bounds: &ObservationBounds, issues: &mut impl VecS
         if value == 0 {
             issues.push_item(ObservabilityIssue::ZeroBound(field));
         }
-    }
-    if bounds.max_queued_bytes == 0 {
-        issues.push_item(ObservabilityIssue::ZeroBound("max-queued-bytes"));
-    }
-    if bounds.min_export_cadence_ticks == 0 {
-        issues.push_item(ObservabilityIssue::ZeroBound("min-export-interval-ticks"));
     }
 }
 
@@ -63,6 +67,24 @@ pub(super) fn validate_label(
     names: &mut alloc::collections::BTreeSet<String>,
     issues: &mut impl VecSink<ObservabilityIssue>,
 ) -> Option<MetricLabel> {
+    validate_label_shape(profile, descriptor, label, names, issues);
+    if label.class == LabelClass::Public && looks_sensitive(&label.value) {
+        issues.push_item(ObservabilityIssue::LabelRequiresRedaction(label.name.clone()));
+        return None;
+    }
+    if !label.class.requires_redaction() {
+        return Some(label.clone());
+    }
+    redact_label(profile, label, issues)
+}
+
+fn validate_label_shape(
+    profile: &ObservationProfile,
+    descriptor: &MetricDescriptor,
+    label: &MetricLabel,
+    names: &mut alloc::collections::BTreeSet<String>,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) {
     if !names.insert(label.name.clone()) {
         issues.push_item(ObservabilityIssue::DuplicateValue("metric-label-name"));
     }
@@ -78,13 +100,13 @@ pub(super) fn validate_label(
     if label.value.len() > profile.bounds.max_label_value_bytes {
         issues.push_item(ObservabilityIssue::LabelValueTooLarge(label.name.clone()));
     }
-    if label.class == LabelClass::Public && looks_sensitive(&label.value) {
-        issues.push_item(ObservabilityIssue::LabelRequiresRedaction(label.name.clone()));
-        return None;
-    }
-    if !label.class.requires_redaction() {
-        return Some(label.clone());
-    }
+}
+
+fn redact_label(
+    profile: &ObservationProfile,
+    label: &MetricLabel,
+    issues: &mut impl VecSink<ObservabilityIssue>,
+) -> Option<MetricLabel> {
     match profile
         .redaction_rules
         .iter()

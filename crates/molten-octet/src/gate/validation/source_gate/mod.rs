@@ -1,8 +1,6 @@
 use super::super::*;
 
-/// Validates receipt content only. The caller must separately authenticate its exact producer
-/// binding. Unlike workspace validation, this does not inspect the startup machine's current
-/// directory.
+/// Validates receipt content only; caller must authenticate its producer binding separately.
 pub fn verify_produced_lint_receipt(value: &IoValue) -> Result<String> {
     let parsed = parse_lint_attestation(value)?;
     let mut checks = Vec::new();
@@ -14,10 +12,7 @@ pub fn verify_produced_lint_receipt(value: &IoValue) -> Result<String> {
     Ok(parsed.receipt_ref)
 }
 
-/// Validates a source-gate receipt against the Octet configuration this executable was built from.
-///
-/// In-node consumers (node control gate, scan-mode startup), rewrites and remote job admission use
-/// it; it reads no workspace file at run time.
+/// Validates a source-gate receipt against the built-in Octet configuration.
 pub fn verify_tree_lint_check(input: &SourceCheckValidationInput) -> Result<SourceCheckValidation> {
     validate_source_gate_against(input, &Ok(built_workspace()))
 }
@@ -47,21 +42,15 @@ pub(in super::super) fn validate_source_gate_against(
         source_check_requirement_value(target, &setup.source_scope, setup.expected.as_ref(), &checks);
     let requirement_ref = canonical_hash(&requirement_value)?;
     let parsed = parse_source_receipt(input.receipt_value.as_ref(), &mut checks, &mut diagnostics);
-    let validation_refs = validate_source_receipt(
-        ReceiptCheckInput {
-            parsed: parsed.as_ref(),
-            expected: setup.expected.as_ref(),
-            source_scope: &setup.source_scope,
-        },
-        &mut checks,
-        &mut diagnostics,
-    );
-    let gate_receipt_ref = validation_refs.receipt_ref.clone();
-    let decision = if checks.iter().all(|check| check.status == "pass") {
-        "pass"
-    } else {
-        "deny"
+    let rci = ReceiptCheckInput {
+        parsed: parsed.as_ref(),
+        expected: setup.expected.as_ref(),
+        source_scope: &setup.source_scope,
     };
+    let validation_refs = validate_source_receipt(rci, &mut checks, &mut diagnostics);
+    let gate_receipt_ref = validation_refs.receipt_ref.clone();
+    let is_pass = checks.iter().all(|check| check.status == "pass");
+    let decision = if is_pass { "pass" } else { "deny" };
     let value = source_check_outcome_value(SourceCheckOutcomeValueInput {
         decision,
         requirement_ref: &requirement_ref,
@@ -77,6 +66,8 @@ pub(in super::super) fn validate_source_gate_against(
         checks: &checks,
     });
     let validation_ref = canonical_hash(&value)?;
+    debug_assert!(!requirement_ref.is_empty());
+    debug_assert!(!validation_ref.is_empty());
     Ok(SourceCheckValidation {
         decision: decision.to_string(),
         requirement_ref,
@@ -127,6 +118,8 @@ pub(in super::super) fn prepare_source_validation(
     if expected.is_none() {
         push_diagnostic(diagnostics, "cannot derive current Octet workspace metadata".to_string());
     }
+    debug_assert!(!source_scope.is_empty());
+    debug_assert_eq!(is_subject_ref_valid, is_content_ref(&input.subject_ref));
     Ok(SourceSetup { source_scope, expected })
 }
 
@@ -229,18 +222,15 @@ pub(in super::super) fn check_receipt_basics(
         && parsed.counts.uncovered == 0;
     push_check(checks, "no-uncovered-findings", has_clean_finding_counts);
     if !has_clean_finding_counts {
-        push_diagnostic(
-            diagnostics,
-            format!(
-                "octet gate receipt has findings={} warnings={} errors={} critical={} uncovered={}",
-                parsed.counts.total,
-                parsed.counts.warnings,
-                parsed.counts.errors,
-                parsed.counts.critical,
-                parsed.counts.uncovered
-            ),
+        let c = &parsed.counts;
+        let msg = format!(
+            "octet gate receipt has findings={} warnings={} errors={} critical={} uncovered={}",
+            c.total, c.warnings, c.errors, c.critical, c.uncovered
         );
+        push_diagnostic(diagnostics, msg);
     }
+    debug_assert!(!parsed.receipt_ref.is_empty());
+    debug_assert_eq!(is_receipt_pass, parsed.decision == "pass");
 }
 
 pub(in super::super) fn check_receipt_freshness(
@@ -283,16 +273,22 @@ pub(in super::super) fn check_receipt_freshness(
     if !has_toolchain {
         push_diagnostic(diagnostics, "octet gate receipt missing toolchain metadata".to_string());
     }
+    debug_assert!(!parsed.receipt_ref.is_empty());
+    debug_assert_eq!(has_toolchain, parsed.toolchain.is_some());
 }
 
 pub(in super::super) fn push_missing_receipt_checks(checks: &mut impl molten_preserves_core::bounded::VecSink<Check>) {
-    push_check(checks, "gate-receipt-pass", false);
-    push_check(checks, "strict-profile-required", false);
-    push_check(checks, "required-artifact-refs", false);
-    push_check(checks, "canonical-artifact-refs", false);
-    push_check(checks, "no-uncovered-findings", false);
-    push_check(checks, "current-config-ref", false);
-    push_check(checks, "current-profile-ref", false);
-    push_check(checks, "scope-fingerprint-coverage", false);
-    push_check(checks, "toolchain-bound", false);
+    for name in [
+        "gate-receipt-pass",
+        "strict-profile-required",
+        "required-artifact-refs",
+        "canonical-artifact-refs",
+        "no-uncovered-findings",
+        "current-config-ref",
+        "current-profile-ref",
+        "scope-fingerprint-coverage",
+        "toolchain-bound",
+    ] {
+        push_check(checks, name, false);
+    }
 }

@@ -32,7 +32,7 @@ pub fn inspect(state: &CapacityState, host_id: &str, now: u64) -> Option<Capacit
         return None;
     }
     let offer = state.offers.get(host_id)?;
-    Some(CapacityReadback {
+    let readback = CapacityReadback {
         host_id: host_id.into(),
         revision: offer.revision,
         is_fresh: now >= offer.observed_at && now < offer.expires_at,
@@ -52,5 +52,8 @@ pub fn inspect(state: &CapacityState, host_id: &str, now: u64) -> Option<Capacit
                 enforcement: a.enforcement,
             })
             .collect(),
-    })
+    };
+    debug_assert_eq!(readback.host_id, host_id);
+    debug_assert!(readback.allocations.len() <= MAX_ITEMS);
+    Some(readback)
 }

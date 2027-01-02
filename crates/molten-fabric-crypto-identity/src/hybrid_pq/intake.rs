@@ -160,6 +160,8 @@ pub fn admit_npkg_v3_key_bundle(
         &adapter,
     )?;
 
+    debug_assert_eq!(observed_bundle_digest, envelope.descriptor.bundle_digest_ref);
+    debug_assert_eq!(observed_proof_digest, envelope.descriptor.proof_digest_ref);
     Ok(AdmittedNpkgV3KeyBundle {
         verified_bundle,
         _private: (),

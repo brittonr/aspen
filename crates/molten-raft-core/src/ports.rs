@@ -106,6 +106,8 @@ fn validate_runtime_identity(identity: &ReplicaRuntimePortIdentity) -> crate::de
     for reference in &identity.fabric_binding_refs {
         crate::denial::refs::validate_content_ref(reference)?;
     }
+    debug_assert_eq!(unique.len(), crate::admission::REQUIRED_REPLICA_PORT_COUNT);
+    debug_assert!(identity.service_generation > 0);
     Ok(())
 }
 
@@ -136,5 +138,7 @@ pub fn validate_replica_runtime_identity_for_start(
             "live Raft runtime port identity does not match the admitted start plan",
         ));
     }
+    debug_assert_eq!(identity.service_id, plan.service_id);
+    debug_assert_eq!(actual_bindings, expected_bindings);
     Ok(())
 }

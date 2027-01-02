@@ -83,6 +83,8 @@ pub fn validate_cross_process_endpoint(
             .filter(|required| !descriptor.non_claims.contains(required))
             .map(CrossProcessTransportIssue::MissingNonClaim),
     );
+    debug_assert!(!issues.is_empty() || descriptor.schema == CROSS_PROCESS_ENDPOINT_SCHEMA);
+    debug_assert!(!issues.is_empty() || profile.adapter_kind == TransportAdapterKind::IrohLive);
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 
@@ -108,6 +110,8 @@ pub fn plan_endpoint_export(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert!(listener.is_ready());
+    debug_assert!(issues.is_empty());
     Ok(EndpointExportPlan {
         descriptor: descriptor.clone(),
         status: endpoint_status_readback(descriptor),
@@ -129,6 +133,8 @@ pub fn admit_endpoint_import(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(descriptor.alpn, expected.alpn);
+    debug_assert!(issues.is_empty());
     Ok(EndpointDialPlan {
         descriptor_ref: descriptor.descriptor_ref.clone(),
         public_endpoint_identity: descriptor.public_endpoint_identity.clone(),

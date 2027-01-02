@@ -35,6 +35,8 @@ pub fn parse_chain_link(value: &molten_preserves_core::model::PackedValue) -> Re
         checks: parse_checks(&link[8])?,
     };
     admission::rules::validate_chain_link_shape(&parsed)?;
+    debug_assert!(!parsed.link_ref.is_empty());
+    debug_assert_eq!(link.len(), 9);
     Ok(parsed)
 }
 
@@ -67,6 +69,8 @@ pub fn parse_chain_predicate_receipt(
         checks: parse_checks(&receipt[6])?,
     };
     admission::rules::validate_chain_predicate_receipt_shape(&parsed)?;
+    debug_assert!(!parsed.receipt_ref.is_empty());
+    debug_assert_eq!(receipt.len(), 7);
     Ok(parsed)
 }
 
@@ -98,6 +102,8 @@ pub fn parse_chain_fork_record(value: &molten_preserves_core::model::PackedValue
         checks: parse_checks(&fork[7])?,
     };
     admission::rules::validate_chain_fork_record_shape(&parsed)?;
+    debug_assert!(!parsed.evidence_ref.is_empty());
+    debug_assert!(parsed.child_refs.len() >= 2);
     Ok(parsed)
 }
 
@@ -124,6 +130,8 @@ pub fn parse_chain_anchor(value: &molten_preserves_core::model::PackedValue) -> 
         checks: parse_checks(&anchor[5])?,
     };
     admission::rules::validate_chain_anchor_shape(&parsed)?;
+    debug_assert!(!parsed.anchor_ref.is_empty());
+    debug_assert_eq!(anchor.len(), 6);
     Ok(parsed)
 }
 
@@ -174,6 +182,8 @@ pub fn parse_chain_checkpoint(value: &molten_preserves_core::model::PackedValue)
     };
     parse_control_plane(&checkpoint[6])?;
     admission::rules::validate_chain_checkpoint_shape(&parsed)?;
+    debug_assert!(!parsed.checkpoint_ref.is_empty());
+    debug_assert_eq!(checkpoint.len(), 9);
     Ok(parsed)
 }
 
@@ -201,6 +211,8 @@ fn parse_control_plane(value: &molten_preserves_core::model::PackedValue) -> Res
             "unsupported checkpoint control-plane command {command}; expected accept-chain-head"
         )));
     }
+    debug_assert_eq!(mode, CHECKPOINT_CONTROL_PLANE_MODE);
+    debug_assert_eq!(command, "accept-chain-head");
     Ok(())
 }
 
@@ -219,7 +231,7 @@ pub(crate) fn parse_chain(value: &molten_preserves_core::model::PackedValue) -> 
         arity: 3,
         missing: "chain link missing chain record",
     })?;
-    Ok(ChainScope {
+    let parsed = ChainScope {
         scope: record_string(&chain[0], RecordField {
             record: "scope",
             field: "chain scope",
@@ -232,7 +244,10 @@ pub(crate) fn parse_chain(value: &molten_preserves_core::model::PackedValue) -> 
             record: "epoch",
             field: "chain epoch",
         })?,
-    })
+    };
+    debug_assert_eq!(chain.len(), 3);
+    debug_assert!(!parsed.scope.is_empty());
+    Ok(parsed)
 }
 
 fn parse_payload(value: &molten_preserves_core::model::PackedValue) -> Result<ChainPayload> {
@@ -241,7 +256,7 @@ fn parse_payload(value: &molten_preserves_core::model::PackedValue) -> Result<Ch
         arity: 3,
         missing: "chain link missing payload record",
     })?;
-    Ok(ChainPayload {
+    let parsed = ChainPayload {
         kind: record_string(&payload[0], RecordField {
             record: "kind",
             field: "payload kind",
@@ -254,5 +269,8 @@ fn parse_payload(value: &molten_preserves_core::model::PackedValue) -> Result<Ch
             record: "schema",
             field: "payload schema",
         })?,
-    })
+    };
+    debug_assert_eq!(payload.len(), 3);
+    debug_assert!(!parsed.artifact_ref.is_empty());
+    Ok(parsed)
 }

@@ -48,9 +48,12 @@ pub fn observe_locator(input: LocatorInput<'_>) -> molten_node_host::error::Resu
         molten_preserves_shell::sequence(input.evidence_refs.iter().map(molten_preserves_shell::string).collect()),
         molten_preserves_shell::string("hint-only; no import, pin, install, execute, merge, or local trust authority"),
     ]);
+    let evidence_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(input.evidence_refs.len() <= 64);
+    debug_assert!(!evidence_ref.is_empty());
     Ok(HintEvidence {
         decision: "hint-only",
-        evidence_ref: molten_preserves_shell::canonical_hash(&value)?,
+        evidence_ref,
         value,
     })
 }

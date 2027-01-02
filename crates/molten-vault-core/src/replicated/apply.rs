@@ -57,6 +57,8 @@ impl super::CatalogStateMachine {
         candidate.last_applied_index = log_index;
         candidate.last_applied_term = term;
         *self = candidate;
+        debug_assert_eq!(self.last_applied_index, log_index);
+        debug_assert_eq!(self.last_applied_term, term);
         Ok(outcome)
     }
 
@@ -187,6 +189,8 @@ impl super::CatalogStateMachine {
             unit: None,
             actor: Some(actor),
         });
+        debug_assert_eq!(self.kek_epoch, new_kek_epoch);
+        debug_assert!(!self.mandatory_kek_rotation_required);
         Ok(super::CatalogApplyOutcome::KekRotated {
             kek_epoch: new_kek_epoch,
             kek_commitment_blake3: new_kek_commitment_blake3,
@@ -227,6 +231,8 @@ impl super::CatalogStateMachine {
             unit: None,
             actor: Some(actor),
         });
+        debug_assert!(self.custodian_shares.contains_key(&entry.custodian_id));
+        debug_assert_eq!(kek_epoch, entry.kek_epoch);
         Ok(super::CatalogApplyOutcome::CustodianShareRegistered(entry))
     }
 }

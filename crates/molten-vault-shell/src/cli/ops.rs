@@ -61,10 +61,12 @@ pub(super) async fn put_secret(args: PutArgs) -> core::result::Result<(), String
         "acl": acl,
     });
     zeroize::Zeroize::zeroize(&mut plaintext_b64);
+    debug_assert!(plaintext_b64.is_empty());
 
     let client = crate::AuthorityHttpClient::new(&args.server)?;
     let reply = client.post_json("/v1/secrets/put", &body).await?;
     ensure_ok(&reply)?;
+    debug_assert!((200..300).contains(&reply.status));
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
     Ok(())
 }
@@ -139,6 +141,8 @@ pub(super) async fn audit_log(limit: Option<u64>, server: &str, is_json: bool) -
     let client = crate::AuthorityHttpClient::new(server)?;
     let reply = client.get_json(&path).await?;
     ensure_ok(&reply)?;
+    debug_assert!((200..300).contains(&reply.status));
+    debug_assert!(path.starts_with("/v1/secrets/audit"));
     if is_json {
         println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
         return Ok(());
@@ -170,7 +174,9 @@ fn read_secret_file_b64(path: &std::path::Path) -> core::result::Result<String, 
         crate::read_bounded_regular_file(path, max_bytes)?
     };
     let encoded = base64::engine::general_purpose::STANDARD.encode(&raw);
+    debug_assert!((raw.len() as u64) <= max_bytes);
     zeroize::Zeroize::zeroize(&mut raw);
+    debug_assert!(raw.is_empty());
     Ok(encoded)
 }
 

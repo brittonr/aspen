@@ -179,6 +179,8 @@ pub(crate) fn validate_ref_sequence_record_with_contract(input: RefSequenceContr
             )));
         }
     }
+    debug_assert!(!require_non_empty || !sequence.is_empty());
+    debug_assert!(!require_unique || seen.len() == sequence.len());
     Ok(())
 }
 

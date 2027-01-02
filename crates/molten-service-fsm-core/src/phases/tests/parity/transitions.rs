@@ -56,6 +56,8 @@ pub(crate) fn transition_inputs() -> Vec<(&'static str, TransitionInput)> {
     full.supervisor_ref = Some(cref(b"determinism-supervisor"));
     let mut job = input((EntityKind::Job, "job-7"), (State::Ready, State::Failed), Action::Fail, "stage-denied", 9);
     job.policy_refs = vec![cref(b"policy-a")];
+    assert_eq!(spawn.entity_kind, EntityKind::Actor);
+    assert_eq!(job.entity_kind, EntityKind::Job);
     vec![
         ("spawn", spawn),
         ("jump", jump),
@@ -188,6 +190,8 @@ pub(crate) fn turn_failure_refs(refs: &mut Refs) {
         logical_step: 8,
     };
     push_turn_failure(refs, "one-shot", panic);
+    assert_eq!(before.snapshot_ref(), after.snapshot_ref());
+    assert_ne!(mutated_before.snapshot_ref(), mutated_after.snapshot_ref());
     staged_turn_failure_refs(refs);
 }
 
@@ -210,4 +214,6 @@ fn staged_turn_failure_refs(refs: &mut Refs) {
         };
         push_turn_failure(refs, name, failure);
     }
+    assert!(!before.snapshot_ref().is_empty());
+    assert!(!refs.is_empty());
 }

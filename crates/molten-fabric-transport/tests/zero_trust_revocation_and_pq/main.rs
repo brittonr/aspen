@@ -54,6 +54,8 @@ async fn setup_revocation_harness(cap_id: &str) -> Result<RevocationHarness, Str
             authority: support::make_authority("srv"),
         })
         .map_err(|e| format!("client admits server: {e}"))?;
+    debug_assert_ne!(server.local_endpoint_id(), client.local_endpoint_id());
+    debug_assert!(!cap_id.is_empty());
     Ok(RevocationHarness {
         server,
         client,

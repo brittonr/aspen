@@ -32,6 +32,8 @@ pub fn validate_closure(request: &super::ClosureRequest) -> super::ClosureReport
     issues.extend(validate_parent_graph(request, &core));
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(first_missing_root.is_none() || !issues.is_empty());
     super::ClosureReport {
         commit_ref: request.commit_ref.clone(),
         complete: issues.is_empty(),
@@ -86,7 +88,7 @@ pub fn plan_recover(
         kind: super::RestoreStepKind::ActivateRuntime,
         root: None,
     });
-    let replay = core
+    let replay: Vec<_> = core
         .roots
         .iter()
         .map(|root| super::RootReplayClassification {
@@ -94,6 +96,8 @@ pub fn plan_recover(
             class: super::replay_class(root.kind()),
         })
         .collect();
+    debug_assert_eq!(steps.last().map(|step| step.kind), Some(super::RestoreStepKind::ActivateRuntime));
+    debug_assert_eq!(replay.len(), core.roots.len());
     Ok(super::RestorePlan {
         commit_ref: commit_ref.clone(),
         steps,
@@ -142,6 +146,8 @@ fn validate_closure_bound(request: &super::ClosureRequest) -> Vec<super::Closure
             maximum: request.bounds.max_closure_objects,
         }];
     }
+    debug_assert!(actual_parent_max <= request.bounds.max_parents);
+    debug_assert!(observed <= request.bounds.max_closure_objects);
     Vec::new()
 }
 
@@ -179,6 +185,8 @@ fn validate_root_objects(
             issues.push(super::ClosureError::RootSchemaMismatch(kind));
         }
     }
+    debug_assert!(observations.len() <= request.roots.len());
+    debug_assert!(first_missing.is_none() || !issues.is_empty());
     (first_missing, issues)
 }
 
@@ -217,6 +225,8 @@ fn validate_parent_graph(request: &super::ClosureRequest, core: &super::Revision
     if let Some(cycle) = graph::first_cycle(&request.commit_ref, &graph) {
         issues.push(super::ClosureError::ParentCycle(cycle.as_str().to_string()));
     }
+    debug_assert!(graph.contains_key(&request.commit_ref));
+    debug_assert!(graph.len() <= request.parent_graph.len().saturating_add(1));
     issues
 }
 

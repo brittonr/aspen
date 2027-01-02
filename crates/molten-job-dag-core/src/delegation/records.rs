@@ -48,6 +48,8 @@ pub fn worker_status_value<V>(input: WorkerStatusValueInput<'_, V>) -> Result<Pa
     let mut status_checks = input.checks.to_vec();
     status_checks.push(("canonical-status", "pass"));
     status_checks.push(("delivery-operation-ref-bound", "pass"));
+    debug_assert!(refs.len() >= 3);
+    debug_assert!(status_checks.len() >= 2);
     Ok(record("job-worker-status-v1", vec![
         string(molten_preserves_core::schema::JOB_WORKER_STATUS_SCHEMA),
         record("request", vec![string(&input.request.request_ref)]),
@@ -78,6 +80,8 @@ pub fn worker_result_value<V>(input: WorkerResultValueInput<'_, V>) -> Result<Pa
         .collect::<Vec<_>>();
     let mut checks = input.checks.to_vec();
     checks.push(("canonical-result", "pass"));
+    debug_assert_eq!(stage_values.len(), input.stage_receipt_refs.len());
+    debug_assert!(!checks.is_empty());
     Ok(record("job-worker-result-v1", vec![
         string(molten_preserves_core::schema::JOB_WORKER_RESULT_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -115,6 +119,8 @@ fn result_refs<V>(input: &WorkerResultValueInput<'_, V>) -> Result<Vec<String>> 
     if let Some(delivery_log_ref) = input.delivery_log_ref {
         push_bounded(&mut refs, delivery_log_ref.to_string(), MAX_JOB_REFS, RESULT_REFS_LABEL)?;
     }
+    debug_assert!(refs.len() >= 5);
+    debug_assert_eq!(refs[0], input.request.request_ref);
     Ok(refs)
 }
 
@@ -131,6 +137,8 @@ pub fn worker_receipt_value<V>(input: WorkerReceiptValueInput<'_, V>) -> Result<
     let refs = receipt_refs(&input)?;
     let mut checks = input.checks.to_vec();
     checks.push(("canonical-receipt", "pass"));
+    debug_assert!(refs.len() >= 2);
+    debug_assert!(!checks.is_empty());
     Ok(record("job-worker-receipt-v1", vec![
         string(molten_preserves_core::schema::JOB_WORKER_RECEIPT_SCHEMA),
         record("operation", vec![string("worker-execute")]),

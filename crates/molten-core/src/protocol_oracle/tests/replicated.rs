@@ -29,6 +29,9 @@ fn log_state(spec: LogStateSpec<'_>) -> ReferenceServiceState {
 
 fn reference_projection(state: &ReferenceServiceState, source_sequence: u64, reported: &[&str]) -> ProtocolProjection {
     let value = reference_state_value(state);
+    let state_ref = state_ref_of(&value);
+    debug_assert!(is_content_ref(&state_ref));
+    debug_assert!(!state.kind().as_str().is_empty());
     ProtocolProjection {
         protocol: REFERENCE_PROTOCOL.to_owned(),
         service: state.kind().as_str().to_owned(),
@@ -39,7 +42,7 @@ fn reference_projection(state: &ReferenceServiceState, source_sequence: u64, rep
         scheduler_choice_ref: content(&format!("choice-{source_sequence}")),
         transition_class: TransitionClass::Applied,
         logical_position: reference_logical_position(state, source_sequence),
-        state_ref: state_ref_of(&value),
+        state_ref,
         state: value,
         physical_ref: None,
         history_ref: content(&format!("history-{source_sequence}")),

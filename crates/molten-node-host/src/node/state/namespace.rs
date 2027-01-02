@@ -46,7 +46,7 @@ impl Scope {
     }
 
     pub fn write(&self, path: &super::locator::RelativePath, bytes: &[u8]) -> crate::error::Result<()> {
-        super::filesystem::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
+        super::enumeration::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
         super::filesystem::write_regular_file(&self.dir, path.as_path(), bytes)
     }
 
@@ -58,7 +58,7 @@ impl Scope {
         bytes: &[u8],
         unix_mode: u32,
     ) -> crate::error::Result<()> {
-        super::filesystem::validate_write_size(bytes, super::MAX_NODE_SECRET_BYTES)?;
+        super::enumeration::validate_write_size(bytes, super::MAX_NODE_SECRET_BYTES)?;
         super::publication::publish_regular_file(
             &self.dir,
             path.as_path(),
@@ -93,7 +93,7 @@ impl Scope {
         bytes: &[u8],
         unix_mode: u32,
     ) -> crate::error::Result<()> {
-        super::filesystem::validate_write_size(bytes, super::MAX_NODE_SECRET_BYTES)?;
+        super::enumeration::validate_write_size(bytes, super::MAX_NODE_SECRET_BYTES)?;
         super::publication::publish_regular_file(
             &self.dir,
             path.as_path(),

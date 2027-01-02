@@ -60,5 +60,7 @@ fn first_inconsistency(input: &InformerValidationInput) -> Option<String> {
             input.snapshot.final_cursor, input.final_cursor,
         ));
     }
+    debug_assert_eq!(expected_cursor, input.final_cursor);
+    debug_assert_eq!(input.snapshot.applied_watch_event_refs.len(), input.watch_events.len());
     None
 }

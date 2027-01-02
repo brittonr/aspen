@@ -77,6 +77,8 @@ pub fn node_config_value(input: &ConfigValueInput<'_>) -> Result<PackedValue> {
     validate_refs(input.capability_refs, label("node config capability ref"))?;
     validate_refs(input.resource_refs, label("node config resource ref"))?;
     validate_refs(input.effect_profile_refs, label("node config effect profile ref"))?;
+    debug_assert!(!input.adapters.is_empty());
+    debug_assert!(!input.identity_ref.is_empty());
     Ok(record("node-config-v1", vec![
         string(NODE_CONFIG_SCHEMA),
         record("node-id", vec![string(input.identity_ref)]),

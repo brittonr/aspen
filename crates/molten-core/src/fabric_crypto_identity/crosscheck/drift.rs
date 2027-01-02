@@ -51,6 +51,8 @@ pub(super) fn compare_decisions(
     } else {
         ISSUE_CLASS_MAPPED_REJECTION
     };
+    debug_assert!(standalone.is_some() || !blockers.is_empty());
+    debug_assert!(!is_decision_drift || !blockers.is_empty());
     ArtifactAuthCompatibility {
         case_explained: blockers.is_empty(),
         preimage_class: PREIMAGE_CLASS.to_string(),

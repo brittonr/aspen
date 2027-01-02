@@ -69,6 +69,7 @@ impl ActorInspectView {
 
     /// Deterministically render the `actor inspect` view into `buf`.
     pub fn render(&self, buf: &mut crate::canvas::ScreenBuffer) {
+        debug_assert!(buf.width() > 0 && buf.height() > 0);
         buf.clear();
         buf.write_header_bar(
             0,
@@ -127,12 +128,14 @@ impl ActorInspectView {
             }
         }
 
+        debug_assert!(row >= 1);
         if row < buf.height().saturating_sub(2) {
             self.render_stream_section(buf, row);
         }
     }
 
     fn render_stream_section(&self, buf: &mut crate::canvas::ScreenBuffer, mut row: u16) {
+        debug_assert!(row < buf.height());
         buf.write_divider(row);
         row = row.saturating_add(1);
         let status_text = match &self.status {
@@ -154,6 +157,7 @@ impl ActorInspectView {
             );
             row = row.saturating_add(1);
         }
+        debug_assert!(row >= 2);
     }
 }
 

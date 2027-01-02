@@ -54,6 +54,8 @@ pub fn query_value(input: &QueryValueInput<'_>) -> Result<PackedValue> {
     validate_refs(input.root_refs, "catalog query root ref")?;
     validate_filters(input.filters)?;
     validate_visibility(input.visibility)?;
+    debug_assert!(!input.operation.is_empty());
+    debug_assert!(!input.render_mode.is_empty());
     Ok(record("catalog-query-v1", vec![
         string(CATALOG_QUERY_SCHEMA),
         record("operation", vec![string(input.operation)]),
@@ -135,6 +137,8 @@ pub fn subject_query(operation: SubjectOperation, full_ref: &str, visibility: &V
         SubjectOperation::Receipts => ("receipts", false, false, "redacted-receipts", true),
     };
     let root_refs = [full_ref.to_string()];
+    debug_assert!(!name.is_empty());
+    debug_assert!(!render_mode.is_empty());
     query_value(&QueryValueInput {
         operation: name,
         root_refs: &root_refs,
@@ -193,6 +197,8 @@ pub(crate) fn receipt_value(input: &ReceiptValueInput<'_>) -> Result<PackedValue
     }
     validate_refs(input.refs, "catalog receipt ref")?;
     let all_checks = with_leading_checks(&[("canonical-receipt", "pass")], input.checks, "catalog receipt checks")?;
+    debug_assert!(!all_checks.is_empty());
+    debug_assert!(!input.operation.is_empty());
     Ok(record("catalog-receipt-v1", vec![
         string(CATALOG_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),

@@ -58,6 +58,8 @@ impl MantleCodePolicyDerivation {
         })?;
         derivation.derivation_id = compute_derivation_id(&derivation);
         derivation.validate()?;
+        debug_assert_eq!(derivation.derivation_id.len(), 64);
+        debug_assert_eq!(derivation.schema_version, super::MANTLE_DERIVATION_SCHEMA_V1);
         Ok(derivation)
     }
 
@@ -106,6 +108,8 @@ impl MantleCodePolicyDerivation {
                 self.derivation_id
             )));
         }
+        debug_assert_eq!(self.derivation_id, expected);
+        debug_assert_eq!(self.uki_threshold_status, super::REQUIRED_UKI_THRESHOLD_STATUS_LINE);
         Ok(())
     }
 }
@@ -158,6 +162,8 @@ impl FreshAdmissionWitness {
                 "FreshAdmission witness requires witnessed_at_tick > 0",
             ));
         }
+        debug_assert!(self.rechecked_independently);
+        debug_assert!(self.witnessed_at_tick > 0);
         Ok(())
     }
 }

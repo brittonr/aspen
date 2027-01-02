@@ -123,6 +123,8 @@ fn sample_frost_submissions(
         partial_signature_bytes: alloc::vec![0x44; 32],
         hardware_attestation: None,
     };
+    debug_assert_ne!(iphone_share.shard_index, offline_metal_share.shard_index);
+    debug_assert!(iphone_share.hardware_attestation.is_some());
     (iphone_share, offline_metal_share)
 }
 

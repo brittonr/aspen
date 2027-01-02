@@ -50,6 +50,8 @@ pub(super) fn restore_succeeded(
     next.durable_state_ref = Some(input.durable_state_ref.to_string());
     next.last_activity_tick = request.logical_tick;
     let effects = vec![super::common::draft(EntityEffectIntentKind::StartRuntime, None, None)];
+    debug_assert_eq!(next.phase, EntityPhase::Running);
+    debug_assert_eq!(next.durable_state_ref.as_deref(), Some(input.durable_state_ref));
     Ok(super::super::PlannedChange {
         kind: EntityTransitionKind::RecoveryComplete,
         next,

@@ -39,17 +39,17 @@ fn descriptor_input(root: &str, dependencies: Vec<String>) -> RemoteExecutionClo
 }
 
 fn fixture() -> Fixture {
-    let root = test_ref("root");
-    let dependency = test_ref("dependency");
-    let descriptor =
-        remote_execution_closure_descriptor_value(&descriptor_input(&root, vec![root.clone(), dependency.clone()]))
-            .expect("descriptor");
+    let (root, dependency) = (test_ref("root"), test_ref("dependency"));
+    let input = descriptor_input(&root, vec![root.clone(), dependency.clone()]);
+    let descriptor = remote_execution_closure_descriptor_value(&input).expect("descriptor");
     let plan = plan_remote_execution_closure(RemoteExecutionClosurePlanInput {
         closure_descriptor: descriptor.clone(),
         receiver_present_refs: vec![root.clone()],
         sender_payload_refs: vec![dependency.clone()],
     })
     .expect("plan");
+    assert_eq!(plan.root_artifact_ref, root);
+    assert_eq!(plan.missing_refs, vec![dependency.clone()]);
     Fixture {
         root,
         dependency,

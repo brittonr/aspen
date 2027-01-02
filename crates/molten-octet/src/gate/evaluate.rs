@@ -66,6 +66,8 @@ pub fn run_lint_check(input: &LintCheckInput) -> Result<LintCheckEvaluation> {
         checks: &checks,
     });
     let receipt_ref = canonical_hash(&receipt_value)?;
+    debug_assert!(!policy_ref.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(LintCheckEvaluation {
         decision,
         receipt_ref,
@@ -127,6 +129,8 @@ pub(super) fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidenc
         .map(|((receipt, file), closure_ref)| lint_fingerprint_evidence_value(file, receipt, closure_ref))
         .transpose()?;
     let fingerprint_evidence_ref = fingerprint_evidence.as_ref().map(canonical_hash).transpose()?;
+    debug_assert_eq!(structured_findings.is_some(), structured_findings_ref.is_some());
+    debug_assert_eq!(fingerprint_evidence.is_some(), fingerprint_evidence_ref.is_some());
     Ok(DerivedEvidence {
         structured_findings_ref,
         structured_unkeyed,
@@ -179,6 +183,8 @@ pub(super) fn push_outcome_checks(
     if !facts.has_fingerprint_evidence_ref {
         push_diagnostic(diagnostics, "missing octet fingerprint evidence artifact".to_string());
     }
+    debug_assert_eq!(has_zero_critical_findings, facts.counts.critical == 0);
+    debug_assert_eq!(is_strict_status_clean, facts.status.is_some_and(|status| status.status == "clean"));
 }
 
 /// Fabricated passing receipt for tests only. It is not Octet output and no production path may
@@ -212,6 +218,8 @@ pub(super) fn synthetic_clean_lint_receipt_with_refs(
     let status_ref = canonical_hash(&record("octet-test-ref", vec![string("status")]))?;
     let summary_ref = canonical_hash(&record("octet-test-ref", vec![string("summary")]))?;
     let findings_ref = canonical_hash(&record("octet-test-ref", vec![string("findings")]))?;
+    debug_assert!(!command_ref.is_empty());
+    debug_assert!(!status_ref.is_empty());
     Ok(lint_attestation_value(LintAttestationInput {
         decision: "pass",
         policy_ref: &canonical_hash(&policy)?,

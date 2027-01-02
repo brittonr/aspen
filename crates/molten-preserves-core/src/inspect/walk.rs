@@ -77,6 +77,8 @@ where
             Outcome::Children(children) => open.open(children, limits)?,
         }
     }
+    debug_assert!(open.frames.is_empty());
+    debug_assert!(path.len() <= 1);
     Ok(None)
 }
 
@@ -105,6 +107,8 @@ where
             max_depth: budget.limits.max_depth,
         });
     }
+    debug_assert!(budget.visited <= budget.limits.max_nodes);
+    debug_assert!(!path.is_empty());
     if let Some((kind, token)) = selected_token(node, scope, predicate) {
         return Ok(Outcome::Matched(super::TokenMatch {
             kind,
@@ -126,28 +130,36 @@ where
     N: super::TraversalNode,
     F: FnMut(super::TokenKind, &str) -> bool,
 {
-    let mut offer = |kind: super::TokenKind, token: &str| {
-        predicate(kind, token).then(|| (kind, alloc::string::String::from(token)))
-    };
     match node.shape() {
         super::NodeShape::Record {
             symbol_label: Some(label),
-        } if scope.record_labels => offer(super::TokenKind::RecordLabel, &label),
-        super::NodeShape::Symbol(name) if scope.symbols => offer(super::TokenKind::Symbol, &name),
+        } if scope.record_labels => offer_token(super::TokenKind::RecordLabel, &label, predicate),
+        super::NodeShape::Symbol(name) if scope.symbols => offer_token(super::TokenKind::Symbol, &name, predicate),
         super::NodeShape::String(text) => {
-            let as_string = scope.strings.then(|| offer(super::TokenKind::String, &text)).flatten();
+            let as_string = scope.strings.then(|| offer_token(super::TokenKind::String, &text, predicate)).flatten();
             as_string.or_else(|| {
                 let is_ref = scope.content_refs && crate::identity::validate_ref(&text).is_ok();
-                is_ref.then(|| offer(super::TokenKind::ContentRef, &text)).flatten()
+                is_ref.then(|| offer_token(super::TokenKind::ContentRef, &text, predicate)).flatten()
             })
         }
         super::NodeShape::ByteString(bytes) if scope.byte_strings => {
             let reference = crate::identity::ContentRef::of_bytes(&bytes);
-            offer(super::TokenKind::ByteString, reference.as_str())
+            offer_token(super::TokenKind::ByteString, reference.as_str(), predicate)
         }
         super::NodeShape::Record { .. }
         | super::NodeShape::Symbol(_)
         | super::NodeShape::ByteString(_)
         | super::NodeShape::Other => None,
     }
+}
+
+fn offer_token<F>(
+    kind: super::TokenKind,
+    token: &str,
+    predicate: &mut F,
+) -> Option<(super::TokenKind, alloc::string::String)>
+where
+    F: FnMut(super::TokenKind, &str) -> bool,
+{
+    predicate(kind, token).then(|| (kind, alloc::string::String::from(token)))
 }

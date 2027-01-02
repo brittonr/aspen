@@ -179,6 +179,8 @@ fn operational_receipt_fixture(
     let signed = sign_for_dual_run(adapter, &input).expect("exact standalone signature");
     let report = evaluate_detached_shell_dual_run(&statement, &signed).expect("exact standalone verification");
     let receipt = build_detached_signing_attestation(&input, &signed, &report).expect("operational receipt");
+    assert!(!receipt.receipt_blake3.is_empty());
+    assert!(receipt.legacy_authoritative);
     (request, signing_policy_ref, receipt)
 }
 

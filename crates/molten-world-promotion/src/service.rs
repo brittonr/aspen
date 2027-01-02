@@ -74,6 +74,8 @@ where
     };
     let canonical_receipt = canonical_persisted_state(&plan, &persistence)?;
     ports.receipts.publish_promotion_receipt(&canonical_receipt)?;
+    debug_assert_eq!(committed_reservations.len(), plan.reservations.len());
+    debug_assert_eq!(canonical_reservations.len(), committed_reservations.len());
     Ok(RolloutOutcome {
         plan,
         committed_reservations,
@@ -211,6 +213,8 @@ where
     ports.transaction.record_attempt_transition(&terminal_reservation, &attempt)?;
     let canonical_receipt = canonical_observation(&attempt)?;
     ports.receipts.publish_promotion_receipt(&canonical_receipt)?;
+    debug_assert_eq!(terminal_reservation.state, attempt.state);
+    debug_assert!(!canonical_receipt.bytes.is_empty());
     Ok(DispatchOutcome {
         decision: DispatchDecision::Dispatched,
         reservation: terminal_reservation,

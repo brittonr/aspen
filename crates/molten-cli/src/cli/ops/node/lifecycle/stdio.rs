@@ -116,6 +116,8 @@ fn read_frames(
             }
         }
     }
+    debug_assert!(stopped.load(std::sync::atomic::Ordering::Relaxed));
+    debug_assert!(frame.len() <= super::hosting::control::MAX_FRAME_BYTES);
     Ok(())
 }
 
@@ -166,7 +168,10 @@ pub(super) async fn serve(
     };
     drop(receiver);
     // Always join; a join failure takes precedence over a successfully closed listener.
-    reader.close().and(result)
+    let closed = reader.close();
+    debug_assert!(reader.thread.is_none());
+    debug_assert!(reader.stop.load(std::sync::atomic::Ordering::Relaxed));
+    closed.and(result)
 }
 
 fn emit(value: &preserves::IOValue) -> molten::failures::Result<()> {

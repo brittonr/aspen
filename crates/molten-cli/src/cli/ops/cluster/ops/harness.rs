@@ -26,6 +26,8 @@ pub(super) fn harness_run(input: super::args::HarnessRun) -> molten::failures::R
             execution.diagnostics.join(",")
         )));
     }
+    debug_assert_eq!(execution.decision, "pass");
+    debug_assert!(!execution.verification_ref.is_empty());
     Ok(())
 }
 
@@ -73,6 +75,8 @@ pub(super) fn fabric_transport_run(input: super::args::FabricTransportRun) -> mo
             execution.diagnostics.join(",")
         )));
     }
+    debug_assert_eq!(execution.decision, "pass");
+    debug_assert!(!execution.verification_ref.is_empty());
     Ok(())
 }
 

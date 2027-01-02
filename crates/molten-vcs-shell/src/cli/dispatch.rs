@@ -15,8 +15,7 @@ pub fn run_entrypoint() -> std::process::ExitCode {
             }
         },
         Err(err) => {
-            let err_json = serde_json::json!({ "error": err.to_string() });
-            eprintln!("{err_json}");
+            eprintln!("{}", serde_json::json!({ "error": err.to_string() }));
             std::process::ExitCode::FAILURE
         }
     }
@@ -42,7 +41,7 @@ pub fn execute_args_with_clock(
             message: "--store-dir (or ASPEN_VCS_STORE_DIR) is required".to_string(),
         });
     };
-    match args.command {
+    let result = match args.command {
         super::RepositorySubcommand::Init => {
             super::spec::to_json_value(&crate::store::AspenRepositoryStore::open(&store_dir)?.status())
         }
@@ -83,7 +82,10 @@ pub fn execute_args_with_clock(
         }
         super::RepositorySubcommand::Cob { action } => run_cob_action(&store_dir, action),
         super::RepositorySubcommand::MigrateFleet { specs } => run_migrate_fleet(&store_dir, specs),
-    }
+    }?;
+    debug_assert!(!store_dir.as_os_str().is_empty());
+    debug_assert!(!result.is_null());
+    Ok(result)
 }
 
 fn run_jj_sync(
@@ -105,7 +107,7 @@ fn run_jj_sync(
     };
     let mut store = crate::store::AspenRepositoryStore::open(store_dir)?;
     let ts = super::spec::resolve_explicit_tick(timestamp_epoch, default_now_epoch_secs, "jj-sync --timestamp-epoch")?;
-    super::spec::to_json_value(&crate::jj_bridge::sync_jj_repo(
+    let json = super::spec::to_json_value(&crate::jj_bridge::sync_jj_repo(
         &crate::jj_bridge::JjSyncRequest {
             repo_name: &repo,
             repo_dir: &repo_dir,
@@ -113,7 +115,10 @@ fn run_jj_sync(
             timestamp_epoch: ts,
         },
         &mut store,
-    )?)
+    )?)?;
+    debug_assert!(!store_dir.as_os_str().is_empty());
+    debug_assert!(!json.is_null());
+    Ok(json)
 }
 
 fn run_advance_ref(
@@ -165,7 +170,10 @@ fn run_advance_ref(
         allow_force: req.allow_force,
         touched_paths: req.touched_paths,
     })?;
-    super::spec::to_json_value(&receipt)
+    let json = super::spec::to_json_value(&receipt)?;
+    debug_assert!(!store_dir.as_os_str().is_empty());
+    debug_assert!(!json.is_null());
+    Ok(json)
 }
 
 fn run_workspace_action(
@@ -174,7 +182,7 @@ fn run_workspace_action(
     default_now_epoch_secs: Option<u64>,
 ) -> Result<serde_json::Value, crate::store::RepositoryStoreError> {
     let mut store = crate::store::AspenRepositoryStore::open(store_dir)?;
-    match action {
+    let json = match action {
         super::WorkspaceSubcommand::Create {
             workspace_id,
             repo,
@@ -198,7 +206,7 @@ fn run_workspace_action(
                 Some(id) => crate::workspace::create_workspace_with_id(&id, &request, &mut store)?,
                 None => crate::workspace::create_workspace(&request, &mut store)?,
             };
-            super::spec::to_json_value(&manifest)
+            super::spec::to_json_value(&manifest)?
         }
         super::WorkspaceSubcommand::Flush {
             workspace_id,
@@ -216,14 +224,17 @@ fn run_workspace_action(
                     now_tick: tick,
                 },
                 &mut store,
-            )?)
+            )?)?
         }
         super::WorkspaceSubcommand::Reap { now_tick } => {
             let tick =
                 super::spec::resolve_explicit_tick(now_tick, default_now_epoch_secs, "workspace reap --now-tick")?;
-            super::spec::to_json_value(&crate::workspace::reap_workspaces(tick, &mut store)?)
+            super::spec::to_json_value(&crate::workspace::reap_workspaces(tick, &mut store)?)?
         }
-    }
+    };
+    debug_assert!(!store_dir.as_os_str().is_empty());
+    debug_assert!(!json.is_null());
+    Ok(json)
 }
 
 fn run_cob_action(

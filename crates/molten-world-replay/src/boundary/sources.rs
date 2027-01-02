@@ -91,7 +91,10 @@ pub fn effect_source(effect: molten_core::planning::EffectKind) -> PlaybackSourc
             source(PlaybackSourceKind::ExternalRead, PlaybackSourceHandling::RecordedObservation, false),
         ),
     };
-    row(identifier, kind, handling, is_external_mutation)
+    let source = row(identifier, kind, handling, is_external_mutation);
+    debug_assert!(source.source_id.starts_with("effect:"));
+    debug_assert!(!source.is_sensitive);
+    source
 }
 
 /// The source of one asynchronous delivery or scheduler choice kind.
@@ -167,6 +170,15 @@ pub fn runtime_playback_inputs(policy: molten_core::fabric_time::SchedulerReplay
         false,
     ));
     sources.sort_by(|left, right| left.source_id.cmp(&right.source_id));
+    debug_assert_eq!(
+        sources.len(),
+        RUNTIME_HOSTCALLS
+            .len()
+            .saturating_add(EFFECT_KINDS.len())
+            .saturating_add(ASYNC_CHOICES.len())
+            .saturating_add(3)
+    );
+    debug_assert!(sources.windows(2).all(|pair| pair[0].source_id <= pair[1].source_id));
     sources
 }
 
@@ -209,5 +221,7 @@ pub fn runtime_playback_inventory(
             "replay source inventory is not closed: {blockers:?}"
         )));
     }
+    debug_assert!(!inventory.inventory_ref.is_empty());
+    debug_assert!(!inventory.sources.is_empty());
     Ok(inventory)
 }

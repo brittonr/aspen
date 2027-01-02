@@ -181,6 +181,8 @@ impl ContinuityReplica {
             return Err(ContinuityError::CapacityExceeded("grants"));
         }
         self.grants.insert(key, grant);
+        debug_assert!(ttl <= MAX_CONTINUITY_GRANT_TTL_TICKS);
+        debug_assert!(self.grants.len() <= MAX_CONTINUITY_GRANTS);
         Ok(())
     }
 
@@ -216,6 +218,8 @@ impl ContinuityReplica {
             .apply_assert(assertion)
             .map_err(|err| Box::new(denial_from_err(denial_ctx, ContinuityError::FederatedFault(format!("{err}")))))?;
         self.record_active_session_fence(key, envelope);
+        debug_assert_eq!(authenticated_sender, envelope.origin_node);
+        debug_assert!(!validated.value.value_ref().is_empty());
         Ok(ContinuityAdmitOutcome {
             assertion_ref: validated.value.value_ref().to_string(),
             kind: validated.kind,

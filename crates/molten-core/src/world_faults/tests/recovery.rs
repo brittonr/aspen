@@ -173,6 +173,8 @@ fn transactional_binding() -> transactional_reconciliation_core::PersistenceBind
     .expect("attempt reservation");
     let publication =
         transactional_reconciliation_core::plan_publication(&plan, &current, desired).expect("publication intent");
+    debug_assert_eq!(plan.operations().len(), 1);
+    debug_assert_ne!(desired, policy);
     transactional_reconciliation_core::PersistenceBinding::new(publication, reservation, desired)
         .expect("persistence binding")
 }

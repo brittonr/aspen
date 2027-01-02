@@ -188,6 +188,8 @@ pub(super) fn scheduler_command(
     } else if delivered.is_some() {
         return Err(molten_node_host::error::Failure::invalid_harness("simulation consumer received a denied wake"));
     }
+    debug_assert!(!key.runnable_id.is_empty());
+    debug_assert_eq!(owner.state().generation, key.generation);
     Ok(SchedulerTransition {
         next: owner.state().clone(),
         action,
@@ -239,6 +241,8 @@ pub(super) fn run_scheduler_saturation(
     })?);
     counters.scheduler_events = checked_increment(counters.scheduler_events, "scheduler event count")?;
     counters.fault_events = checked_increment(counters.fault_events, "fault event count")?;
+    debug_assert_eq!(owner.capacity_state().queue_usage, profile.profile.max_scheduler_queue_depth);
+    debug_assert!(matches!(overload.action, SchedulerAction::RejectedOverload | SchedulerAction::Backpressure));
     Ok(())
 }
 
@@ -256,44 +260,4 @@ pub(super) fn scheduler_snapshot<P: SchedulerWakePort>(
         action,
         runnable: key,
     }
-}
-
-pub(super) fn live_scheduler_wake(
-    owner: &mut SchedulerRuntime<ThreadSchedulerWakeAdapter>,
-    key: RunnableKey,
-) -> molten_node_host::error::Result<SchedulerTransition> {
-    const CHANNEL_CAPACITY: usize = 1;
-    const OBSERVATION_TIMEOUT_SECONDS: u64 = 5;
-    let (sender, receiver) = std::sync::mpsc::sync_channel(CHANNEL_CAPACITY);
-    let parked = std::thread::spawn(move || {
-        std::thread::park();
-        sender.send(())
-    });
-    let registration = owner.effects_mut().register(key.clone(), parked.thread().clone());
-    let is_registered = registration.is_ok();
-    let result = registration.map_err(SchedulerRuntimeError::Admission).and_then(|()| {
-        owner.command(SchedulerCommand::Wake {
-            key: key.clone(),
-            priority: 0,
-        })
-    });
-    if !matches!(result, Ok(SchedulerAction::Woken)) {
-        parked.thread().unpark();
-    }
-    let observed = receiver.recv_timeout(std::time::Duration::from_secs(OBSERVATION_TIMEOUT_SECONDS));
-    if observed.is_err() {
-        parked.thread().unpark();
-    }
-    let joined = parked.join();
-    let is_unregistered = !is_registered || owner.effects_mut().unregister(&key);
-    joined
-        .map_err(|_| molten_node_host::error::Failure::invalid_harness("retention wake target panicked"))?
-        .map_err(|_| molten_node_host::error::Failure::invalid_harness("retention wake receiver disconnected"))?;
-    let action = result?;
-    observed
-        .map_err(|_| molten_node_host::error::Failure::invalid_harness("retention wake receiver did not finish"))?;
-    if !is_unregistered {
-        return Err(molten_node_host::error::Failure::invalid_harness("retention wake target was not registered"));
-    }
-    Ok(scheduler_snapshot(owner, key, action))
 }

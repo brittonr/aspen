@@ -77,6 +77,8 @@ pub fn parse_confidential_label(value: &PackedValue) -> Result<ConfidentialLabel
     let policy_refs =
         read_refs(&fields[5], "policy", molten_preserves_core::view::FieldLabel("confidential label policy refs"))?;
     require_checks(&fields[6], &CHECKS)?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert!(!classification.is_empty());
     Ok(ConfidentialLabel {
         label_ref: canonical_hash(value),
         surface,
@@ -132,5 +134,7 @@ pub fn fixture_field_labels() -> Result<Vec<ConfidentialLabel>> {
         )?;
         molten_preserves_core::bounded::push(&mut labels, label, MAX_SECRET_MARKERS, "confidential labels")?;
     }
+    debug_assert_eq!(labels.len(), surfaces.len());
+    debug_assert!(!schema.is_empty());
     Ok(labels)
 }

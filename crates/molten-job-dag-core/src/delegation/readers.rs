@@ -23,6 +23,8 @@ pub fn parse_worker_result_value(value: &PackedValue) -> Result<WorkerResult> {
     validate_worker_decision(&decision)?;
     let checks = parse_checks(&fields[11])?;
     require_check(&checks, "canonical-result", molten_preserves_core::view::FieldLabel("job worker result"))?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(WORKER_RESULT_ARITY));
+    debug_assert!(!decision.is_empty());
     Ok(WorkerResult {
         result_ref: canonical_hash(value),
         decision,
@@ -58,6 +60,8 @@ pub fn parse_worker_receipt_value(value: &PackedValue) -> Result<WorkerReceipt> 
         "canonical-receipt",
         molten_preserves_core::view::FieldLabel("job worker receipt"),
     )?;
+    debug_assert_eq!(operation, "worker-execute");
+    debug_assert!(!decision.is_empty());
     Ok(WorkerReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -92,6 +96,8 @@ pub fn parse_worker_schedule_receipt_value(value: &PackedValue) -> Result<Worker
         "canonical-receipt",
         molten_preserves_core::view::FieldLabel("job worker schedule receipt"),
     )?;
+    debug_assert_eq!(operation, "worker-schedule-local");
+    debug_assert!(!decision.is_empty());
     Ok(WorkerScheduleReceipt {
         receipt_ref: canonical_hash(value),
         operation,

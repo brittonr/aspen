@@ -57,5 +57,7 @@ pub(super) fn serve_local_continuous(
         "node serve continuous ticks={} processed={} exit={:?} wal={:?}",
         summary.ticks_executed, summary.total_processed, summary.exit_reason, summary.wal_status
     );
+    debug_assert!(!input.topic.is_empty());
+    debug_assert!(input.state_root.exists());
     Ok(())
 }

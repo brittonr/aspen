@@ -134,6 +134,8 @@ fn next_prefix_step<'a>(current: &'a Local, registries: &SymbolRegistries) -> Re
             next,
         } => ("recv", *peer, *label, *payload_tag, next),
     };
+    debug_assert!(matches!(direction, "send" | "recv"));
+    debug_assert!(!matches!(current, Local::End | Local::InternalChoice { .. } | Local::Offer { .. }));
     Ok(PrefixStep::Action(
         LocalAction {
             direction: direction.to_string(),
@@ -151,7 +153,7 @@ fn action_prefix<'a>(
     registries: &SymbolRegistries,
     labels: &PrefixLabels,
 ) -> Result<(Vec<LocalAction>, Tail<'a>)> {
-    let mut actions = Vec::with_capacity(MAX_PROTOCOL_STEPS.min(16));
+    let mut actions: Vec<LocalAction> = Vec::with_capacity(MAX_PROTOCOL_STEPS.min(16));
     let mut current = local;
     for _step in 0..=MAX_PROTOCOL_STEPS {
         crate::rules::ensure_count_at_most(
@@ -162,7 +164,11 @@ fn action_prefix<'a>(
             labels.actions,
         )?;
         match next_prefix_step(current, registries)? {
-            PrefixStep::Stop(tail) => return Ok((actions, tail)),
+            PrefixStep::Stop(tail) => {
+                debug_assert!(actions.len() <= MAX_PROTOCOL_STEPS);
+                debug_assert!(actions.iter().all(|action| matches!(action.direction.as_str(), "send" | "recv")));
+                return Ok((actions, tail));
+            }
             PrefixStep::Action(action, next) => {
                 actions.push(action);
                 current = next;

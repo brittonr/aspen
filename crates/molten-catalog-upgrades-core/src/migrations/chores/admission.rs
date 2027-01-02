@@ -83,7 +83,11 @@ fn validate_task_shape(task: &TaskFields<'_>) -> Result<()> {
         "cleanup" if task.from_ref.is_none() && task.to_ref.is_none() => {
             Err(KernelError::invalid_harness("cleanup upgrade task requires an artifact ref"))
         }
-        _ => Ok(()),
+        _ => {
+            debug_assert!(!task.kind.is_empty());
+            debug_assert!(task.kind != "migrate-storage" || !task.reversible);
+            Ok(())
+        }
     }
 }
 

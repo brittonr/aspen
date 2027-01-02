@@ -55,6 +55,8 @@ impl crate::AssignmentLog for Redb {
             table.insert(current.assignment_id.as_str(), bytes.as_slice()).map_err(storage_error)?;
         }
         write.commit().map_err(uncertain_error)?;
+        debug_assert!(!intent_ref.is_empty());
+        debug_assert_eq!(current.assignment_id, transition.next.assignment_id);
         Ok(intent_ref)
     }
 
@@ -93,6 +95,8 @@ impl crate::AssignmentLog for Redb {
             commit_ref = resolution.value;
         }
         write.commit().map_err(uncertain_error)?;
+        debug_assert!(!commit_ref.is_empty());
+        debug_assert!(!intent_ref.is_empty());
         Ok(commit_ref)
     }
 }
@@ -167,6 +171,8 @@ impl crate::QuarantineRecovery for Redb {
             reconciliation = migrated;
         }
         write.commit().map_err(uncertain_error)?;
+        debug_assert_eq!(reconciliation.assignment_id, assignment_id);
+        debug_assert!(!reconciliation.reconcile_ref.is_empty());
         Ok(reconciliation)
     }
 

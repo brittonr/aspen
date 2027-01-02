@@ -42,6 +42,8 @@ pub(super) fn validate_candidate_evidence(
             )));
         }
     }
+    debug_assert!(bindings.len() <= MAX_PROD_REFS);
+    debug_assert!(!is_pass(check.decision) || !bindings.is_empty());
     Ok(())
 }
 

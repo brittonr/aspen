@@ -21,6 +21,7 @@ fn ref_for(label: &str) -> String {
 
 /// Whether any string inside `value` contains `needle`.
 fn contains_text(value: &PackedValue, needle: &str) -> bool {
+    assert!(!needle.is_empty());
     let mut stack = vec![value];
     while let Some(current) = stack.pop() {
         match current {
@@ -38,6 +39,7 @@ fn contains_text(value: &PackedValue, needle: &str) -> bool {
             | PackedValue::Embedded(_) => {}
         }
     }
+    assert!(stack.is_empty());
     false
 }
 
@@ -102,6 +104,7 @@ fn replace_first(value: &PackedValue, from: &PackedValue, to: &PackedValue) -> P
         }
     }
     assert!(is_done, "no {from:?} in {value:?}");
+    assert_eq!(results.len(), 1);
     results.pop().expect("replaced root value")
 }
 

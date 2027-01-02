@@ -39,6 +39,8 @@ fn draw_attempt(
     } else {
         molten_core::fabric_durability::ownership::MembershipPosture::ReplaceableNodes
     };
+    debug_assert!(expected.epoch <= current.epoch);
+    debug_assert!(proposed.epoch >= base_epoch);
     molten_core::fabric_durability::ownership::CasLeaseDecisionInput {
         current: current.clone(),
         expected,

@@ -185,6 +185,8 @@ fn registry_lock_drift() -> ReleaseDependencyInput {
         lock_source_coordinate: Some(CRATES_IO_SOURCE.to_owned()),
         lock_checksum: Some(DRIFT_CHECKSUM.to_owned()),
     }];
+    debug_assert_eq!(input.registry_dependencies.len(), 1);
+    debug_assert_ne!(input.registry_observations[0].lock_checksum.as_deref(), Some(ART_CHECKSUM));
     input
 }
 

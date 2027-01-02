@@ -171,6 +171,24 @@ impl core::fmt::Display for StateError {
         if let Some(result) = self.fmt_collab_or_workspace(f) {
             return result;
         }
+        debug_assert!(!matches!(
+            self,
+            Self::ConflictingJjOpId { .. }
+                | Self::SelfParentJjOp { .. }
+                | Self::CobEpochMismatch { .. }
+                | Self::CobPayloadDigestMismatch { .. }
+        ));
+        debug_assert!(!matches!(
+            self,
+            Self::WorkspaceLeaseConflict { .. }
+                | Self::WorkspaceNotFound { .. }
+                | Self::WorkspaceInactive { .. }
+                | Self::WorkspaceOwnerMismatch { .. }
+                | Self::StaleFenceToken { .. }
+                | Self::WorkspaceLeaseExpired { .. }
+                | Self::InvalidLeaseTtl { .. }
+                | Self::ArithmeticOverflow { .. }
+        ));
         match self {
             Self::Model(err) => write!(f, "{err}"),
             Self::StaleLogIndex { last_applied, incoming } => {

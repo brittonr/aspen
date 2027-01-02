@@ -68,6 +68,8 @@ fn build_job_dag(registry: &Path) -> (preserves::IOValue, molten::workload::JobD
     })
     .expect("dag value");
     let dag = molten::workload::parse_job_dag_value(&dag_value).expect("parse dag");
+    assert!(!dag.job_ref.is_empty());
+    assert_eq!(dag.nodes.len(), 3);
     (dag_value, dag)
 }
 

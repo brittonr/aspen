@@ -67,6 +67,8 @@ impl SecretAcl {
         if self.max_lease_secs == 0 || self.max_lease_secs > MAX_LEASE_SECS {
             return Err(crate::identity::SecretError::validation("acl.max_lease_secs must be between 1 and 2592000"));
         }
+        debug_assert!(!self.allowed_units.is_empty());
+        debug_assert!(self.max_lease_secs > 0 && self.max_lease_secs <= MAX_LEASE_SECS);
         Ok(())
     }
 }
@@ -153,6 +155,8 @@ impl ClusterKek {
         if key_bytes.iter().all(|&b| b == 0) {
             return Err(crate::identity::SecretError::validation("cluster KEK must not be all-zero"));
         }
+        debug_assert!(!key_bytes.iter().all(|&b| b == 0));
+        debug_assert_eq!(key_bytes.len(), crate::crypto::CLUSTER_KEK_BYTES_USIZE);
         Ok(Self(key_bytes))
     }
 

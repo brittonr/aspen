@@ -55,6 +55,8 @@ fn sample_test_config_and_replica(
     };
     let replica = molten_raft_core::admission::initial_state("node-a".to_owned(), membership, profile, identity)
         .map_err(|err| format!("initial replica: {err}"))?;
+    debug_assert_eq!(replica.node_id, config.node_id);
+    debug_assert_eq!(replica.membership.voters.len(), 3);
     Ok((config, replica))
 }
 
@@ -66,6 +68,7 @@ pub(super) fn test_driver(
     let local_addr = std::net::SocketAddr::from(([127, 0, 0, 1], 19999));
     let identity = crate::naming::ClusterNodeIdentity;
     let (config, replica) = sample_test_config_and_replica(local_addr, &identity)?;
+    debug_assert_eq!(replica.node_id, config.node_id);
     let counters = std::sync::Arc::new(crate::network::TransportCounters::default());
     let isolated = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let shutdown = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -86,6 +89,7 @@ pub(super) fn test_driver(
         isolated: &isolated,
         last_error: None,
     });
+    debug_assert_eq!(initial_telemetry.term, replica.current_term);
     Ok(crate::member::looping::NodeDriver {
         config,
         local_addr,

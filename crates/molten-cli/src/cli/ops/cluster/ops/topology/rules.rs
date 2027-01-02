@@ -9,11 +9,10 @@ const FORBIDDEN_AUTHORITY_KEYS: &[&str] = &[
     "raft_voter_auto_promote",
 ];
 
-pub(super) fn validate_topology_record(
+fn validate_root_keys(
     root: &std::collections::BTreeMap<String, super::syntax::NclValue>,
-    raw_bytes: &[u8],
-) -> molten::failures::Result<super::ValidatedClusterTopology> {
-    let allowed_root_keys = [
+) -> molten::failures::Result<()> {
+    const ALLOWED: &[&str] = &[
         "schema",
         "cluster_id",
         "config_epoch",
@@ -27,12 +26,22 @@ pub(super) fn validate_topology_record(
                 "cluster topology key `{key}` is forbidden: cluster init never fabricates authority"
             )));
         }
-        if !allowed_root_keys.contains(&key.as_str()) {
+        if !ALLOWED.contains(&key.as_str()) {
             return Err(molten::failures::Failure::invalid_harness(format!(
                 "cluster topology contains unknown top-level key `{key}`"
             )));
         }
     }
+    debug_assert!(root.keys().all(|key| ALLOWED.contains(&key.as_str())));
+    debug_assert!(root.keys().all(|key| !FORBIDDEN_AUTHORITY_KEYS.contains(&key.as_str())));
+    Ok(())
+}
+
+pub(super) fn validate_topology_record(
+    root: &std::collections::BTreeMap<String, super::syntax::NclValue>,
+    raw_bytes: &[u8],
+) -> molten::failures::Result<super::ValidatedClusterTopology> {
+    validate_root_keys(root)?;
 
     let schema = expect_string(root, "schema")?;
     if schema != super::CLUSTER_TOPOLOGY_SCHEMA {
@@ -76,6 +85,8 @@ pub(super) fn validate_topology_record(
     hasher.update(b"\0");
     hasher.update(raw_bytes);
     let topology_digest_blake3 = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(topology_digest_blake3.starts_with("blake3:"));
+    debug_assert!(!nodes.is_empty());
 
     Ok(super::ValidatedClusterTopology {
         schema,
@@ -134,6 +145,8 @@ fn parse_consensus(
             "consensus.quorum_size ({quorum_nodes}) must be within 1..={node_count}"
         )));
     }
+    debug_assert!(quorum_nodes >= 1 && quorum_nodes <= node_count);
+    debug_assert!(!algorithm_profile.is_empty());
     Ok((algorithm_profile, quorum_nodes))
 }
 
@@ -162,6 +175,8 @@ fn parse_nodes(
         }
         out.push(spec);
     }
+    debug_assert_eq!(out.len(), seen.len());
+    debug_assert!(!out.is_empty() && out.len() <= MAX_TOPOLOGY_NODES);
     Ok(out)
 }
 

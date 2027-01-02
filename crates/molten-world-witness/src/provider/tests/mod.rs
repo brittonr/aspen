@@ -36,6 +36,8 @@ impl super::Transport for Fake {
             snapshot: self.snapshot.clone(),
         };
         let signature = release_channel_index::crypto::sign(&self.server, b"release-channel-index/reply/v1\0", &reply)?;
+        assert_eq!(reply.namespace, request.request.namespace);
+        assert_eq!(reply.challenge, request.request.challenge);
         Ok(release_channel_index::model::SignedReply { reply, signature })
     }
 }
@@ -56,6 +58,8 @@ fn fixture() -> super::Index<Fake, crate::LivePorts> {
         lose_reserve: false,
         replay: None,
     };
+    assert_ne!(writer.verifying_key().to_bytes(), pin);
+    assert_eq!(fake.snapshot.revision, 1);
     super::Index::new(
         release_channel_index::model::Namespace {
             channel: "world".into(),

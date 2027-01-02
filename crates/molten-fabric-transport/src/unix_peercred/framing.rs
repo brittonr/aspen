@@ -43,6 +43,8 @@ impl LocalUnixPeerCredClient {
         };
         let text = String::from_utf8(rest.to_vec())
             .map_err(|err| super::LocalSocketError::Io(format!("non-UTF8 handshake reply: {err}")))?;
+        debug_assert!(!encoded.is_empty());
+        debug_assert!(!reply.is_empty());
         match status {
             STATUS_ADMIT => Ok((stream, text)),
             STATUS_DENY => Err(super::LocalSocketError::Io(format!("server denied local AF_UNIX peer: {text}"))),

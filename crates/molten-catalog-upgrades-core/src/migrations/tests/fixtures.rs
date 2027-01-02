@@ -234,7 +234,11 @@ pub(super) fn task_receipt_ref(plan: &UpgradePlan, ctx: ReceiptTaskContext<'_>, 
         || Ok::<_, KernelError>(ctx.snapshot_ref.to_string()),
     )
     .expect("denial boundary");
-    canonical_hash(&crate::migrations::task_receipt_value(plan, task, &outcome, &refs).expect("receipt"))
+    let ref_hash =
+        canonical_hash(&crate::migrations::task_receipt_value(plan, task, &outcome, &refs).expect("receipt"));
+    assert!(!operation.is_empty());
+    assert!(!ref_hash.is_empty());
+    ref_hash
 }
 
 /// The task's own outcome, for the kinds decided from the task alone.

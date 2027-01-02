@@ -40,6 +40,8 @@ fn is_cut_off(state: &ReplicaState) -> bool {
 
 fn read_disposition(effects: &[ReplicaEffect], label: &str) -> Option<ReadDisposition> {
     let request_ref = test_ref(label);
+    assert!(!label.is_empty());
+    assert!(!request_ref.is_empty());
     effects.iter().find_map(|effect| match effect {
         ReplicaEffect::ReadOutcome {
             request_ref: outcome_ref,
@@ -97,6 +99,8 @@ fn exchange(
         })
         .collect::<Vec<_>>();
     let mut leader = step.next.clone();
+    assert!(!leader.node_id.is_empty());
+    assert!(answering.len() <= followers.len());
     let planned = answers
         .into_iter()
         .flat_map(|envelope| {

@@ -45,6 +45,8 @@ pub fn validate_metadata(metadata: &ResourceMetadata) -> Result<()> {
         validate_non_empty(finalizer, FieldLabel("finalizer"))?;
     }
     ensure_count_at_most("metadata evidence ref", metadata.evidence_refs.len(), CountLimit(MAX_EVIDENCE_REFS))?;
+    debug_assert!(metadata.labels.len() <= MAX_LABEL_COUNT);
+    debug_assert!(metadata.finalizers.len() <= MAX_FINALIZERS);
     require_refs(&metadata.evidence_refs, "metadata evidence ref")
 }
 

@@ -102,7 +102,7 @@ pub fn effect_profile_replay_binding_diagnostics(input: &EffectProfileReplayBind
         return Vec::new();
     }
     let is_drifted = |expected: Option<&str>, actual: &str| expected.is_some_and(|expected| expected != actual);
-    [
+    let diagnostics: Vec<String> = [
         (
             is_drifted(input.expected_manifest_ref.as_deref(), &input.effect_manifest_ref),
             "effect profile binding manifest ref changed without compatibility evidence",
@@ -115,7 +115,10 @@ pub fn effect_profile_replay_binding_diagnostics(input: &EffectProfileReplayBind
     .into_iter()
     .filter(|(is_drifted, _)| *is_drifted)
     .map(|(_, text)| String::from(text))
-    .collect()
+    .collect();
+    debug_assert!(input.compatibility_ref.is_none());
+    debug_assert!(diagnostics.len() <= 2);
+    diagnostics
 }
 
 /// Metadata that claims Unison runtime compatibility; Unison abilities are prior art only.

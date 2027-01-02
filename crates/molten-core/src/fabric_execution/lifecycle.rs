@@ -100,6 +100,8 @@ pub fn plan_runner_stage_transition(
         ) => RunnerStageState::Unknown,
         _ => return Err(RunnerStageIssue::InvalidTransition { state, event }),
     };
+    debug_assert_ne!(state, next);
+    debug_assert!(next != RunnerStageState::Admitted);
     Ok(RunnerStageTransition {
         previous: state,
         event,
@@ -146,6 +148,8 @@ pub fn admit_runner_completion(
     if !observed_state.is_terminal() {
         issues.push(RunnerCompletionIssue::NonTerminalState(observed_state));
     }
+    debug_assert!(issues.len() <= MAX_COMPLETION_ISSUES);
+    debug_assert!(!issues.is_empty() || observed_state.is_terminal());
     if issues.is_empty() { Ok(()) } else { Err(issues) }
 }
 

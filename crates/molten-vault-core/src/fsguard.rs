@@ -97,6 +97,8 @@ pub fn validate_canonical_store_subpath_under_roots<'a>(
     if entry.bytes().any(|byte| byte.is_ascii_whitespace()) {
         return Err("store entry must not contain whitespace");
     }
+    debug_assert!(path.starts_with('/') && !path.ends_with('/'));
+    debug_assert!(!entry.is_empty() && entry.len() <= MAX_STORE_ENTRY_BYTES);
     Ok(tail)
 }
 
@@ -165,6 +167,8 @@ pub fn is_immutable_store_path(path: &str) -> bool {
             }
         }
     }
+    debug_assert!(path.starts_with('/'));
+    debug_assert!(depth > 0 || (first.is_none() && second.is_none()));
     matches!((first, second), (Some("mantle" | "nix"), Some("store")))
 }
 

@@ -97,6 +97,8 @@ impl Authority {
             FIXTURE_MAX_ABILITY_BYTES,
         )
         .map_err(|e| e.to_string())?;
+        debug_assert_eq!(binding.actor, "fixture");
+        debug_assert!(!binding.authority.is_empty());
         Ok(Self {
             current: std::cell::RefCell::new(binding),
             holder,
@@ -143,6 +145,8 @@ impl Authority {
             &credentials,
             &super::authority::AuthoritySource::services(self),
         )?;
+        debug_assert_eq!(credentials.len(), 2);
+        debug_assert!(!self.token.is_empty());
         Ok(operation(grant))
     }
 }
@@ -175,6 +179,8 @@ impl super::authority::AuthoritySource for Authority {
         let signature =
             basalt::ucan::sign_holder_invocation(&request, &self.holder, self.verification_limits, self.holder_limits)
                 .map_err(|e| e.to_string())?;
+        debug_assert!(sequence > 0);
+        debug_assert!(!resource.is_empty());
         Ok(super::authority::Credential {
             token: self.token.clone(),
             policy_json: POLICY.into(),
@@ -242,6 +248,8 @@ mod tests {
             token: &source.token,
             policy_json: case.policy_json,
         }];
+        assert!(!source.token.is_empty());
+        assert!(!current.authority.is_empty());
         super::super::admission::verify_authority(
             context,
             &credentials,

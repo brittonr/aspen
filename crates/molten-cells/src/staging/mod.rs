@@ -98,6 +98,8 @@ pub fn float_reversible_migration_derivation(
         record("target-schema-ref", vec![string(&forward_recipe.target_schema_ref)]),
     ]);
     let derivation_ref = canonical_hash(&pair_value)?;
+    debug_assert_ne!(forward_recipe.source_schema_ref, forward_recipe.target_schema_ref);
+    debug_assert_eq!(rollback_recipe.target_schema_ref, forward_recipe.source_schema_ref);
 
     Ok(FloatingMigrationDerivation {
         forward_recipe_value,
@@ -158,6 +160,8 @@ pub fn verify_floating_migration_before_promotion(
         lazy_read_verified,
     });
     let proof_ref = canonical_hash(&proof_value)?;
+    debug_assert_eq!(restored_value_ref, original_value_ref);
+    debug_assert!(!proof_ref.is_empty());
 
     Ok(ShadowRollbackProof {
         namespace: input.namespace.to_string(),
@@ -259,5 +263,7 @@ fn execute_shadow_rollback(
     if restored.typed_ref.value_ref != baseline.value_ref {
         return Err(Failure::invalid_harness("shadow rollback value_ref diverged from original baseline"));
     }
+    debug_assert_eq!(restored.typed_ref.schema_ref, baseline.schema_ref);
+    debug_assert_eq!(restored.typed_ref.value_ref, baseline.value_ref);
     Ok((restored.typed_ref.value_ref, rollback_receipt.receipt_ref))
 }

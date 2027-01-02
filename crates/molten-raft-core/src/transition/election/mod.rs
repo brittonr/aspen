@@ -94,6 +94,8 @@ pub(super) fn handle_timeout(
         let timer = support::arm_election_timer(&mut next, identity)?;
         return finish(next, vec![timer]);
     }
+    debug_assert!(state.member_role.may_initiate_election());
+    debug_assert_eq!(state.lifecycle, ReplicaLifecycle::Running);
     poll::begin(state, identity)
 }
 
@@ -148,6 +150,8 @@ pub(super) fn begin_campaign(transition: &mut MessagePlan<'_>) -> crate::denial:
             fencing_epoch: next.profile.fencing_epoch,
         }));
     }
+    debug_assert_eq!(transition.next.role, ReplicaRole::Candidate);
+    debug_assert!(transition.persist_hard_state);
     Ok(())
 }
 
@@ -212,6 +216,8 @@ pub(super) fn handle_request_vote(
         let timer_effect = support::arm_election_timer(&mut transition.next, transition.identity)?;
         transition.effects.push(timer_effect);
     }
+    debug_assert!(!transition.effects.is_empty());
+    debug_assert!(input.term >= transition.next.current_term);
     Ok(())
 }
 
@@ -238,6 +244,8 @@ pub(super) fn handle_vote_response(
     if transition.next.votes_received.len() >= transition.next.membership.quorum_count() {
         become_leader(transition)?;
     }
+    debug_assert_eq!(input.term, transition.next.current_term);
+    debug_assert!(transition.next.votes_received.len() <= transition.next.membership.voters.len());
     Ok(())
 }
 
@@ -261,6 +269,8 @@ fn become_leader(transition: &mut MessagePlan<'_>) -> crate::denial::Result<()> 
         .insert(transition.next.node_id.clone(), support::last_log_index(&transition.next));
     transition.effects.extend(support::append_effects_for_all(&transition.next)?);
     transition.effects.push(ReplicaEffect::ArmHeartbeatTimer);
+    debug_assert_eq!(transition.next.role, ReplicaRole::Leader);
+    debug_assert_eq!(transition.next.leader_id.as_deref(), Some(transition.next.node_id.as_str()));
     Ok(())
 }
 

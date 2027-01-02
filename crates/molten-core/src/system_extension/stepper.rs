@@ -67,6 +67,8 @@ fn startup_step(state: &super::LifecycleState, event: &super::LifecycleEvent) ->
         },
         _ => return None,
     };
+    debug_assert_ne!(next.phase, state.phase);
+    debug_assert_eq!(next.incarnation, state.incarnation);
     Some(next)
 }
 
@@ -111,6 +113,8 @@ fn steady_step(
         },
         _ => return shutdown_step(state, event, usage),
     };
+    debug_assert_ne!(next.phase, state.phase);
+    debug_assert_eq!(next.generation, state.generation);
     Some(Ok(next))
 }
 
@@ -145,6 +149,8 @@ fn shutdown_step(
         }
         _ => return None,
     };
+    debug_assert_ne!(next.phase, state.phase);
+    debug_assert_eq!(next.generation, state.generation);
     Some(Ok(next))
 }
 
@@ -196,6 +202,8 @@ fn failure_step(
         ) => generated_state(state, event, super::LifecyclePhase::RollingBack),
         _ => return None,
     };
+    debug_assert_ne!(state.phase, super::LifecyclePhase::Absent);
+    debug_assert_ne!(state.phase, super::LifecyclePhase::Removed);
     Some(planned)
 }
 
@@ -249,6 +257,8 @@ fn restarting_state(state: &super::LifecycleState, max_restart_attempts: u64) ->
         .ok_or_else(|| vec![super::LifecycleIssue::RestartBudgetExhausted])?;
     let incarnation =
         state.incarnation.checked_add(1).ok_or_else(|| vec![super::LifecycleIssue::IncarnationOverflow])?;
+    debug_assert!(restart_attempts > state.restart_attempts);
+    debug_assert!(incarnation > state.incarnation);
     Ok(super::LifecycleState {
         phase: super::LifecyclePhase::Restarting,
         health: super::HealthState::Starting,

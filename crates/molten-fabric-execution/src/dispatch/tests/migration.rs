@@ -35,7 +35,7 @@ pub(super) fn make_portable_snapshot(spec: SnapshotFixture<'_>) -> PortableActor
         },
     ];
     let idempotency_keys = keys.iter().map(|k| (*k).to_string()).collect();
-    PortableActorSnapshotV1::seal(ActorSnapshotSealInput {
+    let snap = PortableActorSnapshotV1::seal(ActorSnapshotSealInput {
         actor_id: actor_id.to_owned(),
         source_arch: arch,
         module_blake3: module_blake3.to_owned(),
@@ -45,7 +45,10 @@ pub(super) fn make_portable_snapshot(spec: SnapshotFixture<'_>) -> PortableActor
         committed_seq,
         idempotency_keys,
     })
-    .unwrap()
+    .unwrap();
+    assert_eq!(snap.linear_memory_pages, 1);
+    assert_eq!(snap.committed_seq, committed_seq);
+    snap
 }
 
 fn verify_arm_dedup_and_return_transfer(

@@ -102,6 +102,8 @@ impl FederatedState {
         });
         self.observers.retain(|obs| !(obs.observer_node == origin_node && obs.facet_id == facet_id));
         let notifications = self.notify_disappeared(&removed, RetractionReason::PeerSessionDisconnected);
+        debug_assert!(next_fenced >= session_generation);
+        debug_assert_eq!(removed.len(), keys.len());
         Ok(FacetCleanupReport {
             turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
             origin_node,
@@ -158,6 +160,8 @@ impl FederatedState {
             fenced_through = Some(next);
         }
         let notifications = self.notify_disappeared(&removed, RetractionReason::LeaseExpired);
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert_eq!(removed.len(), keys.len());
         Ok(FacetCleanupReport {
             turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
             origin_node,
@@ -217,6 +221,8 @@ impl FederatedState {
         self.observers.retain(|obs| !(obs.observer_node == origin_node && obs.facet_id == facet_id));
         let retracted_keys: alloc::vec::Vec<FederatedAssertionKey> =
             before_keys.into_iter().filter(|k| !self.assertions.contains_key(k)).collect();
+        debug_assert!(next_fenced >= revocation_epoch);
+        debug_assert!(!notifications.is_empty());
         Ok(FacetCleanupReport {
             turn_cause: crate::journal::causality::RuntimeTurnCause::Cleanup,
             origin_node,

@@ -161,6 +161,8 @@ impl QuorumRoundTracker {
             return false;
         }
         round.grants.insert(grant.voter_id.to_owned());
+        debug_assert_eq!(round.config_epoch, self.active_config_epoch);
+        debug_assert!(round.grants.contains(grant.voter_id));
         crate::model::count_u32(&round.grants) >= active_config.quorum_count()
     }
 

@@ -8,7 +8,7 @@ pub(super) fn apply_scheduler(
     operation: &DistributedSchedulerOperation,
 ) -> Result<ReferenceServiceTransition, ReferenceServiceIssue> {
     let mut next = state.clone();
-    let decision = match operation {
+    match operation {
         DistributedSchedulerOperation::Submit { job_id } => {
             validate_identifier(crate::shared::FieldTag("job-id"), job_id)?;
             if next.jobs.contains_key(job_id) {
@@ -20,7 +20,6 @@ pub(super) fn apply_scheduler(
                 lease_epoch: INITIAL_LEASE_EPOCH,
                 authoritative_completion_ref: None,
             });
-            ReferenceTransitionDecision::Applied
         }
         DistributedSchedulerOperation::Lease { job_id, owner } => {
             validate_identifier(crate::shared::FieldTag("job-id"), job_id)?;
@@ -33,7 +32,6 @@ pub(super) fn apply_scheduler(
                 .ok_or(ReferenceServiceIssue::LeaseEpochOverflow)?;
             job.phase = ReferenceJobPhase::Leased;
             job.lease_owner = Some(owner.clone());
-            ReferenceTransitionDecision::Applied
         }
         DistributedSchedulerOperation::Complete {
             job_id,
@@ -52,7 +50,6 @@ pub(super) fn apply_scheduler(
                 completion_ref,
                 assignment_token,
             })?;
-            ReferenceTransitionDecision::Applied
         }
         DistributedSchedulerOperation::Failover { job_id, next_owner } => {
             validate_identifier(crate::shared::FieldTag("job-id"), job_id)?;
@@ -64,14 +61,17 @@ pub(super) fn apply_scheduler(
                 .checked_add(LEASE_EPOCH_INCREMENT)
                 .ok_or(ReferenceServiceIssue::LeaseEpochOverflow)?;
             job.lease_owner = Some(next_owner.clone());
-            ReferenceTransitionDecision::Applied
         }
-    };
-    let next_state = ReferenceServiceState::DistributedScheduler(next);
-    Ok(reference_transition(next_state, decision, super::REQUIRED_SIMULATION_PORT_CLASSES.to_vec(), vec![
-        "single-authoritative-completion",
-        "completion-requires-current-lease",
-    ]))
+    }
+    let decision = ReferenceTransitionDecision::Applied;
+    debug_assert_eq!(decision, ReferenceTransitionDecision::Applied);
+    debug_assert!(next.jobs.len() >= state.jobs.len());
+    Ok(reference_transition(
+        ReferenceServiceState::DistributedScheduler(next),
+        decision,
+        super::REQUIRED_SIMULATION_PORT_CLASSES.to_vec(),
+        vec!["single-authoritative-completion", "completion-requires-current-lease"],
+    ))
 }
 
 struct JobCompletionInput<'a> {
@@ -97,8 +97,7 @@ fn complete_job(job: &mut ReferenceJobState, input: JobCompletionInput<'_>) -> R
             actual: input.owner.to_string(),
         });
     }
-    // A matching owner is not enough: an earlier assignment of the same
-    // job to this owner must not authorize a later completion.
+    // A matching owner alone cannot authorize a later completion from an earlier assignment.
     let expected_token = scheduler_assignment_token(AssignmentTokenInput {
         job_id: input.job_id,
         owner: input.owner,
@@ -112,6 +111,8 @@ fn complete_job(job: &mut ReferenceJobState, input: JobCompletionInput<'_>) -> R
     }
     job.phase = ReferenceJobPhase::Completed;
     job.authoritative_completion_ref = Some(input.completion_ref.to_string());
+    debug_assert_eq!(job.phase, ReferenceJobPhase::Completed);
+    debug_assert!(job.authoritative_completion_ref.is_some());
     Ok(())
 }
 
@@ -143,20 +144,17 @@ pub struct AssignmentTokenInput<'a> {
 
 // r[impl molten.fabric_simulation.assignment_token]
 pub fn scheduler_assignment_token(input: AssignmentTokenInput<'_>) -> String {
-    let capacity_bytes = SCHEDULER_ASSIGNMENT_DOMAIN
-        .len()
-        .saturating_add(super::MAX_WORLD_IDENTIFIER_BYTES.saturating_mul(2))
-        .saturating_add(size_of::<u64>())
-        .saturating_add(3);
-    let mut material = Vec::with_capacity(capacity_bytes);
-    material.extend_from_slice(SCHEDULER_ASSIGNMENT_DOMAIN);
-    material.push(0);
-    material.extend_from_slice(input.job_id.as_bytes());
-    material.push(0);
-    material.extend_from_slice(input.owner.as_bytes());
-    material.push(0);
-    material.extend_from_slice(&input.lease_epoch.to_le_bytes());
-    format!("blake3:{}", blake3::hash(&material).to_hex())
+    let mut hasher = blake3::Hasher::new();
+    for chunk in [
+        SCHEDULER_ASSIGNMENT_DOMAIN,
+        input.job_id.as_bytes(),
+        input.owner.as_bytes(),
+    ] {
+        hasher.update(chunk);
+        hasher.update(&[0]);
+    }
+    hasher.update(&input.lease_epoch.to_le_bytes());
+    format!("blake3:{}", hasher.finalize().to_hex())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -252,6 +250,8 @@ pub fn check_scheduler_completion_history(
             }
         }
     }
+    debug_assert!(completions <= operations.len());
+    debug_assert!(jobs.len() <= operations.len());
     Ok(SchedulerCompletionCheck { completions })
 }
 
@@ -276,11 +276,12 @@ fn record_completion(
             job_id: input.job_id.to_string(),
         });
     }
-    let expected = scheduler_assignment_token(AssignmentTokenInput {
+    let token_in = AssignmentTokenInput {
         job_id: input.job_id,
         owner: input.owner,
         lease_epoch: assignment.lease_epoch,
-    });
+    };
+    let expected = scheduler_assignment_token(token_in);
     if assignment.owner != input.owner || expected != input.assignment_token {
         return Err(SchedulerCompletionCheckIssue::StaleAssignment {
             position: input.position,
@@ -289,5 +290,7 @@ fn record_completion(
         });
     }
     assignment.completed = true;
+    debug_assert_eq!(assignment.owner, input.owner);
+    debug_assert!(assignment.completed);
     Ok(())
 }

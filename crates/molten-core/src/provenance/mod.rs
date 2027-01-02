@@ -71,35 +71,19 @@ pub fn validate_release_dependencies(input: &ReleaseDependencyInput) -> ReleaseD
 }
 
 fn compare_required(comparison: FieldComparison<'_>, diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>) {
-    let FieldComparison {
-        code,
-        subject,
-        field,
-        expected,
-        observed,
-    } = comparison;
-    let observed_fact = observed.map_or_else(|| "missing".to_string(), str::to_owned);
-    let facts = vec![
-        format!("expectation:{subject}:{field}={expected}"),
-        format!("observation:{subject}:{field}={observed_fact}"),
-    ];
-    match observed {
-        Some(actual) if actual == expected => {}
-        Some(actual) => push_diagnostic_with_support(
-            diagnostics,
-            code,
-            subject,
-            format!("{field} mismatch: expected {expected}, observed {actual}"),
-            facts,
-        ),
-        None => push_diagnostic_with_support(
-            diagnostics,
-            code,
-            subject,
-            format!("{field} is missing; expected {expected}"),
-            facts,
-        ),
+    if comparison.observed == Some(comparison.expected) {
+        return;
     }
+    let observed_fact = comparison.observed.unwrap_or("missing");
+    let facts = vec![
+        format!("expectation:{}:{}={}", comparison.subject, comparison.field, comparison.expected),
+        format!("observation:{}:{}={observed_fact}", comparison.subject, comparison.field),
+    ];
+    let message = match comparison.observed {
+        Some(actual) => format!("{} mismatch: expected {}, observed {actual}", comparison.field, comparison.expected),
+        None => format!("{} is missing; expected {}", comparison.field, comparison.expected),
+    };
+    push_diagnostic_with_support(diagnostics, comparison.code, comparison.subject, message, facts);
 }
 
 fn is_safe_relative_path(value: &str) -> bool {

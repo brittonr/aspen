@@ -96,6 +96,15 @@ fn receipt_observation(receipt: &ArchiveReceiptExpectation) -> ArchiveReceiptObs
     }
 }
 
+fn resolved_identity(dep: &DependencyExpectation) -> ResolvedPackageIdentity {
+    ResolvedPackageIdentity {
+        package_name: dep.package_name.clone(),
+        package_version: dep.package_version.clone(),
+        source_coordinate: dep.source_coordinate.clone(),
+        immutable_revision: dep.immutable_revision.clone(),
+    }
+}
+
 pub(super) fn valid_input() -> ReleaseDependencyInput {
     let basalt = dependency(DependencySpec {
         manifest_dependency: "basalt",
@@ -122,25 +131,12 @@ pub(super) fn valid_input() -> ReleaseDependencyInput {
         revision: OCTET_REVISION,
     });
     octet_receipt.source_coordinate = "https://github.com/OnixResearch/octet.git".to_owned();
-    ReleaseDependencyInput {
+    let input = ReleaseDependencyInput {
         dependencies: vec![basalt.clone(), valence.clone()],
         observations: vec![observation(&valence), observation(&basalt)],
         registry_dependencies: Vec::new(),
         registry_observations: Vec::new(),
-        resolved_package_identities: vec![
-            ResolvedPackageIdentity {
-                package_name: basalt.package_name.clone(),
-                package_version: basalt.package_version.clone(),
-                source_coordinate: basalt.source_coordinate.clone(),
-                immutable_revision: basalt.immutable_revision.clone(),
-            },
-            ResolvedPackageIdentity {
-                package_name: valence.package_name.clone(),
-                package_version: valence.package_version.clone(),
-                source_coordinate: valence.source_coordinate.clone(),
-                immutable_revision: valence.immutable_revision.clone(),
-            },
-        ],
+        resolved_package_identities: vec![resolved_identity(&basalt), resolved_identity(&valence)],
         unprofiled_git_dependencies: Vec::new(),
         canonical_valence: CanonicalValenceAuthority {
             source_coordinate: VALENCE_SOURCE.to_owned(),
@@ -162,5 +158,8 @@ pub(super) fn valid_input() -> ReleaseDependencyInput {
         distribution_observation: DistributionObservation {
             present_artifacts: alloc::collections::BTreeSet::from(["Cargo.toml".to_owned(), "LICENSE".to_owned()]),
         },
-    }
+    };
+    debug_assert_eq!(input.dependencies.len(), input.observations.len());
+    debug_assert_eq!(input.archive_receipts.len(), input.archive_observations.len());
+    input
 }

@@ -51,6 +51,8 @@ fn admit_set<S: crate::port::Store + ?Sized>(
             required_remote_refs,
         })
     };
+    debug_assert!(!scope.object_ref.is_empty());
+    debug_assert!(!scope.action.is_empty());
     Ok(AdmitSet {
         policy: admit(&evidence.policy_refs, ADMISSION_KIND_POLICY, &[])?,
         authority: admit(&evidence.authority_refs, ADMISSION_KIND_AUTHORITY, &[])?,
@@ -98,6 +100,8 @@ fn collect_outputs(mut diagnostics: Vec<String>, set: AdmitSet) -> crate::failur
     for reference in refs.into_iter().flatten() {
         push_bounded(&mut admitted_refs, reference, MAX_REFS, "retention admitted refs")?;
     }
+    debug_assert!(u64::try_from(diagnostics.len()).is_ok_and(|n| n <= MAX_DIAGNOSTICS));
+    debug_assert!(u64::try_from(admitted_refs.len()).is_ok_and(|n| n <= MAX_REFS));
     Ok((diagnostics, admitted_refs))
 }
 
@@ -130,6 +134,8 @@ pub fn admit_destructive_evidence<S: crate::port::Store + ?Sized>(
         && (!evidence.is_reference_index_complete || !set.reference_index.admitted_refs.is_empty())
         && has_remote_refs;
     let (diagnostics, admitted_refs) = collect_outputs(initial_diagnostics, set)?;
+    debug_assert!(!has_delete_authority || has_remote_refs);
+    debug_assert!(!has_delete_authority || is_destructive_action(input.action));
     Ok(DestructiveAdmission {
         decision: pass_or_deny(diagnostics.is_empty()).to_string(),
         diagnostics,

@@ -60,16 +60,6 @@ impl ReplicaIdentity for ClusterNodeIdentity {
         &self,
         snapshot: &molten_raft_core::model::ReplicaSnapshot,
     ) -> Result<String, molten_raft_core::denial::IdentityError> {
-        let requests = snapshot
-            .completed_requests
-            .iter()
-            .map(|(req, idx)| {
-                molten_preserves_core::build::record("completed", vec![
-                    molten_preserves_core::build::string(req),
-                    molten_preserves_core::build::u64_value(*idx),
-                ])
-            })
-            .collect();
         Ok(molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record(
             "molten-raft-snapshot-v1",
             vec![
@@ -80,7 +70,18 @@ impl ReplicaIdentity for ClusterNodeIdentity {
                 molten_preserves_core::build::u64_value(snapshot.last_included_index),
                 molten_preserves_core::build::u64_value(snapshot.last_included_term),
                 molten_preserves_core::build::string(&snapshot.application_state_ref),
-                molten_preserves_core::build::sequence(requests),
+                molten_preserves_core::build::sequence(
+                    snapshot
+                        .completed_requests
+                        .iter()
+                        .map(|(req, idx)| {
+                            molten_preserves_core::build::record("completed", vec![
+                                molten_preserves_core::build::string(req),
+                                molten_preserves_core::build::u64_value(*idx),
+                            ])
+                        })
+                        .collect(),
+                ),
             ],
         )))
     }
@@ -89,22 +90,20 @@ impl ReplicaIdentity for ClusterNodeIdentity {
         &self,
         corpus: &molten_raft_core::identity::RecoveryCorpus<'_>,
     ) -> Result<String, molten_raft_core::denial::IdentityError> {
-        let snap = corpus.snapshot.map_or_else(
-            || molten_preserves_core::build::record("none", Vec::new()),
-            |snapshot| {
-                molten_preserves_core::build::record("some", vec![molten_preserves_core::build::string(
-                    &snapshot.snapshot_ref,
-                )])
-            },
-        );
-        let entries = corpus.log.iter().map(Self::entry_value).collect();
         Ok(molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::record(
             "molten-raft-recovery-corpus-v1",
             vec![
                 molten_preserves_core::build::u64_value(corpus.term),
                 molten_preserves_core::build::u64_value(corpus.commit_index),
-                snap,
-                molten_preserves_core::build::sequence(entries),
+                corpus.snapshot.map_or_else(
+                    || molten_preserves_core::build::record("none", Vec::new()),
+                    |snapshot| {
+                        molten_preserves_core::build::record("some", vec![molten_preserves_core::build::string(
+                            &snapshot.snapshot_ref,
+                        )])
+                    },
+                ),
+                molten_preserves_core::build::sequence(corpus.log.iter().map(Self::entry_value).collect()),
             ],
         )))
     }

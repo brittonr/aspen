@@ -75,6 +75,8 @@ pub(super) fn base() -> Primary {
     })
     .expect("status");
     let status_ref = canonical_hash(&status);
+    assert!(!manifest_ref.is_empty());
+    assert!(!status_ref.is_empty());
     Primary {
         manifest,
         manifest_ref,
@@ -119,6 +121,8 @@ pub(super) fn aux() -> Aux {
     })
     .expect("restart policy");
     let restart_ref = canonical_hash(&restart);
+    assert!(!monitor_ref.is_empty());
+    assert!(!restart_ref.is_empty());
     Aux {
         supervisor,
         link,

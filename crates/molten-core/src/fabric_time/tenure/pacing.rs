@@ -97,6 +97,8 @@ pub fn plan_retry(
     };
     let target =
         super::super::checked_add_duration(profile, now, &delay).map_err(super::DeadlineLeaseError::Arithmetic)?;
+    debug_assert!(attempt < policy.maximum_attempts);
+    debug_assert!(delay.ticks <= policy.maximum_backoff_ticks);
     Ok(RetryPlan {
         attempt,
         delay,

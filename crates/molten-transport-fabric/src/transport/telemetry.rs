@@ -31,44 +31,37 @@ pub fn connectivity_probe_receipt(
         push_diagnostic(&mut diagnostics, "connectivity probe did not find a passing path")?;
         "deny"
     };
-    let decision = if diagnostics.iter().any(|diagnostic| {
-        diagnostic.contains("identity") || diagnostic.contains("timed out") || diagnostic.contains("did not find")
-    }) {
-        "deny"
-    } else if path_status == "relay-only" {
-        "degraded"
-    } else {
-        "pass"
+    let is_fatal = diagnostics
+        .iter()
+        .any(|d| d.contains("identity") || d.contains("timed out") || d.contains("did not find"));
+    let decision = match (is_fatal, path_status == "relay-only") {
+        (true, _) => "deny",
+        (false, true) => "degraded",
+        (false, false) => "pass",
     }
     .to_string();
     let receipt_value = molten_preserves_shell::record("network-connectivity-probe-receipt-v1", vec![
         molten_preserves_shell::string(NETWORK_CONNECTIVITY_PROBE_SCHEMA),
-        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
-        molten_preserves_shell::record("source", vec![molten_preserves_shell::string(&input.source_node)]),
-        molten_preserves_shell::record("target", vec![molten_preserves_shell::string(&input.target_node)]),
-        molten_preserves_shell::record("path", vec![molten_preserves_shell::string(path_status)]),
-        molten_preserves_shell::record("expected-endpoint", vec![molten_preserves_shell::string(
-            &input.expected_endpoint_ref,
-        )]),
-        molten_preserves_shell::record("observed-endpoint", vec![optional_string_value(
-            input.observed_endpoint_ref.as_deref(),
-        )]),
-        molten_preserves_shell::record("authority", vec![refs_value(&input.authority_refs)?]),
-        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
-        molten_preserves_shell::record("resource", vec![refs_value(&input.resource_refs)?]),
-        molten_preserves_shell::record("evidence", vec![refs_value(&input.evidence_refs)?]),
-        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        srec("decision", &decision),
+        srec("source", &input.source_node),
+        srec("target", &input.target_node),
+        srec("path", path_status),
+        srec("expected-endpoint", &input.expected_endpoint_ref),
+        rec("observed-endpoint", optional_string_value(input.observed_endpoint_ref.as_deref())),
+        rec("authority", refs_value(&input.authority_refs)?),
+        rec("policy", refs_value(&input.policy_refs)?),
+        rec("resource", refs_value(&input.resource_refs)?),
+        rec("evidence", refs_value(&input.evidence_refs)?),
+        rec("diagnostics", strings_value(&diagnostics)?),
         checks_value(&[
             ("connectivity-diagnostic-only", "pass"),
             ("no-state-mutation", pass_fail(decision != "pass" || !input.evidence_refs.is_empty())),
             ("transport-does-not-grant-authority", "pass"),
         ]),
     ]);
-    Ok(DiagnosticDecision {
-        decision,
-        diagnostics,
-        receipt_value,
-    })
+    debug_assert!(!path_status.is_empty());
+    debug_assert!(!decision.is_empty());
+    Ok(decision_out(decision, diagnostics, receipt_value))
 }
 
 pub fn port_mapping_receipt(input: &PortMappingInput) -> molten_node_host::error::Result<DiagnosticDecision> {
@@ -98,43 +91,42 @@ pub fn port_mapping_receipt(input: &PortMappingInput) -> molten_node_host::error
             None => push_diagnostic(&mut diagnostics, "port mapping mutation requires duration")?,
         }
     }
-    let decision = if diagnostics.is_empty() {
-        "pass"
-    } else if input.mode == "probe" {
-        "degraded"
-    } else {
-        "deny"
+    let decision = match (diagnostics.is_empty(), input.mode == "probe") {
+        (true, _) => "pass",
+        (false, true) => "degraded",
+        (false, false) => "deny",
     }
     .to_string();
     let receipt_value = molten_preserves_shell::record("network-port-mapping-receipt-v1", vec![
         molten_preserves_shell::string(NETWORK_PORT_MAPPING_SCHEMA),
-        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
-        molten_preserves_shell::record("mode", vec![molten_preserves_shell::string(&input.mode)]),
-        molten_preserves_shell::record("protocol", vec![molten_preserves_shell::string(&input.protocol)]),
-        molten_preserves_shell::record("requester", vec![optional_string_value(input.requester_ref.as_deref())]),
-        molten_preserves_shell::record("node", vec![optional_string_value(input.identity_ref.as_deref())]),
-        molten_preserves_shell::record("external-port", vec![optional_u64_value(input.external_port)]),
-        molten_preserves_shell::record("internal-port", vec![optional_u64_value(input.internal_port)]),
-        molten_preserves_shell::record("duration-seconds", vec![optional_u64_value(input.duration_seconds)]),
-        molten_preserves_shell::record("available-protocols", vec![molten_preserves_shell::sequence(
-            input.available_protocols.iter().map(molten_preserves_shell::string).collect(),
-        )]),
-        molten_preserves_shell::record("authority", vec![refs_value(&input.authority_refs)?]),
-        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
-        molten_preserves_shell::record("resource", vec![refs_value(&input.resource_refs)?]),
-        molten_preserves_shell::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
-        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        srec("decision", &decision),
+        srec("mode", &input.mode),
+        srec("protocol", &input.protocol),
+        rec("requester", optional_string_value(input.requester_ref.as_deref())),
+        rec("node", optional_string_value(input.identity_ref.as_deref())),
+        rec("external-port", optional_u64_value(input.external_port)),
+        rec("internal-port", optional_u64_value(input.internal_port)),
+        rec("duration-seconds", optional_u64_value(input.duration_seconds)),
+        rec(
+            "available-protocols",
+            molten_preserves_shell::sequence(
+                input.available_protocols.iter().map(molten_preserves_shell::string).collect(),
+            ),
+        ),
+        rec("authority", refs_value(&input.authority_refs)?),
+        rec("policy", refs_value(&input.policy_refs)?),
+        rec("resource", refs_value(&input.resource_refs)?),
+        rec("operator-evidence", refs_value(&input.operator_evidence_refs)?),
+        rec("diagnostics", strings_value(&diagnostics)?),
         checks_value(&[
             ("probe-does-not-mutate", pass_fail(input.mode == "probe")),
             ("mutation-deny-by-default", pass_fail(input.mode != "mutate" || decision == "pass")),
             ("authority-policy-resource-explicit", pass_fail(input.mode != "mutate" || diagnostics.is_empty())),
         ]),
     ]);
-    Ok(DiagnosticDecision {
-        decision,
-        diagnostics,
-        receipt_value,
-    })
+    debug_assert!(input.available_protocols.len() <= MAX_NETWORK_OBSERVATIONS);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    Ok(decision_out(decision, diagnostics, receipt_value))
 }
 
 pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> molten_node_host::error::Result<DiagnosticDecision> {
@@ -158,32 +150,26 @@ pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> molten_node_host::
     let decision = if diagnostics.is_empty() { "pass" } else { "degraded" }.to_string();
     let receipt_value = molten_preserves_shell::record("network-watcher-snapshot-v1", vec![
         molten_preserves_shell::string(NETWORK_WATCHER_SNAPSHOT_SCHEMA),
-        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
-        molten_preserves_shell::record("node", vec![molten_preserves_shell::string(&input.node)]),
-        molten_preserves_shell::record("interface", vec![molten_preserves_shell::string(&input.interface_state)]),
-        molten_preserves_shell::record("address", vec![molten_preserves_shell::string(&input.address_state)]),
-        molten_preserves_shell::record("default-route", vec![molten_preserves_shell::string(&input.default_route)]),
-        molten_preserves_shell::record("relay", vec![molten_preserves_shell::string(&input.relay_state)]),
-        molten_preserves_shell::record("endpoint", vec![molten_preserves_shell::string(&input.endpoint_state)]),
-        molten_preserves_shell::record("observed-events", vec![molten_preserves_shell::u64_value(
-            input.observed_event_count,
-        )]),
-        molten_preserves_shell::record("retained-events", vec![molten_preserves_shell::u64_value(
-            input.retained_event_count,
-        )]),
-        molten_preserves_shell::record("evidence", vec![refs_value(&input.evidence_refs)?]),
-        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        srec("decision", &decision),
+        srec("node", &input.node),
+        srec("interface", &input.interface_state),
+        srec("address", &input.address_state),
+        srec("default-route", &input.default_route),
+        srec("relay", &input.relay_state),
+        srec("endpoint", &input.endpoint_state),
+        rec("observed-events", molten_preserves_shell::u64_value(input.observed_event_count)),
+        rec("retained-events", molten_preserves_shell::u64_value(input.retained_event_count)),
+        rec("evidence", refs_value(&input.evidence_refs)?),
+        rec("diagnostics", strings_value(&diagnostics)?),
         checks_value(&[
             ("latest-state-only", "pass"),
             ("bounded-event-buffer", pass_fail(retained_event_count <= MAX_WATCHER_ITEMS)),
             ("watcher-diagnostic-only", "pass"),
         ]),
     ]);
-    Ok(DiagnosticDecision {
-        decision,
-        diagnostics,
-        receipt_value,
-    })
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert_eq!(retained_event_count as u64, input.retained_event_count);
+    Ok(decision_out(decision, diagnostics, receipt_value))
 }
 
 pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> molten_node_host::error::Result<MetricsSnapshotDecision> {
@@ -215,22 +201,22 @@ pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> molten_node_host::error
         .collect();
     let receipt_value = molten_preserves_shell::record("metrics-snapshot-receipt-v1", vec![
         molten_preserves_shell::string(METRICS_SNAPSHOT_SCHEMA),
-        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
-        molten_preserves_shell::record("node", vec![molten_preserves_shell::string(&input.node)]),
-        molten_preserves_shell::record("scrape", vec![molten_preserves_shell::string(&input.scrape_ref)]),
-        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
-        molten_preserves_shell::record("redaction", vec![refs_value(&input.redaction_refs)?]),
-        molten_preserves_shell::record("metrics", vec![molten_preserves_shell::sequence(metric_refs)]),
-        molten_preserves_shell::record("openmetrics-ref", vec![molten_preserves_shell::string(
-            molten_preserves_shell::content_ref_from_bytes(openmetrics.as_bytes()),
-        )]),
-        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        srec("decision", &decision),
+        srec("node", &input.node),
+        srec("scrape", &input.scrape_ref),
+        rec("policy", refs_value(&input.policy_refs)?),
+        rec("redaction", refs_value(&input.redaction_refs)?),
+        rec("metrics", molten_preserves_shell::sequence(metric_refs)),
+        srec("openmetrics-ref", &molten_preserves_shell::content_ref_from_bytes(openmetrics.as_bytes())),
+        rec("diagnostics", strings_value(&diagnostics)?),
         checks_value(&[
             ("labels-bounded", pass_fail(diagnostics.is_empty())),
             ("labels-redacted", pass_fail(diagnostics.is_empty())),
             ("metrics-do-not-grant-admission", "pass"),
         ]),
     ]);
+    debug_assert!(input.samples.len() <= MAX_METRIC_SAMPLES);
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(MetricsSnapshotDecision {
         decision,
         diagnostics,
@@ -251,31 +237,30 @@ pub fn external_diagnostics_bridge_receipt(
     if !input.enabled {
         push_diagnostic(&mut diagnostics, "external diagnostics bridge disabled by default")?;
     } else {
-        collect_required_optional_ref(input.target_service_ref.as_deref(), "target service", &mut diagnostics)?;
-        collect_required_optional_ref(
-            input.api_secret_provenance_ref.as_deref(),
-            "api secret provenance",
-            &mut diagnostics,
-        )?;
-        collect_required_optional_ref(input.expiry_ref.as_deref(), "bridge expiry", &mut diagnostics)?;
-        collect_ref_diagnostics(&input.capability_refs, "capability", &mut diagnostics)?;
-        collect_ref_diagnostics(&input.policy_refs, "policy", &mut diagnostics)?;
-        collect_ref_diagnostics(&input.redaction_policy_refs, "redaction policy", &mut diagnostics)?;
-        collect_ref_diagnostics(&input.operator_evidence_refs, "operator evidence", &mut diagnostics)?;
+        for (opt, lbl) in [
+            (input.target_service_ref.as_deref(), "target service"),
+            (input.api_secret_provenance_ref.as_deref(), "api secret provenance"),
+            (input.expiry_ref.as_deref(), "bridge expiry"),
+        ] {
+            collect_required_optional_ref(opt, lbl, &mut diagnostics)?;
+        }
+        for (refs, lbl) in [
+            (&input.capability_refs, "capability"),
+            (&input.policy_refs, "policy"),
+            (&input.redaction_policy_refs, "redaction policy"),
+            (&input.operator_evidence_refs, "operator evidence"),
+        ] {
+            collect_ref_diagnostics(refs, lbl, &mut diagnostics)?;
+        }
     }
-    let decision = if input.enabled && diagnostics.is_empty() {
-        "pass"
-    } else {
-        "deny"
-    }
-    .to_string();
+    let is_pass = input.enabled && diagnostics.is_empty();
+    let decision = if is_pass { "pass" } else { "deny" }.to_string();
     let enabled_text = if input.enabled { "true" } else { "false" };
-    let rec = |label: &'static str, value| molten_preserves_shell::record(label, vec![value]);
     let receipt_value = molten_preserves_shell::record("external-diagnostics-bridge-receipt-v1", vec![
         molten_preserves_shell::string(EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA),
-        rec("decision", molten_preserves_shell::string(&decision)),
-        rec("mode", molten_preserves_shell::string(&input.mode)),
-        rec("enabled", molten_preserves_shell::string(enabled_text)),
+        srec("decision", &decision),
+        srec("mode", &input.mode),
+        srec("enabled", enabled_text),
         rec("target-service", optional_string_value(input.target_service_ref.as_deref())),
         rec("capability", refs_value(&input.capability_refs)?),
         rec("policy", refs_value(&input.policy_refs)?),
@@ -290,9 +275,21 @@ pub fn external_diagnostics_bridge_receipt(
             ("remote-requests-still-router-admitted", "pass"),
         ]),
     ]);
-    Ok(DiagnosticDecision {
+    debug_assert!(!decision.is_empty());
+    debug_assert!(input.enabled || decision == "deny");
+    Ok(decision_out(decision, diagnostics, receipt_value))
+}
+
+fn decision_out(decision: String, diagnostics: Vec<String>, receipt_value: preserves::IOValue) -> DiagnosticDecision {
+    DiagnosticDecision {
         decision,
         diagnostics,
         receipt_value,
-    })
+    }
+}
+fn rec(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
+    molten_preserves_shell::record(label, vec![value])
+}
+fn srec(label: &'static str, value: impl AsRef<str>) -> preserves::IOValue {
+    rec(label, molten_preserves_shell::string(value.as_ref()))
 }

@@ -1,9 +1,13 @@
 use super::*;
 
+fn drill_hdr(decision: Decision<'_>, label: Label<'_>, name: &str, diagnostics: &[String]) -> Result<()> {
+    validate_decision(decision.0)?;
+    validate_text_field(label, name)?;
+    validate_diagnostics(diagnostics)
+}
+
 pub fn backup_restore_drill_value(input: &BackupRestoreDrillInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
-    validate_text_field(Label("backup restore drill name"), input.drill_name)?;
-    validate_diagnostics(input.diagnostics)?;
+    drill_hdr(Decision(input.decision), Label("backup restore drill name"), input.drill_name, input.diagnostics)?;
     for (label, refs) in [
         ("ledger", input.ledger_refs),
         ("redb", input.redb_refs),
@@ -16,6 +20,8 @@ pub fn backup_restore_drill_value(input: &BackupRestoreDrillInput<'_>) -> Result
     ] {
         require_pass_refs(label, refs, Decision(input.decision))?;
     }
+    debug_assert!(!input.drill_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.ledger_refs.is_empty());
     Ok(record("prod-ops-backup-restore-drill-v1", vec![
         string(PROD_OPS_BACKUP_RESTORE_DRILL_SCHEMA),
         decision_field(input.decision),
@@ -50,9 +56,7 @@ pub fn backup_restore_drill_value(input: &BackupRestoreDrillInput<'_>) -> Result
 }
 
 pub fn upgrade_rollback_drill_value(input: &UpgradeRollbackDrillInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
-    validate_text_field(Label("upgrade rollback plan"), input.plan_name)?;
-    validate_diagnostics(input.diagnostics)?;
+    drill_hdr(Decision(input.decision), Label("upgrade rollback plan"), input.plan_name, input.diagnostics)?;
     for (label, refs) in [
         ("migration", input.migration_refs),
         ("smoke", input.smoke_refs),
@@ -62,6 +66,8 @@ pub fn upgrade_rollback_drill_value(input: &UpgradeRollbackDrillInput<'_>) -> Re
     ] {
         require_pass_refs(label, refs, Decision(input.decision))?;
     }
+    debug_assert!(!input.plan_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.migration_refs.is_empty());
     Ok(record("prod-ops-upgrade-rollback-drill-v1", vec![
         string(PROD_OPS_UPGRADE_ROLLBACK_DRILL_SCHEMA),
         decision_field(input.decision),
@@ -82,21 +88,23 @@ pub fn upgrade_rollback_drill_value(input: &UpgradeRollbackDrillInput<'_>) -> Re
 }
 
 pub fn observability_slo_value(input: &ObservabilitySloInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
-    validate_text_field(Label("observability snapshot name"), input.snapshot_name)?;
-    validate_diagnostics(input.diagnostics)?;
+    drill_hdr(
+        Decision(input.decision),
+        Label("observability snapshot name"),
+        input.snapshot_name,
+        input.diagnostics,
+    )?;
     require_pass_refs("adapter health", input.adapter_health_refs, Decision(input.decision))?;
     require_pass_refs("control loop", input.control_loop_refs, Decision(input.decision))?;
     require_pass_refs("source gate freshness", input.source_gate_freshness_refs, Decision(input.decision))?;
     require_pass_refs("live transport", input.live_transport_refs, Decision(input.decision))?;
-    require_pass_metric_bound(
-        "queue depth",
-        MetricBound {
-            actual: input.queue_depth,
-            maximum: input.max_queue_depth,
-        },
-        Decision(input.decision),
-    )?;
+    let bound = MetricBound {
+        actual: input.queue_depth,
+        maximum: input.max_queue_depth,
+    };
+    require_pass_metric_bound("queue depth", bound, Decision(input.decision))?;
+    debug_assert!(!input.snapshot_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || input.queue_depth <= input.max_queue_depth);
     Ok(record("prod-ops-observability-slo-v1", vec![
         string(PROD_OPS_OBSERVABILITY_SLO_SCHEMA),
         decision_field(input.decision),
@@ -121,12 +129,12 @@ pub fn observability_slo_value(input: &ObservabilitySloInput<'_>) -> Result<IoVa
 }
 
 pub fn runbook_check_value(input: &RunbookCheckInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
-    validate_text_field(Label("runbook name"), input.runbook_name)?;
+    drill_hdr(Decision(input.decision), Label("runbook name"), input.runbook_name, input.diagnostics)?;
     validate_text_field(Label("runbook operation"), input.operation)?;
-    validate_diagnostics(input.diagnostics)?;
     require_pass_refs("canonical artifact", input.canonical_artifact_refs, Decision(input.decision))?;
     require_pass_refs("denial fixture", input.denial_fixture_refs, Decision(input.decision))?;
+    debug_assert!(!input.runbook_name.trim().is_empty());
+    debug_assert!(!input.operation.trim().is_empty());
     Ok(record("prod-ops-runbook-check-v1", vec![
         string(PROD_OPS_RUNBOOK_CHECK_SCHEMA),
         decision_field(input.decision),
@@ -145,10 +153,8 @@ pub fn runbook_check_value(input: &RunbookCheckInput<'_>) -> Result<IoValue> {
 }
 
 pub fn threat_model_value(input: &ThreatModelInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
-    validate_text_field(Label("threat model name"), input.model_name)?;
+    drill_hdr(Decision(input.decision), Label("threat model name"), input.model_name, input.diagnostics)?;
     validate_text_slice("threat entry", input.threat_entries)?;
-    validate_diagnostics(input.diagnostics)?;
     require_pass_texts("threat entry", input.threat_entries, Decision(input.decision))?;
     require_pass_refs("mapped gate", input.mapped_gate_refs, Decision(input.decision))?;
     require_pass_coverage(
@@ -164,6 +170,8 @@ pub fn threat_model_value(input: &ThreatModelInput<'_>) -> Result<IoValue> {
     if is_pass(input.decision) && !input.unresolved_risk_refs.is_empty() {
         require_non_empty_refs("pilot consequence", input.pilot_consequence_refs)?;
     }
+    debug_assert!(!input.model_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.threat_entries.is_empty());
     Ok(record("prod-security-threat-model-v1", vec![
         string(PROD_SECURITY_THREAT_MODEL_SCHEMA),
         decision_field(input.decision),
@@ -195,13 +203,13 @@ pub fn threat_model_value(input: &ThreatModelInput<'_>) -> Result<IoValue> {
 }
 
 pub fn security_drill_value(input: &SecurityDrillInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
+    drill_hdr(Decision(input.decision), Label("security drill scenario"), input.scenario, input.diagnostics)?;
     validate_allowed_text(Label("security drill kind"), input.drill_kind, SECURITY_DRILL_KINDS)?;
-    validate_text_field(Label("security drill scenario"), input.scenario)?;
-    validate_diagnostics(input.diagnostics)?;
     require_pass_refs("pass evidence", input.pass_evidence_refs, Decision(input.decision))?;
     require_pass_refs("denial", input.denial_refs, Decision(input.decision))?;
     require_pass_refs("cleanup", input.cleanup_refs, Decision(input.decision))?;
+    debug_assert!(!input.scenario.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.denial_refs.is_empty());
     Ok(record("prod-security-drill-v1", vec![
         string(PROD_SECURITY_DRILL_SCHEMA),
         decision_field(input.decision),
@@ -223,12 +231,12 @@ pub fn security_drill_value(input: &SecurityDrillInput<'_>) -> Result<IoValue> {
 }
 
 pub fn redaction_audit_value(input: &RedactionAuditInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
-    validate_text_field(Label("redaction audit name"), input.audit_name)?;
-    validate_diagnostics(input.diagnostics)?;
+    drill_hdr(Decision(input.decision), Label("redaction audit name"), input.audit_name, input.diagnostics)?;
     require_pass_refs("surface", input.surface_refs, Decision(input.decision))?;
     require_pass_refs("redaction", input.redaction_refs, Decision(input.decision))?;
     require_pass_refs("plaintext denial", input.plaintext_denial_refs, Decision(input.decision))?;
+    debug_assert!(!input.audit_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.surface_refs.is_empty());
     Ok(record("prod-security-redaction-audit-v1", vec![
         string(PROD_SECURITY_REDACTION_AUDIT_SCHEMA),
         decision_field(input.decision),
@@ -247,9 +255,7 @@ pub fn redaction_audit_value(input: &RedactionAuditInput<'_>) -> Result<IoValue>
 }
 
 pub fn supply_chain_review_value(input: &SupplyChainReviewInput<'_>) -> Result<IoValue> {
-    validate_decision(input.decision)?;
-    validate_text_field(Label("supply chain review name"), input.review_name)?;
-    validate_diagnostics(input.diagnostics)?;
+    drill_hdr(Decision(input.decision), Label("supply chain review name"), input.review_name, input.diagnostics)?;
     for (label, refs) in [
         ("release", input.release_refs),
         ("source gate", input.source_gate_refs),
@@ -261,6 +267,8 @@ pub fn supply_chain_review_value(input: &SupplyChainReviewInput<'_>) -> Result<I
     ] {
         require_pass_refs(label, refs, Decision(input.decision))?;
     }
+    debug_assert!(!input.review_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.release_refs.is_empty());
     Ok(record("prod-security-supply-chain-review-v1", vec![
         string(PROD_SECURITY_SUPPLY_CHAIN_REVIEW_SCHEMA),
         decision_field(input.decision),

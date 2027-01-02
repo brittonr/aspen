@@ -78,6 +78,8 @@ pub fn validate(closure: &Closure, observed: &[Graph], profile: &Profile) -> Res
             return Err(Issue::InvalidIdentity);
         }
     }
+    debug_assert_eq!(closure.graphs.len(), profile.roles.len());
+    debug_assert!(closure.paths.len() <= MAX_PATHS);
     Ok(())
 }
 
@@ -100,6 +102,8 @@ fn validate_graph(graph: &Graph, observed: &Graph, role: &str) -> Result<(), Iss
     if !graph.paths.iter().all(|path| is_store_root(path)) {
         return Err(Issue::InvalidPath);
     }
+    debug_assert_eq!(graph.role, role);
+    debug_assert!(!graph.paths.is_empty() && graph.paths.len() <= MAX_PATHS);
     Ok(())
 }
 
@@ -139,6 +143,8 @@ pub fn validate_output_closure(closure: &Closure, output: &str, actual: &[alloc:
     if referenced != listed {
         return Err(Issue::UnlistedReference);
     }
+    debug_assert!(has_output);
+    debug_assert_eq!(referenced.len(), listed.len());
     Ok(())
 }
 

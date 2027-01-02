@@ -73,6 +73,8 @@ pub fn build_report(input: &Input) -> Result<Report> {
     };
     let value = value(input, decision, &diagnostics, &compared_source_pins)?;
     let report_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!report_ref.is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
     Ok(Report {
         decision: decision.to_string(),
         diagnostics,
@@ -135,6 +137,8 @@ fn lint_source_pins(pins: &[SourcePinRecord]) -> Result<(Vec<String>, Vec<String
                 .push(format!("conflicting-cargo-source-pin:{}:{}:{}", pin.dependency, previous, pin.cargo_revision));
         }
     }
+    debug_assert!(compared.len() <= pins.len());
+    debug_assert!(seen.len() <= pins.len());
     Ok((compared.into_iter().collect(), diagnostics))
 }
 

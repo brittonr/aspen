@@ -62,6 +62,8 @@ pub(crate) fn raft_log_entry_value(
         crate::roster::screening::RegistryLabel("raft log append predicate ref"),
     )?;
     super::screening::require_optional_ref(input.prior_log_ref, "raft log prior ref")?;
+    debug_assert!(!input.group_ref.is_empty());
+    debug_assert!(!input.command_ref.is_empty());
     Ok(molten_preserves_core::build::record("raft-log-entry-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_LOG_ENTRY_SCHEMA),
         molten_preserves_core::build::record("group", vec![molten_preserves_core::build::string(input.group_ref)]),
@@ -89,6 +91,8 @@ pub(crate) fn commit_receipt_value(
         input.command_ref,
         crate::roster::screening::RegistryLabel("raft commit command ref"),
     )?;
+    debug_assert!(!input.group_ref.is_empty());
+    debug_assert!(!input.command_ref.is_empty());
     // v2 drops the v1 `quorum` member list and `quorum-commit` check: the in-process registry commits
     // without collecting acknowledgements from any member.
     Ok(molten_preserves_core::build::record("raft-commit-receipt-v2", vec![
@@ -129,6 +133,8 @@ pub(crate) fn registry_receipt_value(
         crate::roster::screening::RegistryLabel("control registry state-before ref"),
     )?;
     super::screening::require_optional_ref(input.state_after_ref, "control registry state-after ref")?;
+    debug_assert!(!input.command_ref.is_empty());
+    debug_assert!(!input.state_before_ref.is_empty());
     Ok(molten_preserves_core::build::record("control-registry-receipt-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::CONTROL_REGISTRY_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(input.decision)]),
@@ -178,6 +184,8 @@ pub(crate) fn predicate_receipt_value(
         crate::roster::screening::RegistryLabel("raft predicate group ref"),
     )?;
     super::screening::validate_refs(input.subjects, "raft predicate subject ref")?;
+    debug_assert!(!input.predicate.is_empty());
+    debug_assert!(!input.group_ref.is_empty());
     Ok(molten_preserves_core::build::record("raft-predicate-receipt-v2", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_PREDICATE_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("predicate", vec![molten_preserves_core::build::string(input.predicate)]),

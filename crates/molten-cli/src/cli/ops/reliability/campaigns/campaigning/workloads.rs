@@ -42,6 +42,8 @@ pub(super) fn workload(
         }
     }
     let is_valid = outcome.classification() == "bounded-live-valid" && issues.is_empty();
+    debug_assert!(!is_valid || issues.is_empty());
+    debug_assert!(out.join("live-reliability").exists());
     Ok(super::Finished {
         classification: if is_valid {
             "bounded-live-valid"
@@ -92,5 +94,7 @@ fn retain(
             std::fs::write(directory.join(format!("{key}.json")), bytes).map_err(molten::failures::Failure::from)?;
         }
     }
+    debug_assert!(tree.join("profile.json").exists());
+    debug_assert!(tree.join("history.json").exists());
     Ok(())
 }

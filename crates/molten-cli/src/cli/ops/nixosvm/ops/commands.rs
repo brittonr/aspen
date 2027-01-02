@@ -63,6 +63,8 @@ fn run_node(input: super::super::def::NodeInput) -> Outcome<()> {
         is_written_to_file,
         &format!("nixos-vm node-evidence ref={reference} node={}", input.node),
     );
+    debug_assert!(!reference.is_empty());
+    debug_assert_eq!(is_written_to_file, input.out.is_some());
     Ok(())
 }
 
@@ -88,6 +90,8 @@ fn run_receipt(input: super::super::def::ReceiptInput) -> Outcome<()> {
         is_written_to_file,
         &format!("nixos-vm test-run ref={reference} decision={} scenario={}", input.decision, input.scenario),
     );
+    debug_assert!(!reference.is_empty());
+    debug_assert_eq!(is_written_to_file, input.out.is_some());
     Ok(())
 }
 
@@ -120,6 +124,8 @@ fn run_validate(input: super::super::def::ValidateInput) -> Outcome<()> {
         ),
     );
     if validation.decision == "pass" {
+        debug_assert!(!validation.validation_ref.is_empty());
+        debug_assert_eq!(is_written_to_file, input.out.is_some());
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -181,6 +187,8 @@ fn run_manifest(input: super::super::def::ManifestInput) -> Outcome<()> {
         ),
     );
     if manifest.decision == "pass" {
+        debug_assert!(!manifest.manifest_ref.is_empty());
+        debug_assert_eq!(is_written_to_file, input.out.is_some());
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -212,6 +220,8 @@ fn run_fault_descriptor(input: super::super::def::FaultDescriptorInput) -> Outco
         is_written_to_file,
         &format!("nixos-vm fault-descriptor ref={reference} fault={}", input.fault_id),
     );
+    debug_assert!(!reference.is_empty());
+    debug_assert_eq!(is_written_to_file, input.out.is_some());
     Ok(())
 }
 
@@ -241,6 +251,8 @@ fn run_fault_receipt(input: super::super::def::FaultReceiptInput) -> Outcome<()>
         is_written_to_file,
         &format!("nixos-vm fault-receipt ref={reference} decision={}", input.decision),
     );
+    debug_assert!(!reference.is_empty());
+    debug_assert_eq!(is_written_to_file, input.out.is_some());
     Ok(())
 }
 
@@ -270,6 +282,8 @@ fn run_fault_validate(input: super::super::def::FaultValidateInput) -> Outcome<(
         ),
     );
     if validation.decision == "pass" {
+        debug_assert!(!validation.validation_ref.is_empty());
+        debug_assert_eq!(is_written_to_file, input.out.is_some());
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(

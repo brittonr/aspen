@@ -27,6 +27,8 @@ fn closure_for(
         .iter()
         .flat_map(|graph| graph.paths.iter().cloned())
         .collect::<alloc::collections::BTreeSet<_>>();
+    debug_assert_eq!(graphs.len(), roles.len());
+    debug_assert!(!profile.schema.is_empty());
     super::super::closure::Closure {
         schema: profile.schema.into(),
         graphs,
@@ -83,6 +85,8 @@ fn pair() -> Pair {
         derivation: store("rust_molten.drv"),
         candidate: store("rust_molten"),
     };
+    debug_assert_eq!(binding.provenance_ref, manifest.build_closure_ref);
+    debug_assert_eq!(binding.executable_ref, manifest.executable_ref);
     Pair {
         binding,
         manifest,

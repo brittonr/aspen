@@ -158,6 +158,8 @@ pub fn run_trace_debug_file(
         (None, None)
     };
 
+    debug_assert!(session.is_network_disabled());
+    debug_assert!(session.cursor() <= session.turn_count());
     Ok(TraceDebugReport {
         capsule_id: session.capsule().capsule_id.clone(),
         turn_count: session.turn_count(),
@@ -209,6 +211,8 @@ fn run_capture(args: TraceCaptureArgs) -> molten::failures::Result<()> {
             args.out.display()
         );
     }
+    debug_assert!(!sealed.capsule_id.is_empty());
+    debug_assert!(args.out.exists());
     Ok(())
 }
 
@@ -230,6 +234,8 @@ fn run_debug(args: TraceDebugArgs) -> molten::failures::Result<()> {
             report.first_divergence_turn
         );
     }
+    debug_assert!(report.is_network_disabled);
+    debug_assert!(report.cursor <= report.turn_count);
     Ok(())
 }
 
@@ -237,6 +243,7 @@ fn sample_flight_recorder() -> molten_node_host::observability::FlightRecorder {
     let b3 = |seed: u8| format!("blake3:{seed:064x}");
     let mut start = std::collections::BTreeMap::new();
     start.insert(String::from("counter"), b"0".to_vec());
+    debug_assert_eq!(start.len(), 1);
     let closure =
         molten_node_host::observability::make_complete_capsule_closure(b3(1), start, vec![b3(2)], vec![b3(3)], vec![
             b3(4),
@@ -248,6 +255,7 @@ fn sample_flight_recorder() -> molten_node_host::observability::FlightRecorder {
     );
     let mut after = std::collections::BTreeMap::new();
     after.insert(String::from("counter"), b"1".to_vec());
+    debug_assert_eq!(after.len(), 1);
     recorder.record_turn(molten_core::fabric_observability::CapsuleTurnRecord {
         turn_index: 0,
         turn_ref: b3(10),

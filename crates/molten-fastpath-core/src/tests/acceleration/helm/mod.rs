@@ -51,6 +51,8 @@ fn window_bound() -> crate::acceleration::helm::course::ObservationWindow {
 
 fn adaptive() -> Adaptive {
     let bound = window_bound();
+    assert_eq!(bound.span_ticks, SPAN);
+    assert_eq!(bound.min_samples, MIN_SAMPLES);
     Adaptive {
         telemetry_slots: CAPACITY,
         windows: crate::acceleration::helm::course::ObservationWindows {

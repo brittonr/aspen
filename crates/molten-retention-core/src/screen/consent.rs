@@ -52,6 +52,8 @@ pub struct EvidenceAdmission {
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 pub fn evidence_admission_value(input: &EvidenceAdmissionInput<'_>) -> crate::failure::Result<PackedValue> {
     validate_admission_input(input)?;
+    debug_assert!(!input.object_ref.is_empty());
+    debug_assert!(!input.requester_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-evidence-admission-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_EVIDENCE_ADMISSION_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("kind"), input.kind),
@@ -87,53 +89,35 @@ pub fn parse_evidence_admission(value: &PackedValue) -> crate::failure::Result<E
     let message = "expected <retention-evidence-admission-v1 ...>";
     let fields =
         expect_fields(value, molten_preserves_core::view::FieldLabel("retention-evidence-admission-v1"), 15, message)?;
-    let [
-        schema,
-        kind,
-        decision,
-        requester,
-        object,
-        class,
-        action,
-        bound,
-        retained,
-        remote,
-        complete,
-        current,
-        revoked,
-        notes,
-        checks,
-    ] = fields
-    else {
-        return Err(crate::failure::KernelError::invalid_harness(message));
-    };
     require_schema(
-        schema,
+        &fields[0],
         molten_preserves_core::schema::RETENTION_EVIDENCE_ADMISSION_SCHEMA,
         molten_preserves_core::view::FieldLabel("retention evidence admission schema"),
     )?;
-    let kind = record_string(kind, "kind")?;
+    let kind = record_string(&fields[1], "kind")?;
     validate_admission_kind(&kind)?;
-    let decision = record_string(decision, "decision")?;
+    let decision = record_string(&fields[2], "decision")?;
     validate_decision(&decision)?;
-    let requester_ref = record_ref(requester, "requester")?;
-    let (object_ref, object_kind) = parse_object_value(object)?;
-    let retention_class = record_string(class, "class")?;
+    let requester_ref = record_ref(&fields[3], "requester")?;
+    let (object_ref, object_kind) = parse_object_value(&fields[4])?;
+    let retention_class = record_string(&fields[5], "class")?;
     validate_class(&retention_class)?;
-    let action = record_string(action, "action")?;
+    let action = record_string(&fields[6], "action")?;
     validate_action(&action)?;
-    let bound_refs = record_ref_sequence(bound, "bound")?;
-    let retained_refs = record_ref_sequence(retained, "retained")?;
-    let remote_refs = record_ref_sequence(remote, "remote")?;
-    let is_reference_index_complete = record_pass_bool(complete, "reference-index-complete")?;
-    let is_current = record_pass_bool(current, "current")?;
-    let revoked_refs = record_ref_sequence(revoked, "revoked")?;
-    let diagnostics = record_string_sequence(notes, "diagnostics")?;
+    let bound_refs = record_ref_sequence(&fields[7], "bound")?;
+    let retained_refs = record_ref_sequence(&fields[8], "retained")?;
+    let remote_refs = record_ref_sequence(&fields[9], "remote")?;
+    let is_reference_index_complete = record_pass_bool(&fields[10], "reference-index-complete")?;
+    let is_current = record_pass_bool(&fields[11], "current")?;
+    let revoked_refs = record_ref_sequence(&fields[12], "revoked")?;
+    let diagnostics = record_string_sequence(&fields[13], "diagnostics")?;
     require_check(
-        &parse_checks(checks)?,
+        &parse_checks(&fields[14])?,
         "typed-admission",
         molten_preserves_core::view::FieldLabel("retention evidence admission"),
     )?;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(!requester_ref.is_empty());
     Ok(EvidenceAdmission {
         admission_ref: molten_preserves_core::build::canonical_hash(value),
         kind,

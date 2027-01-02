@@ -43,6 +43,8 @@ impl<'a> Sealed<'a> {
             backend_ref,
         };
         adapter.require_tool_identity()?;
+        debug_assert!(!adapter.backend_ref.is_empty());
+        debug_assert!(adapter.profile.profile.backend_classes.contains(&KeyBackendClass::Tpm2Sealed));
         Ok(adapter)
     }
 
@@ -106,6 +108,8 @@ impl<'a> Sealed<'a> {
         let (generation, secret) = decoded?;
         let handle = self.handle(generation, secret.public().as_bytes())?;
         self.require_handle_not_revoked(&handle.handle)?;
+        debug_assert!(bytes.iter().all(|b| *b == 0));
+        debug_assert_eq!(handle.handle.generation, generation);
         Ok((handle, secret))
     }
 
@@ -149,6 +153,8 @@ impl<'a> Sealed<'a> {
             ],
         ))
         .map_err(|_| Tpm2IdentityFailure::InvalidPolicy)?;
+        debug_assert!(public_key_ref.starts_with("blake3:"));
+        debug_assert!(currentness.starts_with("blake3:"));
         key_handle(KeyHandleInput {
             profile: &self.profile,
             purpose: KeyPurpose::TransportEndpoint,

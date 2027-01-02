@@ -78,6 +78,8 @@ impl LogicalRuntimeImage {
         if image.canonical_bytes()? != bytes {
             return Err(invalid("runtime image is not normalized"));
         }
+        debug_assert!(bytes.len() as u64 <= MAX_LOCAL_LOGICAL_IMAGE_BYTES);
+        debug_assert_eq!(f.len(), 4);
         Ok(image)
     }
 
@@ -159,6 +161,8 @@ impl LogicalRuntimeImage {
                 )),
             );
         }
+        debug_assert_eq!(projections.len(), LOGICAL_COMPONENTS.len());
+        debug_assert!(projections.contains_key(&CheckpointComponentKind::DurableState));
         Ok(projections)
     }
 }
@@ -186,6 +190,8 @@ pub(super) fn image_descriptor(
             })
         })
         .collect::<molten_node_host::error::Result<Vec<_>>>()?;
+    debug_assert_eq!(components.len(), LOGICAL_COMPONENTS.len());
+    debug_assert!(!cohort.cohort_ref.as_str().is_empty());
     Ok(CheckpointDescriptor {
         class: CheckpointClass::Logical,
         commit_ref: commit,
@@ -230,6 +236,8 @@ fn parse_effect(value: &preserves::IOValue) -> molten_node_host::error::Result<m
             .ok_or_else(|| invalid("expected effect sequence/upper u64"))?
             .map_err(|e| invalid(format!("effect number: {e}")))
     };
+    debug_assert!(arity == 3 || arity == 4);
+    debug_assert_eq!(fields.len(), arity);
     Ok(molten_engine_shell::RuntimeEvent::EffectRequest {
         effect,
         actor: molten_preserves_shell::required_string_field(&fields[1], "effect actor")?,

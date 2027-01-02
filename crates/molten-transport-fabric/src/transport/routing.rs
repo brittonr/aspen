@@ -46,7 +46,10 @@ impl<'a> FrameEvaluator<'a> {
         collect_ref_diagnostics(&self.input.resource_refs, "resource", &mut self.diagnostics)?;
         collect_ref_diagnostics(&self.input.evidence_refs, "evidence", &mut self.diagnostics)?;
         self.collect_registry_diagnostics()?;
-        self.collect_limit_diagnostics()
+        self.collect_limit_diagnostics()?;
+        debug_assert!(self.input.authority_refs.len() <= MAX_REF_COUNT);
+        debug_assert!(self.input.policy_refs.len() <= MAX_REF_COUNT);
+        Ok(())
     }
 
     fn collect_registry_diagnostics(&mut self) -> molten_node_host::error::Result<()> {
@@ -107,6 +110,8 @@ impl<'a> FrameEvaluator<'a> {
                 ),
             )?;
         }
+        debug_assert!(!computed.is_empty());
+        debug_assert_eq!(byte_len, self.input.envelope_bytes.len() as u64);
         Ok(computed)
     }
 }
@@ -139,6 +144,8 @@ pub fn evaluate_framed_envelope(
         evidence_refs: &input.evidence_refs,
         diagnostics: &evaluation.diagnostics,
     })?;
+    debug_assert_eq!(decision == "pass", evaluation.diagnostics.is_empty());
+    debug_assert!(!decision.is_empty());
     Ok(FramedEnvelopeDecision {
         decision,
         alpn: input.alpn.clone(),
@@ -187,6 +194,8 @@ pub fn evaluate_service_session(
     collect_ref_diagnostics(&input.frame_receipt_refs, "frame receipt", &mut diagnostics)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let receipt_value = service_session_receipt_value(input, &decision, &diagnostics)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!decision.is_empty());
     Ok(ServiceSessionDecision {
         decision,
         service_id: input.service_id.clone(),
@@ -251,6 +260,8 @@ pub fn network_diagnostics_report(
         ]),
         molten_preserves_shell::record("caveat", vec![molten_preserves_shell::string(EVIDENCE_ONLY_CAVEAT)]),
     ]);
+    debug_assert!(input.port_map_protocols.len() <= MAX_NETWORK_OBSERVATIONS);
+    debug_assert!(!decision.is_empty());
     Ok(DiagnosticDecision {
         decision,
         diagnostics,

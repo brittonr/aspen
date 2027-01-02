@@ -58,6 +58,8 @@ pub fn plan(
         .generation
         .checked_add(1)
         .ok_or_else(|| super::types::Error::invalid("external ordinal overflow"))?;
+    debug_assert_eq!(committed, candidate.predecessor);
+    debug_assert!(generation > highest.generation);
     Ok(release_channel_index::model::Claim {
         generation,
         digest: candidate.digest,

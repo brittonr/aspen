@@ -7,6 +7,8 @@ fn build_single_turn_recorder(
     after_value: &[u8],
     after_root: String,
 ) -> molten_node_host::observability::FlightRecorder {
+    assert!(!after_value.is_empty());
+    assert!(!after_root.is_empty());
     let mut recorder = molten_node_host::observability::FlightRecorder::new(
         8,
         closure,

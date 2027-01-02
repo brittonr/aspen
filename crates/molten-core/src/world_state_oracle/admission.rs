@@ -88,6 +88,8 @@ pub fn validate_source_descriptor(descriptor: &ExternalOriginDescriptor) -> Vec<
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || (!descriptor.remotes_enabled && !descriptor.vec1_enabled));
     issues
 }
 

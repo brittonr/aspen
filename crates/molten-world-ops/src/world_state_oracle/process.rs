@@ -46,6 +46,8 @@ impl DoltLiteRunner {
         if !is_blake3_ref(&config.adapter_ref) {
             return Err(ExternalPortError::known("oracle-adapter-ref-invalid", "adapter reference is invalid"));
         }
+        debug_assert!(config.executable.is_absolute());
+        debug_assert!(config.workspace.is_absolute());
         Ok(Self {
             executable: config.executable,
             workspace: config.workspace,
@@ -58,6 +60,8 @@ impl DoltLiteRunner {
         validate_request(request, self.source.bounds)?;
         let database = self.workspace.join(format!("{}.db", request.database_id));
         remove_if_present(&database)?;
+        debug_assert!(is_safe_database_id(&request.database_id));
+        debug_assert_eq!(request.mutation_order.len(), request.rows.len());
         match request.case {
             ExternalCaseKind::HistoryIndependentState => self.run_sql(&database, &ledger_sql(request, true)),
             ExternalCaseKind::BranchIsolation => self.run_sql(&database, &branch_script(request)),
@@ -120,6 +124,8 @@ impl DoltLiteRunner {
                 format!("expected denial containing {expected:?}, got {stderr:?}"),
             ));
         }
+        debug_assert_ne!(output.disposition, bounded_exec::Disposition::Succeeded);
+        debug_assert!(stderr.contains(expected));
         Ok(ParsedRunnerOutput {
             branch: request.branch.clone(),
             rows: Vec::new(),
@@ -148,16 +154,15 @@ impl DoltLiteRunner {
     fn execute(&self, database: &std::path::Path, script: &str) -> ExternalPortResult<bounded_exec::ExecutionOutput> {
         let policy = bounded_exec::OutcomePolicy::new(vec![ACCEPTED_EXIT_CODE], true, true)
             .map_err(|error| ExternalPortError::known("oracle-outcome-policy-invalid", format!("{error:?}")))?;
+        debug_assert!(self.executable.is_absolute());
+        debug_assert!(self.workspace.is_absolute());
+        let mut args: Vec<_> =
+            ["-batch", "-noheader", "-separator", "\t"].into_iter().map(std::ffi::OsString::from).collect();
+        args.push(database.as_os_str().to_os_string());
         bounded_exec::run(bounded_exec::RunRequest {
             command: bounded_exec::CommandSpec {
                 program: self.executable.clone(),
-                args: vec![
-                    std::ffi::OsString::from("-batch"),
-                    std::ffi::OsString::from("-noheader"),
-                    std::ffi::OsString::from("-separator"),
-                    std::ffi::OsString::from("\t"),
-                    database.as_os_str().to_os_string(),
-                ],
+                args,
                 current_dir: self.workspace.clone(),
                 environment_mode: bounded_exec::EnvironmentMode::Clear,
                 environment: Vec::new(),
@@ -226,6 +231,8 @@ fn validate_request(request: &ExternalCaseRequest, bounds: ExternalBounds) -> Ex
             return Err(ExternalPortError::known("oracle-row-bound", "semantic row is invalid"));
         }
     }
+    debug_assert!(request.rows.len() <= bounds.max_rows);
+    debug_assert_eq!(request.mutation_order.len(), request.rows.len());
     Ok(())
 }
 
@@ -270,6 +277,8 @@ fn parse_output(bytes: &[u8]) -> ExternalPortResult<ParsedRunnerOutput> {
         })
         .collect();
     rows.sort();
+    debug_assert!(rows.windows(2).all(|pair| pair[0] <= pair[1]));
+    debug_assert_eq!(text.len(), bytes.len());
     Ok(ParsedRunnerOutput {
         branch: branch.map(str::to_string),
         rows,

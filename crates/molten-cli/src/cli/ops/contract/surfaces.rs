@@ -17,7 +17,7 @@ pub(super) fn build_surface_contracts()
 -> molten::failures::Result<std::collections::BTreeMap<String, super::model::SurfaceContract>> {
     let mut surfaces = std::collections::BTreeMap::new();
     surfaces.insert(String::from("rising-tide"), evidence::build_rising_tide_surface()?);
-    surfaces.insert(String::from("mantle-coord"), evidence::build_mantle_coord_surface()?);
+    surfaces.insert(String::from("mantle-coord"), attest::build_mantle_coord_surface()?);
     surfaces.insert(String::from("source-gate-trust"), attest::build_source_gate_trust_surface()?);
     surfaces.insert(String::from("fabric-time"), attest::build_fabric_time_surface()?);
     surfaces.insert(String::from("node-runtime-ops"), nodeops::build_node_runtime_surface()?);
@@ -82,6 +82,8 @@ fn preserves_record_schema(
             fields.insert(field_name);
         }
     }
+    debug_assert!(!schema_id.is_empty());
+    debug_assert!(!trust_boundary.is_empty());
     Ok(super::model::EnvelopeSchemaSpec {
         schema_id,
         format: String::from(super::model::CURRENT_PRESERVES_TEXT_ENCODING),

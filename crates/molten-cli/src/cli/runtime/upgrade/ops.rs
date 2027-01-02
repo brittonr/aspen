@@ -158,6 +158,8 @@ fn plan_name_move(command: Command) -> Outcome<()> {
         },
     )?;
     let plan_ref = molten::codec::canonical_hash(&plan)?;
+    debug_assert!(!plan_ref.is_empty(), "upgrade plan ref must be non-empty");
+    debug_assert!(!source_gate_receipts.is_empty(), "upgrade plan requires source-gate receipts");
     crate::app::shared::io::write_file(&out, &molten::codec::to_text(&plan)?)?;
     println!("upgrade plan-name-move ok plan={} out={}", plan_ref, out.display());
     Ok(())
@@ -203,22 +205,15 @@ fn set_name(input: SetNameInput) -> Outcome<()> {
 }
 
 fn run_task(input: RunTaskInput) -> Outcome<()> {
-    let RunTaskInput {
-        store,
-        ledger,
-        plan_ref,
-        task_id,
-        receipt_out,
-    } = input;
     let executed = molten::migrations::execute_task(
-        &molten::local_store::UpgradeStoreRoot::open(&store)?,
-        &ledger,
+        &molten::local_store::UpgradeStoreRoot::open(&input.store)?,
+        &input.ledger,
         molten::migrations::PlanTaskKey {
-            plan_ref: &plan_ref,
-            task_id: &task_id,
+            plan_ref: &input.plan_ref,
+            task_id: &input.task_id,
         },
     )?;
-    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &executed.receipt.value)?;
+    crate::app::shared::io::emit_named_receipt(input.receipt_out.as_ref(), "upgrade receipt", &executed.receipt.value)?;
     println!(
         "upgrade run-task ok plan={} task={} kind={} decision={}",
         executed.plan_ref, executed.task_id, executed.task_kind, executed.receipt.decision
@@ -234,6 +229,8 @@ fn rollback(input: RollbackInput) -> Outcome<()> {
             task_id: &input.task_id,
         },
     )?;
+    debug_assert!(!receipt.decision.is_empty(), "upgrade rollback decision must be non-empty");
+    debug_assert!(!receipt.receipt_ref.is_empty(), "upgrade rollback receipt ref must be non-empty");
     crate::app::shared::io::emit_named_receipt(input.receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!(
         "upgrade rollback {} plan={} task={} receipt={}",
@@ -263,23 +260,16 @@ fn status(store: FilePath, plan_ref: String) -> Outcome<()> {
 }
 
 fn cleanup_check(input: CleanupCheckInput) -> Outcome<()> {
-    let CleanupCheckInput {
-        store,
-        ledger,
-        registry,
-        artifact_ref,
-        receipt_out,
-    } = input;
     let receipt = molten::migrations::cleanup_admission_with_registry(
-        &molten::local_store::UpgradeStoreRoot::open(&store)?,
-        &ledger,
-        registry.as_deref(),
-        &artifact_ref,
+        &molten::local_store::UpgradeStoreRoot::open(&input.store)?,
+        &input.ledger,
+        input.registry.as_deref(),
+        &input.artifact_ref,
     )?;
-    crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
+    crate::app::shared::io::emit_named_receipt(input.receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!(
         "upgrade cleanup-check {} artifact={} receipt={}",
-        receipt.decision, artifact_ref, receipt.receipt_ref
+        receipt.decision, input.artifact_ref, receipt.receipt_ref
     );
     Ok(())
 }

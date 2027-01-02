@@ -58,6 +58,8 @@ fn validate_active_lease(
             presented: check.holder.to_owned(),
         });
     }
+    debug_assert_eq!(existing_fence, check.fence);
+    debug_assert!(lease_expires_tick > check.cutoff_tick);
     Ok(())
 }
 
@@ -125,6 +127,8 @@ pub(in crate::consensus) fn apply_acquire_exclusive_lease(
             });
         }
     }
+    debug_assert!(lease_expires_tick > now_tick);
+    debug_assert_eq!(state.logical_tick, now_tick);
     Ok(kind.granted(super::LeaseOwner { key, holder }, fence, lease_expires_tick))
 }
 
@@ -175,6 +179,8 @@ pub(in crate::consensus) fn apply_renew_exclusive_lease(
             }
         }
     }
+    debug_assert!(lease_expires_tick > now_tick);
+    debug_assert_eq!(state.logical_tick, now_tick);
     Ok(kind.granted(super::LeaseOwner { key, holder }, fence, lease_expires_tick))
 }
 
@@ -206,6 +212,8 @@ pub(in crate::consensus) fn apply_release_exclusive_lease(
             state.elections.remove(&key);
         }
     }
+    debug_assert!(!key.is_empty());
+    debug_assert!(!holder.is_empty());
     Ok(kind.released(super::LeaseOwner { key, holder }, fence))
 }
 

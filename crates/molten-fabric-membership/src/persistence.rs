@@ -115,6 +115,8 @@ impl Redb {
             write.open_table(ROLES).map_err(storage_error)?;
             write.commit().map_err(uncertain_error)?;
         }
+        debug_assert!(!STORE_FILE.is_empty());
+        debug_assert!(database.begin_read().is_ok());
         Ok(Self { database })
     }
 
@@ -161,6 +163,8 @@ impl Redb {
             table.insert(proposal.assignment_id.as_str(), bytes.as_slice()).map_err(storage_error)?;
         }
         write.commit().map_err(uncertain_error)?;
+        debug_assert!(!bytes.is_empty());
+        debug_assert_eq!(current.assignment.assignment_id, proposal.assignment_id);
         Ok(current)
     }
 
@@ -197,6 +201,8 @@ impl Redb {
             resolved = resolution.value;
         }
         write.commit().map_err(uncertain_error)?;
+        debug_assert!(!assignment_id.is_empty());
+        debug_assert!(self.database.begin_read().is_ok());
         Ok(resolved)
     }
 }

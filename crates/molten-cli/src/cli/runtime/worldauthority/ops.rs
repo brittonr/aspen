@@ -216,6 +216,8 @@ fn denied_runtime_command(input: DeniedCommandInput<'_>) -> molten::failures::Re
     };
     let receipt = molten::world_branch_authority::plan_receipt(&denied);
     let (receipt_ref, bytes) = molten::world_branch_authority::encode_receipt(&receipt)?;
+    debug_assert!(!denied.allowed, "denied runtime plan must not be allowed");
+    debug_assert!(!receipt_ref.is_empty(), "denial receipt_ref must be non-empty");
     std::fs::write(receipt_out, bytes).map_err(molten::failures::Failure::from)?;
     println!("decision=denied");
     println!("receipt_ref={receipt_ref}");
@@ -255,27 +257,28 @@ impl OperatorRequest {
         molten_core::world_branch_authority::LineageGovFacts,
         molten_core::world_branch_authority::CurrentGovernanceFacts,
     )> {
-        let facts = molten_core::world_branch_authority::LineageGovFacts {
-            capability_kind: capability_kind(&self.capability_kind)?,
-            action: action_kind(&self.action)?,
-            source_branch_ref: self.source_branch_ref,
-            destination_branch_ref: self.destination_branch_ref,
-            capability_ref: self.capability_ref,
-            source_scope: self.source_scope.into_scope()?,
-            destination_scope: self.destination_scope.into_scope()?,
-            policy_generation: self.policy_generation,
-            mapping_lossless: self.mapping_lossless,
-        };
-        let current = molten_core::world_branch_authority::CurrentGovernanceFacts {
-            observation_ref: self.current.observation_ref,
-            policy_current: self.current.policy,
-            capability_current: self.current.capability,
-            revocation_current: self.current.revocation,
-            replay_current: self.current.replay,
-            scope_current: self.current.scope,
-            ucan_verified: self.current.ucan_verified,
-        };
-        Ok((facts, current))
+        Ok((
+            molten_core::world_branch_authority::LineageGovFacts {
+                capability_kind: capability_kind(&self.capability_kind)?,
+                action: action_kind(&self.action)?,
+                source_branch_ref: self.source_branch_ref,
+                destination_branch_ref: self.destination_branch_ref,
+                capability_ref: self.capability_ref,
+                source_scope: self.source_scope.into_scope()?,
+                destination_scope: self.destination_scope.into_scope()?,
+                policy_generation: self.policy_generation,
+                mapping_lossless: self.mapping_lossless,
+            },
+            molten_core::world_branch_authority::CurrentGovernanceFacts {
+                observation_ref: self.current.observation_ref,
+                policy_current: self.current.policy,
+                capability_current: self.current.capability,
+                revocation_current: self.current.revocation,
+                replay_current: self.current.replay,
+                scope_current: self.current.scope,
+                ucan_verified: self.current.ucan_verified,
+            },
+        ))
     }
 }
 

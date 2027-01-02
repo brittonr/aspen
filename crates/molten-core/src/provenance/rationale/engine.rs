@@ -58,6 +58,8 @@ pub fn explain_release_dependencies(request: &ExplanationRequest<'_>) -> Explana
             output_bytes,
         },
     };
+    debug_assert!(report.usage.output_bytes <= request.limits.max_output_bytes);
+    debug_assert_eq!(report.explanations.len().saturating_add(report.omitted_explanations), derived);
     if report.omitted_explanations == 0 {
         ExplanationOutcome::Completed(report)
     } else {

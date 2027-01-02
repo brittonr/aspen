@@ -78,5 +78,7 @@ pub(crate) fn parse_heading<'a>(
         object_kind,
         retention_class,
     };
+    debug_assert!(!heading.object_ref.is_empty());
+    debug_assert!(!heading.subsystem.is_empty());
     Ok((heading, rest))
 }

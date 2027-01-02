@@ -68,5 +68,7 @@ where
         let message = format!("upgrade plan source gate validation failed: {}", diagnostics.join("; "));
         return Err(KernelError::invalid_harness(message).into());
     }
+    debug_assert!(!validation_refs.is_empty());
+    debug_assert!(diagnostics.is_empty());
     Ok(validation_refs)
 }

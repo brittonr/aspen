@@ -80,6 +80,8 @@ pub(crate) fn stage_observe(
         });
     }
     turn.actions.push(TurnAction::Observe(observer));
+    debug_assert!(notified.len() <= state.assertions.len());
+    debug_assert!(!turn.events.is_empty());
 }
 
 pub(crate) fn stage_assert(
@@ -133,6 +135,8 @@ pub(crate) fn stage_retract(
         notify_observers(state, turn, actor, value, VisibilityChange::Disappeared);
     }
     turn.actions.push(TurnAction::Retract(assertion));
+    debug_assert!(holds_assertion(state, actor, facet, value));
+    debug_assert!(!turn.events.is_empty());
 }
 
 /// Stage one notification event per observer whose pattern matches.

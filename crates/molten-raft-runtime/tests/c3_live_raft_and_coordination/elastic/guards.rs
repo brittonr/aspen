@@ -21,6 +21,8 @@ fn append_entries_frame(
         1,
     )
     .map_err(|e| e.to_string())?;
+    debug_assert_eq!(routing_key.group_id, group_id);
+    debug_assert!(!group_binding_ref.is_empty());
     Ok(molten_raft_runtime::ScopedWireFrame {
         routing_key,
         envelope: molten_raft_runtime::molten_raft_core::model::ReplicaMessageEnvelope {

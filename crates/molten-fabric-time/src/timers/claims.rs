@@ -68,6 +68,8 @@ impl super::DurableScheduleLedger {
             schedule.active_claim = Some(claim.clone());
             schedule.pending_takeover_slot = None;
         }
+        debug_assert!(claim.lease_until_tick >= now_tick);
+        debug_assert!(claim.attempt >= 1);
         Ok(claim)
     }
 
@@ -102,6 +104,8 @@ impl super::DurableScheduleLedger {
             slot_epoch,
         })?;
         claim.lease_until_tick = lease_until_tick;
+        debug_assert_eq!(claim.slot_epoch, slot_epoch);
+        debug_assert!(claim.lease_until_tick >= now_tick);
         Ok(claim.clone())
     }
 
@@ -156,6 +160,8 @@ impl super::DurableScheduleLedger {
             receipt_ref,
         };
         self.completed_slots.insert(key, receipt.clone());
+        debug_assert_eq!(self.logical_tick, now_tick);
+        debug_assert!(self.completed_slots.contains_key(&(schedule_id.to_owned(), slot_epoch)));
         Ok(receipt)
     }
 }
@@ -220,6 +226,8 @@ fn validate_slot_claim(
     } else if schedule.pending_takeover_slot == Some(slot_epoch) {
         next_attempt = 2;
     }
+    debug_assert!(lease_until_tick >= now_tick);
+    debug_assert!(next_attempt >= 1);
     Ok((lease_until_tick, next_attempt))
 }
 
@@ -272,5 +280,7 @@ fn verify_active_claim<'a>(
             now_tick,
         });
     }
+    debug_assert_eq!(claim.holder_node, holder_node);
+    debug_assert!(now_tick < claim.lease_until_tick);
     Ok(claim)
 }

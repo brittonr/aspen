@@ -95,6 +95,8 @@ pub(super) fn begin(
         }));
     }
     effects.push(timer);
+    debug_assert!(next.pre_vote.is_some());
+    debug_assert_eq!(next.role, ReplicaRole::Follower);
     finish(next, effects)
 }
 
@@ -148,6 +150,8 @@ pub(in crate::transition) fn handle_response(
     if round.grants.len() < quorum {
         return Ok(());
     }
+    debug_assert!(round.grants.len() >= quorum);
+    debug_assert_eq!(round.term, input.term);
     super::begin_campaign(transition)
 }
 
@@ -224,5 +228,7 @@ pub(in crate::transition) fn validate(state: &ReplicaState) -> crate::denial::Re
     if !is_valid {
         return Err(crate::denial::ReplicaError::Denied("Raft pre-vote round is inconsistent with the replica"));
     }
+    debug_assert_eq!(state.role, ReplicaRole::Follower);
+    debug_assert!(round.grants.len() < state.membership.quorum_count());
     Ok(())
 }

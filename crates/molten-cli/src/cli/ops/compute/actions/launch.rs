@@ -57,6 +57,8 @@ fn validate_env_pair(entry: EnvEntry<'_>) -> molten::failures::Result<()> {
             "invalid persisted environment variable value for '{key}'"
         )));
     }
+    debug_assert!(!key.is_empty() && key.len() <= MAX_EXEC_ENV_BYTES);
+    debug_assert!(value.len() <= MAX_EXEC_ENV_BYTES);
     Ok(())
 }
 
@@ -82,6 +84,8 @@ fn resolve_exec_env(
         validate_env_pair(EnvEntry { key: k, value: v })?;
         merged.insert(k.clone(), v.clone());
     }
+    debug_assert!(merged.len() <= MAX_EXEC_ENV_VARS);
+    debug_assert!(merged.len() >= planned.len());
     Ok(merged)
 }
 
@@ -162,6 +166,8 @@ fn resolve_active_lease_plan(
             )));
         }
     }
+    debug_assert_eq!(target.host_id, probed.offer.host_id);
+    debug_assert!(target.valid_until > now_epoch);
     Ok((target, plan))
 }
 
@@ -201,6 +207,8 @@ pub(in super::super) fn execute_exec(
     let captured_stderr = stderr_thread.and_then(|handle| handle.join().ok());
     let exit_code = status.code();
     let is_succeeded = !is_timed_out && status.success();
+    debug_assert!(remaining_ttl_secs > 0);
+    debug_assert_eq!(target.host_id, probed.offer.host_id);
     Ok(ComputeExecReceipt {
         schema: String::from(molten::compute_capacity::RESERVATION_SCHEMA),
         allocation_id: target.allocation_id,
@@ -237,5 +245,7 @@ pub(in super::super) fn run_exec(args: &super::super::input::ComputeExecArgs) ->
             receipt.exit_code
         )));
     }
+    debug_assert!(!receipt.timed_out);
+    debug_assert!(receipt.succeeded);
     Ok(())
 }

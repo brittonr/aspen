@@ -40,6 +40,8 @@ pub fn validate_crypto_profile(profile: &CryptoAdapterProfile) -> Vec<CryptoIden
     } else if let Some(policy_ref) = profile.sharing_policy_ref.as_deref() {
         validate_ref(crate::shared::FieldTag("sharing-policy-ref"), policy_ref, &mut issues);
     }
+    debug_assert!(!issues.is_empty() || !profile.backend_classes.is_empty());
+    debug_assert!(!issues.is_empty() || profile.max_signature_bytes <= MAX_SIGNATURE_BYTES);
     issues
 }
 
@@ -100,6 +102,8 @@ pub fn admit_key_generation(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(request.profile_ref, profile.profile_ref);
+    debug_assert!(request.generation > 0);
     Ok(KeyGenerationPlan {
         request: request.clone(),
         algorithm: profile.algorithm,
@@ -163,6 +167,8 @@ pub fn plan_sign(profile: &CryptoAdapterProfile, request: &SignRequest) -> Resul
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(request.handle.purpose, request.domain.purpose);
+    debug_assert!(request.handle.currentness.permits_signing());
     Ok(SignPlan {
         operation_id: request.operation_id.clone(),
         handle_ref: request.handle.handle_ref.clone(),
@@ -175,14 +181,31 @@ pub fn plan_sign(profile: &CryptoAdapterProfile, request: &SignRequest) -> Resul
     })
 }
 
-fn validate_handle(
-    profile: &CryptoAdapterProfile,
-    handle: &OpaqueKeyHandle,
-    issues: &mut impl VecSink<CryptoIdentityIssue>,
-) {
+fn validate_handle(profile: &CryptoAdapterProfile, handle: &OpaqueKeyHandle, issues: &mut Vec<CryptoIdentityIssue>) {
+    let before = issues.len();
     if handle.schema != OPAQUE_KEY_HANDLE_SCHEMA {
-        issues.push_item(CryptoIdentityIssue::SchemaMismatch("opaque-key-handle"));
+        issues.push(CryptoIdentityIssue::SchemaMismatch("opaque-key-handle"));
     }
+    validate_handle_refs(handle, issues);
+    if handle.generation == 0 {
+        issues.push(CryptoIdentityIssue::ZeroGeneration);
+    }
+    if !profile.backend_classes.contains(&handle.backend_class) {
+        issues.push(CryptoIdentityIssue::UnsupportedBackend(handle.backend_class));
+    }
+    let is_tpm_non_transport =
+        handle.backend_class == KeyBackendClass::Tpm2Sealed && handle.purpose != KeyPurpose::TransportEndpoint;
+    if !profile.allowed_purposes.contains(&handle.purpose) || is_tpm_non_transport {
+        issues.push(CryptoIdentityIssue::UnsupportedPurpose(handle.purpose));
+    }
+    if handle.secret_material_exposed {
+        issues.push(CryptoIdentityIssue::SecretMaterialExposed);
+    }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || !handle.secret_material_exposed);
+}
+
+fn validate_handle_refs(handle: &OpaqueKeyHandle, issues: &mut impl VecSink<CryptoIdentityIssue>) {
     for (field, value) in [
         ("handle-ref", handle.handle_ref.as_str()),
         ("handle-profile-ref", handle.profile_ref.as_str()),
@@ -191,21 +214,6 @@ fn validate_handle(
         ("currentness-evidence-ref", handle.currentness_evidence_ref.as_str()),
     ] {
         validate_ref(crate::shared::FieldTag(field), value, issues);
-    }
-    if handle.generation == 0 {
-        issues.push_item(CryptoIdentityIssue::ZeroGeneration);
-    }
-    if !profile.backend_classes.contains(&handle.backend_class) {
-        issues.push_item(CryptoIdentityIssue::UnsupportedBackend(handle.backend_class));
-    }
-    if !profile.allowed_purposes.contains(&handle.purpose) {
-        issues.push_item(CryptoIdentityIssue::UnsupportedPurpose(handle.purpose));
-    }
-    if handle.backend_class == KeyBackendClass::Tpm2Sealed && handle.purpose != KeyPurpose::TransportEndpoint {
-        issues.push_item(CryptoIdentityIssue::UnsupportedPurpose(handle.purpose));
-    }
-    if handle.secret_material_exposed {
-        issues.push_item(CryptoIdentityIssue::SecretMaterialExposed);
     }
 }
 

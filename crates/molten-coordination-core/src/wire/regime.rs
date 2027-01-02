@@ -103,6 +103,8 @@ pub fn commit_clock_transition<C: CoordinationClockPort>(
     evidence_values.extend(proposal.log_entry.iter().map(|entry| entry.value.clone()));
     evidence_values.push(value.clone());
     evidence_values.push(after_snapshot.value.clone());
+    debug_assert_eq!(proposal.decision, "pass");
+    debug_assert_eq!(runtime.state.time_ticks, to.ticks);
     Ok(ControlClockTransition {
         transition_ref,
         from,
@@ -171,6 +173,8 @@ fn control_clock_transition_value(
         states.after_state_ref,
         crate::refcheck::FieldLabel("coordination clock transition after state ref"),
     )?;
+    debug_assert!(!from.time_basis_ref.is_empty());
+    debug_assert!(!to.time_basis_ref.is_empty());
     Ok(molten_preserves_core::build::record("coordination-clock-transition-v1", vec![
         molten_preserves_core::build::string(COORDINATION_CLOCK_TRANSITION_SCHEMA),
         molten_preserves_core::build::record("from", vec![

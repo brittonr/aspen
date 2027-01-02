@@ -76,5 +76,7 @@ pub fn replay_fixture_entropy(
             index: input.recorded.len(),
         });
     }
+    debug_assert_eq!(input.draws.len(), input.recorded.len());
+    debug_assert_eq!(stream.generation, generation);
     Ok(())
 }

@@ -12,6 +12,8 @@ impl super::SignedRolloutAuthority {
         let action = RolloutPermitAction::parse(&self.action).ok_or_else(|| {
             molten_node_host::error::Failure::invalid_harness("promotion authority action is unsupported")
         })?;
+        debug_assert!(self.generation > 0);
+        debug_assert_eq!(action.as_str(), self.action);
         Ok(RolloutPermit {
             branch_id: molten_core::world_head::TipBranchId::new(self.branch_id.clone()).map_err(|error| {
                 molten_node_host::error::Failure::invalid_harness(format!("invalid branch id: {error}"))
@@ -61,6 +63,8 @@ impl super::SignedRolloutAuthority {
                 ));
             }
         };
+        debug_assert_eq!(target.action(), action);
+        debug_assert!(!action.as_str().is_empty());
         Ok(target)
     }
 }

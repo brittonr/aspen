@@ -58,6 +58,8 @@ impl Fixture {
             .insert(head.branch_id.as_str(), highest_bytes.as_slice())
             .unwrap();
         write.commit().unwrap();
+        assert!(!bytes.is_empty());
+        assert!(!highest_bytes.is_empty());
     }
 
     pub fn retained(&self) -> molten_core::world_witness::HighestWitnessState {

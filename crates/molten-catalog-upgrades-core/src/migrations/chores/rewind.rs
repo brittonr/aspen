@@ -51,6 +51,8 @@ pub fn rollback_decision(plan_ref: &str, task: &UpgradeTask) -> Result<Reversal>
     })?;
     let is_pointer_task =
         matches!(task.kind.as_str(), "move-name" | "compatibility-alias" | "cutover" | "rollback-pointer");
+    debug_assert!(task.reversible);
+    debug_assert!(!from_ref.is_empty());
     Ok(Reversal {
         outcome: TaskOutcome::pass(vec![("reversible-metadata-only", "pass"), ("rollback-pointer", "pass")]),
         pointer: is_pointer_task.then_some(pointer),

@@ -104,6 +104,8 @@ where
     let state = molten_core::fabric_time::capacity::UseState::activated(&plan);
     let mut scheduler = molten_core::fabric_time::new_scheduler_state(profile, generation);
     scheduler.runnables = runnable_reservation;
+    debug_assert!(scheduler.runnables.capacity() >= runnable_slots);
+    debug_assert!(queue_reservation.capacity() >= queue_slots);
     Ok(Runtime {
         plan,
         state,

@@ -48,6 +48,8 @@ pub(crate) fn loopback(args: Loopback) -> Result<()> {
         provenance_values: &provenance_values,
         build_verification_values: &build_verification_values,
     })?;
+    debug_assert!(!synced.decision.is_empty(), "sync loopback decision must be non-empty");
+    debug_assert!(!synced.plan.request.job_ref.is_empty(), "sync loopback job_ref must be non-empty");
     super::fmt::emit_job_analysis(&synced.plan.value, args.plan_out.as_ref())?;
     crate::app::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &synced.receipt_value)?;
     eprintln!(
@@ -73,6 +75,8 @@ pub(crate) fn admit_plan(args: AdmitPlan) -> Result<()> {
         resource_refs: args.resource_refs,
     })?;
     let plan = molten::workload::admission_plan_value(&args.target_registry, &request)?;
+    debug_assert!(!plan.decision.is_empty(), "admission plan decision must be non-empty");
+    debug_assert!(!plan.plan_ref.is_empty(), "admission plan_ref must be non-empty");
     super::fmt::emit_job_analysis(&plan.value, args.out.as_ref())?;
     crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),
@@ -102,6 +106,8 @@ pub(crate) fn admit_loopback(args: AdmitLoopback) -> Result<()> {
         resource_refs: args.resource_refs,
     })?;
     let admitted = molten::workload::admission_loopback(&args.target_registry, &request)?;
+    debug_assert!(!admitted.plan.decision.is_empty(), "admission loopback decision must be non-empty");
+    debug_assert!(!admitted.receipt_ref.is_empty(), "admission loopback receipt_ref must be non-empty");
     super::fmt::emit_job_analysis(&admitted.plan.value, args.plan_out.as_ref())?;
     crate::app::shared::io::emit_named_receipt(
         args.receipt_out.as_ref(),
@@ -143,6 +149,8 @@ pub(crate) fn execute_loopback(args: ExecuteLoopback) -> Result<()> {
         admission_receipt_value: &admission_value,
         request_value: &request,
     })?;
+    debug_assert!(!executed.decision.is_empty(), "execution loopback decision must be non-empty");
+    debug_assert!(!executed.receipt_ref.is_empty(), "execution loopback receipt_ref must be non-empty");
     emit_optional_run(args.out.as_ref(), executed.run.as_ref())?;
     finish_execution(args.receipt_out.as_ref(), executed)
 }

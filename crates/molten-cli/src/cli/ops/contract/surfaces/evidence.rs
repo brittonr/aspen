@@ -28,6 +28,8 @@ fn insert_rising_tide_receipt_schema(
             super::Boundary("signed-provenance-receipt"),
         )?,
     );
+    debug_assert!(schemas.contains_key("receipt"));
+    debug_assert!(!receipt.schema.is_empty());
     Ok(())
 }
 
@@ -76,6 +78,8 @@ fn insert_rising_tide_schedule_schemas(
             super::Boundary("generation-fenced-schedule"),
         )?,
     );
+    debug_assert!(schemas.contains_key("schedule"));
+    debug_assert!(schemas.contains_key("durable_schedule"));
     Ok(())
 }
 
@@ -141,6 +145,8 @@ fn insert_rising_tide_eval_schemas(
             super::Boundary("hardware-attested-break-glass"),
         )?,
     );
+    debug_assert!(schemas.contains_key("matrix"));
+    debug_assert!(schemas.contains_key("promotion_verdict"));
     Ok(())
 }
 
@@ -149,6 +155,8 @@ pub(super) fn build_rising_tide_surface() -> molten::failures::Result<super::sup
     insert_rising_tide_receipt_schema(&mut schemas)?;
     insert_rising_tide_schedule_schemas(&mut schemas)?;
     insert_rising_tide_eval_schemas(&mut schemas)?;
+    debug_assert_eq!(schemas.len(), 6);
+    debug_assert!(schemas.contains_key("receipt"));
     Ok(super::super::model::SurfaceContract {
         cli_roots: vec![String::from("molten rising-tide")],
         subcommands: vec![
@@ -163,137 +171,6 @@ pub(super) fn build_rising_tide_surface() -> molten::failures::Result<super::sup
             "rising-tide receipts persist as canonical kamacite-preserves-packed-canonical-v2 vein_envelope \
              records (.preserves); schedules, matrix/verdict stdout projections, and hardware break-glass records \
              remain legacy-json-v1",
-        )],
-        envelope_schemas: schemas,
-    })
-}
-
-fn insert_mantle_coord_gc_schemas(
-    schemas: &mut std::collections::BTreeMap<String, super::super::model::EnvelopeSchemaSpec>,
-) -> molten::failures::Result<()> {
-    let lease = molten::mantle_coord::MantleGcLease {
-        schema: String::from(molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA),
-        lease_id: String::from("sample"),
-        host: String::from("sample"),
-        pinned_store_paths: vec![String::from("/nix/store/sample")],
-        created_at_ms: 0,
-        expires_at_ms: 1_000,
-    };
-    let plan = molten::mantle_coord::MantleGcPlan {
-        host: String::from("sample"),
-        store_dir: String::from("/nix/store"),
-        plan_digest_blake3: String::from(super::SAMPLE_HEX),
-        evict_paths: Vec::new(),
-        generation_fence: 1,
-        fabric_time_ms: 0,
-        override_reason: Some(String::from("sample")),
-        non_claims: Vec::new(),
-    };
-    let decision = molten::mantle_coord::GcSafetyDecision::Allow {
-        schema: String::from(molten::mantle_coord::MANTLE_GC_DECISION_SCHEMA),
-        host: String::from("sample"),
-        store_dir: String::from("/nix/store"),
-        plan_digest_blake3: String::from(super::SAMPLE_HEX),
-        generation_fence: 1,
-        fabric_time_ms: 0,
-        evict_paths: Vec::new(),
-        decision_digest_blake3: String::from(super::SAMPLE_HEX),
-        active_lease_ids: Vec::new(),
-        non_claims: Vec::new(),
-    };
-    schemas.insert(
-        String::from("gc_lease"),
-        super::kamacite_v2_env_schema(
-            molten::mantle_coord::MANTLE_GC_LEASE_SCHEMA,
-            &lease,
-            super::Boundary("gc-lease-pin"),
-        )?,
-    );
-    schemas.insert(
-        String::from("gc_plan"),
-        super::kamacite_v2_env_schema(
-            molten::mantle_coord::MANTLE_GC_PLAN_SCHEMA,
-            &plan,
-            super::Boundary("gc-plan-input"),
-        )?,
-    );
-    schemas.insert(
-        String::from("gc_decision"),
-        super::kamacite_v2_env_schema(
-            molten::mantle_coord::MANTLE_GC_DECISION_SCHEMA,
-            &decision,
-            super::Boundary("fail-closed-gc-safety-decision"),
-        )?,
-    );
-    Ok(())
-}
-
-fn insert_mantle_coord_fence_and_replay_schemas(
-    schemas: &mut std::collections::BTreeMap<String, super::super::model::EnvelopeSchemaSpec>,
-) -> molten::failures::Result<()> {
-    let host_fence = crate::cli_mantle_coord::input::HostGcFenceState {
-        schema: String::from(crate::cli_mantle_coord::input::HOST_GC_FENCE_SCHEMA),
-        host: String::from("sample"),
-        generation_fence: 1,
-        last_plan_digest_blake3: String::from(super::SAMPLE_HEX),
-        last_decision_digest_blake3: String::from(super::SAMPLE_HEX),
-        updated_at_ms: 0,
-    };
-    let replay_record = molten::mantle_coord::FlakeReplayRecord {
-        replay_id: String::from("sample"),
-        schema: String::from(molten::mantle_coord::FLAKE_REPLAY_V1_SCHEMA),
-        host: String::from("sample"),
-        repo: String::from("brittonr/aspen"),
-        rev: String::from("0000000000000000000000000000000000000000"),
-        target: String::from("x86_64-linux"),
-        bundle_blake3: String::from(super::SAMPLE_HEX),
-        iroh_blob_ticket: String::from("blobaaaa"),
-        fabric_time_ms: 0,
-        non_claims: Vec::new(),
-    };
-    let replay_index = molten::mantle_coord::FlakeReplayIndex::new();
-    schemas.insert(
-        String::from("gc_host_fence"),
-        super::kamacite_v2_env_schema(
-            crate::cli_mantle_coord::input::HOST_GC_FENCE_SCHEMA,
-            &host_fence,
-            super::Boundary("monotonic-generation-fence"),
-        )?,
-    );
-    schemas.insert(
-        String::from("flake_replay_entry"),
-        super::kamacite_v2_env_schema(
-            molten::mantle_coord::FLAKE_REPLAY_V1_SCHEMA,
-            &replay_record,
-            super::Boundary("content-addressed-replay-index"),
-        )?,
-    );
-    schemas.insert(
-        String::from("flake_replay_index"),
-        super::kamacite_v2_env_schema(
-            molten::mantle_coord::FLAKE_REPLAY_INDEX_SCHEMA,
-            &replay_index,
-            super::Boundary("read-only-replay-index"),
-        )?,
-    );
-    Ok(())
-}
-
-pub(super) fn build_mantle_coord_surface() -> molten::failures::Result<super::super::model::SurfaceContract> {
-    let mut schemas = std::collections::BTreeMap::new();
-    insert_mantle_coord_gc_schemas(&mut schemas)?;
-    insert_mantle_coord_fence_and_replay_schemas(&mut schemas)?;
-    Ok(super::super::model::SurfaceContract {
-        cli_roots: vec![String::from("molten mantle-coord")],
-        subcommands: ["gc-plan-check", "lease-pin", "replay-list", "replay-record"]
-            .into_iter()
-            .map(String::from)
-            .collect(),
-        envelope_encoding: String::from(super::super::model::KAMACITE_PRESERVES_V2_ENVELOPE_ENCODING),
-        non_claims: vec![String::from(
-            "Persisted mantle-coord GC leases, host fences, GC decision receipts, and Flake-Replay entries use \
-             canonical kamacite-preserves-packed-canonical-v2 vein_envelope records (.preserves); --json stdout is a \
-             lossless inspection projection",
         )],
         envelope_schemas: schemas,
     })

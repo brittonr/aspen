@@ -77,8 +77,14 @@ pub(super) fn snapshot_identity(input: &ReleaseDependencyInput) -> String {
 }
 
 fn hash_dependency_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInput) {
-    hasher.relation("dependency", input.dependencies.len());
-    for row in &input.dependencies {
+    hash_git_dependencies(hasher, &input.dependencies);
+    hash_git_observations(hasher, &input.observations);
+    hash_resolved_identities(hasher, input);
+}
+
+fn hash_git_dependencies(hasher: &mut FramedHasher, rows: &[DependencyExpectation]) {
+    hasher.relation("dependency", rows.len());
+    for row in rows {
         for value in [&row.manifest_dependency, &row.package_name, &row.package_version] {
             hasher.text(value);
         }
@@ -89,8 +95,11 @@ fn hash_dependency_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInpu
         hasher.text(transport_label(row.transport_policy));
         hasher.text(disposition_label(row.disposition));
     }
-    hasher.relation("observation", input.observations.len());
-    for row in &input.observations {
+}
+
+fn hash_git_observations(hasher: &mut FramedHasher, rows: &[DependencyObservation]) {
+    hasher.relation("observation", rows.len());
+    for row in rows {
         for value in [&row.manifest_dependency, &row.package_name, &row.package_version] {
             hasher.text(value);
         }
@@ -98,13 +107,16 @@ fn hash_dependency_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInpu
             &row.manifest_source_coordinate,
             &row.manifest_revision,
             &row.lock_source_coordinate,
+            &row.lock_revision,
         ] {
             hasher.optional(value.as_deref());
         }
-        hasher.optional(row.lock_revision.as_deref());
         hasher.text(&row.nix_input);
         hasher.optional(row.nix_revision.as_deref());
     }
+}
+
+fn hash_resolved_identities(hasher: &mut FramedHasher, input: &ReleaseDependencyInput) {
     hasher.relation("resolved", input.resolved_package_identities.len());
     for row in &input.resolved_package_identities {
         for value in [
@@ -122,8 +134,13 @@ fn hash_dependency_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInpu
 }
 
 fn hash_registry_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInput) {
-    hasher.relation("registry", input.registry_dependencies.len());
-    for row in &input.registry_dependencies {
+    hash_registry_expectations(hasher, &input.registry_dependencies);
+    hash_registry_observations(hasher, &input.registry_observations);
+}
+
+fn hash_registry_expectations(hasher: &mut FramedHasher, rows: &[RegistryDependencyExpectation]) {
+    hasher.relation("registry", rows.len());
+    for row in rows {
         for value in [&row.manifest_dependency, &row.package_name, &row.package_version] {
             hasher.text(value);
         }
@@ -134,8 +151,11 @@ fn hash_registry_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInput)
         hasher.text(plane_label(row.plane));
         hasher.text(disposition_label(row.disposition));
     }
-    hasher.relation("registry-observation", input.registry_observations.len());
-    for row in &input.registry_observations {
+}
+
+fn hash_registry_observations(hasher: &mut FramedHasher, rows: &[RegistryDependencyObservation]) {
+    hasher.relation("registry-observation", rows.len());
+    for row in rows {
         hasher.text(&row.manifest_dependency);
         hasher.optional(row.manifest_table.map(manifest_table_label));
         hasher.optional(row.manifest_version_requirement.as_deref());
@@ -151,27 +171,39 @@ fn hash_registry_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInput)
 }
 
 fn hash_archive_rows(hasher: &mut FramedHasher, input: &ReleaseDependencyInput) {
-    hasher.relation("archive", input.archive_receipts.len());
-    for row in &input.archive_receipts {
-        for value in [
-            &row.id,
-            &row.source_coordinate,
-            &row.source_revision,
-            &row.nix_input,
-            &row.archive_path,
-        ] {
-            hasher.text(value);
-        }
-        hasher.text(&row.status);
-        hasher.relation("archive-evidence", row.evidence_files.len());
-        for file in &row.evidence_files {
-            hasher.text(&file.relative_path);
-            hasher.text(&file.blake3);
-        }
-        hasher.texts("archive-non-claim", row.non_claims.iter().map(String::as_str));
+    hash_archive_receipts(hasher, &input.archive_receipts);
+    hash_archive_observations(hasher, &input.archive_observations);
+}
+
+fn hash_archive_receipts(hasher: &mut FramedHasher, rows: &[ArchiveReceiptExpectation]) {
+    hasher.relation("archive", rows.len());
+    for row in rows {
+        hash_archive_receipt(hasher, row);
     }
-    hasher.relation("archive-observation", input.archive_observations.len());
-    for row in &input.archive_observations {
+}
+
+fn hash_archive_receipt(hasher: &mut FramedHasher, row: &ArchiveReceiptExpectation) {
+    for value in [
+        &row.id,
+        &row.source_coordinate,
+        &row.source_revision,
+        &row.nix_input,
+        &row.archive_path,
+        &row.status,
+    ] {
+        hasher.text(value);
+    }
+    hasher.relation("archive-evidence", row.evidence_files.len());
+    for file in &row.evidence_files {
+        hasher.text(&file.relative_path);
+        hasher.text(&file.blake3);
+    }
+    hasher.texts("archive-non-claim", row.non_claims.iter().map(String::as_str));
+}
+
+fn hash_archive_observations(hasher: &mut FramedHasher, rows: &[ArchiveReceiptObservation]) {
+    hasher.relation("archive-observation", rows.len());
+    for row in rows {
         hasher.text(&row.id);
         hasher.optional(row.nix_revision.as_deref());
         hasher.flag(row.archive_present);

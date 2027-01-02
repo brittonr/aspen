@@ -50,6 +50,8 @@ pub(in crate::adapters) fn decode_snapshot(
     let durability = decode_level(cursor.take_byte()?)?;
     let is_corrupted = decode_bool(cursor.take_byte()?)?;
     cursor.finish()?;
+    debug_assert!(!snapshot_ref.is_empty());
+    debug_assert!(!content_ref.is_empty());
     Ok(SnapshotRecord {
         kind,
         snapshot_ref: snapshot_ref.to_string(),
@@ -97,6 +99,8 @@ pub(in crate::adapters) fn decode_effect(
     let is_idempotent_commit = decode_bool(cursor.take_byte()?)?;
     let is_compensating_abort = decode_bool(cursor.take_byte()?)?;
     cursor.finish()?;
+    debug_assert!(!transaction_id.is_empty());
+    debug_assert!(!operation_ref.is_empty());
     Ok(EffectTransactionState {
         transaction_id: transaction_id.to_string(),
         generation,

@@ -18,6 +18,8 @@ pub fn apply_effect_transaction(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert!(issues.is_empty());
+    debug_assert_eq!(generation, state.descriptor.generation);
 
     match command {
         EffectTransactionCommand::Reserve {
@@ -109,6 +111,8 @@ fn reserve_effect(
         expires_at_tick,
         profile: effect_profile.clone(),
     });
+    debug_assert!(next.effects.contains_key(transaction_id));
+    debug_assert!(length_u64(next.effects.len()) <= profile.max_effect_transactions);
     Ok(effect_transition(next, "effect-reserve", MutationOutcome::Durable, false))
 }
 
@@ -156,6 +160,8 @@ fn transition_effect(
     let effect = next.effects.get_mut(transaction_id).ok_or_else(|| vec![DurabilityIssue::EffectNotFound])?;
     effect.phase = next_phase;
     let is_uncertain = next_phase == EffectTransactionPhase::Uncertain;
+    debug_assert!(!current.phase.is_terminal());
+    debug_assert_eq!(next.effects.get(transaction_id).map(|effect| effect.phase), Some(next_phase));
     Ok(effect_transition(
         next,
         match action {

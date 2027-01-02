@@ -79,6 +79,8 @@ pub fn validate_iroh_alpn_registry(
     let diagnostics = diagnostics.into_values();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let value = iroh_alpn_registry_validation_value(&decision, &entries, &diagnostics)?;
+    debug_assert!(entries.len() <= inputs.len());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(IrohAlpnRegistryValidation {
         decision,
         entries,
@@ -104,6 +106,8 @@ pub(super) fn iroh_alpn_registry_entry(
     validate_alpn_registry_refs(&input.required_evidence_refs, "ALPN registry required evidence ref")?;
     validate_alpn_registry_refs(&input.receipt_schema_refs, "ALPN registry receipt schema ref")?;
     let value = iroh_alpn_registry_entry_value(input)?;
+    debug_assert!(!input.alpn.is_empty());
+    debug_assert!(!input.symbolic_name.is_empty());
     Ok(IrohAlpnRegistryEntry {
         symbolic_name: input.symbolic_name.clone(),
         alpn: input.alpn.clone(),
@@ -144,6 +148,8 @@ pub(super) fn collect_alpn_entry_diagnostics(
     validate_alpn_registry_refs(&input.limit_refs, "ALPN registry limit ref")?;
     validate_alpn_registry_refs(&input.required_evidence_refs, "ALPN registry required evidence ref")?;
     validate_alpn_registry_refs(&input.receipt_schema_refs, "ALPN registry receipt schema ref")?;
+    debug_assert!(input.limit_refs.len() <= MAX_REF_COUNT);
+    debug_assert!(input.receipt_schema_refs.len() <= MAX_REF_COUNT);
     Ok(())
 }
 

@@ -181,6 +181,8 @@ fn finish_comparison(comparison: molten::drift_core::Comparison, out: Option<Fil
         comparison.diagnostics.len()
     );
     if comparison.decision == "pass" {
+        debug_assert!(!comparison.receipt_ref.is_empty());
+        debug_assert_eq!(comparison.decision, "pass");
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -230,7 +232,8 @@ fn run_workflow(command: &str, args: &[String], root: &std::path::Path, label: S
 }
 
 fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::drift_core::ReceiptField>> {
-    let mut output = Vec::with_capacity(refs.len().saturating_add(fields.len()));
+    let expected_len = refs.len().saturating_add(fields.len());
+    let mut output = Vec::with_capacity(expected_len);
     for pair in refs {
         let (path, value) = split_pair(&pair, PairLabel("left/right ref"))?;
         output.push(molten::drift_core::ReceiptField {
@@ -247,6 +250,8 @@ fn parse_fields(refs: Vec<String>, fields: Vec<String>) -> Outcome<Vec<molten::d
             is_ref: false,
         });
     }
+    debug_assert_eq!(output.len(), expected_len);
+    debug_assert!(output.iter().all(|f| !f.path.is_empty()));
     Ok(output)
 }
 

@@ -96,6 +96,8 @@ pub fn consume_bundle(
     let molten_core::executable_extent::AdmissionDecision::ExecutableExtents(plan) = decision else {
         return Err(ConsumeError::Invariant);
     };
+    debug_assert_eq!(producer.bundle_manifest_leaf, request.bundle_manifest_leaf);
+    debug_assert_eq!(prepared.remeasured.len(), bundle.extents.len());
     match plan.activation {
         molten_core::executable_extent::ActivationDecision::Admit => mapping::map_admitted(bundle, producer, prepared),
         molten_core::executable_extent::ActivationDecision::Deny(denial) => {

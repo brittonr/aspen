@@ -65,6 +65,8 @@ impl EncryptedSignedHintLookup {
             verified_peers: std::collections::BTreeMap::new(),
             revoked_members: std::collections::BTreeSet::new(),
         };
+        debug_assert_eq!(state.profile.profile_id, MESH_RELAY_PROFILE_ID);
+        debug_assert!(state.verified_peers.is_empty());
         Ok(Self {
             state: std::sync::Arc::new(std::sync::RwLock::new(state)),
             resolved: std::sync::Arc::new(iroh::address_lookup::MemoryLookup::with_provenance(HINT_PROVENANCE)),
@@ -121,6 +123,8 @@ impl EncryptedSignedHintLookup {
             guard.held_keys.insert(next_key_id, secret);
         }
         purge_stale_or_revoked(&mut guard, &self.resolved);
+        debug_assert_eq!(guard.current_epoch, next_epoch);
+        debug_assert!(retired.iter().all(|id| !guard.held_keys.contains_key(id)));
         Ok(())
     }
 
@@ -150,6 +154,8 @@ impl EncryptedSignedHintLookup {
         let endpoint_info = codec::build_endpoint_info(endpoint_id, &validated.locators)?;
         self.resolved.set_endpoint_info(endpoint_info);
         guard.verified_peers.insert(endpoint_id, validated.clone());
+        debug_assert!(guard.verified_peers.contains_key(&endpoint_id));
+        debug_assert!(!validated.locators.is_empty());
         Ok(validated)
     }
 

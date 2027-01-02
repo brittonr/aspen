@@ -53,6 +53,8 @@ impl RisingTideSchedule {
                 molten_preserves_core::view::FieldLabel("last_receipt_blake3"),
             )?;
         }
+        debug_assert_eq!(self.schema, crate::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA);
+        debug_assert!(self.interval_secs > 0);
         Ok(())
     }
 
@@ -76,6 +78,8 @@ impl RisingTideSchedule {
         if let Some(arch) = self.required_arch.as_deref() {
             required_capabilities.insert(alloc::format!("arch:{arch}"));
         }
+        debug_assert!(options.lease_ttl_ticks > 0);
+        debug_assert!(required_capabilities.len() <= 2);
         Ok(DurableScheduleV1 {
             schema: alloc::string::String::from(crate::rising_tide::RISING_TIDE_DURABLE_SCHEDULE_SCHEMA),
             schedule_id: self.schedule_id.clone(),
@@ -132,6 +136,8 @@ impl RisingTideSchedule {
             last_receipt_blake3: durable.last_receipt_ref.clone(),
         };
         schedule.validate()?;
+        debug_assert_eq!(schedule.schedule_id, durable.schedule_id);
+        debug_assert_eq!(schedule.generation_fence, durable.fence_index);
         Ok(schedule)
     }
 }
@@ -206,6 +212,8 @@ impl DurableScheduleV1 {
                 molten_preserves_core::view::FieldLabel("last_receipt_ref"),
             )?;
         }
+        debug_assert!(self.every_ticks > 0);
+        debug_assert!(self.lease_ttl_ticks > 0);
         Ok(())
     }
 
@@ -218,7 +226,11 @@ impl DurableScheduleV1 {
     ) -> Result<(), crate::rising_tide::RisingTideError> {
         let rt = RisingTideSchedule::from_durable_schedule_v1(self)?;
         match super::eval::check_schedule_eligibility(&rt, host_caps, now_tick) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                debug_assert_eq!(rt.schedule_id, self.schedule_id);
+                debug_assert!(now_tick >= self.next_due_tick);
+                Ok(())
+            }
             Err((crate::rising_tide::ScheduleSkipReason::NotYetDue, _)) => {
                 Err(crate::rising_tide::RisingTideError::ScheduleNotDue {
                     schedule_id: self.schedule_id.clone(),

@@ -131,6 +131,7 @@ impl CanonicalWriter {
             return;
         };
         let end = self.arena.len();
+        debug_assert!(group.base <= end);
         self.ranges.clear();
         self.ranges.extend(group.starts.windows(2).map(|pair| (pair[0], pair[1])));
         if let Some(&last) = group.starts.last() {
@@ -145,6 +146,8 @@ impl CanonicalWriter {
         }
         self.sorted.push(crate::tags::END);
         self.arena.truncate(group.base);
+        debug_assert_eq!(self.arena.len(), group.base);
+        debug_assert_eq!(self.sorted.last().copied(), Some(crate::tags::END));
         let sorted = core::mem::take(&mut self.sorted);
         self.current().extend_from_slice(&sorted);
         self.sorted = sorted;

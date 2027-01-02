@@ -79,6 +79,8 @@ impl Redb {
             }
             write.commit().map_err(uncertain_error)?;
         }
+        debug_assert!(!authority_id.is_empty());
+        debug_assert!(authority_id.len() <= molten_core::compute_capacity::MAX_TEXT);
         Ok(Self {
             database,
             authority_id: authority_id.to_string(),
@@ -145,6 +147,8 @@ impl ComputeStorePort for Redb {
             table.insert(STATE_KEY, next_bytes.as_slice()).map_err(storage_error)?;
         }
         write.commit().map_err(uncertain_error)?;
+        debug_assert!(!expected_bytes.is_empty());
+        debug_assert!(!next_bytes.is_empty());
         Ok(())
     }
 }

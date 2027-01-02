@@ -41,7 +41,11 @@ impl DurableCommandShell for RedbDurableStateAdapter {
             }),
             DurablePortCommand::Effect(command) => self.apply_effect(command),
         };
-        result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))
+        let envelope =
+            result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))?;
+        debug_assert_eq!(envelope.profile_ref, self.profile.profile_ref);
+        debug_assert!(!envelope.transition_ref.is_empty());
+        Ok(envelope)
     }
 }
 
@@ -86,6 +90,10 @@ impl DurableCommandShell for SimulatedDurableStateAdapter {
             }),
             DurablePortCommand::Effect(command) => self.apply_effect(command),
         };
-        result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))
+        let envelope =
+            result.map_err(|error| molten_transport_fabric::fabric::BoundaryError::storage(error.to_string()))?;
+        debug_assert_eq!(envelope.profile_ref, self.profile.profile_ref);
+        debug_assert!(!envelope.transition_ref.is_empty());
+        Ok(envelope)
     }
 }

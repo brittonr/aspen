@@ -65,6 +65,8 @@ fn validate_refs_and_revocations(
             return Err(ContinuityLeaseDenialKind::LeaseOrDelegationRevoked(check.clone()));
         }
     }
+    debug_assert_eq!(request.parent_delegation_ref, parent.delegation_ref);
+    debug_assert!(parent.revocation_chain_refs.len() < MAX_LEASE_LIST_ITEMS);
     Ok(())
 }
 
@@ -92,6 +94,8 @@ fn validate_expiry_and_ttl(
             max_secs: MAX_CONTINUITY_LEASE_TTL_SECS,
         });
     }
+    debug_assert!(ttl <= MAX_CONTINUITY_LEASE_TTL_SECS);
+    debug_assert!(request.expires_at_secs <= parent.expires_at_secs);
     Ok(())
 }
 
@@ -132,6 +136,8 @@ fn validate_ports_namespace_and_ops(
             return Err(ContinuityLeaseDenialKind::OperationClassEscalation(op.clone()));
         }
     }
+    debug_assert!(!request.target_ports.is_empty());
+    debug_assert!(!request.operation_classes.is_empty());
     Ok(())
 }
 
@@ -158,6 +164,8 @@ fn validate_bounds_and_caveats(
             return Err(ContinuityLeaseDenialKind::CaveatDroppedEscalation(required.clone()));
         }
     }
+    debug_assert!(request.max_bytes <= parent.max_bytes);
+    debug_assert!(request.max_items <= parent.max_items);
     Ok(())
 }
 

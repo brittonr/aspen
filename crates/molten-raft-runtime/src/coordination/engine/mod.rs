@@ -75,10 +75,9 @@ impl ReplicatedCoordinationMachine {
         position: molten_raft_core::model::LogPosition,
         cmd: super::types::CoordinationCommand,
     ) -> super::outcomes::AppliedCoordinationResult {
-        type Cmd = super::types::CoordinationCommand;
         match cmd {
-            Cmd::ExpireTick { now_tick } => self.apply_expire_tick(position, now_tick),
-            Cmd::ArriveBarrier {
+            super::types::CoordinationCommand::ExpireTick { now_tick } => self.apply_expire_tick(position, now_tick),
+            super::types::CoordinationCommand::ArriveBarrier {
                 barrier_id,
                 participant_id,
                 required_participants,
@@ -87,7 +86,7 @@ impl ReplicatedCoordinationMachine {
                 participant_id,
                 required_participants,
             }),
-            Cmd::RegisterService {
+            super::types::CoordinationCommand::RegisterService {
                 service_id,
                 instance_id,
                 endpoint_ref,
@@ -102,7 +101,7 @@ impl ReplicatedCoordinationMachine {
                 lease_ticks,
                 now_tick,
             }),
-            Cmd::DeregisterService {
+            super::types::CoordinationCommand::DeregisterService {
                 service_id,
                 instance_id,
                 fence,
@@ -111,9 +110,9 @@ impl ReplicatedCoordinationMachine {
                 instance_id: &instance_id,
                 fence,
             }),
-            Cmd::ClaimJobOwnership { .. } | Cmd::AdvanceJobStage { .. } | Cmd::ReleaseJobOwnership { .. } => {
-                self.apply_job_command(position, cmd)
-            }
+            super::types::CoordinationCommand::ClaimJobOwnership { .. }
+            | super::types::CoordinationCommand::AdvanceJobStage { .. }
+            | super::types::CoordinationCommand::ReleaseJobOwnership { .. } => self.apply_job_command(position, cmd),
             core_cmd => self.apply_core_command(position, core_cmd),
         }
     }
@@ -123,9 +122,8 @@ impl ReplicatedCoordinationMachine {
         position: molten_raft_core::model::LogPosition,
         cmd: super::types::CoordinationCommand,
     ) -> super::outcomes::AppliedCoordinationResult {
-        type Cmd = super::types::CoordinationCommand;
         match cmd {
-            Cmd::ClaimJobOwnership {
+            super::types::CoordinationCommand::ClaimJobOwnership {
                 job_id,
                 owner_id,
                 dag_epoch,
@@ -138,7 +136,7 @@ impl ReplicatedCoordinationMachine {
                 lease_ticks,
                 now_tick,
             }),
-            Cmd::AdvanceJobStage {
+            super::types::CoordinationCommand::AdvanceJobStage {
                 job_id,
                 owner_id,
                 fence,
@@ -151,7 +149,7 @@ impl ReplicatedCoordinationMachine {
                 fence,
                 stage_ref,
             }),
-            Cmd::ReleaseJobOwnership {
+            super::types::CoordinationCommand::ReleaseJobOwnership {
                 job_id,
                 owner_id,
                 fence,

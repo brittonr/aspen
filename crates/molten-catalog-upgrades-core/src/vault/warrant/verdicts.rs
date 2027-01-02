@@ -55,6 +55,8 @@ pub fn evaluate_secret_access_binding(input: SecretAccessBindingInput<'_>) -> Re
         }
     }
     let diagnostics = bounded_diagnostics(diagnostics, ACCESS_LABEL)?;
+    debug_assert!(!reveal.receipt_ref.is_empty());
+    debug_assert!(u64::try_from(diagnostics.len()).is_ok_and(|count| count <= MAX_SECRET_DIAGNOSTICS));
     Ok(settle(diagnostics, SettlementGrants {
         is_plaintext_requested: true,
         ..SettlementGrants::default()
@@ -127,6 +129,8 @@ pub fn evaluate_secret_redaction_gate(input: SecretRedactionGateInput<'_>) -> Re
         diagnostics.push(SECRET_REDACTION_PROFILE_DIAGNOSTIC_ONLY.to_string());
     }
     let diagnostics = bounded_diagnostics(diagnostics, REDACTION_LABEL)?;
+    debug_assert!(!is_transform_mismatch || !diagnostics.is_empty());
+    debug_assert!(!input.requires_gate_preserving || is_gate_preserving || !diagnostics.is_empty());
     Ok(settle(diagnostics, SettlementGrants {
         is_gate_preserving,
         ..SettlementGrants::default()

@@ -131,6 +131,8 @@ pub fn expand(profile: &Input, requirements: &OperationRequirements, overrides: 
         diagnostics: &diagnostics,
     })?;
     let expansion_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!expansion_ref.is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
     Ok(Expansion {
         decision: decision.to_string(),
         diagnostics,
@@ -166,6 +168,8 @@ pub fn evaluate_authorization_use(input: AuthorizationUseInput<'_>) -> Result<Au
         field_sequence("diagnostics", string_values(&diagnostics)?),
         field_sequence("caveats", string_values(&[EVIDENCE_ONLY_CAVEAT.to_string()])?),
     ]);
+    debug_assert!(!diagnostics.is_empty());
+    debug_assert_eq!(diagnostics[0], "context-profile-is-not-authority");
     Ok(AuthorizationUse {
         decision: DECISION_DENY.to_string(),
         diagnostics,
@@ -260,6 +264,8 @@ pub(super) fn merge_refs(profile: &Input, overrides: &OverrideInput) -> Result<(
         redaction_refs: profile.refs.redaction_refs.clone(),
         retention_refs: merge_same_or(&profile.refs.retention_refs, &overrides.retention_refs),
     };
+    debug_assert_eq!(merged.capability_refs, profile.refs.capability_refs);
+    debug_assert_eq!(merged.redaction_refs, profile.refs.redaction_refs);
     Ok((merged, diagnostics))
 }
 

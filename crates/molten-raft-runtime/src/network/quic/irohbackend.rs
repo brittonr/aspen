@@ -93,6 +93,8 @@ pub(in crate::network) async fn bind_endpoint(
         })
         .collect();
 
+    debug_assert!(local_addr.port() > 0);
+    debug_assert!(!peer_endpoints.contains_key(node_id));
     Ok(BoundQuicSetup {
         endpoint: QuicEndpoint { inner: endpoint },
         local_addr,

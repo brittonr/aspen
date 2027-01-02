@@ -55,6 +55,8 @@ pub(super) fn advance_leader_commit(transition: &mut MessagePlan<'_>) {
         }
     }));
     elastic::mirror::on_commit_advanced(transition);
+    debug_assert_eq!(transition.next.commit_index, next_commit);
+    debug_assert!(next_commit <= quorum_commit);
 }
 
 // r[impl molten.project.release_overflow_checks]
@@ -64,6 +66,8 @@ fn highest_quorum_index(state: &ReplicaState) -> u64 {
     let Some(first_candidate) = state.commit_index.checked_add(NEXT_LOG_INDEX_STEP) else {
         return state.commit_index;
     };
+    debug_assert!(first_candidate > state.commit_index);
+    debug_assert!(state.membership.quorum_count() > 0);
     for candidate in (first_candidate..=last).rev() {
         if support::term_at(state, candidate) != Some(state.current_term) {
             continue;

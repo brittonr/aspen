@@ -30,6 +30,8 @@ pub(super) fn write_fixture(
         &crate::app::shared::io::packed_text(recovery)?,
     )?;
     crate::app::shared::io::write_file(&out.join("summary.txt"), &molten::quorum::control_registry_summary(runtime))?;
+    debug_assert!(!runtime.manifest.manifest_ref.is_empty(), "raft fixture manifest ref must be non-empty");
+    debug_assert!(out.join("manifest.preserves").exists(), "manifest.preserves must exist after write");
     crate::app::shared::io::write_indexed_packed_values(
         out,
         "log-entry",
@@ -53,10 +55,9 @@ pub(super) fn write_fixture(
 }
 
 pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String> {
-    let packed = || molten::codec::packed_from_iovalue(io_value);
     match molten::journal::artifact_kind(io_value) {
         "control-registry-state" => {
-            let state = molten::quorum::parse_control_registry_state(&packed()?)?;
+            let state = molten::quorum::parse_control_registry_state(&molten::codec::packed_from_iovalue(io_value)?)?;
             Ok(format!(
                 "control registry state ref={} entries={} sessions={}",
                 state.state_ref,
@@ -65,7 +66,7 @@ pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String>
             ))
         }
         "raft-group-manifest" => {
-            let manifest = molten::quorum::parse_raft_group_manifest(&packed()?)?;
+            let manifest = molten::quorum::parse_raft_group_manifest(&molten::codec::packed_from_iovalue(io_value)?)?;
             Ok(format!(
                 "raft group manifest ref={} group={} profile={} version={} production={} members={} read_modes={} placement={} caveats={}",
                 manifest.manifest_ref,
@@ -80,7 +81,8 @@ pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String>
             ))
         }
         "consensus-placement-report" => {
-            let report = molten::quorum::parse_consensus_placement_report(&packed()?)?;
+            let report =
+                molten::quorum::parse_consensus_placement_report(&molten::codec::packed_from_iovalue(io_value)?)?;
             Ok(format!(
                 "consensus placement decision={} group={} members={} diagnostics={}",
                 report.decision,
@@ -90,7 +92,8 @@ pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String>
             ))
         }
         "consensus-non-claim-receipt" => {
-            let receipt = molten::quorum::parse_consensus_claim_boundary_receipt(&packed()?)?;
+            let receipt =
+                molten::quorum::parse_consensus_claim_boundary_receipt(&molten::codec::packed_from_iovalue(io_value)?)?;
             Ok(format!(
                 "consensus non-claim decision={} claim={} diagnostics={}",
                 receipt.decision,
@@ -99,7 +102,8 @@ pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String>
             ))
         }
         "consensus-simulation-receipt" => {
-            let receipt = molten::quorum::parse_consensus_simulation_receipt(&packed()?)?;
+            let receipt =
+                molten::quorum::parse_consensus_simulation_receipt(&molten::codec::packed_from_iovalue(io_value)?)?;
             Ok(format!(
                 "consensus simulation decision={} scenario={} final_state={} diagnostics={}",
                 receipt.decision,

@@ -37,6 +37,8 @@ pub fn build_nextest_profile_matrix(input: &NextestProfileMatrixInput) -> Result
     diagnostics.dedup();
     let decision = decision_for(&diagnostics);
     let value = super::encode::nextest_profile_matrix_value(input, decision, &diagnostics)?;
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
+    debug_assert!(seen.len() <= input.profiles.len());
     Ok(NextestProfileMatrix {
         decision: decision.to_owned(),
         diagnostics,
@@ -86,6 +88,8 @@ fn validate_profile(profile: &SemanticProfileInput) -> Result<Vec<String>> {
     diagnostics.extend(policy_diagnostics(profile));
     diagnostics.extend(artifact_diagnostics(profile));
     diagnostics.extend(partition_diagnostics(profile));
+    debug_assert!(!profile.profile_id.is_empty());
+    debug_assert!(!profile.command_surface.trim().is_empty());
     Ok(diagnostics)
 }
 

@@ -45,11 +45,13 @@ fn write_remote_clearance(dir: &Path, fixture: &RetentionFixture) -> ClearanceFi
         out: Some(clearance_out.clone()),
     }))
     .expect("retention remote clearance");
+    assert!(clearance_out.exists());
     show_retention_artifact(clearance_out, "show retention remote clearance");
     let request_out = write_clearance_request(dir, fixture, RemotePeerRefs {
         remote_ref: &remote_ref,
         peer_ref: &peer_ref,
     });
+    assert!(request_out.exists());
     ClearanceFixture {
         request_out,
         remote_ref,
@@ -79,6 +81,8 @@ fn write_clearance_request(dir: &Path, fixture: &RetentionFixture, refs: RemoteP
         out: Some(request_out.clone()),
     }))
     .expect("retention remote clearance request");
+    assert!(request_out.exists());
+    assert!(!refs.remote_ref.is_empty());
     show_retention_artifact(request_out.clone(), "show retention remote clearance request");
     request_out
 }

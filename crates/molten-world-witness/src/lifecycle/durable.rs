@@ -63,6 +63,8 @@ impl Stage {
             ],
         ))?;
         let operation_ref = molten_preserves_shell::content_ref_from_bytes(&bytes);
+        debug_assert!(!bytes.is_empty());
+        debug_assert!(!operation_ref.is_empty());
         Ok(Self {
             staged: molten_core::world_witness::StagedClaim {
                 operation_id: operation_ref.clone(),
@@ -102,6 +104,8 @@ impl Stage {
                 "staged fields do not match canonical durable operation",
             ));
         }
+        debug_assert_eq!(rebuilt.bytes, self.bytes);
+        debug_assert_eq!(rebuilt.operation_ref, self.operation_ref);
         Ok(())
     }
 }

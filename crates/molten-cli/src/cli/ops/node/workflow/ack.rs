@@ -43,6 +43,8 @@ pub(crate) fn reconcile(input: super::super::command::live::Reconcile) -> molten
         reconciled.diagnostics.len()
     );
     print_reconcile_next_step(&reconciled);
+    debug_assert!(!reconciled.bundle_ref.is_empty());
+    debug_assert!(!reconciled.decision.is_empty());
     Ok(())
 }
 
@@ -88,6 +90,8 @@ pub(crate) fn export(input: super::super::command::live::AckExport) -> molten::f
         exported.diagnostics.len()
     );
     print_export_next_step(&exported);
+    debug_assert!(!exported.ack.ack_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -127,6 +131,8 @@ pub(crate) fn import(input: super::super::command::live::AckImport) -> molten::f
         imported.diagnostics.len()
     );
     print_import_next_step(&imported);
+    debug_assert!(!imported.ack_ref.is_empty());
+    debug_assert!(!imported.decision.is_empty());
     Ok(())
 }
 
@@ -175,6 +181,8 @@ pub(crate) fn protocol_gate(input: super::super::command::live::ProtocolGate) ->
         gated.diagnostics.len()
     );
     print_protocol_gate_next_step(&gated);
+    debug_assert!(!gated.receipt_ref.is_empty());
+    debug_assert!(!gated.decision.is_empty());
     Ok(())
 }
 
@@ -217,6 +225,8 @@ fn print_protocol_gate_next_step(gated: &molten::daemon_core::ControlLiveWorkflo
 }
 
 fn print_reconcile_next_step(reconciled: &molten::daemon_core::ControlLiveWorkflowBundleReconcile) {
+    debug_assert!(!reconciled.decision.is_empty());
+    debug_assert!(!reconciled.bundle_ref.is_empty());
     if reconciled.decision == "pass" {
         if reconciled.control_receipt_ref.is_some() {
             println!("next-step=inspect-control-receipt command=\"molten node show <control-receipt>\"");

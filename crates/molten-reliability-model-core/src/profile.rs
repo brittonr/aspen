@@ -163,6 +163,8 @@ where F: FnOnce(&Register) -> Result<alloc::string::String, Issue> {
     if !is_timeout_valid || !is_stability_valid || !profile.recovery.require_all_endpoint_reads {
         return Err(Issue::Recovery);
     }
+    debug_assert_eq!(profile.keys.len(), 1);
+    debug_assert_eq!(profile.consistency_model, "register");
     Ok(Admitted {
         profile: profile.clone(),
         profile_ref: canonical_ref(profile)?,
@@ -206,6 +208,8 @@ fn validate_bounds(profile: &Register) -> Result<(), Issue> {
     if !is_checker_space_valid || !is_checker_budget_valid {
         return Err(Issue::Bounds);
     }
+    debug_assert!(profile.concurrency > 0);
+    debug_assert!(evidence.max_events <= MAX_EVIDENCE_EVENTS);
     Ok(())
 }
 

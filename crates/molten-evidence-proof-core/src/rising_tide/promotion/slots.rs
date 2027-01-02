@@ -81,6 +81,8 @@ pub(super) fn select_latest_promotion_slots<'a>(
             Err(rejected) => rejected_out.push(rejected),
         }
     }
+    debug_assert!(latest_by_slot.len() <= max_slots);
+    debug_assert!(rejected_out.len() <= receipts.len());
     (latest_by_slot, rejected_out, is_slot_limit_exceeded)
 }
 
@@ -164,6 +166,8 @@ pub(super) fn apply_promotion_slots(
             }
         }
     }
+    debug_assert!(applied.covered_repos.len() <= latest_by_slot.len());
+    debug_assert!(applied.rejected_receipts.len() <= latest_by_slot.len());
     applied
 }
 
@@ -226,6 +230,7 @@ fn check_receipt_freshness_for_promotion(
             ),
         ));
     }
-
+    debug_assert_eq!(receipt.generation_blake3, candidate_gen);
+    debug_assert!(!receipt.is_ttl_expired(now_unix_secs));
     Ok(receipt_id)
 }

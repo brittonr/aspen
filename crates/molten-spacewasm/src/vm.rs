@@ -80,6 +80,8 @@ pub(crate) fn invoke(
     if required > stack_bytes / 4 {
         return Err("stack bound".into());
     }
+    debug_assert!(required <= stack_bytes / 4);
+    debug_assert!(!name.is_empty());
     state.reset();
     state.invoke(reference, args).map_err(|error| format!("{error:?}"))
 }

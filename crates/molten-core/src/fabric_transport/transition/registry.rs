@@ -36,6 +36,8 @@ pub(super) fn register_protocol(
         latest_evidence_ref: None,
     });
     next.counters.registrations = increment(next.counters.registrations)?;
+    debug_assert!(next.protocols.contains_key(&descriptor.alpn));
+    debug_assert!(listener_count < step.profile.limits.max_listeners);
     applied(
         next,
         event(
@@ -94,6 +96,8 @@ pub(super) fn transfer_protocol(
         latest_evidence_ref: Some(cleanup_evidence_ref.to_string()),
     });
     next.counters.ownership_transfers = increment(next.counters.ownership_transfers)?;
+    debug_assert!(descriptor.generation > current.descriptor.generation);
+    debug_assert!(next.protocols.contains_key(&descriptor.alpn));
     applied(
         next,
         event(
@@ -160,6 +164,8 @@ pub(super) fn cleanup_listener(
     let protocol_id = registered.descriptor.protocol_id.clone();
     let mut next = step.state.clone();
     next.protocols.remove(target.alpn);
+    debug_assert!(!next.protocols.contains_key(target.alpn));
+    debug_assert_eq!(registered.phase, ProtocolRegistrationPhase::Draining);
     applied(
         next,
         event(TransportEventKind::ListenerCleaned, step, &protocol_id, EventScope::protocol(target.generation)),

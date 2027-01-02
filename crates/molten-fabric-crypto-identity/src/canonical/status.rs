@@ -51,6 +51,8 @@ pub fn status(input: &AdapterDiagnosticInput) -> molten_node_host::error::Result
     ]);
     let value = molten_preserves_shell::record(record, fields);
     let status_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!status_ref.is_empty());
+    debug_assert_eq!(status.handle_ref.is_some(), record == CRYPTO_STATUS_HANDLE_RECORD);
     Ok(StatusReadback {
         status,
         status_ref,

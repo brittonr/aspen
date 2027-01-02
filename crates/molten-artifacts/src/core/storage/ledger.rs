@@ -121,5 +121,7 @@ pub(crate) fn ensure_index_tables(root: &CapabilityArtifactRoot) -> Result<redb:
         write_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
     }
     write_txn.commit().map_err(index_error)?;
+    debug_assert!(db.begin_read().is_ok());
+    debug_assert!(!INDEX_FILE.is_empty());
     Ok(db)
 }

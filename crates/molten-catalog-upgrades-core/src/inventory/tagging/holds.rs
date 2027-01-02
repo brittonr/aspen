@@ -42,6 +42,7 @@ impl Stage<'_> {
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 pub fn retention_artifact_labels(value: &PackedValue) -> Labels {
     if let Ok(profile) = parse_class_profile(value) {
+        debug_assert!(!profile.class_name.is_empty());
         return Ok(Some(vec![
             "retention:class".to_string(),
             format!("retention-class:{}", profile.class_name),
@@ -49,6 +50,7 @@ pub fn retention_artifact_labels(value: &PackedValue) -> Labels {
         ]));
     }
     if let Ok(pin) = parse_pin(value) {
+        debug_assert!(!pin.object_ref.is_empty());
         return Ok(Some(vec![
             "retention:pin".to_string(),
             format!("retention-object:{}", pin.object_ref),
@@ -57,6 +59,7 @@ pub fn retention_artifact_labels(value: &PackedValue) -> Labels {
         ]));
     }
     if let Ok(index) = parse_reference_index(value) {
+        debug_assert!(!index.object_ref.is_empty());
         return Ok(Some(vec![
             "retention:index".to_string(),
             format!("retention-object:{}", index.object_ref),
@@ -70,6 +73,7 @@ pub fn retention_artifact_labels(value: &PackedValue) -> Labels {
 /// Retention GC plans and applies.
 pub fn retention_plan_apply_labels(value: &PackedValue) -> Labels {
     if let Ok(plan) = parse_gc_plan(value) {
+        debug_assert!(!plan.plan_ref.is_empty());
         let mut labels = Stage {
             stage: "plan",
             decision: &plan.decision,
@@ -85,6 +89,7 @@ pub fn retention_plan_apply_labels(value: &PackedValue) -> Labels {
     let Ok(apply) = parse_gc_apply(value) else {
         return Ok(None);
     };
+    debug_assert!(!apply.apply_ref.is_empty());
     let mut labels = Stage {
         stage: "apply",
         decision: &apply.decision,
@@ -106,6 +111,7 @@ pub fn retention_plan_apply_labels(value: &PackedValue) -> Labels {
 /// Retention GC execution gates and audits.
 pub fn retention_execute_audit_labels(value: &PackedValue) -> Labels {
     if let Ok(execute) = parse_gc_execution_gate(value) {
+        debug_assert!(!execute.execution_ref.is_empty());
         let stage = Stage {
             stage: "execute",
             decision: &execute.decision,
@@ -125,6 +131,7 @@ pub fn retention_execute_audit_labels(value: &PackedValue) -> Labels {
     let Ok(audit) = parse_gc_audit(value) else {
         return Ok(None);
     };
+    debug_assert!(!audit.execution_ref.is_empty());
     let stage = Stage {
         stage: "audit",
         decision: &audit.decision,

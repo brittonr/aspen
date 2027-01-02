@@ -67,6 +67,8 @@ pub fn evaluate_demand(input: &DemandEvaluationInput<'_>) -> Result<DemandEvalua
     } else {
         None
     };
+    debug_assert_eq!(decision == "pass", readiness_assertion.is_some());
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
     Ok(DemandEvaluation {
         decision: decision.to_owned(),
         lifecycle_kind: lifecycle_kind.to_owned(),
@@ -100,6 +102,8 @@ fn demand_diagnostics(input: &DemandEvaluationInput<'_>) -> Vec<String> {
             .filter(|(refs, _)| refs.is_empty())
             .map(|(_, diagnostic)| diagnostic.to_owned()),
     );
+    debug_assert!(diagnostics.len() <= input.dependencies.len().saturating_add(3));
+    debug_assert!(!input.service_id.trim().is_empty());
     diagnostics
 }
 

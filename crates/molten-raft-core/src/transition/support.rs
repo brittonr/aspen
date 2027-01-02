@@ -72,13 +72,15 @@ pub(super) fn append_effect_for(state: &ReplicaState, peer: String) -> crate::de
         .checked_sub(NEXT_LOG_INDEX_STEP)
         .ok_or(crate::denial::ReplicaError::Denied("Raft next index is below the initial log index"))?;
     let prev_log_term = term_at(state, prev_log_index).unwrap_or(0);
-    let entries = state
+    let entries: Vec<ReplicatedEntry> = state
         .log
         .iter()
         .filter(|entry| entry.index >= next_index)
         .take(state.profile.max_message_entries)
         .cloned()
         .collect();
+    debug_assert_eq!(prev_log_index.saturating_add(NEXT_LOG_INDEX_STEP), next_index);
+    debug_assert!(entries.len() <= state.profile.max_message_entries);
     Ok(send_effect(state, peer, Message::AppendEntries {
         term: state.current_term,
         leader_id: state.node_id.clone(),

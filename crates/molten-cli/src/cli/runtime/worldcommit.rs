@@ -65,6 +65,8 @@ fn validate(state_root: &std::path::Path, commit: &str, out: Option<&std::path::
     let (canonical, store) = load_commit(state_root, commit)?;
     let closure = closure_report(&canonical, &store)?;
     let report = molten::world_commit::canonical_closure_report(&canonical.commit_ref, &closure)?;
+    debug_assert!(!report.report_ref.is_empty(), "closure report ref must be non-empty");
+    debug_assert!(!report.bytes.is_empty(), "canonical closure report bytes must be non-empty");
     let is_complete = closure.complete;
     write_optional(out, &report.bytes)?;
     println!("commit_ref={}", canonical.commit_ref);
@@ -202,6 +204,8 @@ fn observe_parent_graph(
             }),
         }
     }
+    debug_assert_eq!(observations.len(), seen.len(), "each visited parent must produce one observation");
+    debug_assert!(seen.len() <= bounds.max_closure_objects, "visited parents must stay within closure bound");
     Ok(observations)
 }
 

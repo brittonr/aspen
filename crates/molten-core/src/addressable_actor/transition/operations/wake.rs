@@ -43,6 +43,8 @@ pub(super) fn notify(
         }
         phase => return Err(super::common::illegal(phase, "wake")),
     };
+    debug_assert!(!effects.is_empty());
+    debug_assert_eq!(next.last_activity_tick, request.logical_tick);
     Ok(super::common::change(kind, next, effects))
 }
 
@@ -92,5 +94,7 @@ pub(super) fn idle_sleep(
         super::common::draft(EntityEffectIntentKind::PersistCheckpoint, None, Some(input.checkpoint_ref.to_string())),
         super::common::draft(EntityEffectIntentKind::StopRuntime, None, None),
     ];
+    debug_assert_eq!(next.phase, EntityPhase::Dormant);
+    debug_assert!(request.logical_tick >= idle_deadline);
     Ok(super::common::change(EntityTransitionKind::Sleep, next, effects))
 }

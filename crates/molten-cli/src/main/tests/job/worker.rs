@@ -42,6 +42,8 @@ impl JobSenderSource {
                 &introduction,
             )
             .expect("receiver commits workload introduction");
+        assert!(!request.job_ref.is_empty());
+        assert!(admitted.generation > 0);
         Self {
             sender,
             receiver,

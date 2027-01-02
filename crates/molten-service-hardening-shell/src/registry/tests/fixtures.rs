@@ -44,6 +44,10 @@ struct StatusRecordSpec<'a> {
 /// The shared fixture status (`ready`) when `state` is `None`, else the capture status in `state`.
 fn status_record(spec: StatusRecordSpec<'_>) -> IoValue {
     let is_captured = spec.state.is_some();
+    assert!(!spec.manifest_ref.is_empty());
+    if !is_captured {
+        assert!(!spec.demand_ref.is_empty());
+    }
     let refs = |label: &str| if is_captured { vec![test_ref(label)] } else { Vec::new() };
     unit_status_value(&UnitStatusInput {
         service_id: "svc:web".to_string(),
@@ -86,6 +90,8 @@ fn supervision() -> [IoValue; 3] {
         notification_policy: "failure".to_string(),
         policy_refs: vec![test_ref("policy")],
     });
+    assert!(supervisor.is_ok());
+    assert!(link.is_ok());
     [
         supervisor.expect("supervisor"),
         link.expect("link"),
@@ -105,6 +111,8 @@ fn restart_policy() -> IoValue {
 }
 
 fn decision(manifest_ref: Option<&str>, policy_ref: &str) -> IoValue {
+    assert!(!policy_ref.is_empty());
+    assert!(manifest_ref.is_none_or(|value| !value.is_empty()));
     let is_pass = manifest_ref.is_some();
     let refs = |label: &str| if is_pass { vec![test_ref(label)] } else { Vec::new() };
     unit_restart_decision_value(&UnitRestartDecisionInput {
@@ -173,9 +181,10 @@ pub(super) fn bare_lifecycle(spec: BareLifecycleSpec<'_>) -> IoValue {
 }
 
 fn cleanup(manifest_ref: Option<&str>) -> IoValue {
+    assert!(manifest_ref.is_none_or(|value| !value.is_empty()));
     let is_pass = manifest_ref.is_some();
     let refs = |label: &str| if is_pass { vec![test_ref(label)] } else { Vec::new() };
-    unit_cleanup_receipt_value(&UnitCleanupReceiptInput {
+    let value = unit_cleanup_receipt_value(&UnitCleanupReceiptInput {
         decision: if is_pass { "pass" } else { "deny" }.to_string(),
         service_id: "svc:web".to_string(),
         manifest_ref: manifest_ref.map(ToString::to_string),
@@ -194,7 +203,27 @@ fn cleanup(manifest_ref: Option<&str>) -> IoValue {
             vec!["retention still gates".to_string()]
         },
     })
-    .expect("cleanup")
+    .expect("cleanup");
+    assert!(!canonical_hash(&value).is_empty());
+    value
+}
+
+fn state_statuses(manifest_ref: &str) -> Vec<(String, IoValue)> {
+    [
+        "demanded", "waiting", "starting", "ready", "degraded", "failed", "stopped",
+    ]
+    .into_iter()
+    .map(|state| {
+        (
+            format!("status-{state}"),
+            status_record(StatusRecordSpec {
+                manifest_ref,
+                demand_ref: "",
+                state: Some(state),
+            }),
+        )
+    })
+    .collect()
 }
 
 /// Every captured record, under its parity name.
@@ -251,19 +280,8 @@ pub(super) fn parity_values() -> Vec<(String, IoValue)> {
             }),
         ),
     ];
-    let states = [
-        "demanded", "waiting", "starting", "ready", "degraded", "failed", "stopped",
-    ];
-    let statuses = states.iter().map(|state| {
-        (
-            format!("status-{state}"),
-            status_record(StatusRecordSpec {
-                manifest_ref: &manifest_ref,
-                demand_ref: "",
-                state: Some(state),
-            }),
-        )
-    });
-    values.extend(statuses);
+    values.extend(state_statuses(&manifest_ref));
+    assert!(!manifest_ref.is_empty());
+    assert_eq!(values.len(), 22);
     values
 }

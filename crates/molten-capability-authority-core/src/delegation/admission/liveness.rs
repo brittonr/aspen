@@ -31,8 +31,11 @@ pub fn gatekeeper_resolve_live_ref(input: ContextAdmissionInput<'_>) -> Result<L
         strings_field("evidence", &evidence_refs),
         passing_checks(&["gatekeeper-resolution", "scoped-live-ref", "expiry-bound"]),
     ]);
+    let live_ref = canonical_hash(&value);
+    debug_assert_eq!(admission.decision, "pass");
+    debug_assert!(!live_ref.is_empty());
     Ok(LiveRef {
-        live_ref: canonical_hash(&value),
+        live_ref,
         context_ref: context.context_ref,
         scope: String::from(input.requested_scope),
         attenuation: String::from("scoped"),
@@ -85,8 +88,11 @@ pub fn cleanup_for_revocation<A: Clone>(
         logical_time,
         diagnostics: &diagnostics,
     });
+    let receipt_ref = canonical_hash(&receipt_value);
+    debug_assert!(remaining.len() <= assertions.len());
+    debug_assert!(!receipt_ref.is_empty());
     Ok((remaining, Receipt {
-        receipt_ref: canonical_hash(&receipt_value),
+        receipt_ref,
         operation: String::from("cleanup"),
         decision: String::from(decision),
         context_ref: Some(revocation.target_ref),

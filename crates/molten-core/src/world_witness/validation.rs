@@ -28,6 +28,8 @@ pub fn validate_currentness(
     validate_binding(input, observation)?;
     validate_checkpoint(input, observation)?;
     validate_retained(input, observation)?;
+    debug_assert!(input.subject.generation >= input.local_generation);
+    debug_assert!(input.selected_profile >= input.policy.required_profile);
     Ok(super::domain::CurrentnessAdmission {
         profile: input.selected_profile,
         highest: Some(super::domain::HighestWitnessState {
@@ -104,6 +106,8 @@ fn validate_binding(
     if !value.current_head.verified || value.current_head.checkpoint_id != value.checkpoint.checkpoint_id {
         return Err(super::domain::WitnessIssue::MissingCurrentness);
     }
+    debug_assert_eq!(&value.contract, contract);
+    debug_assert_eq!(value.append.operation_id, input.operation_id);
     Ok(())
 }
 
@@ -129,6 +133,8 @@ fn validate_checkpoint(
     if !is_quorum_bound || !has_valid_members {
         return Err(super::domain::WitnessIssue::InsufficientQuorum);
     }
+    debug_assert!(checkpoint.observed_at <= input.now);
+    debug_assert!(value.quorum.witnesses.len() >= input.policy.minimum_quorum);
     Ok(())
 }
 
@@ -167,5 +173,7 @@ fn validate_retained(
     if value.consistency.predecessor.as_ref() != Some(&highest.checkpoint.checkpoint_id) {
         return Err(super::domain::WitnessIssue::FailedConsistency);
     }
+    debug_assert!(input.subject.generation >= highest.subject.generation);
+    debug_assert!(value.checkpoint.revision >= highest.checkpoint.revision);
     Ok(())
 }

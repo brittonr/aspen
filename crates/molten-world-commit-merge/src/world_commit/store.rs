@@ -193,6 +193,8 @@ impl WorldCommitPublicationPort for LocalRevisionArchive {
             ));
         }
         sync_write_exact(&self.commits, &path, canonical_bytes)?;
+        debug_assert!(!canonical_bytes.is_empty());
+        debug_assert!(!commit_ref.as_str().is_empty());
         Ok(super::PublicationOutcome::Published)
     }
 
@@ -275,6 +277,8 @@ fn sync_write_exact(
             "readback bytes differ from supplied immutable object",
         ));
     }
+    debug_assert_eq!(readback, bytes);
+    debug_assert!(byte_count <= max_bytes);
     Ok(())
 }
 

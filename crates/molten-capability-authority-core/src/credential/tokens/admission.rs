@@ -58,6 +58,8 @@ pub fn proofset_boundary_diagnostics(proofset: &GrantProofset, request: &GrantRe
     let missing_resources = missing(&request.required_resource_refs, &proofset.resource_refs)
         .map(|required| format!("missing resource ref {required}"));
     diagnostics.extend(missing_policies.chain(missing_resources));
+    debug_assert!(!request.holder_ref.is_empty());
+    debug_assert!(!proofset.holder_ref.is_empty());
     diagnostics
 }
 
@@ -85,6 +87,8 @@ pub fn token_diagnostics(token: &GrantToken, proofset: &GrantProofset, request: 
     diagnostics.extend(lifetime.into_iter().filter(|(is_failed, _)| *is_failed).map(|(_, text)| String::from(text)));
     let unsatisfied = missing(&token.caveats, &request.caveat_context);
     diagnostics.extend(unsatisfied.map(|caveat| format!("caveat unsatisfied {caveat}")));
+    debug_assert!(!token.issuer_ref.is_empty());
+    debug_assert_eq!(is_expired, request.at_tick > token.expires_at_tick);
     diagnostics
 }
 
@@ -121,6 +125,8 @@ fn binding_diagnostics(token: &GrantToken, request: &GrantRequest) -> Vec<String
             })
         }),
     );
+    debug_assert!(diagnostics.len() <= 6);
+    debug_assert!(!request.ability.is_empty());
     diagnostics
 }
 

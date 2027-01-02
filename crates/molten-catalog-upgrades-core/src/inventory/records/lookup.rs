@@ -62,6 +62,8 @@ pub fn resolve_short_id(input: &ShortIdInput, visible_candidates: Vec<String>) -
         &candidates,
         &outcome,
     )?;
+    debug_assert!(!query_ref.is_empty());
+    debug_assert_eq!(outcome.decision == "pass", outcome.full_ref.is_some());
     Ok(ShortIdResolution {
         prefix: input.prefix.clone(),
         full_ref: outcome.full_ref,
@@ -169,6 +171,8 @@ fn resolution_value(prefix: &str, candidates: &[String], outcome: &Outcome) -> R
     }
     validate_refs(candidates, "catalog short id candidate ref")?;
     validate_decision(outcome.decision, molten_preserves_core::view::FieldLabel("catalog"))?;
+    debug_assert!(!prefix.is_empty());
+    debug_assert!(!outcome.decision.is_empty());
     Ok(record("short-id-resolution-v1", vec![
         string(CATALOG_SHORT_ID_SCHEMA),
         record("prefix", vec![string(prefix)]),
@@ -195,6 +199,8 @@ fn resolution_receipt(pair: ResolutionRefs<'_>, candidates: &[String], outcome: 
     molten_preserves_core::bounded::extend(&mut refs, candidates, MAX_CATALOG_REFS, label)?;
     molten_preserves_core::bounded::push(&mut refs, pair.query_ref.to_string(), MAX_CATALOG_REFS, label)?;
     molten_preserves_core::bounded::push(&mut refs, pair.result_ref.to_string(), MAX_CATALOG_REFS, label)?;
+    debug_assert_eq!(refs.len(), candidates.len().saturating_add(2));
+    debug_assert!(!pair.query_ref.is_empty());
     receipt_value(&ReceiptValueInput {
         operation: "short-id",
         decision: outcome.decision,

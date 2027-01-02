@@ -15,7 +15,9 @@ pub(super) struct DeterministicFaultControl {
 
 impl WorldFaultControlPort for DeterministicFaultControl {
     fn interrupt(&mut self, case: &ChaosCase) -> molten_node_host::error::Result<FaultInterruption> {
+        debug_assert!(!case.case_id.is_empty());
         self.events.borrow_mut().push(format!("interrupt:{}", case.case_id));
+        debug_assert!(!self.events.borrow().is_empty());
         let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
         Ok(FaultInterruption {
             submission: if case.phase == FaultPhase::BeforeSubmit {
@@ -131,6 +133,8 @@ impl WorldConcurrentSchedulePort for DeterministicSchedulePort {
             schedule_observation(schedule, &operations[1], ConcurrentOutcome::Stale, 0),
         ];
         let scheduler_choices = eligible_by_position.iter().flat_map(|choices| choices.iter().cloned()).collect();
+        debug_assert_eq!(operations.len(), WORLD_FAULT_CONTENDER_COUNT);
+        debug_assert_eq!(observations.len(), 2);
         Ok(ConcurrentExecution {
             observations,
             scheduler_choices,
@@ -159,7 +163,7 @@ impl WorldFaultReceiptPort for RecordingReceiptPort {
 fn read_back_for_case(case: &ChaosCase) -> DurableReadBack {
     let is_complete = case.expected_decision == RecoveryClass::AlreadyComplete;
     let is_prior = case.expected_decision == RecoveryClass::SafeToRetry;
-    DurableReadBack {
+    let read_back = DurableReadBack {
         status: if is_complete {
             DurableReadBackStatus::Applied
         } else if is_prior {
@@ -183,7 +187,10 @@ fn read_back_for_case(case: &ChaosCase) -> DurableReadBack {
             None
         },
         independent_witness: false,
-    }
+    };
+    debug_assert!(!read_back.independent_witness);
+    debug_assert_eq!(read_back.record_ref.is_some(), is_complete);
+    read_back
 }
 
 fn schedule_observation(

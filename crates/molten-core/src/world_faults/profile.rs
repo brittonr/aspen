@@ -39,6 +39,8 @@ pub fn standard_chaos_spec(source_revision: &str) -> Result<ChaosSpec, Vec<Chaos
             buffer_bound: 1,
         },
     };
+    debug_assert_eq!(profile.adapters.len(), inventory.rows.len());
+    debug_assert_eq!(profile.schedules.len(), ChaosTamperKind::CONCURRENT.len());
     let issues = validate_chaos_profile(&profile);
     if issues.is_empty() { Ok(profile) } else { Err(issues) }
 }
@@ -133,6 +135,8 @@ fn concurrent_schedule(mutation: ChaosTamperKind) -> ConcurrentSchedule {
     contenders.push_pair(&mut steps, WORLD_FAULT_SCHEDULE_SECOND_POSITION, InterleavingPoint::CurrentFactRecheck);
     contenders.push_pair(&mut steps, WORLD_FAULT_SCHEDULE_THIRD_POSITION, InterleavingPoint::BeforeLinearization);
     contenders.push_pair(&mut steps, WORLD_FAULT_SCHEDULE_FOURTH_POSITION, InterleavingPoint::DurableReadBack);
+    debug_assert_eq!(steps.len(), WORLD_FAULT_STEPS_PER_SCHEDULE);
+    debug_assert_ne!(first_operation, second_operation);
     ConcurrentSchedule {
         schedule_id: format!("{}-generation-race-v1", mutation.as_str()),
         mutation,

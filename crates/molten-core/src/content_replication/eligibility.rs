@@ -157,10 +157,10 @@ pub fn check_publication(
         storage_guarantee: observations.storage_guarantee,
         receipt_ref: String::new(),
     };
-    Ok(PublicationReceipt {
-        receipt_ref: identify_publication_receipt(&receipt)?,
-        ..receipt
-    })
+    let receipt_ref = identify_publication_receipt(&receipt)?;
+    debug_assert!(crate::fabric::valid_blake3_ref(&receipt_ref));
+    debug_assert!(replicas >= policy.minimum_verified_replicas && fault_domains >= policy.minimum_fault_domains);
+    Ok(PublicationReceipt { receipt_ref, ..receipt })
 }
 
 /// The canonical identity of an eligibility receipt.

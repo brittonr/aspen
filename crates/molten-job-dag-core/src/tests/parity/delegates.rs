@@ -96,7 +96,10 @@ fn schedule(flow: &Flow, request: &WorkerRequest, refs_in: ScheduleRefs<'_>) -> 
         checks: &[("worker-result-bound", "pass")],
     })
     .expect("schedule receipt value");
-    parse_worker_schedule_receipt_value(&value).expect("schedule receipt")
+    let parsed = parse_worker_schedule_receipt_value(&value).expect("schedule receipt");
+    assert_eq!(parsed.job_ref, flow.dag.job_ref);
+    assert_eq!(parsed.request_ref, request.request_ref);
+    parsed
 }
 
 #[test]

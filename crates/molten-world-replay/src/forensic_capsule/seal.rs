@@ -42,6 +42,8 @@ pub fn package_redacted_evidence_bundle(
     let capsule_ref = molten_preserves_shell::canonical_hash(&canonical_value)
         .map_err(|err| super::types::EvidenceBundleError::MalformedCapsule(err.to_string()))?;
 
+    debug_assert!(!canonical_bytes.is_empty());
+    debug_assert!(!capsule_ref.is_empty());
     Ok(super::types::SealedEvidenceBundle {
         schema: super::types::REPLAY_COMPLETE_FORENSIC_CAPSULE_SCHEMA.to_owned(),
         capsule_ref,
@@ -109,6 +111,10 @@ fn validate_package_input(
             value: exp,
         })?;
     }
+    debug_assert!(!input.mutated_bpf_loader_state && input.plan.forbids_bpf_loader_mutation);
+    debug_assert!(
+        input.observed_revocation_ms <= molten_service_fsm_core::auto_containment::MAX_CONTAINMENT_REVOCATION_SLO_MS
+    );
     Ok(())
 }
 

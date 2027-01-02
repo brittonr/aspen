@@ -137,7 +137,7 @@ pub(super) fn composite_quorum_cases() -> Vec<CompositeFaultCase> {
     partitioned_quorum.requires_quorum = true;
     let mut pressure_quorum = command("op-pressure-quorum");
     pressure_quorum.requires_quorum = true;
-    vec![
+    let cases = vec![
         composite_case(CompositeCaseSpec {
             case_id: "partition-with-stale-evidence",
             invariant_name: "partitioned quorum denies stale evidence",
@@ -167,7 +167,10 @@ pub(super) fn composite_quorum_cases() -> Vec<CompositeFaultCase> {
             commands: vec![pressure_quorum],
             expected_decision: DENY_DECISION,
         }),
-    ]
+    ];
+    debug_assert_eq!(cases.len(), 2);
+    debug_assert!(cases.iter().all(|c| c.expected_decision == DENY_DECISION));
+    cases
 }
 
 pub(super) fn promotion_input() -> GeneratedCasePromotionInput {

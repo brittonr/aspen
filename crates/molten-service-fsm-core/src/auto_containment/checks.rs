@@ -28,6 +28,8 @@ pub(super) fn validate_pinned_rescue_digests(
             return Err(super::model::ContainmentPolicyError::MissingPinnedRescueEntry);
         }
     }
+    debug_assert_eq!(seen.len(), pins.len());
+    debug_assert!(seen.len() >= super::allowlist::PROTECTED_RESCUE_ALLOWLIST.len());
     Ok(())
 }
 
@@ -74,6 +76,8 @@ pub(super) fn validate_observation_bounds(
     if is_over_ref_limit {
         return Err(super::model::ContainmentPolicyError::ObservationCollectionLimitExceeded);
     }
+    debug_assert!(has_valid_texts);
+    debug_assert!(is_canonical_blake3_ref(&obs.window_ref));
     Ok(())
 }
 
@@ -102,6 +106,8 @@ pub(super) fn classify_anomaly(
     if obs.is_anomaly_flagged {
         return Some(super::model::EbpfContainmentTriggerKind::TamperedUnitDigestMismatch);
     }
+    debug_assert!(is_in_nix_store || is_in_mantle_store);
+    debug_assert!(!obs.is_anomaly_flagged);
     None
 }
 

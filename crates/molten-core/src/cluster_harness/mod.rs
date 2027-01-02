@@ -102,6 +102,8 @@ pub fn assess_run_directory(
     } = triage;
     diagnostics.sort();
     diagnostics.dedup();
+    debug_assert!(diagnostics.len() <= MAX_RUN_ARTIFACTS);
+    debug_assert!(first_divergence.is_none() || !diagnostics.is_empty());
     RunDirectoryAssessment {
         decision: if diagnostics.is_empty() {
             RUN_DIRECTORY_PASS.to_string()

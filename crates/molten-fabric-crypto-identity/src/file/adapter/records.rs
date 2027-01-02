@@ -59,6 +59,8 @@ fn parse_key_revocations(value: &preserves::IOValue) -> molten_node_host::error:
             "cryptographic key revocation set must hold 1..={MAX_KEY_REVOCATIONS} records"
         )));
     }
+    debug_assert!(!entries.is_empty());
+    debug_assert!(entries.len() <= MAX_KEY_REVOCATIONS);
     entries
         .iter()
         .map(|entry| parse_key_revocation(&molten_preserves_shell::value_to_iovalue(entry)))
@@ -93,6 +95,8 @@ fn parse_key_revocation(value: &preserves::IOValue) -> molten_node_host::error::
         label: "revoked public key",
         value: &revocation.public_key_ref,
     })?;
+    debug_assert!(revocation.handle_ref.starts_with("blake3:"));
+    debug_assert!(revocation.public_key_ref.starts_with("blake3:"));
     Ok(revocation)
 }
 

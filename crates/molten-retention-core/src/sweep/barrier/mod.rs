@@ -94,6 +94,8 @@ pub fn parse_plan_gate(value: &PackedValue) -> crate::failure::Result<PlanGate> 
     let required_refs = record_ref_sequence(required, "required")?;
     let admitted_refs = record_ref_sequence(admitted, "admitted")?;
     let diagnostics = record_string_sequence(notes, "diagnostics")?;
+    debug_assert!(!name.is_empty());
+    debug_assert!(decision == "pass" || decision == "deny");
     Ok(PlanGate {
         name,
         decision,

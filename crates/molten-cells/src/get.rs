@@ -44,6 +44,8 @@ pub(super) fn fetch_value_inner(input: GetValueInnerInput<'_>) -> Result<Get> {
         details: fetch_details(&input, typed_ref.revision)?,
     });
     store_receipt(input.root, &receipt_value)?;
+    debug_assert_eq!(typed_ref.namespace, input.namespace);
+    debug_assert_eq!(typed_ref.key, input.key);
     Ok(Get {
         storage_ref: typed_ref.storage_ref.clone(),
         typed_ref,
@@ -74,6 +76,8 @@ pub(super) fn stored_binding(input: &GetValueInnerInput<'_>, storage_key: &str) 
         store_receipt(input.root, &receipt_value)?;
         return Err(Failure::invalid_harness("typed storage get rejected: record not found"));
     };
+    debug_assert!(!storage_key.is_empty());
+    debug_assert!(!bytes.value().is_empty());
     parse_canonical_bytes(bytes.value())
 }
 
@@ -99,6 +103,8 @@ pub(super) fn require_binding(input: &GetValueInnerInput<'_>, typed_ref: &EntryR
         details: Vec::new(),
     });
     store_receipt(input.root, &receipt_value)?;
+    debug_assert_ne!(typed_ref.schema_ref, expected_schema_ref);
+    debug_assert!(!typed_ref.storage_ref.is_empty());
     Err(Failure::invalid_harness(
         "typed storage get rejected: expected schema ref does not match stored schema ref",
     ))
@@ -125,6 +131,8 @@ pub(super) fn is_binding_admitted(input: &GetValueInnerInput<'_>, typed_ref: &En
     let receipt_value =
         molten_descriptor::admission_receipt_value(STORAGE_READ_COMPATIBILITY_OPERATION, schema_compatibility_value)?;
     let receipt = molten_descriptor::parse_admission_receipt(&receipt_value)?;
+    debug_assert!(is_admits);
+    debug_assert_ne!(typed_ref.schema_ref, expected_schema_ref);
     Ok(receipt.decision == "pass")
 }
 
@@ -147,6 +155,8 @@ pub(super) fn checked_value(input: &GetValueInnerInput<'_>, typed_ref: &EntryRef
         details: Vec::new(),
     });
     store_receipt(input.root, &receipt_value)?;
+    debug_assert_ne!(actual_value_ref, typed_ref.value_ref);
+    debug_assert!(!value_bytes.is_empty());
     Err(Failure::invalid_harness("typed storage content integrity check failed"))
 }
 
@@ -217,6 +227,8 @@ pub fn verify_ref_with_chunk_store(
         details: Vec::new(),
     });
     store_receipt(root, &receipt_value)?;
+    debug_assert_eq!(actual_value_ref, typed_ref.value_ref);
+    debug_assert!(expected_schema_ref.is_none_or(|expected| expected == typed_ref.schema_ref));
     Ok(Verify {
         storage_ref: typed_ref.storage_ref.clone(),
         typed_ref,

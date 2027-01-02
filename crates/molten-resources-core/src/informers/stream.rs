@@ -27,6 +27,8 @@ pub fn validate_watch_events(events: &[WatchEvent]) -> Result<Vec<String>> {
             }));
         }
     }
+    debug_assert!(!events.is_empty());
+    debug_assert!(events.len() <= MAX_WATCH_EVENTS);
     Ok(events.iter().map(|event| event.event_body_ref.clone()).collect())
 }
 

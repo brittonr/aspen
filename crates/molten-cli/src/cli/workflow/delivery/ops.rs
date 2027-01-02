@@ -30,24 +30,18 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn scope(input: ScopeInput) -> Outcome<()> {
-    let ScopeInput {
-        scope_profile,
-        scope_name,
-        retention_refs,
-        out,
-    } = input;
     let value = molten::dedupe::scope_profile_value(
         molten::dedupe::ScopeRefInput {
-            profile: &scope_profile,
-            scope_name: &scope_name,
+            profile: &input.scope_profile,
+            scope_name: &input.scope_name,
         },
-        &retention_refs,
+        &input.retention_refs,
     )?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &value)?;
+    let is_written_to_file = crate::app::shared::io::write_optional_preserves(input.out.as_ref(), &value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
-        &format!("delivery scope ref={reference} profile={scope_profile} name={scope_name}"),
+        &format!("delivery scope ref={reference} profile={} name={}", input.scope_profile, input.scope_name),
     );
     Ok(())
 }
@@ -78,6 +72,8 @@ fn operation_id(command: Command) -> Outcome<()> {
         payload_ref,
         policy_refs,
     })?;
+    debug_assert!(!operation.operation_ref.is_empty(), "derived operation_ref must be non-empty");
+    debug_assert!(!operation.scope_ref.is_empty(), "derived operation scope_ref must be non-empty");
     let is_written_to_file = crate::app::shared::io::write_optional_preserves(out.as_ref(), &operation.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -124,6 +120,8 @@ fn check(command: Command) -> Outcome<()> {
         semantic_result_ref: semantic_result_ref.as_deref(),
         gap_policy: parse_delivery_gap_policy(&gap_policy)?,
     })?;
+    debug_assert!(!delivery.receipt.decision.is_empty(), "delivery check decision must be non-empty");
+    debug_assert!(!delivery.receipt.receipt_ref.is_empty(), "delivery check receipt_ref must be non-empty");
     let is_written_to_file =
         crate::app::shared::io::write_optional_preserves(receipt_out.as_ref(), &delivery.receipt.value)?;
     crate::app::shared::io::print_or_log_summary(

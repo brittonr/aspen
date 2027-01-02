@@ -105,6 +105,8 @@ fn register_six_groups() -> crate::multiraft::GroupRouter {
             .register_group(group_id, group_state(tag).expect("initial group state"), Some(dyn_mem))
             .expect("register group");
     }
+    assert_eq!(router.group_count(), 6);
+    assert_eq!(router.group_ids().len(), 6);
     router
 }
 

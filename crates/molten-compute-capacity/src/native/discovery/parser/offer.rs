@@ -37,6 +37,8 @@ fn build_host_ram_pool_and_view(
         backing_pools: vec![String::from("pool:host-ram")],
         is_grouping_enforced: true,
     };
+    debug_assert!(ram_free <= ram_total);
+    debug_assert_eq!(ram_used.saturating_add(ram_free), ram_total);
     (pool, view)
 }
 
@@ -63,6 +65,8 @@ fn build_chip_pool_and_view(
         backing_pools: vec![pool_id.clone()],
         is_grouping_enforced: true,
     };
+    debug_assert!(!pool_id.is_empty());
+    debug_assert_eq!(pool.total, 1);
     (pool, view, pool_id)
 }
 
@@ -107,6 +111,8 @@ fn build_nvidia_pools_and_view(
         backing_pools: backing,
         is_grouping_enforced: true,
     };
+    debug_assert!(!pools.is_empty());
+    debug_assert_eq!(pools.len(), view.backing_pools.len());
     (pools, view)
 }
 
@@ -136,6 +142,8 @@ fn build_unified_gpu_pool_and_view(
         backing_pools: vec![pool_id],
         is_grouping_enforced: true,
     };
+    debug_assert!(used <= total);
+    debug_assert_eq!(used.saturating_add(free), total);
     (pool, view)
 }
 
@@ -182,6 +190,8 @@ fn build_accelerator_pools_and_views(
             is_grouping_enforced: true,
         });
     }
+    debug_assert!(pools.len() >= accelerators.len());
+    debug_assert!(views.len() >= accelerators.len());
     (pools, views)
 }
 
@@ -239,6 +249,8 @@ pub(super) fn build_canonical_entry(
     molten_core::compute_capacity::validate_offer(&offer).map_err(|issue| {
         molten_transport_fabric::fabric::BoundaryError::malformed(format!("probed offer failed validation: {issue:?}"))
     })?;
+    debug_assert!(!offer.pools.is_empty());
+    debug_assert!(!offer.views.is_empty());
     Ok(offer)
 }
 
@@ -271,5 +283,7 @@ fn summarize_compatibility(inv: &super::super::HostAcceleratorInventory) -> (Str
         (false, false, _, _, false) => String::from("homogeneous-cpu"),
     };
 
+    debug_assert!(!backend.is_empty());
+    debug_assert!(!topology.is_empty());
     (backend, topology)
 }

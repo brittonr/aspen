@@ -17,6 +17,8 @@ pub fn canonical_external_source(
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!("oracle source denied: {issues:?}")));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert!(!source.schema.is_empty());
     canonical(
         "source",
         record(ORACLE_SOURCE_RECORD, vec![
@@ -46,6 +48,8 @@ pub fn canonical_external_observation(
             "oracle observation denied: {issues:?}"
         )));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert!(!observation.observation_ref.is_empty());
     canonical(
         "observation",
         record(ORACLE_OBSERVATION_RECORD, vec![
@@ -95,6 +99,8 @@ pub fn canonical_external_projection(
     if !issues.is_empty() {
         return Err(molten_node_host::error::Failure::invalid_harness(format!("oracle projection denied: {issues:?}")));
     }
+    debug_assert!(issues.is_empty());
+    debug_assert!(!projection.projection_ref.is_empty());
     canonical(
         "projection",
         record(ORACLE_PROJECTION_RECORD, vec![

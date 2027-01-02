@@ -26,7 +26,7 @@ fn near_far_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEv
         call_mode: crate::RuntimeReferenceCallMode::Asynchronous,
     });
 
-    Ok(vec![
+    let calls = vec![
         VatCallEvidence {
             name: "near-sync-call".to_string(),
             receipt: near_call.receipt,
@@ -39,7 +39,10 @@ fn near_far_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEv
             name: "far-async-call".to_string(),
             receipt: far_async.receipt,
         },
-    ])
+    ];
+    debug_assert_eq!(calls.len(), 3);
+    debug_assert!(!objects.helper_ref.is_empty());
+    Ok(calls)
 }
 
 fn actormap_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEvidence>> {
@@ -70,7 +73,7 @@ fn actormap_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEv
         used_object_refs: vec![objects.helper_ref.clone()],
     });
 
-    Ok(vec![
+    let calls = vec![
         VatCallEvidence {
             name: "actormap-commit".to_string(),
             receipt: committed.receipt,
@@ -79,7 +82,10 @@ fn actormap_calls(objects: &self::types::FixtureObjects) -> Result<Vec<VatCallEv
             name: "actormap-rollback".to_string(),
             receipt: rollback.receipt,
         },
-    ])
+    ];
+    debug_assert_eq!(calls.len(), 2);
+    debug_assert!(!objects.root_ref.is_empty());
+    Ok(calls)
 }
 
 fn pipeline_call(far_ref: &str) -> Result<VatCallEvidence> {
@@ -134,6 +140,8 @@ pub fn run_vat_fixture() -> Result<VatFixtureRun> {
         self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
     let run_ref = self::types::canonical_hash(&value)?;
+    debug_assert_eq!(receipts.len(), calls.len());
+    debug_assert!(!run_ref.is_empty());
     Ok(VatFixtureRun {
         value,
         run_ref,
@@ -189,6 +197,8 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
         self::types::sequence(diagnostics.iter().map(self::types::string).collect()),
     ]);
     let fixture_ref = self::types::canonical_hash(&value)?;
+    debug_assert_eq!(receipts.len(), 2);
+    debug_assert!(!fixture_ref.is_empty());
     Ok(VatSnapshotFixture {
         value,
         snapshot_ref,
@@ -262,7 +272,7 @@ fn build_vat_promise_receipts() -> Result<Vec<crate::RuntimePredicateReceipt>> {
     })
     .receipt;
 
-    Ok(vec![
+    let receipts = vec![
         crate::evaluate_promise_state_transition(&pending, &resolved).receipt,
         settle_pending("promise:failed-call", &broken),
         settle_pending("promise:cancelled-call", &cancelled),
@@ -271,5 +281,8 @@ fn build_vat_promise_receipts() -> Result<Vec<crate::RuntimePredicateReceipt>> {
         pipeline_cleanup,
         resolved_use,
         unresolved_use_denial,
-    ])
+    ];
+    debug_assert_eq!(receipts.len(), 8);
+    debug_assert_ne!(resolved, changed_terminal);
+    Ok(receipts)
 }

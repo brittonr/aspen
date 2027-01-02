@@ -35,6 +35,8 @@ pub(super) fn emit_receipt(spec: &ReceiptSpec<'_>) -> TestResult<String> {
         "c3_membership_receipt scenario={} ref={receipt_ref} outcome={}",
         spec.scenario, spec.observed_outcome
     );
+    assert!(spec.is_passed);
+    assert!(receipt_ref.starts_with("blake3:"));
     Ok(receipt_ref)
 }
 
@@ -77,6 +79,20 @@ fn build_profile() -> TestResult<molten_fabric_membership::MembershipSourceProfi
     })
 }
 
+fn build_genesis_commit_proof(
+    receipt_ref: &str,
+) -> TestResult<molten_fabric_membership::live_mesh::RaftEpochCommitProof> {
+    Ok(molten_fabric_membership::live_mesh::RaftEpochCommitProof {
+        raft_term: 1,
+        raft_log_index: 1,
+        raft_commit_receipt_ref: receipt_ref.to_owned(),
+        fencing_token: 1,
+        membership_epoch: 1,
+        placement_epoch: 1,
+        proposal_digest_ref: b3_ref("genesis-proposal")?,
+    })
+}
+
 fn build_initial_epoch(profile_ref: &str) -> TestResult<molten_fabric_membership::live_mesh::AuthoritativeRosterEpoch> {
     let descriptors = vec![
         descriptor(NodeFixture {
@@ -102,15 +118,7 @@ fn build_initial_epoch(profile_ref: &str) -> TestResult<molten_fabric_membership
     }
     let member_ids: Vec<String> = members.iter().map(|m| m.node_id.clone()).collect();
     let receipt_ref = b3_ref("raft-genesis-commit")?;
-    let commit_proof = molten_fabric_membership::live_mesh::RaftEpochCommitProof {
-        raft_term: 1,
-        raft_log_index: 1,
-        raft_commit_receipt_ref: receipt_ref.clone(),
-        fencing_token: 1,
-        membership_epoch: 1,
-        placement_epoch: 1,
-        proposal_digest_ref: b3_ref("genesis-proposal")?,
-    };
+    let commit_proof = build_genesis_commit_proof(&receipt_ref)?;
     let epoch_digest_ref = molten_fabric_membership::live_mesh::canonical_epoch_digest(
         &molten_fabric_membership::live_mesh::EpochDigestInput {
             membership_epoch: 1,
@@ -122,6 +130,8 @@ fn build_initial_epoch(profile_ref: &str) -> TestResult<molten_fabric_membership
         },
     )
     .map_err(|e| e.to_string())?;
+    assert_eq!(members.len(), 3);
+    assert!(!epoch_digest_ref.is_empty());
     Ok(molten_fabric_membership::live_mesh::AuthoritativeRosterEpoch {
         membership_epoch: 1,
         placement_epoch: 1,
@@ -175,6 +185,8 @@ pub(super) fn build_provider() -> TestResult<molten_fabric_membership::live_mesh
             non_claims: molten_fabric_membership::REQUIRED_FAILURE_NON_CLAIMS.to_vec(),
         },
     };
+    assert_eq!(initial_epoch.view.members.len(), 3);
+    assert!(liveness.unavailable_after_ticks > liveness.suspect_after_ticks);
     molten_fabric_membership::live_mesh::LiveRosterSource::new(
         profile,
         b3_ref("compat-v1")?,

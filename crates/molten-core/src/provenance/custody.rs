@@ -17,45 +17,84 @@ pub(super) fn validate_archive_receipts(
     for receipt in &input.archive_receipts {
         validate_archive_expectation(receipt, diagnostics);
         let Some(observation) = observations.get(receipt.id.as_str()) else {
-            push_diagnostic_with_support(
-                diagnostics,
-                DiagnosticCode::MissingArchiveReceipt,
-                &receipt.id,
-                "archive receipt observation is missing",
-                vec![
-                    format!("expectation:archive:{}:status={}", receipt.id, receipt.status),
-                    format!("observation:archive:{}=missing", receipt.id),
-                ],
-            );
+            report_missing_archive_observation(receipt, diagnostics);
             continue;
         };
-        compare_required(
-            FieldComparison {
-                code: DiagnosticCode::InvalidArchiveReceipt,
-                subject: &receipt.id,
-                field: "archive source revision",
-                expected: &receipt.source_revision,
-                observed: observation.nix_revision.as_deref(),
-            },
+        validate_observed_archive(receipt, observation, diagnostics);
+    }
+}
+
+fn report_missing_archive_observation(
+    receipt: &ArchiveReceiptExpectation,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    push_diagnostic_with_support(
+        diagnostics,
+        DiagnosticCode::MissingArchiveReceipt,
+        &receipt.id,
+        "archive receipt observation is missing",
+        vec![
+            format!("expectation:archive:{}:status={}", receipt.id, receipt.status),
+            format!("observation:archive:{}=missing", receipt.id),
+        ],
+    );
+}
+
+fn validate_observed_archive(
+    receipt: &ArchiveReceiptExpectation,
+    observation: &ArchiveReceiptObservation,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    compare_required(
+        FieldComparison {
+            code: DiagnosticCode::InvalidArchiveReceipt,
+            subject: &receipt.id,
+            field: "archive source revision",
+            expected: &receipt.source_revision,
+            observed: observation.nix_revision.as_deref(),
+        },
+        diagnostics,
+    );
+    validate_archive_presence(receipt, observation, diagnostics);
+    validate_evidence_files(receipt, observation, diagnostics);
+}
+
+fn validate_archive_presence(
+    receipt: &ArchiveReceiptExpectation,
+    observation: &ArchiveReceiptObservation,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    if !observation.archive_present {
+        push_diagnostic_with_support(
             diagnostics,
+            DiagnosticCode::MissingArchiveReceipt,
+            &receipt.id,
+            format!("archive path is missing: {}", receipt.archive_path),
+            vec![
+                format!("expectation:archive:{}:path={}", receipt.id, receipt.archive_path),
+                format!("observation:archive:{}:archive_present=false", receipt.id),
+            ],
         );
-        if !observation.archive_present {
-            push_diagnostic_with_support(
-                diagnostics,
-                DiagnosticCode::MissingArchiveReceipt,
-                &receipt.id,
-                format!("archive path is missing: {}", receipt.archive_path),
-                vec![
-                    format!("expectation:archive:{}:path={}", receipt.id, receipt.archive_path),
-                    format!("observation:archive:{}:archive_present=false", receipt.id),
-                ],
-            );
-        }
-        validate_evidence_files(receipt, observation, diagnostics);
     }
 }
 
 fn validate_archive_expectation(
+    receipt: &ArchiveReceiptExpectation,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    validate_archive_identity(receipt, diagnostics);
+    if !contains_boundary_non_claims(&receipt.non_claims) {
+        push_diagnostic(
+            diagnostics,
+            DiagnosticCode::InvalidArchiveReceipt,
+            &receipt.id,
+            "archive receipt must retain upstream/downstream correctness and release non-claims",
+        );
+    }
+    validate_archive_evidence_bindings(receipt, diagnostics);
+}
+
+fn validate_archive_identity(
     receipt: &ArchiveReceiptExpectation,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
@@ -73,14 +112,12 @@ fn validate_archive_expectation(
             "archive receipt must bind a source, exact revision, archived status, path, and evidence files",
         );
     }
-    if !contains_boundary_non_claims(&receipt.non_claims) {
-        push_diagnostic(
-            diagnostics,
-            DiagnosticCode::InvalidArchiveReceipt,
-            &receipt.id,
-            "archive receipt must retain upstream/downstream correctness and release non-claims",
-        );
-    }
+}
+
+fn validate_archive_evidence_bindings(
+    receipt: &ArchiveReceiptExpectation,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
     for evidence in &receipt.evidence_files {
         if !is_safe_relative_path(&evidence.relative_path)
             || !is_lowercase_hex_bytes(evidence.blake3.as_bytes(), BLAKE3_HEX_LENGTH)

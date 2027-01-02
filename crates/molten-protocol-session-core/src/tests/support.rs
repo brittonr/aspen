@@ -26,7 +26,11 @@ fn project_script(global: &Global, role: RoleId) -> Option<Local> {
     let mut current = global;
     for _step in 0..=crate::rules::MAX_PROTOCOL_STEPS {
         let (from, to, label, payload_tag, next) = match current {
-            Global::End => return Some(local_script(actions)),
+            Global::End => {
+                assert!(actions.len() <= crate::rules::MAX_PROTOCOL_STEPS);
+                assert!(matches!(current, Global::End));
+                return Some(local_script(actions));
+            }
             Global::Choice { .. } => return None,
             Global::Comm {
                 from,
@@ -50,6 +54,7 @@ fn project_script(global: &Global, role: RoleId) -> Option<Local> {
 }
 
 fn local_script(actions: Vec<(bool, RoleId, u32, u32)>) -> Local {
+    let is_empty_script = actions.is_empty();
     let mut local = Local::End;
     for (is_send, peer, label, payload_tag) in actions.into_iter().rev() {
         let next = Box::new(local);
@@ -68,6 +73,10 @@ fn local_script(actions: Vec<(bool, RoleId, u32, u32)>) -> Local {
                 next,
             }
         };
+    }
+    assert_eq!(matches!(local, Local::End), is_empty_script);
+    if !is_empty_script {
+        assert!(matches!(local, Local::Send { .. } | Local::Recv { .. }));
     }
     local
 }

@@ -121,6 +121,8 @@ pub(super) fn validate_bundle(
             alloc::format!("{role} bundle binding carries a non-canonical blake3 ref"),
         ));
     }
+    debug_assert!(bundle.is_mantle_materialized);
+    debug_assert!(crate::refs::valid_content_ref(bundle_ref));
     Ok(())
 }
 
@@ -155,6 +157,8 @@ pub(super) fn validate_method_scope(
             alloc::format!("WIT method {qualified} is not in the admitted method allowlist"),
         ));
     }
+    debug_assert_eq!(scope.call_shape, crate::witrpc::model::CallShape::DeclaredUnary);
+    debug_assert!(!qualified.is_empty());
     Ok(())
 }
 
@@ -181,6 +185,8 @@ pub(super) fn validate_authority(
             "authority binding requires canonical blake3 refs for policy, token, holder signature, and nonce",
         ));
     }
+    debug_assert!(!authority.is_revoked);
+    debug_assert!(!authority.is_expired);
     Ok(())
 }
 
@@ -213,6 +219,8 @@ pub(super) fn validate_resources(
             ),
         ));
     }
+    debug_assert!(resources.max_fuel > 0);
+    debug_assert!(request_identity.payload_bytes <= resources.max_request_bytes);
     Ok(())
 }
 

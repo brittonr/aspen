@@ -163,6 +163,8 @@ fn collect_join_diagnostics(input: &PeerJoinBootstrapInput) -> Result<Vec<String
     }
     diagnostics.extend(bootstrap_role_diagnostic(&input.requested_role));
     ensure_count_at_most(diagnostics.len(), MAX_JOIN_BOOTSTRAP_DIAGNOSTICS, "peer join bootstrap diagnostics")?;
+    debug_assert!(diagnostics.len() <= MAX_JOIN_BOOTSTRAP_DIAGNOSTICS);
+    debug_assert!(input.is_signature_verified || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 

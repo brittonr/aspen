@@ -57,6 +57,8 @@ pub(super) fn validate_checkpoint_verify_receipt<S: ChainArtifactStore>(
         ))
         .into());
     }
+    debug_assert_eq!(decision, "pass");
+    debug_assert_eq!(expected_head, input.head_ref);
     validate_range_binding(store, receipt, input)
 }
 
@@ -84,6 +86,8 @@ fn validate_range_binding<S: ChainArtifactStore>(
         ))
         .into());
     }
+    debug_assert_eq!(predicate.predicate, CHECKPOINT_COVERS_RANGE_PREDICATE);
+    debug_assert_eq!(predicate.decision, "pass");
     Ok(require_range_matches(receipt, input, &predicate)?)
 }
 
@@ -116,6 +120,8 @@ fn require_range_matches(
             "checkpoint range predicate {range_predicate_ref} context does not match checkpoint chain scope"
         )));
     }
+    debug_assert_eq!(predicate.subject_refs, verified_links);
+    debug_assert_eq!(predicate.input_refs, payload_refs);
     Ok(())
 }
 

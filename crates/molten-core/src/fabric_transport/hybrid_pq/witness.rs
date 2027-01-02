@@ -146,6 +146,8 @@ pub fn validate_npkg_v3_crypto_bundle(
     if replay_elapsed_us > MAX_NLD1_REPLAY_BUDGET_US {
         return Err(HybridPqIssue::Nld1ReplayBudgetExceeded);
     }
+    debug_assert_eq!(bundle.schema, NPKG_V3_BUNDLE_SCHEMA);
+    debug_assert!(replay_elapsed_us <= MAX_NLD1_REPLAY_BUDGET_US);
 
     Ok(VerifiedNpkgV3Bundle {
         descriptor: bundle.clone(),

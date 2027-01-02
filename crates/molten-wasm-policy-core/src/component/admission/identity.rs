@@ -38,5 +38,8 @@ pub(super) fn runtime_configuration_ref(
     lines.extend(grants.authority_refs.iter().map(|value| alloc::format!("grant-authority:{value}")));
     lines.extend(grants.resource_refs.iter().map(|value| alloc::format!("grant-resource:{value}")));
     lines.extend(grants.recorded_effect_refs.iter().map(|value| alloc::format!("effect:{value}")));
-    crate::component::model::content_ref(lines.join("\n").as_bytes())
+    let digest = crate::component::model::content_ref(lines.join("\n").as_bytes());
+    debug_assert!(lines.len() >= 12);
+    debug_assert!(!digest.is_empty());
+    digest
 }

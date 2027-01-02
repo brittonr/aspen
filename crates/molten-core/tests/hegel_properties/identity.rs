@@ -91,6 +91,8 @@ fn draw_value(tc: &hegel::TestCase) -> molten_core::protocol_oracle::CanonicalVa
             };
         loop {
             let Some(mut frame) = stack.pop() else {
+                debug_assert!(stack.is_empty());
+                debug_assert!(depth <= MAX_DEPTH);
                 return value;
             };
             frame.items.push(value);
@@ -120,9 +122,10 @@ fn decode(bytes: &[u8]) -> Option<molten_core::protocol_oracle::CanonicalValue> 
 }
 
 fn decode_value(bytes: &[u8], cursor: &mut usize) -> Option<molten_core::protocol_oracle::CanonicalValue> {
+    let start = *cursor;
     let tag = *bytes.get(*cursor)?;
     *cursor = (*cursor).saturating_add(1);
-    match tag {
+    let value = match tag {
         TAG_SIGNED_INTEGER => {
             decode_integer(decode_atom(bytes, cursor)?).map(molten_core::protocol_oracle::CanonicalValue::Integer)
         }
@@ -145,7 +148,10 @@ fn decode_value(bytes: &[u8], cursor: &mut usize) -> Option<molten_core::protoco
         }
         TAG_SEQUENCE => decode_until_end(bytes, cursor).map(molten_core::protocol_oracle::CanonicalValue::Sequence),
         _ => None,
-    }
+    }?;
+    debug_assert!(*cursor > start);
+    debug_assert!(*cursor <= bytes.len());
+    Some(value)
 }
 
 fn decode_until_end(bytes: &[u8], cursor: &mut usize) -> Option<Vec<molten_core::protocol_oracle::CanonicalValue>> {
@@ -178,6 +184,8 @@ fn decode_atom<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a [u8]> {
     let end = cursor.checked_add(len_bytes)?;
     let payload = bytes.get(*cursor..end)?;
     *cursor = end;
+    debug_assert_eq!(payload.len(), len_bytes);
+    debug_assert!(*cursor <= bytes.len());
     Some(payload)
 }
 
@@ -205,6 +213,8 @@ fn decode_integer(payload: &[u8]) -> Option<i128> {
     let fill = if first & 0x80 == 0 { 0x00 } else { 0xff };
     let mut full = [fill; MAX_INTEGER_BYTES];
     full[usize::saturating_sub(MAX_INTEGER_BYTES, payload.len())..].copy_from_slice(payload);
+    debug_assert!(!payload.is_empty());
+    debug_assert!(payload.len() <= MAX_INTEGER_BYTES);
     Some(i128::from_be_bytes(full))
 }
 

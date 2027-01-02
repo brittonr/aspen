@@ -46,7 +46,8 @@ pub fn apply_reference_operation(
             operation: operation.kind(),
         });
     }
-    match (state, operation) {
+    debug_assert_eq!(state.kind(), operation.kind());
+    let result = match (state, operation) {
         (
             ReferenceServiceState::TransactionalKeyValue(state),
             ReferenceServiceOperation::TransactionalKeyValue(operation),
@@ -62,7 +63,9 @@ pub fn apply_reference_operation(
             state: state.kind(),
             operation: operation.kind(),
         }),
-    }
+    };
+    debug_assert!(result.as_ref().is_ok_and(|t| t.next.kind() == state.kind()) || result.is_err());
+    result
 }
 
 fn reference_transition(

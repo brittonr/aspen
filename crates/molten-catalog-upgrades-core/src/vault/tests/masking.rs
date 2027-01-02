@@ -152,8 +152,9 @@ const PASSED: &[(&str, &str)] = &[
 
 /// The capture's inputs, built structurally (the capture parsed their text form).
 fn input(name: &str) -> PackedValue {
+    assert!(!name.is_empty());
     let one = || u64_value(1);
-    match name {
+    let value = match name {
         "credential" => record("credential", vec![string("do-not-render")]),
         "nested-secret" => record("wrapper", vec![record("secret", vec![string("x")])]),
         "string-marker" => record("wrapper", vec![string("<credential \"diagnostic-looking\">")]),
@@ -171,7 +172,9 @@ fn input(name: &str) -> PackedValue {
         "embedded" => record("x", vec![PackedValue::embedded(record("credential", vec![string("y")]))]),
         "annotated" => record("x", vec![one()]),
         _ => sequence(vec![one(), record("secret-ref-v1", vec![string("z")])]),
-    }
+    };
+    assert!(!molten_preserves_core::build::canonical_hash(&value).is_empty());
+    value
 }
 
 fn hex(bytes: &[u8]) -> String {

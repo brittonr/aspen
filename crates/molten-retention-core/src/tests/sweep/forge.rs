@@ -59,7 +59,10 @@ pub(super) fn store_receipt(
     };
     edit(&mut input);
     let forged = build_receipt(input).expect("forged receipt");
-    store.insert(Directory::Receipts, &forged.value)
+    let inserted = store.insert(Directory::Receipts, &forged.value);
+    debug_assert!(inserted.starts_with("blake3:"));
+    debug_assert_eq!(inserted, forged.receipt_ref);
+    inserted
 }
 
 pub(super) fn store_tombstone<'a>(

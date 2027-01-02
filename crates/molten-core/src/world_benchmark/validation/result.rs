@@ -76,6 +76,8 @@ fn validate_metrics(bounds: &PerfBounds, result: &PerfOutcome) -> Vec<PerfIssue>
             issues.push(PerfIssue::MissingMetric(super::metric_name(kind)));
         }
     }
+    debug_assert!(result.metrics.len() <= WORLD_BENCHMARK_METRIC_COUNT);
+    debug_assert!(present.len() <= result.metrics.len());
     issues
 }
 
@@ -128,5 +130,7 @@ fn validate_snapshot(plan: &PerfPlan, result: &PerfOutcome) -> Vec<PerfIssue> {
             }
         },
     }
+    debug_assert!(plan.class != PerfClass::Logical || result.snapshot.is_none() || !issues.is_empty());
+    debug_assert!(plan.class != PerfClass::OpaqueExactSnapshot || result.snapshot.is_some() || !issues.is_empty());
     issues
 }

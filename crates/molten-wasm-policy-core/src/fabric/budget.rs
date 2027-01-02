@@ -120,6 +120,8 @@ impl Limits {
                 "host_cleanup_deadline_ms must not exceed host_future_deadline_ms",
             ));
         }
+        debug_assert!(self.max_single_hostcall_bytes <= self.max_cumulative_hostcall_bytes);
+        debug_assert!(self.host_cleanup_deadline_ms <= self.host_future_deadline_ms);
         Ok(())
     }
 }
@@ -267,7 +269,8 @@ impl Ledger {
                 ),
             ));
         }
-        self.cumulative_hostcall_bytes
+        let next = self
+            .cumulative_hostcall_bytes
             .checked_add(payload_bytes)
             .filter(|total| *total <= self.limits.max_cumulative_hostcall_bytes)
             .ok_or_else(|| {
@@ -279,6 +282,9 @@ impl Ledger {
                         self.limits.max_cumulative_hostcall_bytes
                     ),
                 )
-            })
+            })?;
+        debug_assert!(payload_bytes <= self.limits.max_single_hostcall_bytes);
+        debug_assert!(next <= self.limits.max_cumulative_hostcall_bytes);
+        Ok(next)
     }
 }

@@ -55,6 +55,8 @@ fn new_control_registry_runtime_for_environment(
             diagnostics: admission.diagnostics.join("; "),
         });
     }
+    debug_assert_eq!(manifest.state_machine, super::CONTROL_REGISTRY_STATE_MACHINE);
+    debug_assert_eq!(admission.decision, super::backend::ENGINE_DECISION_PASS);
     initial_control_registry_runtime(manifest)
 }
 
@@ -123,6 +125,8 @@ fn propose_fixture_command(
         evidence_refs: vec![super::synthetic_ref("proposal-evidence")],
     })?;
     super::submission::propose_control_registry_command(&mut runtime, &envelope, screen)?;
+    debug_assert!(sequence >= 1);
+    debug_assert!(!runtime.manifest.manifest_ref.is_empty());
     Ok(runtime)
 }
 
@@ -154,6 +158,8 @@ pub fn run_control_registry_fixture(
     for (index, spec) in commands.into_iter().enumerate() {
         runtime = propose_fixture_command(runtime, screen, index, spec)?;
     }
+    debug_assert_eq!(runtime.committed_index, 3);
+    debug_assert_eq!(runtime.state.entries.len(), 3);
     Ok(runtime)
 }
 
@@ -164,6 +170,8 @@ pub fn control_registry_summary(runtime: &super::types::ControlRegistryRuntime) 
         .ok()
         .and_then(|admission| admission.descriptor)
         .map_or_else(|| "unresolved".to_owned(), |descriptor| descriptor.implementation_id);
+    debug_assert!(!manifest.group_id.is_empty());
+    debug_assert!(!engine.is_empty());
     format!(
         "raft-control-registry group={} profile={} version={} engine={} production={} read_modes={} placement={} caveats={} committed={} entries={} state={}",
         manifest.group_id,

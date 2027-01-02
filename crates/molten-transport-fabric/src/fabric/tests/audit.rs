@@ -77,6 +77,8 @@ fn inspect_file_boundaries<'a>(file: &'a BoundarySource<'a>) -> impl Iterator<It
         })
     });
 
+    debug_assert!(!HOST_EFFECT_TOKENS.is_empty());
+    debug_assert!(!CONCRETE_ADAPTER_TOKENS.is_empty());
     adapter_owns_port
         .into_iter()
         .chain(raw_port_error)

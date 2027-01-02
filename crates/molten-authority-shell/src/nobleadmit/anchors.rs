@@ -75,5 +75,7 @@ pub fn build_pinned_trust_root_set_with_attested_stores(
         };
         roots.push(child);
     }
+    debug_assert_eq!(roots.len(), total);
+    debug_assert!(roots.len() <= MAX_PINNED_TRUST_ROOTS);
     PinnedTrustRootSet::from_pinned_roots(roots)
 }

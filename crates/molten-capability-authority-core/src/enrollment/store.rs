@@ -113,6 +113,8 @@ impl JoinTokenLedger {
         };
         self.redeemed_nonces.insert(token.nonce_blake3.clone());
         self.redeemed_by_id.insert(token.token_id.clone(), receipt.clone());
+        debug_assert!(self.redeemed_by_id.len() <= MAX_REDEEMED_JOIN_TOKENS);
+        debug_assert!(now_epoch < token.expires_at_epoch);
         Ok(receipt)
     }
 
@@ -138,6 +140,8 @@ impl JoinTokenLedger {
         }
         self.redeemed_nonces.insert(redemption.nonce_blake3.clone());
         self.redeemed_by_id.insert(redemption.token_id.clone(), redemption);
+        debug_assert!(self.redeemed_by_id.len() <= MAX_REDEEMED_JOIN_TOKENS);
+        debug_assert_eq!(self.redeemed_nonces.len(), self.redeemed_by_id.len());
         Ok(())
     }
 }

@@ -5,7 +5,6 @@ const STORE_PUBLICATIONS: redb::TableDefinition<&str, &[u8]> =
 const STORE_PUBLICATION_HEALTH: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("delivery_publication_health_v1");
 const PUBLICATION_HEALTH_KEY: &str = "publication-adapter";
-const MAX_PUBLICATION_RECORD_BYTES: usize = 16_384;
 
 /// Capability-owned serialization and persistence for local publication effects.
 /// Unknown persistence poisons this instance and latches separate quarantine evidence.
@@ -84,6 +83,8 @@ impl<'a> PublicationStore<'a> {
             if intent.operation_ref != key.operation_ref || intent.payload_ref != key.payload_ref {
                 return Err(Failure::invalid_harness("publication intent key conflicts with canonical identity"));
             }
+            debug_assert_eq!(intent.operation_ref, key.operation_ref);
+            debug_assert_eq!(intent.payload_ref, key.payload_ref);
             Ok(Some(intent))
         })();
         self.observe_persistence(result)
@@ -147,9 +148,12 @@ fn open_publication_database(
     } else {
         root.root().create_database_file(&path)?
     };
-    if is_existing && file.metadata().map_err(Failure::from)?.len() == 0 {
+    let file_len = file.metadata().map_err(Failure::from)?.len();
+    if is_existing && file_len == 0 {
         return Err(Failure::invalid_harness("existing publication database is empty; reconciliation is required"));
     }
+    debug_assert!(!is_existing || file_len > 0);
+    debug_assert!(is_existing || file_len == 0);
     let mut builder = redb::Database::builder();
     // Redb also invokes repair callbacks while initializing a newly created empty file.
     // Only our no-replace acquisition authorizes that initialization; existing repair aborts.
@@ -186,44 +190,6 @@ fn read_publication_health(db: &redb::Database) -> Result<transactional_reconcil
 
 fn publication_key(key: PublicationKey<'_>) -> String {
     format!("{}/{}", key.payload_ref, key.operation_ref)
-}
-
-fn publication_intent_bytes(key: PublicationKey<'_>, metadata: &IoValue) -> Result<Vec<u8>> {
-    require_ref(key.operation_ref, molten_preserves_shell::FieldLabel("publication operation ref"))?;
-    require_ref(key.payload_ref, molten_preserves_shell::FieldLabel("publication payload ref"))?;
-    let value = record("delivery-publication-intent-v1", vec![
-        string("molten.delivery.publication-intent.v1"),
-        record("operation", vec![string(key.operation_ref)]),
-        record("payload", vec![string(key.payload_ref)]),
-        record("metadata", vec![metadata.clone()]),
-    ]);
-    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
-    if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
-        return Err(Failure::invalid_harness("publication intent exceeds bounded record size"));
-    }
-    Ok(bytes)
-}
-
-fn decode_publication_intent(bytes: &[u8]) -> Result<PublicationIntent> {
-    if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
-        return Err(Failure::invalid_harness("publication intent exceeds bounded record size"));
-    }
-    let value = molten_preserves_shell::parse_canonical_bytes(bytes)?;
-    let fields = value
-        .collect_simple_record("delivery-publication-intent-v1", Some(4))
-        .ok_or_else(|| Failure::invalid_harness("expected delivery publication intent"))?;
-    let schema_label = molten_preserves_shell::FieldLabel("delivery publication intent");
-    require_schema(&fields[0], "molten.delivery.publication-intent.v1", schema_label)?;
-    let metadata_value = molten_preserves_shell::value_to_iovalue(&fields[3]);
-    let metadata_fields = metadata_value
-        .collect_simple_record("metadata", Some(1))
-        .ok_or_else(|| Failure::invalid_harness("expected publication metadata field"))?;
-    let metadata = molten_preserves_shell::value_to_iovalue(&metadata_fields[0]);
-    Ok(PublicationIntent {
-        operation_ref: record_ref(&fields[1], "operation")?,
-        payload_ref: record_ref(&fields[2], "payload")?,
-        metadata,
-    })
 }
 
 // r[impl molten.audit_f03.recover_publication]
@@ -272,6 +238,8 @@ fn update_publication_intent(
     }
     let bytes = publication_intent_bytes(pub_key, metadata)?;
     table.insert(key.as_str(), bytes.as_slice()).map_err(store_error)?;
+    debug_assert_eq!(pub_key.operation_ref, intent.operation_ref);
+    debug_assert!(bytes.len() <= MAX_PUBLICATION_RECORD_BYTES);
     Ok(())
 }
 
@@ -295,5 +263,7 @@ fn read_publications_for_payload(db: &redb::Database, payload_ref: &str) -> Resu
         }
         intents.push(intent);
     }
+    debug_assert!(intents.len() <= MAX_REFS);
+    debug_assert!(intents.iter().all(|intent| intent.payload_ref == payload_ref));
     Ok(intents)
 }

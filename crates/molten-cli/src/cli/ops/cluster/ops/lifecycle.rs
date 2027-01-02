@@ -42,6 +42,8 @@ pub(super) fn init(input: super::args::Init) -> molten::failures::Result<()> {
     }
     super::super::write_manifest(&plan)?;
     println!("cluster init nodes={} state_root={}", initialized_count, plan.state_root.display());
+    debug_assert_eq!(initialized_count, plan.nodes.len());
+    debug_assert!(molten::cluster::manifest_path(&plan.state_root).exists());
     Ok(())
 }
 
@@ -91,11 +93,14 @@ pub(crate) fn init_from_topology(
         authority_fabricated: false,
     };
     super::graph::write_topology_receipt(&plan.state_root, &receipt)?;
+    debug_assert_eq!(receipt.initialized_nodes.len(), plan.nodes.len());
+    debug_assert!(!receipt.authority_fabricated);
     Ok(receipt)
 }
 
 pub(super) fn start(input: super::args::Root) -> molten::failures::Result<()> {
     let plan = super::super::read_plan(&input.state_root)?;
+    let mut started_or_running = 0usize;
     for node in &plan.nodes {
         if let Some(status) = super::super::current_running_status(&node.state_root)? {
             println!(
@@ -105,11 +110,13 @@ pub(super) fn start(input: super::args::Root) -> molten::failures::Result<()> {
                 status.health_ref,
                 status.control_receipt_ref
             );
+            started_or_running = started_or_running.saturating_add(1);
             continue;
         }
         let run = molten::daemon_core::run_local(&molten::daemon_core::RunInput {
             state_root: &node.state_root,
         })?;
+        started_or_running = started_or_running.saturating_add(1);
         println!(
             "cluster node start node={} state_root={} startup={} adapters={}",
             node.node_id,
@@ -119,6 +126,8 @@ pub(super) fn start(input: super::args::Root) -> molten::failures::Result<()> {
         );
     }
     println!("cluster start nodes={} state_root={}", plan.nodes.len(), plan.state_root.display());
+    debug_assert_eq!(started_or_running, plan.nodes.len());
+    debug_assert!(!plan.nodes.is_empty());
     Ok(())
 }
 

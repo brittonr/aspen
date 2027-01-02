@@ -35,6 +35,8 @@ pub(crate) fn record(args: super::command::base::Record) -> molten::failures::Re
         revoked_refs: &revoked_refs,
         diagnostics: &diagnostics,
     })?;
+    debug_assert!(!clearance.clearance_ref.is_empty(), "clearance_ref must be non-empty");
+    debug_assert!(!clearance.decision.is_empty(), "clearance decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &clearance.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -74,6 +76,8 @@ pub(crate) fn request(args: super::command::base::Request) -> molten::failures::
             authority_ref: &authority_ref,
             evidence_refs: &evidence_refs,
         })?;
+    debug_assert!(!request.request_ref.is_empty(), "clearance request_ref must be non-empty");
+    debug_assert!(!request.peer_ref.is_empty(), "clearance request peer_ref must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &request.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -107,6 +111,8 @@ pub(crate) fn respond(args: super::command::base::Respond) -> molten::failures::
             revoked_refs: &revoked_refs,
             diagnostics: &diagnostics,
         })?;
+    debug_assert!(!response.response_ref.is_empty(), "clearance response_ref must be non-empty");
+    debug_assert!(!response.decision.is_empty(), "clearance response decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &response.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,
@@ -136,6 +142,8 @@ pub(crate) fn import(args: super::command::base::Import) -> molten::failures::Re
         expected_peer_ref: expected_peer_ref.as_deref(),
         expected_remote_ref: expected_remote_ref.as_deref(),
     })?;
+    debug_assert!(!import.import_ref.is_empty(), "clearance import_ref must be non-empty");
+    debug_assert!(!import.decision.is_empty(), "clearance import decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &import.value)?;
     crate::app::shared::io::print_or_log_summary(
         is_written_to_file,

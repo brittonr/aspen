@@ -33,6 +33,8 @@ pub fn live_clock() -> molten_node_host::error::Result<molten_fabric_time::LiveC
         evidence_mode: molten_fabric_time::TimeEvidenceMode::SelectedSemanticBoundaries,
         non_claims: molten_fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
     })?;
+    debug_assert_eq!(profile.profile.profile_id, WALL_CLOCK_PROFILE_ID);
+    debug_assert_eq!(profile.profile.kind, molten_fabric_time::TimeProfileKind::Live);
     molten_fabric_time::LiveClockAdapter::new(&profile.profile, 0)
 }
 

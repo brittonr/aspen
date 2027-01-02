@@ -84,14 +84,10 @@ impl DirectoryRoot {
     pub fn open_existing(path: &std::path::Path) -> crate::error::Result<Self> {
         super::filesystem::validate_bootstrap_path(path)?;
         let leaf = path.file_name().ok_or_else(|| super::invalid("node state root must name a directory leaf"))?;
-        let parent_path = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| std::path::Path::new("."));
+        let parent_path =
+            path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
         let parent = cap_std::fs::Dir::open_ambient_dir(parent_path, cap_std::ambient_authority())
             .map_err(crate::error::Failure::from)?;
-        // Seam immediately before the open: the earlier implementation re-checked metadata here and
-        // then opened with symlink following, so a swap at this point redirected it.
         #[cfg(test)]
         open_seam::after_bootstrap_check();
         let dir = parent.open_dir_nofollow(leaf).map_err(|error| match parent.symlink_metadata(leaf) {
@@ -101,6 +97,8 @@ impl DirectoryRoot {
             Ok(metadata) if !metadata.is_dir() => super::invalid("node state root must be a directory"),
             Ok(_) | Err(_) => crate::error::Failure::from(error),
         })?;
+        debug_assert!(!leaf.is_empty());
+        debug_assert!(!path.as_os_str().is_empty());
         Ok(Self::from_dir(dir))
     }
 
@@ -223,14 +221,14 @@ impl DirectoryRoot {
     }
 
     pub fn write(&self, path: &super::locator::RelativePath, bytes: &[u8]) -> crate::error::Result<()> {
-        super::filesystem::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
+        super::enumeration::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
         super::filesystem::write_regular_file(&self.inner.dir, path.as_path(), bytes)
     }
 
     /// Publish one new regular file in an existing parent, without replacement.
     /// Success observes payload and parent synchronization, not hardware durability.
     pub fn write_new(&self, path: &super::locator::RelativePath, bytes: &[u8]) -> crate::error::Result<()> {
-        super::filesystem::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
+        super::enumeration::validate_write_size(bytes, super::MAX_NODE_STATE_FILE_BYTES)?;
         super::publication::write_new_regular_file(&self.inner.dir, path.as_path(), bytes)
     }
 

@@ -65,6 +65,8 @@ pub(super) fn bundle_verify(command: super::Command) -> super::Outcome<()> {
         "dogfood release-bundle-verify decision={} receipt={} bundle={}",
         receipt.decision, receipt.receipt_ref, receipt.bundle_ref
     );
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(receipt_out.exists());
     Ok(())
 }
 
@@ -125,6 +127,8 @@ pub(super) fn promote(command: super::Command) -> super::Outcome<()> {
         receipt.octet_ref,
         receipt.cairn_ref
     );
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(receipt_out.exists());
     Ok(())
 }
 
@@ -164,6 +168,8 @@ pub(super) fn promotion_summary(command: super::Command) -> super::Outcome<()> {
         summary.octet_ref,
         summary.cairn_ref
     );
+    debug_assert!(!summary.summary_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -188,6 +194,8 @@ pub(super) fn export(command: super::Command) -> super::Outcome<()> {
         manifest.member_refs.len(),
         out.display()
     );
+    debug_assert!(manifest_out.exists());
+    debug_assert!(out.exists());
     Ok(())
 }
 
@@ -241,5 +249,7 @@ pub(super) fn cairn_validate(command: super::Command) -> super::Outcome<()> {
         molten::pilot::RELEASE_CAIRN_STRICT_MODE,
         molten::codec::canonical_hash(&value)?
     );
+    debug_assert!(output.status.success());
+    debug_assert!(out.exists());
     Ok(())
 }

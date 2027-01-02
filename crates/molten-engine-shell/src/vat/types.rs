@@ -264,9 +264,13 @@ pub(super) fn fixture_objects() -> Result<FixtureObjects> {
     let far = VatObjectRef::new(REMOTE_VAT_ID, FAR_OBJECT_ID, VatReferenceKind::Far, Vec::new());
     let proxy = VatObjectRef::new(LOCAL_VAT_ID, PROXY_OBJECT_ID, VatReferenceKind::Proxy, vec![helper.object_ref()?]);
 
+    let root_ref = root.object_ref()?;
+    let helper_ref = helper.object_ref()?;
+    debug_assert_ne!(root_ref, helper_ref);
+    debug_assert!(!root_ref.is_empty());
     Ok(FixtureObjects {
-        root_ref: root.object_ref()?,
-        helper_ref: helper.object_ref()?,
+        root_ref,
+        helper_ref,
         spawned_ref: spawned.object_ref()?,
         far_ref: far.object_ref()?,
         proxy_ref: proxy.object_ref()?,

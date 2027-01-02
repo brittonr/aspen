@@ -64,6 +64,8 @@ pub fn execution_gate_parts<S: crate::port::Store + ?Sized>(
         MAX_DIAGNOSTICS,
         EXECUTION_DIAGNOSTICS,
     )?;
+    debug_assert!(parts.plan_ref.is_some());
+    debug_assert!(parts.recomputed_plan_ref.is_some());
     Ok(parts)
 }
 
@@ -114,6 +116,8 @@ fn receipt_notes<S: crate::port::Store + ?Sized>(
     if has_object_mismatch || has_scope_mismatch {
         push_note(&mut diagnostics, "retention-gc-execute-retention-receipt-scope-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
+    debug_assert!(receipt.decision == "pass" || !diagnostics.is_empty());
+    debug_assert!(!(has_object_mismatch || has_scope_mismatch) || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -158,5 +162,7 @@ fn tombstone_notes<S: crate::port::Store + ?Sized>(
     if receipt_ref.is_some_and(|expected| tombstone.receipt_ref != expected) {
         push_note(&mut diagnostics, "retention-gc-execute-tombstone-receipt-mismatch", EXECUTION_DIAGNOSTICS)?;
     }
+    debug_assert!(!(has_object_mismatch || has_scope_mismatch) || !diagnostics.is_empty());
+    debug_assert!(!tombstone.object_ref.is_empty());
     Ok(diagnostics)
 }

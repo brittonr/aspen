@@ -38,6 +38,8 @@ fn encode_step_meta(batch: &super::GroupStepBatch<'_>) -> Result<EncodedStepMeta
             serde_json::to_vec(hs).map_err(|err| crate::member::NodeError::Storage(format!("encode hard_state: {err}")))
         })
         .transpose()?;
+    debug_assert_eq!(snapshot_meta.is_some(), batch.snapshot.is_some());
+    debug_assert_eq!(hard_state.is_some(), batch.hard_state.is_some());
     Ok(EncodedStepMeta {
         snapshot_meta,
         snapshot_cfg,
@@ -125,6 +127,8 @@ impl super::GroupNamespaceStore {
                 .insert(super::super::KEY_HARD_STATE, hs_bytes.as_slice())
                 .map_err(|err| crate::member::NodeError::Storage(format!("write hard state: {err}")))?;
         }
+        debug_assert_eq!(encoded.snapshot_meta.is_some(), batch.snapshot.is_some());
+        debug_assert_eq!(encoded.hard_state.is_some(), batch.hard_state.is_some());
         Ok(())
     }
 }
@@ -161,6 +165,8 @@ fn compact_u64_table(
             .filter_map(|row| row.ok().map(|(k, _)| k.value()))
             .collect()
     };
+    debug_assert!(!retain_suffix || keys.iter().all(|k| *k <= last_included));
+    debug_assert!(keys.windows(2).all(|w| w[0] < w[1]));
     for key in keys {
         let _ = table
             .remove(key)

@@ -132,6 +132,8 @@ impl LocalUnixPeerCredServer {
                 socket_path.display()
             )));
         }
+        debug_assert_eq!(binding_kind, molten_core::fabric_transport::LocalListenerBindingKind::AfUnixPeerCred);
+        debug_assert!(listener.local_addr().is_ok());
         Ok(Self { listener, policy })
     }
 
@@ -191,7 +193,11 @@ async fn read_and_decode_handshake(
         }
     };
     match molten_transport_fabric::unix_peercred::decode_local_unix_handshake(&raw_handshake) {
-        Ok(frame) => Ok(frame),
+        Ok(frame) => {
+            debug_assert!(raw_handshake.len() <= max_bytes);
+            debug_assert!(!raw_handshake.is_empty());
+            Ok(frame)
+        }
         Err(issue) => {
             let denial = Box::new(molten_transport_fabric::unix_peercred::build_local_peer_denial(issue, issue.code()));
             framing::send_denial_reply_best_effort(stream, &denial).await;
@@ -248,6 +254,8 @@ async fn verify_peer_observation(
         framing::send_denial_reply_best_effort(stream, &denial).await;
         return Err(LocalSocketError::Host(err));
     }
+    debug_assert_eq!(cred_after.uid(), cred_before.uid());
+    debug_assert_eq!(cred_after.pid(), cred_before.pid());
     Ok(observation)
 }
 

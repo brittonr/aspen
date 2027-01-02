@@ -73,6 +73,8 @@ pub fn commit_transition(
         journal.events.drain(0..overflow);
         journal.first_retained_revision = journal.events.first().map(|event| event.revision).unwrap_or(revision);
     }
+    debug_assert_eq!(committed.len(), event_count);
+    debug_assert!(journal.events.len() <= MAX_RETAINED_STREAM_EVENTS);
     Ok(committed)
 }
 
@@ -123,6 +125,8 @@ pub fn subscribe(
         }
     }
     let next_cursor = events.last().map(JournalCursor::after).unwrap_or_else(|| cursor.clone());
+    debug_assert!(events.len() <= buffer_bound);
+    debug_assert_eq!(next_cursor.service_id, journal.service_id);
     Ok(SubscriptionOutcome::Events { events, next_cursor })
 }
 

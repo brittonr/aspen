@@ -107,6 +107,8 @@ pub(in super::super) fn verify_policy_evidence(paths: PolicyEvidencePaths) -> mo
         })
         .collect::<Vec<_>>();
     let diagnostics = molten::live_reliability::campaign::coverage::diagnostics(&policy, &verified);
+    debug_assert_eq!(documents.len(), refs.len());
+    debug_assert_eq!(verified.len(), documents.len());
     let bundles = documents.iter().zip(&refs).map(|(bundle, evidence_ref)| {
         serde_json::json!({
             "class": bundle.class, "evidence_ref": evidence_ref, "binding_ref": bundle.binding_ref,

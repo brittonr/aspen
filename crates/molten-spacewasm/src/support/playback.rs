@@ -63,6 +63,8 @@ impl super::host::HostPort for Recording {
             response,
             authority,
         });
+        debug_assert!(crate::usize_to_u64(entries.len()) <= self.maximum);
+        debug_assert!(!entries.is_empty());
         result
     }
 }

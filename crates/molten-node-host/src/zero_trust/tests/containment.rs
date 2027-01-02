@@ -66,6 +66,8 @@ fn observation_for_rescue_entry(
         "/nix/store/0123456789abcdef0123456789abcdef-{}{}",
         entry.rescue_id, entry.required_store_binary_suffix
     );
+    assert!(!unit_name.is_empty());
+    assert!(exec_path.starts_with("/nix/store/"));
     EbpfContainmentObservation {
         window_ref: super::REF_C.to_owned(),
         window_status: EbpfObservationWindowStatus::Complete,

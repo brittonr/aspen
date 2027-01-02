@@ -42,6 +42,8 @@ pub fn map_external_checkpoint(
     let facts = cohort_facts(&envelope.descriptor, &binding)?;
     let cohort_ref = identify_cohort(&facts)?;
     let components = descriptor_components(&envelope.descriptor, &binding, &descriptor_ref)?;
+    debug_assert_eq!(observed_id, envelope.descriptor_id);
+    debug_assert!(!components.is_empty());
     Ok(molten_core::world_snapshot::CheckpointDescriptor {
         class: molten_core::world_snapshot::CheckpointClass::Opaque,
         commit_ref: binding.commit_ref,
@@ -58,6 +60,8 @@ fn cohort_facts(
     binding: &ChaosControlSnapshotBinding,
 ) -> molten_node_host::error::Result<Vec<molten_core::world_snapshot::CohortFact>> {
     let fact_id = |label, value| canonical_identity(IdentityDomain::Fact, label, value);
+    debug_assert!(!descriptor.architecture.is_empty());
+    debug_assert!(!descriptor.completeness_profile.is_empty());
     Ok(vec![
         fact(
             molten_core::world_snapshot::CohortFactKind::Architecture,
@@ -115,6 +119,8 @@ fn descriptor_components(
     descriptor_ref: &str,
 ) -> molten_node_host::error::Result<Vec<molten_core::world_snapshot::CheckpointComponent>> {
     let comp_id = |label, value| canonical_identity(IdentityDomain::Component, label, value);
+    debug_assert!(!descriptor_ref.is_empty());
+    debug_assert!(!binding.artifact_root.as_str().is_empty());
     Ok(vec![
         rooted(
             molten_core::world_snapshot::CheckpointComponentKind::Artifact,

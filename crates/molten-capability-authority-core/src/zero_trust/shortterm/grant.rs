@@ -41,7 +41,10 @@ impl EphemeralLeaseRequest {
                 molten_preserves_core::build::BooleanAtom::from(self.is_standing_credential)
             )]),
         ]);
-        molten_preserves_core::build::canonical_hash(&value)
+        let digest = molten_preserves_core::build::canonical_hash(&value);
+        debug_assert!(!digest.is_empty());
+        debug_assert!(digest.starts_with("blake3:"));
+        digest
     }
 }
 

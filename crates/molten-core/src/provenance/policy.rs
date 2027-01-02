@@ -18,7 +18,7 @@ pub(super) fn validate_resolved_package_identities(
             .or_default()
             .insert((identity.source_coordinate.clone(), identity.immutable_revision.clone()));
     }
-    for ((package_name, package_version), source_set) in sources {
+    for ((package_name, package_version), source_set) in &sources {
         if source_set.len() <= 1 {
             continue;
         }
@@ -29,6 +29,8 @@ pub(super) fn validate_resolved_package_identities(
             format!("resolved graph contains distinct source identities: {source_set:?}"),
         );
     }
+    debug_assert!(sources.len() <= input.resolved_package_identities.len());
+    debug_assert!(sources.values().all(|set| !set.is_empty()));
 }
 
 pub(super) fn validate_unprofiled_dependencies(
@@ -66,7 +68,15 @@ pub(super) fn validate_canonical_valence(
         );
         return;
     }
-    let row = valence_rows[0];
+    validate_valence_row(input, valence_rows[0], diagnostics);
+    validate_resolved_valence(input, diagnostics);
+}
+
+fn validate_valence_row(
+    input: &ReleaseDependencyInput,
+    row: &DependencyExpectation,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
     if row.source_coordinate != input.canonical_valence.source_coordinate
         || row.immutable_revision != input.canonical_valence.immutable_revision
     {
@@ -83,7 +93,12 @@ pub(super) fn validate_canonical_valence(
             ),
         );
     }
+}
 
+fn validate_resolved_valence(
+    input: &ReleaseDependencyInput,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
     let resolved_valence: Vec<&ResolvedPackageIdentity> = input
         .resolved_package_identities
         .iter()
@@ -106,7 +121,15 @@ pub(super) fn validate_distribution(
     input: &ReleaseDependencyInput,
     diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
 ) {
-    let profile = &input.distribution;
+    validate_distribution_source(&input.distribution, diagnostics);
+    validate_distribution_non_claims(&input.distribution, diagnostics);
+    validate_distribution_artifacts(input, diagnostics);
+}
+
+fn validate_distribution_source(
+    profile: &DistributionProfile,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
     let has_invalid_source = profile.license != REQUIRED_AGPL_LICENSE
         || !profile.source_coordinate.starts_with(REQUIRED_HTTPS_PREFIX)
         || !is_exact_revision(&profile.source_revision);
@@ -119,6 +142,12 @@ pub(super) fn validate_distribution(
             "AGPL profile must bind license, HTTPS source, exact revision, notices, and source exports",
         );
     }
+}
+
+fn validate_distribution_non_claims(
+    profile: &DistributionProfile,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
     let non_claims = profile.non_claims.join(" ").to_ascii_lowercase();
     if !non_claims.contains(LEGAL_ADVICE_NON_CLAIM) || !non_claims.contains(UNIVERSAL_COMPLIANCE_NON_CLAIM) {
         push_diagnostic(
@@ -128,21 +157,32 @@ pub(super) fn validate_distribution(
             "distribution profile must retain legal-advice and universal-compliance non-claims",
         );
     }
+}
 
-    let required_artifacts = profile.notice_artifacts.iter().chain(profile.source_export_artifacts.iter());
+fn validate_distribution_artifacts(
+    input: &ReleaseDependencyInput,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    let required_artifacts =
+        input.distribution.notice_artifacts.iter().chain(input.distribution.source_export_artifacts.iter());
     for artifact in required_artifacts {
-        if !is_safe_relative_path(artifact) {
-            push_diagnostic(
-                diagnostics,
-                DiagnosticCode::InvalidDistributionProfile,
-                artifact,
-                "distribution artifact path must be safe and repository-relative",
-            );
-            continue;
-        }
-        if input.distribution_observation.present_artifacts.contains(artifact) {
-            continue;
-        }
+        validate_one_distribution_artifact(artifact, &input.distribution_observation.present_artifacts, diagnostics);
+    }
+}
+
+fn validate_one_distribution_artifact(
+    artifact: &str,
+    present_artifacts: &alloc::collections::BTreeSet<String>,
+    diagnostics: &mut impl VecSink<ReleaseDependencyDiagnostic>,
+) {
+    if !is_safe_relative_path(artifact) {
+        push_diagnostic(
+            diagnostics,
+            DiagnosticCode::InvalidDistributionProfile,
+            artifact,
+            "distribution artifact path must be safe and repository-relative",
+        );
+    } else if !present_artifacts.contains(artifact) {
         push_diagnostic(
             diagnostics,
             DiagnosticCode::MissingDistributionArtifact,

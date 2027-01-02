@@ -158,6 +158,7 @@ fn scale_up_node_e(
         molten_raft_core::reconfig::ConfigChange::PromoteVoter(super::NODE_E.to_owned()),
     )?;
     assert_eq!(r_prom_e.voters.len(), 5);
+    assert!(r_prom_e.voters.contains(super::NODE_E));
     Ok((r_add_e.config_ref, r_prom_e.config_ref))
 }
 

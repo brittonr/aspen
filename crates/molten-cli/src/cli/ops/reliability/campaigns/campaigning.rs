@@ -67,6 +67,8 @@ pub(in super::super) fn run(paths: Paths) -> molten::failures::Result<()> {
     if !paths.dry_run && finished.classification != "bounded-live-valid" {
         return Err(molten::failures::Failure::invalid_harness(format!("campaign {}", finished.classification)));
     }
+    debug_assert!(out.join("summary.json").exists());
+    debug_assert!(paths.dry_run || finished.classification == "bounded-live-valid");
     Ok(())
 }
 
@@ -153,6 +155,8 @@ fn scenario(
             )?
         }
     };
+    debug_assert!(!finished.classification.is_empty());
+    debug_assert!(!endpoints.is_empty());
     Ok((finished, session.effects_jsonl()))
 }
 

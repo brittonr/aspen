@@ -77,6 +77,8 @@ fn build_remote_envelope(dir: &Path) -> PathBuf {
         },
     })
     .expect("build remote envelope");
+    assert!(envelope_out.exists());
+    assert!(!fs::read_to_string(&envelope_out).expect("read remote envelope").is_empty());
     envelope_out
 }
 
@@ -105,6 +107,8 @@ fn publish_and_deliver_remote_envelope(dir: &Path, envelope_out: &Path, envelope
         receipt_out: Some(dir.join("deliver.preserves")),
     })
     .expect("deliver remote envelope");
+    assert!(dir.join("publish.preserves").exists());
+    assert!(dir.join("delivered.preserves").exists());
 }
 
 fn gate_remote_two_peer(dir: &Path) {

@@ -38,6 +38,8 @@ pub fn validate_perf_spec(profile: &PerfSpec, current_source_revision: &str) -> 
     if profile.hardware_cohort.is_empty() || profile.hardware_cohort.len() > MAX_WORLD_BENCHMARK_TEXT_BYTES {
         issues.push(PerfIssue::InvalidHardwareCohort);
     }
+    debug_assert!(profile.schema == WORLD_BENCHMARK_PROFILE_SCHEMA || !issues.is_empty());
+    debug_assert!(profile.preparation != PerfPreparation::Unknown || !issues.is_empty());
     super::sorted_issues(issues)
 }
 
@@ -72,6 +74,8 @@ pub fn validate_perf_dataset(profile: &PerfSpec, dataset: &PerfDataset) -> Vec<P
     if dataset.page_count.checked_mul(dataset.page_size_bytes).is_none() {
         issues.push(PerfIssue::DatasetBoundsExceeded("page_bytes_overflow"));
     }
+    debug_assert!(dataset.dataset_ref == profile.dataset_ref || !issues.is_empty());
+    debug_assert!(dataset.mutation_bytes <= dataset.logical_bytes || !issues.is_empty());
     super::sorted_issues(issues)
 }
 
@@ -101,6 +105,8 @@ fn validate_operations(profile: &PerfSpec) -> Vec<PerfIssue> {
             issues.push(PerfIssue::OperationClassMismatch(operation.as_str()));
         }
     }
+    debug_assert!(bounded_operations.len() <= MAX_WORLD_BENCHMARK_OPERATIONS);
+    debug_assert!(unique.len() <= bounded_operations.len());
     issues
 }
 
@@ -149,6 +155,8 @@ fn validate_bounds(profile: &PerfSpec) -> Vec<PerfIssue> {
     if has_zero_bound {
         issues.push(PerfIssue::DatasetBoundsExceeded("zero_bound"));
     }
+    debug_assert!(!has_zero_bound || !issues.is_empty());
+    debug_assert!(profile.repetitions > 0 || !issues.is_empty());
     issues
 }
 

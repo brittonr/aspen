@@ -82,6 +82,8 @@ pub fn create_workspace_with_id(
             message: err.to_string(),
         })?;
     crate::store::write_verified_file(workspace_dir, WORKSPACE_MANIFEST_FILENAME, &manifest_bytes)?;
+    debug_assert_eq!(manifest.workspace_id, workspace_id);
+    debug_assert!(!manifest_bytes.is_empty());
     Ok(manifest)
 }
 
@@ -101,7 +103,7 @@ pub fn flush_workspace(
     molten_vcs_core::validate_identifier(molten_vcs_core::IdentifierKind("workspace_id"), workspace_id)?;
     crate::store::reject_if_symlink(workspace_dir)?;
 
-    let (lease, authoritative_base_tree) = load_and_verify_lease(workspace_id, workspace_dir, now_tick, store)?;
+    let (lease, authoritative_base_tree) = guard::load_and_verify_lease(workspace_id, workspace_dir, now_tick, store)?;
     let base_tree = store.get_tree(&authoritative_base_tree)?;
     let base_by_path: std::collections::BTreeMap<String, molten_vcs_core::TreeEntry> =
         base_tree.entries.iter().map(|entry| (entry.path.clone(), entry.clone())).collect();
@@ -136,6 +138,8 @@ pub fn flush_workspace(
         new_commit: new_commit_digest.clone(),
     })?;
 
+    debug_assert_eq!(new_tree_digest, new_tree.digest);
+    debug_assert!(!new_commit_digest.as_str().is_empty());
     Ok(FlushWorkspaceReceiptV1 {
         schema: "aspen.vcs.flush-workspace-receipt.v1".to_string(),
         workspace_id: workspace_id.to_string(),
@@ -170,7 +174,11 @@ fn acquire_workspace_lease(
             fence_token,
             expires_at_tick,
             ..
-        } => Ok((fence_token, expires_at_tick)),
+        } => {
+            debug_assert!(expires_at_tick >= request.now_tick);
+            debug_assert!(fence_token > 0);
+            Ok((fence_token, expires_at_tick))
+        }
         other => Err(crate::store::RepositoryStoreError::InvalidData {
             context: "AcquireWorkspaceLease outcome".to_string(),
             message: format!("unexpected outcome: {other:?}"),
@@ -178,104 +186,7 @@ fn acquire_workspace_lease(
     }
 }
 
-fn load_and_verify_lease(
-    workspace_id: &str,
-    workspace_dir: &std::path::Path,
-    now_tick: u64,
-    store: &crate::store::AspenRepositoryStore,
-) -> Result<(molten_vcs_core::VirtualWorkspaceLease, molten_vcs_core::ContentDigest), crate::store::RepositoryStoreError>
-{
-    let manifest_path = workspace_dir.join(WORKSPACE_MANIFEST_FILENAME);
-    let manifest_bytes = crate::store::read_regular_file_bounded(
-        &manifest_path,
-        MAX_WORKSPACE_MANIFEST_BYTES as u64,
-        "workspace_manifest",
-    )?;
-    let manifest: WorkspaceManifest =
-        serde_json::from_slice(&manifest_bytes).map_err(|err| crate::store::RepositoryStoreError::InvalidData {
-            context: "decode workspace manifest".to_string(),
-            message: err.to_string(),
-        })?;
-    if manifest.workspace_id != workspace_id {
-        return Err(crate::store::RepositoryStoreError::InvalidData {
-            context: "workspace manifest check".to_string(),
-            message: format!("manifest workspace_id `{}` != authoritative `{workspace_id}`", manifest.workspace_id),
-        });
-    }
-
-    let lease = store
-        .state()
-        .workspaces
-        .get(workspace_id)
-        .ok_or_else(|| {
-            crate::store::RepositoryStoreError::State(molten_vcs_core::StateError::WorkspaceNotFound {
-                workspace_id: workspace_id.to_string(),
-            })
-        })?
-        .clone();
-    verify_lease_against_manifest(workspace_id, &lease, &manifest, now_tick)?;
-    let authoritative_base_tree = store.get_commit(&lease.base_commit)?.tree_digest;
-    if manifest.base_tree != authoritative_base_tree {
-        return Err(crate::store::RepositoryStoreError::InvalidData {
-            context: "workspace manifest check".to_string(),
-            message: format!(
-                "manifest base_tree `{}` != authoritative `{authoritative_base_tree}`",
-                manifest.base_tree
-            ),
-        });
-    }
-    Ok((lease, authoritative_base_tree))
-}
-
-fn verify_lease_against_manifest(
-    workspace_id: &str,
-    lease: &molten_vcs_core::VirtualWorkspaceLease,
-    manifest: &WorkspaceManifest,
-    now_tick: u64,
-) -> Result<(), crate::store::RepositoryStoreError> {
-    if !lease.active {
-        return Err(crate::store::RepositoryStoreError::State(molten_vcs_core::StateError::WorkspaceInactive {
-            workspace_id: workspace_id.to_string(),
-        }));
-    }
-    if lease.agent_id != manifest.agent_id {
-        return Err(crate::store::RepositoryStoreError::State(molten_vcs_core::StateError::WorkspaceOwnerMismatch {
-            workspace_id: workspace_id.to_string(),
-            expected_agent: lease.agent_id.clone(),
-            actual_agent: manifest.agent_id.clone(),
-        }));
-    }
-    if lease.fence_token != manifest.fence_token {
-        return Err(crate::store::RepositoryStoreError::State(molten_vcs_core::StateError::StaleFenceToken {
-            workspace_id: workspace_id.to_string(),
-            expected: lease.fence_token,
-            actual: manifest.fence_token,
-        }));
-    }
-    if now_tick >= lease.expires_at_tick {
-        return Err(crate::store::RepositoryStoreError::State(molten_vcs_core::StateError::WorkspaceLeaseExpired {
-            workspace_id: workspace_id.to_string(),
-            expires_at_tick: lease.expires_at_tick,
-            now_tick,
-        }));
-    }
-    if manifest.repo != lease.repo {
-        return Err(crate::store::RepositoryStoreError::InvalidData {
-            context: "workspace manifest check".to_string(),
-            message: format!("manifest repo `{}` != authoritative `{}`", manifest.repo, lease.repo),
-        });
-    }
-    if manifest.base_commit != lease.base_commit {
-        return Err(crate::store::RepositoryStoreError::InvalidData {
-            context: "workspace manifest check".to_string(),
-            message: format!(
-                "manifest base_commit `{}` != authoritative `{}`",
-                manifest.base_commit, lease.base_commit
-            ),
-        });
-    }
-    Ok(())
-}
+mod guard;
 
 /// Expires all active workspace leases whose `expires_at_tick <= now_tick`.
 pub fn reap_workspaces(

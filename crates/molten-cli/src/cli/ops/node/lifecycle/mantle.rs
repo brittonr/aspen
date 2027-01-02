@@ -56,6 +56,8 @@ pub(crate) fn seal_mantle_trust(input: super::super::command::base::SealMantleTr
 
     let v2_out_path = io::persist_sealed_outputs(&out, &validated, envelope.canonical_bytes())?;
     println!("{}", format_public_summary(&validated, &envelope, &out, &v2_out_path));
+    debug_assert!(!envelope.canonical_bytes().is_empty());
+    debug_assert!(v2_out_path.exists());
     Ok(())
 }
 

@@ -53,10 +53,9 @@ mod tests {
     }
 
     fn request_json(extra: &str) -> Vec<u8> {
-        let schema = super::super::ops::OPERATOR_REQUEST_SCHEMA;
         format!(
             r#"{{
-  "schema":"{schema}",
+  "schema":"{}",
   "capability_kind":"public-artifact",
   "action":"create",
   "source_branch_ref":"{}",
@@ -76,6 +75,7 @@ mod tests {
     "ucan_verified":true
   }}{extra}
 }}"#,
+            super::super::ops::OPERATOR_REQUEST_SCHEMA,
             content_ref("source"),
             content_ref("destination"),
             content_ref("capability"),

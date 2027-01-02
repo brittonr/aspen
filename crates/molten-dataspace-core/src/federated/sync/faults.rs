@@ -118,6 +118,8 @@ impl core::fmt::Display for FederatedError {
         if let Some(result) = self.fmt_policy_or_sync(formatter) {
             return result;
         }
+        debug_assert!(!matches!(self, Self::AssertionNotFound(_) | Self::CapacityExceeded(_)));
+        debug_assert!(!matches!(self, Self::ReconcileDepthExceeded { .. }));
         match self {
             Self::InvalidIdentifier { label, detail } => write!(formatter, "invalid {label}: {detail}"),
             Self::TickRegression {

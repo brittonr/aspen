@@ -63,6 +63,8 @@ fn validate_common_structure(capsule: &FlightCapsule) -> Vec<CapsuleIssue> {
     validate_closure_ref_list("schema_refs", &capsule.closure.schema_refs, &mut issues);
     validate_closure_ref_list("policy_refs", &capsule.closure.policy_refs, &mut issues);
     validate_turns(capsule, &mut issues);
+    debug_assert!(!issues.is_empty() || capsule.schema == FLIGHT_CAPSULE_SCHEMA);
+    debug_assert!(!issues.is_empty() || !capsule.capsule_id.is_empty());
     issues
 }
 
@@ -81,88 +83,97 @@ fn validate_closure_ref_list(field: &'static str, refs: &[String], issues: &mut 
     }
 }
 
-fn validate_turns(capsule: &FlightCapsule, issues: &mut impl VecSink<CapsuleIssue>) {
+fn validate_turns(capsule: &FlightCapsule, issues: &mut Vec<CapsuleIssue>) {
+    let before = issues.len();
     if exceeds_u32(capsule.turns.len(), MAX_CAPSULE_TURNS) {
-        issues.push_item(CapsuleIssue::CollectionLimitExceeded("turns"));
+        issues.push(CapsuleIssue::CollectionLimitExceeded("turns"));
     }
     let mut expected_index = capsule.eviction_watermark.earliest_retained_turn_index;
     let mut expected_before_root = capsule.closure.starting_state_root.as_str();
     for turn in &capsule.turns {
         if turn.turn_index != expected_index {
-            issues.push_item(CapsuleIssue::NonContiguousTurnIndex {
+            issues.push(CapsuleIssue::NonContiguousTurnIndex {
                 expected: expected_index,
                 actual: turn.turn_index,
             });
         }
         validate_turn_refs(turn, expected_before_root, issues);
         if exceeds_u32(turn.effects.len(), MAX_CAPSULE_EFFECTS_PER_TURN) {
-            issues.push_item(CapsuleIssue::CollectionLimitExceeded("turn_effects"));
+            issues.push(CapsuleIssue::CollectionLimitExceeded("turn_effects"));
         }
         if exceeds_u32(turn.state_entries_after.len(), MAX_CAPSULE_STATE_ENTRIES) {
-            issues.push_item(CapsuleIssue::CollectionLimitExceeded("turn_state_entries"));
+            issues.push(CapsuleIssue::CollectionLimitExceeded("turn_state_entries"));
         }
         expected_index = expected_index.saturating_add(1);
         expected_before_root = turn.after_state_root.as_str();
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(expected_index >= capsule.eviction_watermark.earliest_retained_turn_index);
 }
 
-fn validate_turn_refs(turn: &CapsuleTurnRecord, expected_before_root: &str, issues: &mut impl VecSink<CapsuleIssue>) {
+fn validate_turn_refs(turn: &CapsuleTurnRecord, expected_before_root: &str, issues: &mut Vec<CapsuleIssue>) {
+    let before = issues.len();
     if !crate::fabric::valid_blake3_ref(&turn.turn_ref) {
-        issues.push_item(CapsuleIssue::MalformedRef("turn_ref"));
+        issues.push(CapsuleIssue::MalformedRef("turn_ref"));
     }
     if !crate::fabric::valid_blake3_ref(&turn.before_state_root) {
-        issues.push_item(CapsuleIssue::MalformedRef("before_state_root"));
+        issues.push(CapsuleIssue::MalformedRef("before_state_root"));
     }
     if !crate::fabric::valid_blake3_ref(&turn.after_state_root) {
-        issues.push_item(CapsuleIssue::MalformedRef("after_state_root"));
+        issues.push(CapsuleIssue::MalformedRef("after_state_root"));
     }
     if let Some(parent) = turn.causal_parent_ref.as_deref()
         && !crate::fabric::valid_blake3_ref(parent)
     {
-        issues.push_item(CapsuleIssue::MalformedRef("causal_parent_ref"));
+        issues.push(CapsuleIssue::MalformedRef("causal_parent_ref"));
     }
     if turn.before_state_root != expected_before_root {
-        issues.push_item(CapsuleIssue::StateRootChainBroken {
+        issues.push(CapsuleIssue::StateRootChainBroken {
             turn_index: turn.turn_index,
         });
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || turn.before_state_root == expected_before_root);
 }
 
-fn validate_replay_complete_requirements(capsule: &FlightCapsule, issues: &mut impl VecSink<CapsuleIssue>) {
+fn validate_replay_complete_requirements(capsule: &FlightCapsule, issues: &mut Vec<CapsuleIssue>) {
+    let before = issues.len();
     if capsule.eviction_watermark.has_evictions() {
-        issues.push_item(CapsuleIssue::ExactReplayDeniedEvictedTurns {
+        issues.push(CapsuleIssue::ExactReplayDeniedEvictedTurns {
             evicted_turn_count: capsule.eviction_watermark.evicted_turn_count,
             earliest_retained_turn_index: capsule.eviction_watermark.earliest_retained_turn_index,
         });
     }
     if !capsule.closure.is_closure_complete {
-        issues.push_item(CapsuleIssue::IncompleteClosure("closure_marked_incomplete"));
+        issues.push(CapsuleIssue::IncompleteClosure("closure_marked_incomplete"));
     }
     if capsule.closure.artifact_refs.is_empty() {
-        issues.push_item(CapsuleIssue::IncompleteClosure("artifact_refs"));
+        issues.push(CapsuleIssue::IncompleteClosure("artifact_refs"));
     }
     if capsule.closure.schema_refs.is_empty() {
-        issues.push_item(CapsuleIssue::IncompleteClosure("schema_refs"));
+        issues.push(CapsuleIssue::IncompleteClosure("schema_refs"));
     }
     if capsule.closure.policy_refs.is_empty() {
-        issues.push_item(CapsuleIssue::IncompleteClosure("policy_refs"));
+        issues.push(CapsuleIssue::IncompleteClosure("policy_refs"));
     }
     for turn in &capsule.turns {
         for effect in &turn.effects {
             if effect.is_redacted {
-                issues.push_item(CapsuleIssue::ExactReplayDeniedRedactedEffect {
+                issues.push(CapsuleIssue::ExactReplayDeniedRedactedEffect {
                     turn_index: turn.turn_index,
                     sequence: effect.sequence,
                 });
             }
             if effect.is_non_exportable {
-                issues.push_item(CapsuleIssue::NonExportableEffectBlocksReplayComplete {
+                issues.push(CapsuleIssue::NonExportableEffectBlocksReplayComplete {
                     turn_index: turn.turn_index,
                     sequence: effect.sequence,
                 });
             }
         }
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || !capsule.eviction_watermark.has_evictions());
 }
 
 fn validate_diagnostic_redaction(

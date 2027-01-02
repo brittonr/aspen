@@ -58,6 +58,8 @@ impl super::provider::LiveRosterSource {
             epoch_digest_ref,
         };
         self.authoritative_epoch = committed.clone();
+        debug_assert_eq!(self.authoritative_epoch.membership_epoch, committed.membership_epoch);
+        debug_assert!(!committed.epoch_digest_ref.is_empty());
         Ok(committed)
     }
 
@@ -85,6 +87,8 @@ impl super::provider::LiveRosterSource {
                 presented_membership_epoch: proof.membership_epoch,
             });
         }
+        debug_assert_eq!(proof.proposal_digest_ref, proposal.proposal_digest_ref);
+        debug_assert!(proof.membership_epoch > self.authoritative_epoch.membership_epoch);
         validate_commit_proof(proof, ExpectedEpochs {
             membership_epoch: proposal.target_membership_epoch,
             placement_epoch: proposal.target_placement_epoch,
@@ -161,6 +165,8 @@ impl super::provider::LiveRosterSource {
             obs.observed_at_ticks = observed_now_ticks;
             obs.valid_until_ticks = observed_now_ticks.saturating_add(self.liveness.observation_ttl_ticks);
         }
+        debug_assert!(next.view.members.windows(2).all(|pair| pair[0].node_id <= pair[1].node_id));
+        debug_assert!(next.failures.windows(2).all(|pair| pair[0].subject_node_id <= pair[1].subject_node_id));
     }
 
     /// Evaluate deterministic placement strictly against the Raft-committed
@@ -196,6 +202,8 @@ impl super::provider::LiveRosterSource {
                 reason: format!("plan authoritative placement failed: {issues:?}"),
             }
         })?;
+        debug_assert_eq!(presented_membership_epoch, self.authoritative_epoch.membership_epoch);
+        debug_assert!(!self.authoritative_epoch.epoch_digest_ref.is_empty());
         Ok(super::types::PlacementAuthorityDecision {
             membership_epoch: self.authoritative_epoch.membership_epoch,
             placement_epoch: self.authoritative_epoch.placement_epoch,
@@ -255,6 +263,8 @@ pub(super) fn validate_commit_proof(
             reason: "commit proof epochs do not match target proposal epochs".to_owned(),
         });
     }
+    debug_assert!(proof.raft_term > 0 && proof.raft_log_index > 0);
+    debug_assert_eq!(proof.membership_epoch, expected.membership_epoch);
     Ok(())
 }
 

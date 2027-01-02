@@ -53,6 +53,8 @@ fn validate_readback(readback: &molten_core::compute_capacity::CapacityReadback)
             return Err(invalid("invalid readback owner or logical fence"));
         }
     }
+    debug_assert!(readback.revision > 0);
+    debug_assert_eq!(seen.len(), readback.allocations.len());
     Ok(())
 }
 

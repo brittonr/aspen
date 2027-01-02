@@ -80,6 +80,8 @@ pub(in crate::world_merge) fn add_apply_handler(
         issues.push(super::super::JoinIssue::ValueLimitExceeded);
         return;
     }
+    debug_assert!(!output.requested_effect);
+    debug_assert!(output_bytes <= profile.max_output_bytes && output_bytes <= request.bounds.max_value_bytes);
     outputs.push(super::super::JoinMergedRoot {
         kind: root.kind,
         output: super::super::JoinOutput::Generated(super::super::JoinGenerated {

@@ -90,6 +90,8 @@ pub fn validate_self_hosted_relay_urls(relay_urls: &[String]) -> molten_node_hos
         }
         normalized.push(canonical);
     }
+    debug_assert_eq!(normalized.len(), relay_urls.len());
+    debug_assert_eq!(seen.len(), normalized.len());
     Ok(normalized)
 }
 
@@ -147,6 +149,8 @@ pub fn validate_self_hosted_relay_url(raw: &str) -> molten_node_host::error::Res
         ));
     }
     let trimmed_path = path.trim_end_matches('/');
+    debug_assert!(!canonical_authority.is_empty());
+    debug_assert!(raw.len() <= MAX_RELAY_URL_BYTES);
     if trimmed_path.is_empty() {
         Ok(format!("https://{canonical_authority}"))
     } else {
@@ -189,6 +193,8 @@ fn validate_and_canonicalize_authority(authority: &str) -> molten_node_host::err
     }
     validate_hostname(host)?;
     let lower_host = host.to_ascii_lowercase();
+    debug_assert!(!lower_host.is_empty());
+    debug_assert!(!lower_host.contains(':'));
     if let Some(port_text) = port {
         validate_port(port_text)?;
         Ok(format!("{lower_host}:{port_text}"))
@@ -227,6 +233,8 @@ fn validate_hostname(host: &str) -> molten_node_host::error::Result<()> {
             molten_node_host::error::Failure::invalid_harness("malformed numeric IPv4 host in mesh relay URL")
         })?;
     }
+    debug_assert!(!trimmed.is_empty());
+    debug_assert!(!last_label.is_empty());
     Ok(())
 }
 

@@ -65,6 +65,8 @@ pub(super) fn fixture_boundary(trace: &PlaybackTransitionTrail) -> PlaybackSight
         observations,
     };
     ledger.ledger_ref = identify_playback_sighting_ledger(&ledger).expect("ledger identity");
+    assert_eq!(ledger.slots.len(), ledger.observations.len());
+    assert!(!ledger.ledger_ref.is_empty());
     PlaybackSightingEdge {
         inventory,
         ledger,
@@ -110,6 +112,8 @@ fn fixture_observation(inventory: &PlaybackSourceManifest, slot: PlaybackSightin
         arrival_observation: None,
     };
     observation.observation_ref = identify_recorded_playback_sighting(&observation).expect("observation identity");
+    assert!(!observation.observation_ref.is_empty());
+    assert_eq!(is_sensitive, matches!(observation.protection, PlaybackMemberProtection::Ciphertext { .. }));
     observation
 }
 

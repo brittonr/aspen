@@ -94,6 +94,8 @@ pub fn canonical_publication_receipt(
     }
     let mut hasher = blake3::Hasher::new_derive_key(PROLLY_RECEIPT_DOMAIN);
     hasher.update(&bytes);
+    debug_assert_eq!(receipt.schema, PROLLY_PUBLICATION_RECEIPT_SCHEMA);
+    debug_assert!(bytes.len() <= MAX_PROLLY_RECEIPT_BYTES);
     Ok(CanonicalPublicationReceipt {
         receipt_ref: format!("blake3:{}", hasher.finalize().to_hex()),
         status: receipt.status,

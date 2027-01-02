@@ -114,6 +114,8 @@ fn reveal_input(encrypted_ref: Option<String>, authority: RevealAuthorityState) 
         RevealAuthorityState::Revoked => vec![r("revocation")],
         RevealAuthorityState::Authorized | RevealAuthorityState::Unauthorized => Vec::new(),
     };
+    assert_eq!(authority_refs.is_empty(), matches!(authority, RevealAuthorityState::Unauthorized));
+    assert_eq!(revocation_refs.is_empty(), !matches!(authority, RevealAuthorityState::Revoked));
     RevealReceiptInput {
         secret_ref: r("secret"),
         encrypted_ref,

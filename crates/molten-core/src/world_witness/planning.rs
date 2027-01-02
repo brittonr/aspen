@@ -39,6 +39,8 @@ pub fn plan_stage(input: &StageInput) -> Result<WitnessRequestPlan, super::domai
     {
         return Err(super::domain::WitnessIssue::ProfileDowngrade);
     }
+    debug_assert!(input.authenticated);
+    debug_assert!(!input.staged.operation_id.is_empty());
     Ok(WitnessRequestPlan {
         operation_id: input.staged.operation_id.clone(),
         subject: subject(&input.staged),
@@ -90,6 +92,8 @@ pub fn plan_finalization(input: &FinalizationInput) -> Result<FinalizationPlan, 
         return Err(super::domain::WitnessIssue::InvalidStage);
     }
     let currentness = super::validation::validate_currentness(&input.currentness)?;
+    debug_assert_eq!(input.durable_stage.as_ref(), Some(&input.staged));
+    debug_assert_eq!(input.current_head, input.staged.transition.before);
     Ok(FinalizationPlan {
         transition: input.staged.transition.clone(),
         currentness,

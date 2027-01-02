@@ -94,6 +94,8 @@ impl super::ReplicatedEntry {
         let is_config_schema = self.command_schema_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF;
         let has_config_schema_elsewhere = self.request_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF
             || self.command_ref == CONFIG_CHANGE_COMMAND_SCHEMA_REF;
+        debug_assert!(noop_count <= noop_reserved.len());
+        debug_assert!(!self.command_schema_ref.is_empty());
 
         if has_config_schema_elsewhere {
             return EntryKind::Malformed;

@@ -120,7 +120,10 @@ fn migration(task: &UpgradeTask) -> TaskOutcome {
         (has_migration_evidence, "migration task lacks migration receipt evidence"),
         (has_policy, "migration task lacks policy evidence"),
     ];
-    let diagnostics = gaps.iter().filter(|(is_bound, _)| !is_bound).map(|(_, gap)| gap.to_string()).collect();
+    let diagnostics: Vec<String> =
+        gaps.iter().filter(|(is_bound, _)| !is_bound).map(|(_, gap)| gap.to_string()).collect();
+    debug_assert!(!diagnostics.is_empty());
+    debug_assert!(!(has_recipe && has_migration_evidence && has_policy));
     TaskOutcome::deny(diagnostics, vec![
         ("schema-or-storage-source-ref-bound", pass_fail(task.from_ref.is_some())),
         ("migration-recipe-bound", pass_fail(has_recipe)),

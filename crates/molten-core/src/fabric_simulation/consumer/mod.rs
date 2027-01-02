@@ -112,7 +112,9 @@ pub fn admit_installed_world(
     normalized
         .invariants
         .sort_by(|left, right| (&left.profile_ref, &left.invariant).cmp(&(&right.profile_ref, &right.invariant)));
-    let selected_profiles = selected.iter().map(|reference| (*profiles[reference]).clone()).collect();
+    let selected_profiles: Vec<_> = selected.iter().map(|reference| (*profiles[reference]).clone()).collect();
+    debug_assert_eq!(selected_profiles.len(), selected.len());
+    debug_assert_eq!(normalized.nodes.len(), input.nodes.len());
     Ok(AdmittedSimulatedWorld {
         manifest: normalized.mechanisms.clone(),
         installed: Some(AdmittedInstalledWorld {
@@ -173,6 +175,8 @@ pub fn select_installed_workload_choice(
         .find(|step| step.sequence == candidate.workload_sequence)
         .ok_or(InstalledWorldIssue::WorkloadSequence)?
         .clone();
+    debug_assert_eq!(workload.node_id, candidate.choice.node_id);
+    debug_assert_eq!(workload.generation, candidate.choice.generation);
     Ok(InstalledChoicePlan { transition, workload })
 }
 

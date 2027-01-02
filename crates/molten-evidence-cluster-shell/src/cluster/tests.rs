@@ -41,6 +41,8 @@ fn lifecycle_node(spec: LifecycleNodeSpec<'_>) -> LifecycleNodeSummary {
 
 fn lifecycle_input() -> LifecycleRunInput {
     let manifest_ref = local_ref("manifest");
+    debug_assert!(manifest_ref.starts_with("blake3:"));
+    debug_assert!(!manifest_ref.is_empty());
     LifecycleRunInput {
         workflow_id: "cluster-two-node-lifecycle".to_string(),
         manifest_ref: manifest_ref.clone(),

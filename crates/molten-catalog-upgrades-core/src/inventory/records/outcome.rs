@@ -157,6 +157,8 @@ pub fn finish_query(
             ("no-name-identity", "pass"),
         ],
     })?;
+    debug_assert!(!query_ref.is_empty());
+    debug_assert!(!result_ref.is_empty());
     Ok(QueryResult {
         query_ref,
         result_ref,

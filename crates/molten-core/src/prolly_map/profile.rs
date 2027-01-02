@@ -38,6 +38,8 @@ pub fn standard_merkle_spec() -> Result<MerkleSpec, Vec<MerkleError>> {
     };
     profile.profile_ref = derive_spec_ref(&profile).map_err(|issue| vec![issue])?;
     let issues = validate_spec(&profile);
+    debug_assert!(is_content_ref(profile.profile_ref.as_str()));
+    debug_assert!(issues.is_empty());
     if issues.is_empty() { Ok(profile) } else { Err(issues) }
 }
 
@@ -68,6 +70,8 @@ pub fn validate_spec(profile: &MerkleSpec) -> Vec<MerkleError> {
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(!issues.is_empty() || profile.schema == PROLLY_PROFILE_SCHEMA);
     issues
 }
 
@@ -132,23 +136,17 @@ fn validate_node_bounds(profile: &MerkleSpec, issues: &mut Vec<MerkleError>) {
 }
 
 fn validate_limits(limits: MerkleLimits, issues: &mut Vec<MerkleError>) {
-    if limits.max_key_bytes == 0 || limits.max_key_bytes > MAX_KEY_BYTES {
-        issues.push(MerkleError::ProfileBoundInvalid("max-key-bytes"));
-    }
-    if limits.max_value_bytes == 0 || limits.max_value_bytes > MAX_VALUE_BYTES {
-        issues.push(MerkleError::ProfileBoundInvalid("max-value-bytes"));
-    }
-    if limits.max_entries == 0 || limits.max_entries > MAX_ENTRIES {
-        issues.push(MerkleError::ProfileBoundInvalid("max-entries"));
-    }
-    if limits.max_tree_height == 0 || limits.max_tree_height > MAX_TREE_HEIGHT {
-        issues.push(MerkleError::ProfileBoundInvalid("max-tree-height"));
-    }
-    if limits.max_diff_records == 0 || limits.max_diff_records > MAX_DIFF_RECORDS {
-        issues.push(MerkleError::ProfileBoundInvalid("max-diff-records"));
-    }
-    if limits.max_graph_facts == 0 || limits.max_graph_facts > MAX_GRAPH_FACTS {
-        issues.push(MerkleError::ProfileBoundInvalid("max-graph-facts"));
+    for (field, value, maximum) in [
+        ("max-key-bytes", limits.max_key_bytes, MAX_KEY_BYTES),
+        ("max-value-bytes", limits.max_value_bytes, MAX_VALUE_BYTES),
+        ("max-entries", limits.max_entries, MAX_ENTRIES),
+        ("max-tree-height", u32::from(limits.max_tree_height), u32::from(MAX_TREE_HEIGHT)),
+        ("max-diff-records", limits.max_diff_records, MAX_DIFF_RECORDS),
+        ("max-graph-facts", limits.max_graph_facts, MAX_GRAPH_FACTS),
+    ] {
+        if value == 0 || value > maximum {
+            issues.push(MerkleError::ProfileBoundInvalid(field));
+        }
     }
 }
 

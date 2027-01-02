@@ -148,6 +148,8 @@ pub fn validate_playback_source_manifest(inventory: &PlaybackSourceManifest) -> 
         Ok(identity) if identity == inventory.inventory_ref => {}
         Ok(_) | Err(_) => blockers.push(PlaybackEdgeBlocker::InventoryIdentityMismatch),
     }
+    debug_assert!(!blockers.is_empty() || inventory.schema == REPLAY_SOURCE_INVENTORY_SCHEMA);
+    debug_assert!(!blockers.is_empty() || !inventory.sources.is_empty());
     blockers
 }
 
@@ -174,6 +176,8 @@ fn source_blockers(sources: &[PlaybackSource]) -> Vec<PlaybackEdgeBlocker> {
             blockers.push(PlaybackEdgeBlocker::MutationNotSealed(source.source_id.clone()));
         }
     }
+    debug_assert!(!blockers.is_empty() || sources.windows(2).all(|pair| pair[0].source_id < pair[1].source_id));
+    debug_assert!(!blockers.is_empty() || sources.iter().all(|source| valid_edge_text(&source.source_id)));
     blockers
 }
 

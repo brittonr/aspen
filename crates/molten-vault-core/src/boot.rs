@@ -202,6 +202,8 @@ impl ApprovedUkiPolicy {
             )));
         }
         list.push(digest);
+        debug_assert!(!list.is_empty());
+        debug_assert!((list.len() as u64) <= MAX_APPROVED_UKIS_PER_MACHINE);
         Ok(())
     }
 
@@ -281,6 +283,8 @@ impl ApprovedUkiPolicy {
                 matched |= 1;
             }
         }
+        debug_assert!(is_required);
+        debug_assert!(!approved_list.is_empty());
         if matched != 0 {
             Ok(UkiAttestationOutcome::Verified {
                 measured_uki_blake3: parsed,

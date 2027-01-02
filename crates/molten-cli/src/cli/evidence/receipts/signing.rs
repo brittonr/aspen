@@ -82,6 +82,7 @@ fn verify_signed_receipt(input: Verify, output: VerifyOutput) -> molten::failure
                 revocations: &keyring.revocations,
             },
         )?;
+        debug_assert!(!verified.receipt.envelope_ref.is_empty(), "verified receipt envelope ref must be non-empty");
         match output {
             VerifyOutput::Operator => println!(
                 "receipts verify-signed ok envelope={} subject={} signer={} purpose={} key={} key-id={} keyring=current evidence-only=pass",
@@ -113,6 +114,7 @@ fn verify_signed_receipt(input: Verify, output: VerifyOutput) -> molten::failure
                 expected_subject_ref: input.subject_ref.as_deref(),
             },
         )?;
+        debug_assert!(!verified.envelope_ref.is_empty(), "verified receipt envelope ref must be non-empty");
         match output {
             VerifyOutput::Operator => println!(
                 "receipts verify-signed ok envelope={} subject={} signer={} purpose={} evidence-only=pass",

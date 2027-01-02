@@ -62,38 +62,19 @@ struct FlowParts {
 fn validate_remote_gc_clearance_live_workflow_value_input(
     input: &RemoteGcClearanceLiveWorkflowValueInput<'_>,
 ) -> crate::failure::Result<()> {
-    require_ref(
-        input.request_control_ref,
-        molten_preserves_core::view::FieldLabel("retention live request control ref"),
-    )?;
-    require_ref(
-        input.request_publish_ref,
-        molten_preserves_core::view::FieldLabel("retention live request publish ref"),
-    )?;
-    require_ref(
-        input.request_receive_ref,
-        molten_preserves_core::view::FieldLabel("retention live request receive ref"),
-    )?;
-    require_ref(
-        input.request_ingress_ref,
-        molten_preserves_core::view::FieldLabel("retention live request ingress ref"),
-    )?;
-    require_ref(
-        input.response_control_ref,
-        molten_preserves_core::view::FieldLabel("retention live response control ref"),
-    )?;
-    require_ref(
-        input.response_publish_ref,
-        molten_preserves_core::view::FieldLabel("retention live response publish ref"),
-    )?;
-    require_ref(
-        input.response_receive_ref,
-        molten_preserves_core::view::FieldLabel("retention live response receive ref"),
-    )?;
-    require_ref(
-        input.response_ingress_ref,
-        molten_preserves_core::view::FieldLabel("retention live response ingress ref"),
-    )?;
+    let required = [
+        (input.request_control_ref, "retention live request control ref"),
+        (input.request_publish_ref, "retention live request publish ref"),
+        (input.request_receive_ref, "retention live request receive ref"),
+        (input.request_ingress_ref, "retention live request ingress ref"),
+        (input.response_control_ref, "retention live response control ref"),
+        (input.response_publish_ref, "retention live response publish ref"),
+        (input.response_receive_ref, "retention live response receive ref"),
+        (input.response_ingress_ref, "retention live response ingress ref"),
+    ];
+    for (reference, label) in required {
+        require_ref(reference, molten_preserves_core::view::FieldLabel(label))?;
+    }
     ensure_diagnostic_count(input.transport_diagnostics, "retention live transport diagnostics")
 }
 
@@ -107,6 +88,8 @@ pub fn remote_gc_clearance_live_workflow_value(
     let parts = flow_parts(input)?;
     let request = &parts.request;
     let is_bound = parts.response.as_ref().is_some_and(|response| response.request_ref == request.request_ref);
+    debug_assert!(!request.request_ref.is_empty());
+    debug_assert!(!parts.response_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-remote-gc-clearance-live-workflow-v1", vec![
         molten_preserves_core::build::string(
             molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_LIVE_WORKFLOW_SCHEMA,
@@ -175,6 +158,8 @@ fn flow_parts(input: &RemoteGcClearanceLiveWorkflowValueInput<'_>) -> crate::fai
     extend_bounded(&mut diagnostics, response_notes(&request, response.as_ref())?, MAX_DIAGNOSTICS, NOTES_LABEL)?;
     extend_bounded(&mut diagnostics, import_notes(&request, &response_ref, &import)?, MAX_DIAGNOSTICS, NOTES_LABEL)?;
     extend_bounded(&mut diagnostics, import.diagnostics.clone(), MAX_DIAGNOSTICS, NOTES_LABEL)?;
+    debug_assert!(!response_ref.is_empty());
+    debug_assert!(response.is_some() || !diagnostics.is_empty());
     Ok(FlowParts {
         request,
         response_ref,
@@ -275,6 +260,8 @@ pub fn parse_remote_gc_clearance_live_workflow(
             "retention remote clearance live workflow pass import binding mismatch",
         ));
     }
+    debug_assert!(!is_pass || import.request_ref == request.request_ref);
+    debug_assert!(!is_pass || import.response_ref == response_ref);
     Ok(RemoteGcClearanceLiveWorkflow {
         workflow_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

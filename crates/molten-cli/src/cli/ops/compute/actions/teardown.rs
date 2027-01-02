@@ -57,6 +57,8 @@ fn replay_release_plan(
         }
     }
 
+    debug_assert_eq!(target.host_id, probed.offer.host_id);
+    debug_assert!(!plan.cgroup_name.is_empty());
     Ok((actuator, plan))
 }
 
@@ -103,6 +105,8 @@ pub(in super::super) fn execute_release(
     let remaining: Vec<super::super::book::PersistedReservation> =
         existing_live.into_iter().filter(|rec| rec.allocation_id != target.allocation_id).collect();
     super::super::book::persist_live_reservations(&args.state_root, remaining)?;
+    debug_assert_eq!(evidence.allocation_id, target.allocation_id);
+    debug_assert_eq!(target.host_id, probed.offer.host_id);
 
     Ok(ComputeReleaseReceipt {
         schema: String::from(molten::compute_capacity::RESERVATION_SCHEMA),

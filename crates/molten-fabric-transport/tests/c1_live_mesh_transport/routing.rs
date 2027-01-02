@@ -177,7 +177,7 @@ fn build_initial_hint(
 ) -> TestResult<molten_fabric_transport::SignedAddressHint> {
     let re = |e: molten_fabric_transport::MeshRelayIssue| e.code().to_owned();
     let pe = |e: molten_fabric_transport::MeshPoolIssue| e.code().to_owned();
-    Ok(molten_fabric_transport::SignedAddressHint {
+    let hint = molten_fabric_transport::SignedAddressHint {
         profile_id: molten_fabric_transport::MESH_RELAY_PROFILE_ID.to_owned(),
         cluster_id: molten_fabric_transport::ClusterId::new("cluster-aspen").map_err(re)?,
         member_id: molten_fabric_transport::MemberId::new("member-srv").map_err(re)?,
@@ -192,7 +192,10 @@ fn build_initial_hint(
         expires_at_ms: molten_fabric_transport::TimestampMs::new(60_000),
         signer_endpoint_id: molten_fabric_transport::MeshEndpointId::new(&format!("iroh:{}", signer.public()))
             .map_err(pe)?,
-    })
+    };
+    debug_assert_eq!(hint.bounded_addrs.len(), 2);
+    debug_assert_eq!(hint.profile_id, molten_fabric_transport::MESH_RELAY_PROFILE_ID);
+    Ok(hint)
 }
 
 async fn bind_relay_client(
@@ -221,6 +224,8 @@ async fn bind_relay_client(
     .await
     .map_err(|e| e.to_string())?;
     cli.admit_peer(admit_entry(server_id, "relay-srv")).map_err(|e| e.to_string())?;
+    debug_assert_ne!(cli.local_endpoint_id(), server_id);
+    debug_assert_ne!(cli.local_addr().port(), 0);
     Ok(cli)
 }
 
@@ -244,7 +249,6 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     })?;
     provision_and_rotate(&lookup_east, &keys.old_key, &keys.rotated_key)?;
     verify_direct_lan_refusals(&lookup_east).await?;
-
     let (allowlist, relay_url) = operator_allowlist()?;
     let srv1 = spawn_child_server(
         dir.path(),
@@ -255,7 +259,6 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
     let signer = make_secret_key(0x51u8);
     let hint1 = build_initial_hint(&signer, srv1.ready.socket_addr, relay_url)?;
     let sealed1 = verify_sealed_hint_denials(&lookup_east, &keys, &signer, &hint1)?;
-
     let _ = lookup_east
         .ingest_sealed_hint(
             &sealed1,
@@ -273,12 +276,10 @@ async fn distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality_control
         .await
         .map_err(|e| e.to_string())?;
     assert_eq!(r1.verdict.outcome, molten_fabric_transport::DeliveryOutcome::Delivered);
-
     let (rebind_delivered, rebind_frames_acked) =
         verify_zero_rtt_denial_and_rebind(dir.path(), &cli, &lookup_east, (srv1, &signer, &keys.rotated_key, hint1))
             .await?;
     cli.close().await;
-
     let receipt = LiveTestReceipt {
         schema: RECEIPT_SCHEMA,
         scenario: "distinct_process_mesh_relay_ip_rebind_and_scope_confidentiality",

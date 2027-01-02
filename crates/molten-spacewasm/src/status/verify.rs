@@ -70,6 +70,8 @@ pub fn readback(
         return Err("status receipt identity mismatch".into());
     }
     let (fixture, passed) = validate(&value, expected.kind, expected.profiles)?;
+    debug_assert_eq!(identity, expected.receipt);
+    debug_assert!(bytes.len() as u64 <= MAX_BYTES);
     Ok(Readback {
         identity,
         fixture,
@@ -97,6 +99,8 @@ fn validate(value: &preserves::IOValue, kind: Kind, profiles: &[&str]) -> Result
         if left.0 != right.0 {
             return Err("replay fixture identities differ".into());
         }
+        debug_assert_eq!(left.0, right.0);
+        debug_assert_eq!(profiles.len(), 2);
         return Ok((left.0, left.1 && right.1));
     }
     if profiles.len() != 1 {
@@ -131,5 +135,7 @@ fn validate_leaf(value: &preserves::IOValue, kind: Kind, expected_profile: &str)
         return Err("unknown fixture identity".into());
     }
     let is_passed = fields[passed_index].as_boolean().ok_or("status outcome must be boolean")?;
+    debug_assert!(crate::fixture::NAMES.contains(&name.as_str()));
+    debug_assert_eq!(fields[0].as_string().as_deref(), Some(crate::profile::ID));
     Ok((name, is_passed))
 }

@@ -97,9 +97,14 @@ pub fn canonical_proposal_digest(input: ProposalHashInput<'_>) -> Result<String,
         molten_preserves_shell::u64_value(input.observed_at_ticks),
         kind_val,
     ]);
-    molten_preserves_shell::canonical_hash(&val).map_err(|err| super::super::types::LiveMeshError::InvalidCommitProof {
-        reason: format!("hash proposal: {err}"),
-    })
+    let digest = molten_preserves_shell::canonical_hash(&val).map_err(|err| {
+        super::super::types::LiveMeshError::InvalidCommitProof {
+            reason: format!("hash proposal: {err}"),
+        }
+    })?;
+    debug_assert!(is_valid_blake3_ref(&digest));
+    debug_assert!(input.target_membership_epoch >= input.base_membership_epoch);
+    Ok(digest)
 }
 
 /// Canonical digest binding one Raft-committed `(membership_epoch, placement_epoch, term, index)`.
@@ -167,10 +172,13 @@ pub(super) fn compute_probe_auth_tag(
         molten_preserves_shell::string(fields.credential_ref),
         kind_detail,
     ]);
-    molten_preserves_shell::canonical_hash(&val).map_err(|err| {
+    let tag = molten_preserves_shell::canonical_hash(&val).map_err(|err| {
         super::super::types::LiveMeshError::UnauthenticatedProbe {
             sender_node_id: fields.sender_node_id.to_owned(),
             reason: format!("compute probe mac: {err}"),
         }
-    })
+    })?;
+    debug_assert!(is_valid_blake3_ref(&tag));
+    debug_assert!(!shared_secret.is_empty());
+    Ok(tag)
 }

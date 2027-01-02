@@ -16,6 +16,8 @@ use crate::prelude::*;
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn transition_value(input: &TransitionInput) -> Result<PackedValue> {
     validate_transition_input(input)?;
+    debug_assert!(!input.entity_id.trim().is_empty());
+    debug_assert!(!input.cause.trim().is_empty());
     let label = molten_preserves_core::view::FieldLabel;
     Ok(record("lifecycle-transition-v1", vec![
         string(LIFECYCLE_TRANSITION_SCHEMA),
@@ -83,6 +85,8 @@ pub(crate) fn transition_receipt_value(input: TransitionReceiptFields<'_>) -> Pa
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 pub fn trace_event(input: &TransitionInput) -> Result<TraceEvent> {
     let transition = transition_record(input)?;
+    debug_assert!(!transition.transition_ref.is_empty());
+    debug_assert!(!input.entity_id.trim().is_empty());
     let label = molten_preserves_core::view::FieldLabel;
     let value = record("lifecycle-trace-event-v1", vec![
         string(LIFECYCLE_TRACE_EVENT_SCHEMA),

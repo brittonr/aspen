@@ -60,7 +60,10 @@ impl EncryptedSignedHintLookup {
             membership_status,
             peer_authority: verification.peer_identity.clone(),
         };
-        verify_mesh_relay_operation_authority(&check).map_err(FrameError::Relay)
+        verify_mesh_relay_operation_authority(&check).map_err(FrameError::Relay)?;
+        debug_assert_eq!(connection.remote_id(), verification.expected_endpoint);
+        debug_assert!(!verification.is_zero_rtt);
+        Ok(())
     }
 
     /// Snapshots an `iroh::Endpoint`'s current address via `iroh::Watcher`
@@ -89,6 +92,9 @@ impl EncryptedSignedHintLookup {
             expires_at_ms: request.expires_at_ms,
             signer_endpoint_id,
         };
-        seal_signed_hint(signer_secret, scope_key, &hint, request.nonce)
+        let sealed = seal_signed_hint(signer_secret, scope_key, &hint, request.nonce)?;
+        debug_assert!(!hint.bounded_addrs.is_empty());
+        debug_assert_eq!(sealed.envelope.scope_key_id, *scope_key.key_id());
+        Ok(sealed)
     }
 }

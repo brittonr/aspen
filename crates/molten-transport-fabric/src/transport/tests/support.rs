@@ -93,6 +93,7 @@ pub(super) fn framed_input(registry: &ProtocolRegistry) -> FramedEnvelopeInput {
     let bytes = molten_preserves_shell::canonical_bytes(&envelope).expect("bytes");
     let declared = molten_preserves_shell::content_ref_from_bytes(&bytes);
     assert!(registry.handlers.contains_key("molten/node-control/1"));
+    assert!(!bytes.is_empty());
     FramedEnvelopeInput {
         alpn: "molten/node-control/1".to_string(),
         peer: "peer-a".to_string(),

@@ -84,6 +84,8 @@ impl TraceDerivationV1 {
                 tool_closure_digest: &tool_closure_digest,
             });
 
+        debug_assert!(super::hash::is_canonical_blake3_hex(&recipe_digest));
+        debug_assert!(super::hash::is_canonical_blake3_hex(&derivation_id));
         Ok(Self {
             schema_version: super::COMMIT_DERIVATION_SCHEMA_V1.to_string(),
             parent_tree_ids,
@@ -204,6 +206,8 @@ impl TraceDerivationV1 {
             });
         }
 
+        debug_assert_eq!(self.recipe_digest, expected_recipe);
+        debug_assert_eq!(self.derivation_id, expected_derivation_id);
         Ok(())
     }
 }

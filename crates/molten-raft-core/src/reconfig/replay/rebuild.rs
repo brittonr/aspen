@@ -61,6 +61,8 @@ pub fn verify_committed_removal(
     identity: &dyn ReplicaIdentity,
 ) -> Result<super::types::MembershipConfig, super::fault::ReconfigError> {
     super::checks::validate_membership_config(current_c_auth, context.min_safe_voters)?;
+    debug_assert!(current_c_auth.config_epoch > 0);
+    debug_assert!(context.min_safe_voters >= super::types::ABSOLUTE_MIN_VOTERS);
     match proof {
         CommittedRemovalProof::QuorumReports {
             removed_voter,
@@ -150,6 +152,8 @@ fn verify_quorum_removal(
             attestations: attestation_count,
         });
     }
+    debug_assert!(attestation_count >= required_quorum);
+    debug_assert!(!removal_entry.config.voting_members().contains(removed_voter));
     Ok(removal_entry.config.clone())
 }
 
@@ -219,5 +223,7 @@ fn verify_snapshot_removal(
             detail: "snapshot identity, binding, or boundary disagrees with SnapshotConfigBoundary",
         });
     }
+    debug_assert_eq!(check.snapshot.snapshot_ref, expected_snapshot_ref);
+    debug_assert!(!check.boundary.config.voting_members().contains(check.removed_voter));
     Ok(check.boundary.config.clone())
 }

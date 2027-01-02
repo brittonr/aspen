@@ -23,6 +23,8 @@ fn sample_containment_request(now_secs: u64) -> AutoContainmentPolicyRequest {
         policy_ref: &b3('b'),
         at_tick: now_secs,
     });
+    assert!(!pins.is_empty());
+    assert_eq!(cap_req.ability, CONTAINMENT_POLICY_AUTHORITY_ABILITY);
 
     AutoContainmentPolicyRequest {
         policy_ref: b3('9'),

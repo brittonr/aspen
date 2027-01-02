@@ -12,7 +12,6 @@ pub fn migrate_value_with_chunk_store(
     validate_namespace_key(slot)?;
     validate_admission(input.admission)?;
     let recipe = parse_migration_recipe_value(input.migration_recipe_value)?;
-    let recipe_ref = recipe.recipe_ref.clone();
     let storage_key = storage_key_ref(slot)?;
     let source = source_data(SourceInput {
         root: input.root,
@@ -61,12 +60,14 @@ pub fn migrate_value_with_chunk_store(
         value_bytes: &new_value_bytes,
         receipt_value: &receipt_value,
     })?;
+    debug_assert!(!new_storage_ref.is_empty());
+    debug_assert!(!new_value_ref.is_empty());
     Ok(Migrate {
         old_storage_ref: source.typed_ref.storage_ref,
         new_storage_ref,
         old_value_ref: source.typed_ref.value_ref,
         new_value_ref,
-        recipe_ref,
+        recipe_ref: recipe.recipe_ref,
         typed_ref_value,
         receipt_value,
     })
@@ -119,6 +120,8 @@ pub(super) fn stored_entry(input: &SourceInput<'_>) -> Result<IoValue> {
         store_receipt(input.root, &receipt_value)?;
         return Err(Failure::invalid_harness("typed storage migration rejected: source record not found"));
     };
+    debug_assert!(!input.storage_key.is_empty());
+    debug_assert!(!bytes.value().is_empty());
     parse_canonical_bytes(bytes.value())
 }
 
@@ -142,8 +145,7 @@ pub(super) fn require_match(input: &SourceInput<'_>, typed_ref: &EntryRef) -> Re
 }
 
 pub(super) fn source_value(input: &SourceInput<'_>, typed_ref: &EntryRef) -> Result<IoValue> {
-    let value_bytes = read_payload_bytes(input.root, typed_ref, input.chunk_store)?;
-    let value = parse_canonical_bytes(&value_bytes)?;
+    let value = parse_canonical_bytes(&read_payload_bytes(input.root, typed_ref, input.chunk_store)?)?;
     if canonical_hash(&value)? == typed_ref.value_ref {
         return Ok(value);
     }
@@ -185,6 +187,8 @@ pub(super) fn entry_refs(typed_ref: &EntryRef, recipe: &MigrationRecipe) -> Entr
     evidence.extend(recipe.lineage_refs.clone());
     let evidence = sorted_unique_strings(evidence);
     let decoder_artifact = sorted_unique_strings(typed_ref.decoder_artifact_refs.clone());
+    debug_assert!(!provenance.is_empty());
+    debug_assert!(!evidence.is_empty());
     EntryRefs {
         consumer,
         policy,
@@ -200,6 +204,8 @@ pub(super) fn next_value(input: NextInput<'_>) -> IoValue {
     let mut capability_refs = input.refs.capability.clone();
     capability_refs.push(input.admission.capability_ref.clone());
     let capability_refs = sorted_unique_strings(capability_refs);
+    debug_assert!(!capability_refs.is_empty());
+    debug_assert!(!input.value_ref.is_empty());
     ref_value(RefValueInput {
         namespace: input.namespace,
         key: input.key,
@@ -246,6 +252,8 @@ pub(super) fn step_receipt(input: StepInput<'_>) -> IoValue {
         record("migration-phase-receipts", vec![sequence(migration_phase_receipts(&input))]),
     ];
     details.extend(input.details);
+    debug_assert!(!input.storage_ref.is_empty());
+    debug_assert!(!details.is_empty());
     receipt_value(ReceiptValueInput {
         operation: "migrate",
         decision: "pass",

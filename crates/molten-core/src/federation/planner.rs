@@ -59,6 +59,8 @@ pub fn plan_pull(input: &PullInput<'_>) -> Result<PullPlan, PullIssue> {
         return Err(PullIssue::Resource);
     }
     check_resources(input.resource_history, &plan, input.bounds, input.now)?;
+    debug_assert!(plan.bytes <= input.bounds.fetch_bytes);
+    debug_assert!(plan.missing.len() <= input.bounds.inventory_entries);
     Ok(plan)
 }
 
@@ -125,7 +127,10 @@ fn validate_input(input: &PullInput<'_>) -> Result<(), PullIssue> {
         return Err(PullIssue::Inventory);
     }
     validate_entries(&inventory.entries)?;
-    validate_entries(input.local)
+    validate_entries(input.local)?;
+    debug_assert_eq!(inventory.generation, input.generation);
+    debug_assert!(inventory.encoded_bytes <= bounds.inventory_bytes);
+    Ok(())
 }
 
 fn validate_entries(entries: &[InventoryEntry]) -> Result<(), PullIssue> {
@@ -180,6 +185,8 @@ fn check_resources(
     for entry in &plan.missing {
         resource_counters(history.iter().find(|item| item.head_ref == entry.head_ref), entry, bounds, now)?;
     }
+    debug_assert!(history.len() <= MAX_FEDERATION_ENTRIES);
+    debug_assert!(live.saturating_add(additional) <= MAX_FEDERATION_ENTRIES);
     Ok(())
 }
 
@@ -207,6 +214,8 @@ fn resource_counters(
     if counts.2 > bounds.fetch_bytes || counts.3 > bounds.dag_nodes || counts.4 > bounds.content_chunks {
         return Err(PullIssue::Resource);
     }
+    debug_assert!(counts.1 >= 1);
+    debug_assert!(counts.2 <= bounds.fetch_bytes);
     Ok(counts)
 }
 
@@ -242,5 +251,7 @@ pub fn reserve_resources(
         }
     }
     next.sort_by(|left, right| left.head_ref.cmp(&right.head_ref));
+    debug_assert!(next.len() <= MAX_FEDERATION_ENTRIES);
+    debug_assert!(next.windows(2).all(|pair| pair[0].head_ref < pair[1].head_ref));
     Ok(next)
 }

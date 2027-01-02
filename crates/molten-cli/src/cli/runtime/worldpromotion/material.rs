@@ -61,6 +61,8 @@ pub(super) fn publish_intent(
         root.namespace(molten_node_host::node_state::NamespaceKind::Storage)?,
     );
     let intent_ref = material.publish(&intent)?;
+    debug_assert!(!intent_ref.as_str().is_empty(), "published intent_ref must be non-empty");
+    debug_assert!(!state_root.as_os_str().is_empty(), "state_root path must be non-empty");
     println!("intent_ref={intent_ref}");
     println!("authority_granted=false");
     Ok(())

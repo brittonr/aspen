@@ -70,50 +70,49 @@ pub(super) fn gc_decision_to_packed(
     lease_envelope_digests: &[alloc::string::String],
     flake_replay_index_digest: Option<&str>,
 ) -> molten_preserves_core::model::PackedValue {
-    let decision_value = match decision {
-        GcSafetyDecision::Allow {
-            schema,
-            host,
-            store_dir,
-            plan_digest_blake3,
-            generation_fence,
-            fabric_time_ms,
-            evict_paths,
-            decision_digest_blake3,
-            active_lease_ids,
-            non_claims,
-        } => molten_preserves_core::model::PackedValue::symbol_record("allow", alloc::vec![
-            molten_preserves_core::model::PackedValue::string(schema),
-            molten_preserves_core::model::PackedValue::string(host),
-            molten_preserves_core::model::PackedValue::string(store_dir),
-            molten_preserves_core::model::PackedValue::string(plan_digest_blake3),
-            molten_preserves_core::model::PackedValue::from(*generation_fence),
-            molten_preserves_core::model::PackedValue::from(*fabric_time_ms),
-            strings_seq(evict_paths),
-            molten_preserves_core::model::PackedValue::string(decision_digest_blake3),
-            strings_seq(active_lease_ids),
-            strings_seq(non_claims),
-        ]),
-        GcSafetyDecision::Deny {
-            schema,
-            host,
-            plan_digest_blake3,
-            fabric_time_ms,
-            conflicting_paths,
-            blocking_lease_ids,
-            reason,
-        } => molten_preserves_core::model::PackedValue::symbol_record("deny", alloc::vec![
-            molten_preserves_core::model::PackedValue::string(schema),
-            molten_preserves_core::model::PackedValue::string(host),
-            molten_preserves_core::model::PackedValue::string(plan_digest_blake3),
-            molten_preserves_core::model::PackedValue::from(*fabric_time_ms),
-            strings_seq(conflicting_paths),
-            strings_seq(blocking_lease_ids),
-            molten_preserves_core::model::PackedValue::string(reason),
-        ]),
-    };
     molten_preserves_core::model::PackedValue::symbol_record("mantle-gc-receipt-v1", alloc::vec![
-        decision_value,
+        match decision {
+            GcSafetyDecision::Allow {
+                schema,
+                host,
+                store_dir,
+                plan_digest_blake3,
+                generation_fence,
+                fabric_time_ms,
+                evict_paths,
+                decision_digest_blake3,
+                active_lease_ids,
+                non_claims,
+            } => molten_preserves_core::model::PackedValue::symbol_record("allow", alloc::vec![
+                molten_preserves_core::model::PackedValue::string(schema),
+                molten_preserves_core::model::PackedValue::string(host),
+                molten_preserves_core::model::PackedValue::string(store_dir),
+                molten_preserves_core::model::PackedValue::string(plan_digest_blake3),
+                molten_preserves_core::model::PackedValue::from(*generation_fence),
+                molten_preserves_core::model::PackedValue::from(*fabric_time_ms),
+                strings_seq(evict_paths),
+                molten_preserves_core::model::PackedValue::string(decision_digest_blake3),
+                strings_seq(active_lease_ids),
+                strings_seq(non_claims),
+            ]),
+            GcSafetyDecision::Deny {
+                schema,
+                host,
+                plan_digest_blake3,
+                fabric_time_ms,
+                conflicting_paths,
+                blocking_lease_ids,
+                reason,
+            } => molten_preserves_core::model::PackedValue::symbol_record("deny", alloc::vec![
+                molten_preserves_core::model::PackedValue::string(schema),
+                molten_preserves_core::model::PackedValue::string(host),
+                molten_preserves_core::model::PackedValue::string(plan_digest_blake3),
+                molten_preserves_core::model::PackedValue::from(*fabric_time_ms),
+                strings_seq(conflicting_paths),
+                strings_seq(blocking_lease_ids),
+                molten_preserves_core::model::PackedValue::string(reason),
+            ]),
+        },
         molten_preserves_core::model::PackedValue::string(plan_envelope_digest),
         strings_seq(lease_envelope_digests),
         opt_str(flake_replay_index_digest),
@@ -145,6 +144,7 @@ fn decode_gc_decision_inner(
     value: &molten_preserves_core::model::PackedValue,
 ) -> Result<GcSafetyDecision, MantleCoordError> {
     if let Some(fields) = value.symbol_record_fields("allow", 10) {
+        debug_assert_eq!(fields.len(), 10);
         return Ok(GcSafetyDecision::Allow {
             schema: req_str(&fields[0], "allow.schema")?,
             host: req_str(&fields[1], "allow.host")?,
@@ -159,6 +159,7 @@ fn decode_gc_decision_inner(
         });
     }
     if let Some(fields) = value.symbol_record_fields("deny", 7) {
+        debug_assert_eq!(fields.len(), 7);
         return Ok(GcSafetyDecision::Deny {
             schema: req_str(&fields[0], "deny.schema")?,
             host: req_str(&fields[1], "deny.host")?,
@@ -206,6 +207,8 @@ pub(super) fn flake_replay_record_from_packed(
         non_claims: req_str_seq(&fields[9], "record.non_claims")?,
     };
     record.validate()?;
+    debug_assert_eq!(fields.len(), 10);
+    debug_assert!(!record.replay_id.is_empty());
     Ok(record)
 }
 
@@ -237,6 +240,8 @@ pub(super) fn flake_replay_index_from_packed(
     for item in items {
         records.push(flake_replay_record_from_packed(item)?);
     }
+    debug_assert_eq!(schema, FLAKE_REPLAY_INDEX_SCHEMA);
+    debug_assert_eq!(records.len(), items.len());
     FlakeReplayIndex::from_records(records)
 }
 

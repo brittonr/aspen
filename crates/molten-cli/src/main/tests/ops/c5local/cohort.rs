@@ -8,6 +8,7 @@ use crate::cli_cluster::ops::graph::*;
 use crate::cli_cluster::ops::lifecycle::*;
 
 fn assert_concurrent_double_redemption_admits_exactly_once(state_root: &std::path::Path, race_token: &str) {
+    assert!(!race_token.is_empty());
     let dir_root = molten::node_state::DirectoryRoot::open(state_root).expect("open root");
     let store = std::sync::Arc::new(
         DurableNonceStore::open(&dir_root, &DurableNonceLedgerConfig {

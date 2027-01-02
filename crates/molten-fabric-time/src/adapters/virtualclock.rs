@@ -194,7 +194,8 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
     let (scheduler_selected, scheduler_cancellation_recorded) =
         run_scheduler_conformance(profile, service_id, generation)?;
     let is_entropy_bound_rejected = run_entropy_conformance(profile, generation)?;
-
+    debug_assert!(observed >= deadline);
+    debug_assert_eq!(adapter.profile_ref(), profile.profile_ref);
     Ok(AdapterConformanceObservation {
         domain,
         timer_action: fired.action,

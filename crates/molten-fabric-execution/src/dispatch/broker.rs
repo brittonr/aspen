@@ -46,7 +46,7 @@ impl ClusterActorRouter {
         if lease_span_ticks == 0 {
             return Err(super::fault::ClusterRouterError::ZeroLeaseDuration);
         }
-        Ok(Self {
+        let router = Self {
             lease_span_ticks,
             nodes: std::collections::BTreeMap::new(),
             node_arches: std::collections::BTreeMap::new(),
@@ -65,7 +65,10 @@ impl ClusterActorRouter {
             dormant_actors: std::collections::BTreeSet::new(),
             invocation_dedup_records: std::collections::BTreeMap::new(),
             uncertain_effects: std::collections::BTreeMap::new(),
-        })
+        };
+        debug_assert!(router.lease_span_ticks > 0);
+        debug_assert!(router.nodes.is_empty());
+        Ok(router)
     }
 
     /// Registers a healthy cluster node with default [`NodeArch::X86_64Linux`] metadata.
@@ -177,6 +180,8 @@ impl ClusterActorRouter {
             last_seq: 0,
             state_bytes: initial_state,
         });
+        debug_assert_eq!(lease.placement_epoch, 1);
+        debug_assert!(!lease.fence_digest.is_empty());
         Ok(lease)
     }
 
@@ -249,6 +254,8 @@ impl ClusterActorRouter {
             lease_span_ticks: self.lease_span_ticks,
         });
         self.leases.insert(actor_id.to_string(), renewed.clone());
+        debug_assert_eq!(renewed.placement_epoch, current.placement_epoch);
+        debug_assert_eq!(renewed.owner_node, node_id);
         Ok(renewed)
     }
 

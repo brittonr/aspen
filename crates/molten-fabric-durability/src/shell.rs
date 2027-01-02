@@ -79,6 +79,8 @@ impl<A: DurableCommandShell> RegisteredDurableEffectPort<A> {
             ));
         }
         let transition = self.adapter.execute_command(&command)?;
+        debug_assert_eq!(binding.binding.key.port_id, command.port_id());
+        debug_assert_eq!(effect.generation.get(), command.generation());
         Ok(DurableEffectOutput {
             output_schema_ref: effect.output_schema_ref.clone(),
             output_ref: transition.transition_ref,

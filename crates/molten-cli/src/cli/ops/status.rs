@@ -47,6 +47,8 @@ pub fn inspect_node_status_readonly(state_root: &std::path::Path) -> molten::fai
         String::from("empty")
     };
     let present_namespaces = summary.present_namespaces.iter().map(|kind| String::from(kind.as_str())).collect();
+    debug_assert!(!lifecycle.is_empty());
+    debug_assert!(state_root.exists());
     Ok(ReadonlyNodeStatus {
         state_root: state_root.display().to_string(),
         lifecycle,

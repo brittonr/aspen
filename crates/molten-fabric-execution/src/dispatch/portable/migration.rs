@@ -91,6 +91,8 @@ pub(super) fn migrate_actor_portable_with_latency(
     });
     router.portable_snapshots.insert(actor_id.to_string(), snapshot);
     router.migration_receipts.push(receipt.clone());
+    debug_assert_eq!(receipt.new_epoch, new_epoch);
+    debug_assert!(!receipt.receipt_digest.is_empty());
     Ok(receipt)
 }
 
@@ -165,6 +167,8 @@ fn validate_portable_transfer(
             .ok_or_else(|| super::fault::ClusterRouterError::EpochOverflow {
                 actor_id: actor_id.to_string(),
             })?;
+    debug_assert_ne!(source_node, target_node);
+    debug_assert!(new_epoch > current.placement_epoch);
     Ok((source_arch, target_arch, current, existing_snap, new_epoch))
 }
 
@@ -206,4 +210,6 @@ fn merge_portable_idempotency_keys(
             }
         });
     }
+    debug_assert!(!snapshot.snapshot_digest.is_empty());
+    debug_assert!(snapshot.idempotency_keys.len() <= router.applied_commands.len());
 }

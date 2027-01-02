@@ -111,6 +111,8 @@ where
     };
     receipt.receipt_digest = receipt::compute_proof_digest(&receipt);
     receipt.canonical_record = receipt::encode_canonical_proof(&receipt)?;
+    debug_assert!(!receipt.receipt_digest.is_empty());
+    debug_assert!(!receipt.verified_evidence_proof_digests.is_empty());
     Ok(receipt)
 }
 
@@ -197,6 +199,15 @@ fn deliver_artifacts<D: DedupeLedgerPort>(
             }
         }
     }
+    debug_assert_eq!(
+        buckets
+            .replicated_digests
+            .len()
+            .saturating_add(buckets.early_cutoff_skipped_digests.len())
+            .saturating_add(buckets.deduplicated_digests.len()),
+        artifact_map.len()
+    );
+    debug_assert!(buckets.replicated_digests.len() <= super::MAX_MESH_ARTIFACTS);
     Ok(buckets)
 }
 
@@ -249,5 +260,7 @@ pub fn verify_bundle_receipt(receipt: &super::ReplicationReceipt) -> Result<(), 
             reason: "canonical Preserves record bytes or record_ref mismatch".to_string(),
         });
     }
+    debug_assert_eq!(receipt.receipt_digest, expected_digest);
+    debug_assert_eq!(receipt.canonical_record.record_ref, expected_record.record_ref);
     Ok(())
 }

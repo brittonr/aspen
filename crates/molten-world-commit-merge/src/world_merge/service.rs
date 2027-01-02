@@ -62,6 +62,8 @@ where
         .first()
         .map(|profile| handlers.load_handler(profile).map_err(port_error))
         .transpose()?;
+    debug_assert_eq!(materializations.len(), conversions.len());
+    debug_assert!(application_profiles.len() <= 1);
     molten_core::world_merge::plan_join(loaded, materializations, handler.as_deref()).map_err(|issues| {
         molten_node_host::error::Failure::invalid_harness(format!("world merge planning denied: {issues:?}"))
     })
@@ -131,6 +133,8 @@ where
         decision: DECISION_PUBLISHED,
         issues: &[],
     })?;
+    debug_assert!(request.plan.conflicts.is_empty());
+    debug_assert!(!receipt.bytes.is_empty());
     Ok(JoinPublicationResult {
         result_commit: Some(result_commit),
         output_roots,
@@ -159,6 +163,8 @@ fn persist_conflicts<C: WorldMergeConflictPort>(
         decision: DECISION_CONFLICT,
         issues: &issue_codes,
     })?;
+    debug_assert_eq!(canonical_conflicts.len(), plan.conflicts.len());
+    debug_assert!(!receipt.bytes.is_empty());
     Ok(JoinPublicationResult {
         result_commit: None,
         output_roots: Vec::new(),

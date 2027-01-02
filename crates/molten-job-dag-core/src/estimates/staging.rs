@@ -74,6 +74,8 @@ pub fn plan_workflow<V, R>(input: AnalysisInput<'_, V, R>, oracle: &impl Depende
         ]),
     ]);
     let plan_ref = canonical_hash(&value);
+    debug_assert!(!plan_ref.is_empty());
+    debug_assert_eq!(plan.order_ids.len(), dag.nodes.len());
     let receipt_value = analysis_receipt_value(AnalysisReceiptValueInput {
         label: "job-plan-receipt-v1",
         schema: molten_preserves_core::schema::JOB_PLAN_RECEIPT_SCHEMA,

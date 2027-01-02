@@ -42,6 +42,8 @@ pub fn admit_facade_event(
             phase: state.phase.clone(),
         }]);
     };
+    debug_assert_eq!(event.expected_turn_sequence, state.turn_sequence);
+    debug_assert!(!state.completed);
     if entry.legal_events.iter().any(|legal| legal == &event.kind) {
         return Ok(FacadeEventAdmission::Accepted);
     }

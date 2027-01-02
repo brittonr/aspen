@@ -21,7 +21,10 @@ pub(super) fn compute_report_hash(
     update_u64(&mut hasher, "min_observed_availability_ppm", report.min_observed_availability_ppm)?;
     update_u64(&mut hasher, "linearizability_violations", report.linearizability_violations)?;
     update_u64(&mut hasher, "canary_rollout_admitted", u64::from(report.canary_rollout_admitted))?;
-    Ok(hasher.finalize().to_hex().to_string())
+    let digest = hasher.finalize().to_hex().to_string();
+    debug_assert_eq!(digest.len(), 64);
+    debug_assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    Ok(digest)
 }
 
 fn update_field(
@@ -41,4 +44,41 @@ fn update_field(
 
 fn update_u64(hasher: &mut blake3::Hasher, label: &'static str, value: u64) -> Result<(), super::ShadowCohortError> {
     update_field(hasher, label, &value.to_le_bytes())
+}
+
+/// Fail-closed verification of a [`ShadowCohortPlaybackReport`].
+///
+/// # Errors
+/// Returns [`ShadowCohortError`] on schema drift, insufficient nodes, or digest tampering.
+pub fn verify_shadow_cohort_report(report: &super::ShadowCohortPlaybackReport) -> Result<(), super::ShadowCohortError> {
+    if report.schema_version != super::CLUSTER_PRE_CANARY_SCHEMA_V1 {
+        return Err(super::ShadowCohortError::UnsupportedSchema {
+            schema_version: report.schema_version.clone(),
+        });
+    }
+    super::model::validate_hex_64(super::model::HexField {
+        field: "target_world_commit_digest",
+        value: &report.target_world_commit_digest,
+    })?;
+    report.shadow_runtime.validate()?;
+    super::model::validate_hex_64(super::model::HexField {
+        field: "report_digest",
+        value: &report.report_digest,
+    })?;
+    if report.node_count < super::MIN_CANARY_CLUSTER_NODES || report.node_ids.len() != report.node_count {
+        return Err(super::ShadowCohortError::InsufficientClusterNodes {
+            required: super::MIN_CANARY_CLUSTER_NODES,
+            observed: report.node_ids.len(),
+        });
+    }
+    let recomputed = compute_report_hash(report)?;
+    if report.report_digest != recomputed {
+        return Err(super::ShadowCohortError::ReportDigestMismatch {
+            expected: report.report_digest.clone(),
+            actual: recomputed,
+        });
+    }
+    debug_assert_eq!(report.report_digest, recomputed);
+    debug_assert_eq!(report.node_ids.len(), report.node_count);
+    Ok(())
 }

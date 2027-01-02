@@ -170,6 +170,8 @@ pub fn lint_rust_source_for_self_referential_pubkey(unit: RustSourceUnit<'_>) ->
     for function in functions {
         flow::analyze_function(unit.file_label, &function, &deserializable_types, &mut findings);
     }
+    debug_assert!(tokens.len() <= super::scanner::MAX_LEXED_TOKENS);
+    debug_assert!(deserializable_types.len() <= tokens.len());
     findings.into_vec()
 }
 
@@ -212,6 +214,8 @@ pub fn scan_rust_sources_for_self_referential_pubkey(sources: &[(&str, &str)]) -
     let diagnostics = findings.iter().map(SelfReferentialPubkeyFinding::format_diagnostic).collect();
     let decision = if findings.is_empty() { "pass" } else { "deny" }.to_owned();
     let files_scanned = usize_to_u64(sources.len());
+    debug_assert!(findings.len() <= MAX_SELF_REFERENTIAL_PUBKEY_FINDINGS);
+    debug_assert_eq!(decision == "pass", findings.is_empty());
     SelfReferentialPubkeyScanReport {
         decision,
         files_scanned,

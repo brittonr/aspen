@@ -84,7 +84,10 @@ pub(super) fn compute_surface_hash(
         update_field(&mut hasher, "policy_rule_digest", entry.policy_rule_digest.as_bytes())?;
         update_field(&mut hasher, "revocation_epoch_digest", entry.revocation_epoch_digest.as_bytes())?;
     }
-    Ok(hasher.finalize().to_hex().to_string())
+    let digest = hasher.finalize().to_hex().to_string();
+    debug_assert_eq!(digest.len(), super::BLAKE3_HEX_LEN);
+    debug_assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    Ok(digest)
 }
 
 pub(super) fn compute_plan_hash(input: PlanHashInput<'_>) -> Result<String, super::error::RuleRecutFailure> {
@@ -148,5 +151,8 @@ pub(super) fn compute_plan_hash(input: PlanHashInput<'_>) -> Result<String, supe
             }
         }
     }
-    Ok(hasher.finalize().to_hex().to_string())
+    let digest = hasher.finalize().to_hex().to_string();
+    debug_assert_eq!(digest.len(), super::BLAKE3_HEX_LEN);
+    debug_assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    Ok(digest)
 }

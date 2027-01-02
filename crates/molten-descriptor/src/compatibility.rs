@@ -18,6 +18,8 @@ pub fn parse_admission(value: &IoValue) -> Result<Compatibility> {
     )?;
     let expected = parse_schema_identity(&fields[2], "expected")?;
     let actual = parse_schema_identity(&fields[3], "actual")?;
+    debug_assert_eq!(fields.len(), 9);
+    debug_assert!(!expected.1.is_empty());
     Ok(Compatibility {
         compatibility_ref: canonical_hash(value)?,
         decision: molten_preserves_shell::record_string_field(
@@ -88,6 +90,8 @@ pub fn admission_receipt_value(operation: &str, compatibility_value: &IoValue) -
     } else {
         "deny"
     };
+    debug_assert!(!operation.is_empty());
+    debug_assert!(matches!(decision, "pass" | "deny"));
     Ok(record("schema-compatibility-receipt-v1", vec![
         string(molten_preserves_shell::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA),
         record("operation", vec![string(operation)]),
@@ -114,6 +118,8 @@ pub fn parse_admission_receipt(value: &IoValue) -> Result<CompatibilityReceipt> 
         "schema-compatibility-recorded",
         molten_preserves_shell::FieldLabel("schema compatibility receipt"),
     )?;
+    debug_assert_eq!(fields.len(), 7);
+    debug_assert!(!checks.is_empty());
     Ok(CompatibilityReceipt {
         receipt_ref: canonical_hash(value)?,
         operation: molten_preserves_shell::record_string_field(
@@ -182,6 +188,8 @@ pub(super) fn evaluate_decision(input: &CompatibilityInput) -> Result<String> {
     if input.migration_ref.is_some() {
         return Ok(DECISION_MIGRATION_AVAILABLE.to_string());
     }
+    debug_assert!(!input.deny_by_policy);
+    debug_assert_ne!(input.expected.schema_ref, input.actual.schema_ref);
     Ok(DECISION_MISMATCH_REQUIRES_MIGRATION.to_string())
 }
 

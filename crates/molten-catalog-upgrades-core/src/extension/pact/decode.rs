@@ -55,6 +55,8 @@ pub fn parse_plugin_contract(value: &PackedValue) -> Result<PluginContract> {
     }
     rule::non_empty_references(&contract.policy_refs, "plugin extension policy refs")?;
     rule::non_empty_references(&contract.supply_chain_refs, "plugin extension supply-chain refs")?;
+    debug_assert!(!contract.hostcall_descriptors.is_empty());
+    debug_assert!(!contract.extension_id.is_empty());
     Ok(contract)
 }
 
@@ -114,6 +116,8 @@ fn descriptor(value: &PackedValue) -> Result<PluginHostcallDescriptor> {
     rule::non_empty_references(&descriptor.resource_refs, "plugin extension resource refs")?;
     rule::non_empty_references(&descriptor.effect_manifest_refs, "plugin extension effect manifest refs")?;
     rule::replay_class(&descriptor.replay_class)?;
+    debug_assert!(!descriptor.operation.is_empty());
+    debug_assert!(!descriptor.authority_refs.is_empty());
     Ok(descriptor)
 }
 

@@ -132,19 +132,15 @@ pub fn assess_isolation_playback_capsule(
     let is_state_hash_diverged = expected_state_ref != actual_state_ref
         || expected.after_state_ref != actual_state_ref
         || expected.after_state_ref != expected_state_ref;
-    let first_divergence = [
-        (expected.input_ref != input_ref, IsolationDivergenceStage::Input),
-        (expected.effect_request_ref != effect_request_ref, IsolationDivergenceStage::EffectRequest),
-        (expected.effect_response_ref != effect_response_ref, IsolationDivergenceStage::EffectResponse),
-        (expected.policy_decision_ref != policy_decision_ref, IsolationDivergenceStage::PolicyDecision),
-        (expected.action_ref != action_ref, IsolationDivergenceStage::Action),
-        (expected.receipt_ref != receipt_ref, IsolationDivergenceStage::Receipt),
-        (expected.output_ref != output_ref, IsolationDivergenceStage::Output),
-        (is_state_hash_diverged, IsolationDivergenceStage::StateHash),
-    ]
-    .into_iter()
-    .find_map(|(is_diverged, stage)| is_diverged.then_some(stage))
-    .unwrap_or(IsolationDivergenceStage::None);
+    let first_divergence = detect_first_divergence(expected, is_state_hash_diverged, &[
+        input_ref,
+        effect_request_ref,
+        effect_response_ref,
+        policy_decision_ref,
+        action_ref,
+        receipt_ref,
+        output_ref,
+    ]);
 
     let assessment_digest = compute_assessment_digest(&AssessmentDigestInput {
         capsule_ref: &capsule_ref,
@@ -155,6 +151,8 @@ pub fn assess_isolation_playback_capsule(
         reason_kind: &reason_kind,
         first_divergence,
     });
+    debug_assert_eq!(schema, QUARANTINE_CAPSULE_SCHEMA_V1);
+    debug_assert!(!assessment_digest.is_empty());
 
     Ok(IsolationPlaybackAssessment {
         capsule_ref,
@@ -170,6 +168,26 @@ pub fn assess_isolation_playback_capsule(
         safe_to_resume: false,
         assessment_digest,
     })
+}
+
+fn detect_first_divergence(
+    expected: &PlaybackExpectedTurn,
+    is_state_hash_diverged: bool,
+    observed: &[String; 7],
+) -> IsolationDivergenceStage {
+    [
+        (expected.input_ref != observed[0], IsolationDivergenceStage::Input),
+        (expected.effect_request_ref != observed[1], IsolationDivergenceStage::EffectRequest),
+        (expected.effect_response_ref != observed[2], IsolationDivergenceStage::EffectResponse),
+        (expected.policy_decision_ref != observed[3], IsolationDivergenceStage::PolicyDecision),
+        (expected.action_ref != observed[4], IsolationDivergenceStage::Action),
+        (expected.receipt_ref != observed[5], IsolationDivergenceStage::Receipt),
+        (expected.output_ref != observed[6], IsolationDivergenceStage::Output),
+        (is_state_hash_diverged, IsolationDivergenceStage::StateHash),
+    ]
+    .into_iter()
+    .find_map(|(is_diverged, stage)| is_diverged.then_some(stage))
+    .unwrap_or(IsolationDivergenceStage::None)
 }
 
 struct AssessmentDigestInput<'a> {
@@ -218,6 +236,8 @@ fn validate_expected(expected: &PlaybackExpectedTurn) -> Result<(), IsolationPla
             });
         }
     }
+    debug_assert_eq!(checks.len(), 8);
+    debug_assert!(!expected.after_state_ref.is_empty());
     Ok(())
 }
 

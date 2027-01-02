@@ -38,6 +38,8 @@ pub(in crate::transition) fn observe_failed_append(
         fencing_epoch: state.profile.fencing_epoch,
     };
     transition.effects.push(support::send_effect(state, follower.to_owned(), notice));
+    debug_assert!(reported_last_index < acknowledged_index);
+    debug_assert_eq!(transition.next.match_index.get(follower).copied(), Some(INITIAL_COMMIT_INDEX));
 }
 
 #[derive(Clone, Copy)]
@@ -71,6 +73,8 @@ pub(in crate::transition) fn receive(
     transition.effects.insert(0, ReplicaEffect::PersistRebuildMarker {
         rebuild: Some(RebuildCause::Detected),
     });
+    debug_assert!(matches!(transition.next.rejoin, ReplicaRejoin::Rebuilding(_)));
+    debug_assert_eq!(transition.next.role, ReplicaRole::Follower);
     Ok(())
 }
 

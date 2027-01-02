@@ -41,16 +41,7 @@ pub(in super::super) fn call_actor_uri<H: ClusterActorHandler, T: ClusterForward
 
     let is_forwarded = req.caller_node != placement.owner_node;
     if is_forwarded {
-        transport.forward(&super::types::ForwardedActorFrame {
-            actor_uri: canonical.clone(),
-            caller_node: req.caller_node.to_string(),
-            target_owner_node: placement.owner_node.clone(),
-            placement_epoch: placement.fence.placement_epoch,
-            incarnation_id: placement.fence.incarnation_id,
-            dedup_key: dedup_key.clone(),
-            payload: req.payload.to_vec(),
-            now_tick: req.now_tick,
-        })?;
+        forward_remote_frame(transport, req, &canonical, &placement, &dedup_key)?;
     }
 
     if let Some(replay) = check_uncertain_or_dedup(router, DedupReplayContext {
@@ -94,7 +85,28 @@ pub(in super::super) fn call_actor_uri<H: ClusterActorHandler, T: ClusterForward
     router
         .invocation_dedup_records
         .insert((canonical, req.logical_request_id.to_string()), receipt.clone());
+    debug_assert!(!receipt.deduplicated);
+    debug_assert_eq!(receipt.seq, exec.seq);
     Ok(receipt)
+}
+
+fn forward_remote_frame<T: ClusterForwardTransport>(
+    transport: &mut T,
+    req: &super::types::ClusterInvocationRequest<'_>,
+    canonical: &str,
+    placement: &molten_core::addressable_actor::CommittedEntityPlacement,
+    dedup_key: &molten_core::addressable_actor::EntityInvocationDedupKey,
+) -> Result<(), super::super::fault::ClusterRouterError> {
+    transport.forward(&super::types::ForwardedActorFrame {
+        actor_uri: canonical.to_string(),
+        caller_node: req.caller_node.to_string(),
+        target_owner_node: placement.owner_node.clone(),
+        placement_epoch: placement.fence.placement_epoch,
+        incarnation_id: placement.fence.incarnation_id,
+        dedup_key: dedup_key.clone(),
+        payload: req.payload.to_vec(),
+        now_tick: req.now_tick,
+    })
 }
 
 pub(in super::super) fn execute_fenced_write<H: ClusterActorHandler>(
@@ -128,6 +140,8 @@ pub(in super::super) fn execute_fenced_write<H: ClusterActorHandler>(
         })?;
     super::placement::verify_owner_active_in_epoch(router, &placement)?;
     let mut local_transport = super::types::RecordingForwardTransport::new();
+    debug_assert_eq!(placement.owner_node, attempt.node_id);
+    debug_assert_eq!(placement.fence, attempt.presented_fence);
     call_actor_uri(
         router,
         &super::types::ClusterInvocationRequest {
@@ -171,6 +185,8 @@ fn check_uncertain_or_dedup(
             replay.incarnation_id = ctx.placement.fence.incarnation_id;
             replay.outcome = molten_core::addressable_actor::EntityInvocationOutcomeClass::DeduplicatedReplay;
             replay.deduplicated = true;
+            debug_assert!(replay.deduplicated);
+            debug_assert_eq!(replay.logical_request_id, ctx.dedup_key.logical_request_id);
             Ok(Some(replay))
         }
         molten_core::addressable_actor::EntityDedupVerdict::PayloadConflict

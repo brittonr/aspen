@@ -100,26 +100,34 @@ pub struct SignedHintSubmission<'a> {
 /// Computes the canonical domain-separated BLAKE3 signing digest over every
 /// bound field of a `SignedAddressHint`.
 pub fn hint_signing_digest(hint: &SignedAddressHint) -> crate::fabric_transport::AckDigest {
-    let mut hasher = blake3::Hasher::new_derive_key(HINT_SIGNING_DOMAIN);
-    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("schema"), MESH_RELAY_HINT_SCHEMA);
-    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("profile_id"), &hint.profile_id);
-    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("cluster_id"), hint.cluster_id.as_str());
-    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("member_id"), hint.member_id.as_str());
+    let hasher = blake3::Hasher::new_derive_key(HINT_SIGNING_DOMAIN);
+    let hasher = hash_hint_header(hasher, hint);
+    let hasher = hash_hint_addrs(hasher, &hint.bounded_addrs);
+    crate::fabric_transport::AckDigest::from_bytes(*hasher.finalize().as_bytes())
+}
+
+fn hash_hint_header(mut hasher: blake3::Hasher, hint: &SignedAddressHint) -> blake3::Hasher {
+    for (label, value) in [
+        ("schema", MESH_RELAY_HINT_SCHEMA),
+        ("profile_id", hint.profile_id.as_str()),
+        ("cluster_id", hint.cluster_id.as_str()),
+        ("member_id", hint.member_id.as_str()),
+    ] {
+        crate::shared::hash_framed_text(&mut hasher, crate::shared::Label(label), value);
+    }
     crate::shared::hash_framed_bytes(&mut hasher, "membership_epoch", &hint.membership_epoch.get().to_le_bytes());
     crate::shared::hash_framed_bytes(&mut hasher, "generation", &hint.generation.get().to_le_bytes());
-    crate::shared::hash_framed_text(
-        &mut hasher,
-        crate::shared::Label("allowed_recipient_scope"),
-        hint.allowed_recipient_scope.as_str(),
-    );
+    let scope = hint.allowed_recipient_scope.as_str();
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("allowed_recipient_scope"), scope);
     crate::shared::hash_framed_bytes(&mut hasher, "issued_at_ms", &hint.issued_at_ms.get().to_le_bytes());
     crate::shared::hash_framed_bytes(&mut hasher, "expires_at_ms", &hint.expires_at_ms.get().to_le_bytes());
-    crate::shared::hash_framed_text(
-        &mut hasher,
-        crate::shared::Label("signer_endpoint_id"),
-        hint.signer_endpoint_id.as_str(),
-    );
-    for addr in &hint.bounded_addrs {
+    let signer = hint.signer_endpoint_id.as_str();
+    crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("signer_endpoint_id"), signer);
+    hasher
+}
+
+fn hash_hint_addrs(mut hasher: blake3::Hasher, addrs: &[HintAddress]) -> blake3::Hasher {
+    for addr in addrs {
         match addr {
             HintAddress::DirectSocket(socket) => {
                 crate::shared::hash_framed_text(&mut hasher, crate::shared::Label("addr.direct"), &format!("{socket}"));
@@ -129,7 +137,7 @@ pub fn hint_signing_digest(hint: &SignedAddressHint) -> crate::fabric_transport:
             }
         }
     }
-    crate::fabric_transport::AckDigest::from_bytes(*hasher.finalize().as_bytes())
+    hasher
 }
 
 /// Computes the canonical AAD digest binding an `EncryptedHintEnvelope` to its
@@ -187,6 +195,8 @@ pub fn validate_encrypted_hint_envelope(
     if context.revoked_members.contains(&context.reader_member_id) {
         return Err(MeshRelayIssue::MemberRevoked);
     }
+    debug_assert_eq!(envelope.profile_id, MESH_RELAY_PROFILE_ID);
+    debug_assert_eq!(envelope.aad_digest, envelope_aad_digest(envelope));
     authorize_scope_decryption(key_registry, &ScopeDecryptionCheck {
         reader: &context.reader_member_id,
         cluster_id: &envelope.cluster_id,
@@ -224,6 +234,8 @@ pub fn validate_signed_address_hint(
         context.address_policy,
         &context.allowlist,
     )?;
+    debug_assert!(hint.generation >= context.minimum_member_generation);
+    debug_assert!(!hint.bounded_addrs.is_empty());
     Ok(ValidatedHintLocators {
         member_id: hint.member_id.clone(),
         signer_endpoint_id: hint.signer_endpoint_id.clone(),
@@ -266,23 +278,19 @@ fn verify_signature_status(hint: &SignedAddressHint, signature: &HintSignatureSt
 }
 
 fn validate_hint_time_window(hint: &SignedAddressHint, context: &HintValidationContext) -> Result<(), MeshRelayIssue> {
-    let issued = hint.issued_at_ms.get();
-    let expires = hint.expires_at_ms.get();
-    if expires <= issued {
-        return Err(MeshRelayIssue::InvalidValidityWindow);
-    }
-    let ttl_ms = expires.checked_sub(issued).ok_or(MeshRelayIssue::TimestampOverflow)?;
-    if ttl_ms > context.profile.max_hint_ttl_ms.get() {
-        return Err(MeshRelayIssue::InvalidValidityWindow);
-    }
-    let skew_ms = context.profile.max_clock_skew_ms.get();
-    let now_plus_skew = context.observed_now_ms.get().checked_add(skew_ms).ok_or(MeshRelayIssue::TimestampOverflow)?;
-    if issued > now_plus_skew {
+    let (issued, expires) = (hint.issued_at_ms.get(), hint.expires_at_ms.get());
+    let ttl_ms = expires
+        .checked_sub(issued)
+        .filter(|&t| t > 0 && t <= context.profile.max_hint_ttl_ms.get())
+        .ok_or(MeshRelayIssue::InvalidValidityWindow)?;
+    let (now_ms, skew_ms) = (context.observed_now_ms.get(), context.profile.max_clock_skew_ms.get());
+    if issued > now_ms.checked_add(skew_ms).ok_or(MeshRelayIssue::TimestampOverflow)? {
         return Err(MeshRelayIssue::IssuedBeyondClockSkew);
     }
-    let effective_expiry = expires.checked_add(skew_ms).ok_or(MeshRelayIssue::TimestampOverflow)?;
-    if context.observed_now_ms.get() >= effective_expiry {
+    if now_ms >= expires.checked_add(skew_ms).ok_or(MeshRelayIssue::TimestampOverflow)? {
         return Err(MeshRelayIssue::HintExpiredBeyondClockSkew);
     }
+    debug_assert!(expires > issued);
+    debug_assert!(ttl_ms <= context.profile.max_hint_ttl_ms.get());
     Ok(())
 }

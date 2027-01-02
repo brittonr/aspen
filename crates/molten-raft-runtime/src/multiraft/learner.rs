@@ -64,6 +64,8 @@ pub fn verify_learner_snapshot_bundle(
             reason: format!("learner `{learner_id}` is absent from snapshot configuration boundary"),
         });
     }
+    debug_assert!(bundle.bytes.len() <= crate::protocol::MAX_SNAPSHOT_BYTES);
+    debug_assert_eq!(actual_ref, bundle.snapshot.application_state_ref);
     Ok(LearnerCatchUpReceipt {
         learner_id: learner_id.to_owned(),
         last_included_index: bundle.snapshot.last_included_index,
@@ -103,6 +105,8 @@ pub fn build_learner_install_event(
         config_entries: Vec::new(),
         snapshot_config: Some(Box::new(bundle.boundary.clone())),
     };
+    debug_assert_eq!(receipt.learner_id, learner_id);
+    debug_assert_eq!(receipt.byte_len, bundle.bytes.len());
     Ok((event, receipt))
 }
 

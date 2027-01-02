@@ -225,6 +225,8 @@ pub(super) fn build_optional_proof_bundle(
             message: "proof bundle requires --cairn-receipt, --octet-receipt, and --ucan-grant".to_string(),
         });
     };
+    debug_assert!(is_any_present);
+    debug_assert!(!cairn.is_empty() && !octet.is_empty() && !ucan.is_empty());
     Ok(Some(molten_vcs_core::ProofCarryingMergeBundle {
         cairn_receipt_blake3: molten_vcs_core::ContentDigest::parse(cairn)?,
         octet_receipt_blake3: molten_vcs_core::ContentDigest::parse(octet)?,

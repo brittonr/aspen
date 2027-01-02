@@ -113,6 +113,8 @@ pub(super) fn evaluate_rule(database: &Database, rule: &Rule, steps: &mut usize)
             heads.push(head);
         }
     }
+    debug_assert!(heads.iter().all(|head| head.len() == rule.head.terms.len()));
+    debug_assert!(rule.body.is_empty() || *steps > 0 || heads.is_empty());
     heads
 }
 
@@ -120,6 +122,7 @@ fn unify(atom: &Atom, tuple: &Tuple, binding: &Binding) -> Option<Binding> {
     if atom.terms.len() != tuple.len() {
         return None;
     }
+    debug_assert_eq!(atom.terms.len(), tuple.len());
     let mut extended = binding.clone();
     for (term, value) in atom.terms.iter().zip(tuple) {
         match term {
@@ -134,6 +137,7 @@ fn unify(atom: &Atom, tuple: &Tuple, binding: &Binding) -> Option<Binding> {
             }
         }
     }
+    debug_assert_eq!(extended.len(), binding.len());
     Some(extended)
 }
 

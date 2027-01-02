@@ -37,6 +37,8 @@ pub fn parse_sync_request_value(value: &PackedValue) -> Result<SyncRequest> {
     )?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "no-execution", molten_preserves_core::view::FieldLabel("job sync request"))?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(SYNC_REQUEST_ARITY));
+    debug_assert!(!checks.is_empty());
     Ok(SyncRequest {
         request_ref: canonical_hash(value),
         job_ref: record_ref(&fields[1], "job")?,

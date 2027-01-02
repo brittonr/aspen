@@ -12,8 +12,8 @@ mod model;
 #[cfg(test)]
 mod tests;
 
+pub use digest::verify_shadow_cohort_report;
 pub use evaluate::assess_shadow_cohort_playback;
-pub use evaluate::verify_shadow_cohort_report;
 pub use model::*;
 
 /// Canonical schema version for whole-cluster pre-canary replay reports.

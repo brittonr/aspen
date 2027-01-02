@@ -44,7 +44,10 @@ fn validate_placement_input(input: &super::ConsensusPlacementInput) -> crate::ro
     crate::roster::screening::validate_diagnostic_strings(
         &input.latency_diagnostics,
         "consensus placement latency diagnostics",
-    )
+    )?;
+    debug_assert!(!input.group_id.is_empty());
+    debug_assert!(input.admitted_members.len() <= crate::roster::MAX_RAFT_MEMBERS);
+    Ok(())
 }
 
 pub fn parse_consensus_placement_report(
@@ -70,6 +73,8 @@ pub fn parse_consensus_placement_report(
         "placement-evidence-bound",
         crate::roster::screening::RegistryLabel("consensus placement report"),
     )?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!group_id.is_empty());
     Ok(super::ConsensusPlacementReport {
         report_ref: molten_preserves_core::build::canonical_hash(value),
         decision,
@@ -90,6 +95,8 @@ fn consensus_placement_report_value(
     } else {
         "pass"
     };
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!input.group_id.is_empty());
     molten_preserves_core::build::record("consensus-placement-report-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_PLACEMENT_REPORT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(decision)]),
@@ -151,6 +158,8 @@ fn placement_diagnostics(input: &super::ConsensusPlacementInput) -> crate::roste
         diagnostics
             .push(format!("unsafe fault-domain concentration: {unique_fault_domains} domains for quorum {quorum}"));
     }
+    debug_assert!(quorum > 0);
+    debug_assert!(diagnostics.iter().all(|item| !item.is_empty()));
     Ok(diagnostics)
 }
 

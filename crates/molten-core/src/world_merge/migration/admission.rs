@@ -72,6 +72,8 @@ pub fn admit_join_migrations(
         }
     }
     conversions.sort_by_key(|conversion| (conversion.kind, conversion.side));
+    debug_assert!(!conversions.is_empty());
+    debug_assert!(conversions.windows(2).all(|pair| (pair[0].kind, pair[0].side) <= (pair[1].kind, pair[1].side)));
     Ok(conversions)
 }
 
@@ -163,5 +165,7 @@ fn validate_input(
     if total_bytes > bounds.max_value_bytes {
         return Err(super::super::JoinIssue::ValueLimitExceeded);
     }
+    debug_assert!(total_bytes <= bounds.max_value_bytes);
+    debug_assert!(value.root.is_none() || value.available);
     Ok(())
 }

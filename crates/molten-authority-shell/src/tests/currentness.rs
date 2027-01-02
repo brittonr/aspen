@@ -93,7 +93,10 @@ fn sample_context(subject: &str, key_refs: &[String], delegation_refs: &[String]
         evidence_refs: &[ref_for("evidence")],
     })
     .expect("context");
-    parse_context(&context_value).expect("parse context")
+    let parsed = parse_context(&context_value).expect("parse context");
+    assert_eq!(parsed.subject_ref, subject);
+    assert_eq!(parsed.not_before, Some(CONTEXT_VALID_START));
+    parsed
 }
 
 fn assert_diagnostic(input: GrantCurrentnessInput<'_>, expected: &str) {

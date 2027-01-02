@@ -75,13 +75,18 @@ fn validate_remote_gc_clearance_input(input: &RemoteGcClearanceInput<'_>) -> cra
     validate_refs(input.evidence_refs, "retention remote clearance evidence ref")?;
     validate_refs(input.retained_refs, "retention remote clearance retained ref")?;
     validate_refs(input.revoked_refs, "retention remote clearance revoked ref")?;
-    ensure_diagnostic_count(input.diagnostics, "retention remote clearance diagnostics")
+    ensure_diagnostic_count(input.diagnostics, "retention remote clearance diagnostics")?;
+    debug_assert!(!input.peer_ref.is_empty());
+    debug_assert!(!input.remote_ref.is_empty());
+    Ok(())
 }
 
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 /// The canonical clearance record for a validated `input`.
 pub fn remote_gc_clearance_value(input: &RemoteGcClearanceInput<'_>) -> crate::failure::Result<PackedValue> {
     validate_remote_gc_clearance_input(input)?;
+    debug_assert!(!input.object_ref.is_empty());
+    debug_assert!(!input.authority_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-remote-gc-clearance-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), input.decision),
@@ -147,6 +152,8 @@ pub fn parse_remote_gc_clearance(value: &PackedValue) -> crate::failure::Result<
         "peer-bound",
         molten_preserves_core::view::FieldLabel("retention remote GC clearance"),
     )?;
+    debug_assert!(!object_ref.is_empty());
+    debug_assert!(!peer_ref.is_empty());
     Ok(RemoteGcClearance {
         clearance_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

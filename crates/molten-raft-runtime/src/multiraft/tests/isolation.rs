@@ -14,6 +14,8 @@ fn spoofed_dynamic_vote_frame(
     let routing_key =
         molten_raft_core::multiraft::GroupRoutingKey::new(group_id, molten_raft_core::model::EngineProfile::Dynamic, 1)
             .map_err(|err| err.to_string())?;
+    debug_assert!(!binding_ref.is_empty());
+    debug_assert_eq!(routing_key.group_id, group_id);
     Ok(super::super::ScopedWireFrame {
         routing_key,
         envelope: molten_raft_core::model::ReplicaMessageEnvelope {

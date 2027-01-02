@@ -66,6 +66,8 @@ pub fn project_ebpf_window(
         },
         diagnostic_refs: Vec::new(),
     };
+    debug_assert_eq!(samples.len(), adapter.mappings.len());
+    debug_assert_eq!(window.generation, context.generation);
     Ok(EbpfProjection {
         samples,
         health,
@@ -107,6 +109,8 @@ fn validate_binding(adapter: &EbpfProfile, window: &EbpfWindow) -> Result<(), Eb
     {
         return Err(EbpfIssue::Mapping);
     }
+    debug_assert_eq!(binding, &window.binding);
+    debug_assert_eq!(signals.len(), adapter.mappings.len());
     Ok(())
 }
 
@@ -132,6 +136,8 @@ fn validate_window(adapter: &EbpfProfile, window: &EbpfWindow, now: u64) -> Resu
     if window.cross_stream_total_order_claimed {
         return Err(EbpfIssue::Ordering);
     }
+    debug_assert!(window.end > window.start);
+    debug_assert!(now >= window.end);
     Ok(())
 }
 
@@ -170,6 +176,8 @@ fn aggregate(
         previous = Some((record.stream, record.sequence));
         *total = total.checked_add_unsigned(record.value).ok_or(EbpfIssue::Overflow)?;
     }
+    debug_assert!(stream_count <= adapter.max_streams);
+    debug_assert_eq!(totals.len(), adapter.mappings.len());
     Ok(totals)
 }
 

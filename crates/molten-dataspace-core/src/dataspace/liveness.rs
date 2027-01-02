@@ -141,6 +141,8 @@ impl ServiceDemandAssertion {
         })?;
         let kind = ServiceDemandKind::parse(&kind)
             .ok_or_else(|| demand_error(format!("the demand kind {kind} is not admitted")))?;
+        debug_assert_eq!(field_count, SERVICE_DEMAND_FIELD_COUNT);
+        debug_assert_eq!(schema, SERVICE_DEMAND_SCHEMA);
         Ok(Self {
             service_ref,
             kind,
@@ -192,6 +194,8 @@ impl ServiceDemandSet {
             return Err(diagnostics);
         }
         if diagnostics.is_empty() {
+            debug_assert!(set.demands.len() <= MAX_SERVICE_DEMAND_RECORDS);
+            debug_assert!(!is_bound_exceeded);
             Ok(set)
         } else {
             Err(diagnostics)

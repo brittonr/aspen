@@ -113,6 +113,8 @@ pub fn put_value_with_chunk_store(root: &Path, input: &PutInput, chunk_store: &d
         value_bytes: &value_bytes,
         receipt_value: &receipt_value,
     })?;
+    debug_assert!(!storage_ref.is_empty());
+    debug_assert!(!value_ref.is_empty());
     Ok(Put {
         storage_ref,
         typed_ref_value,
@@ -193,6 +195,8 @@ pub(super) fn accepted_schema(root: &Path, input: &PutInput, inferred_schema_ref
         details: Vec::new(),
     });
     store_receipt(root, &receipt_value)?;
+    debug_assert_ne!(schema_ref, inferred_schema_ref);
+    debug_assert!(!inferred_schema_ref.is_empty());
     Err(Failure::invalid_harness(
         "typed storage write rejected: declared schema ref does not match inferred value schema",
     ))

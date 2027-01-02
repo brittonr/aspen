@@ -54,6 +54,31 @@ pub(super) fn validate_limits(
         },
         issues,
     );
+    validate_positive_limits(descriptor, issues);
+    validate_fairness_bound(descriptor, issues);
+    validate_limit_relations(descriptor, issues);
+}
+
+fn validate_fairness_bound(
+    descriptor: &super::TimeProfileDescriptor,
+    issues: &mut impl VecSink<super::TimeProfileIssue>,
+) {
+    if let Some(bound) = descriptor.fairness_bound_turns {
+        validate_positive(
+            "fairness-bound-turns",
+            crate::shared::U64Bound {
+                actual: bound,
+                maximum: super::MAX_PROFILE_FAIRNESS_TURNS,
+            },
+            issues,
+        );
+    }
+}
+
+fn validate_positive_limits(
+    descriptor: &super::TimeProfileDescriptor,
+    issues: &mut impl VecSink<super::TimeProfileIssue>,
+) {
     for (field, actual, maximum) in [
         ("max-duration-ticks", descriptor.max_span_ticks, u64::MAX),
         ("max-timers", descriptor.max_timers, super::MAX_PROFILE_TIMERS),
@@ -73,38 +98,53 @@ pub(super) fn validate_limits(
     ] {
         validate_positive(field, crate::shared::U64Bound { actual, maximum }, issues);
     }
-    if let Some(bound) = descriptor.fairness_bound_turns {
-        validate_positive(
-            "fairness-bound-turns",
-            crate::shared::U64Bound {
-                actual: bound,
-                maximum: super::MAX_PROFILE_FAIRNESS_TURNS,
-            },
-            issues,
-        );
-    }
-    for relation in [
+}
+
+fn validate_limit_relations(
+    descriptor: &super::TimeProfileDescriptor,
+    issues: &mut impl VecSink<super::TimeProfileIssue>,
+) {
+    validate_limit_relation(
         LimitRelation {
             smaller: "max-entropy-request-bytes",
             smaller_value: descriptor.max_entropy_request_bytes,
             larger: "max-entropy-total-bytes",
             larger_value: descriptor.max_entropy_total_bytes,
         },
+        issues,
+    );
+    validate_scheduler_concurrency_relation(descriptor, issues);
+    validate_scheduler_queue_relation(descriptor, issues);
+}
+
+fn validate_scheduler_concurrency_relation(
+    descriptor: &super::TimeProfileDescriptor,
+    issues: &mut impl VecSink<super::TimeProfileIssue>,
+) {
+    validate_limit_relation(
         LimitRelation {
             smaller: "max-scheduler-concurrency",
             smaller_value: descriptor.max_scheduler_concurrency,
             larger: "max-runnables",
             larger_value: descriptor.max_runnables,
         },
+        issues,
+    );
+}
+
+fn validate_scheduler_queue_relation(
+    descriptor: &super::TimeProfileDescriptor,
+    issues: &mut impl VecSink<super::TimeProfileIssue>,
+) {
+    validate_limit_relation(
         LimitRelation {
             smaller: "max-scheduler-queue-depth",
             smaller_value: descriptor.max_scheduler_queue_depth,
             larger: "max-runnables",
             larger_value: descriptor.max_runnables,
         },
-    ] {
-        validate_limit_relation(relation, issues);
-    }
+        issues,
+    );
 }
 
 pub(super) fn validate_non_claims(

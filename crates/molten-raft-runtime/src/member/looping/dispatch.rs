@@ -29,6 +29,8 @@ pub(super) fn partition_effects(effects: Vec<Effect>) -> (Vec<Effect>, Vec<Effec
     persistence.extend(entries_and_flush);
     persistence.extend(snapshots);
     persistence.extend(hard_state_and_commit);
+    debug_assert_eq!(persistence.len().saturating_add(post_persist.len()), cap);
+    debug_assert!(persistence.len() <= cap);
     (persistence, post_persist)
 }
 
@@ -69,6 +71,15 @@ fn collect_persistence_batch<S: RaftStorageBackend, T: RaftTransportBackend>(
     let mut snapshot_effect = None;
     let mut hard_state = None;
     let is_recovering = matches!(next_replica.rejoin, molten_raft_core::model::ReplicaRejoin::Recovering(_));
+    let next_hard_state = || {
+        super::envelope::hard_state_snapshot_for(
+            driver,
+            next_replica,
+            next_replica.current_term,
+            next_replica.voted_for.clone(),
+            is_recovering,
+        )
+    };
 
     for effect in effects {
         match effect {
@@ -86,13 +97,7 @@ fn collect_persistence_batch<S: RaftStorageBackend, T: RaftTransportBackend>(
                 is_suffix_retained,
             } => {
                 snapshot_effect = Some((snapshot, is_suffix_retained));
-                hard_state = Some(super::envelope::hard_state_snapshot_for(
-                    driver,
-                    next_replica,
-                    next_replica.current_term,
-                    next_replica.voted_for.clone(),
-                    is_recovering,
-                ));
+                hard_state = Some(next_hard_state());
             }
             Effect::PersistHardState {
                 term,
@@ -108,13 +113,7 @@ fn collect_persistence_batch<S: RaftStorageBackend, T: RaftTransportBackend>(
                 ));
             }
             Effect::PersistRebuildMarker { .. } | Effect::PersistCommit { .. } => {
-                hard_state = Some(super::envelope::hard_state_snapshot_for(
-                    driver,
-                    next_replica,
-                    next_replica.current_term,
-                    next_replica.voted_for.clone(),
-                    is_recovering,
-                ));
+                hard_state = Some(next_hard_state());
             }
             Effect::FlushLog { .. }
             | Effect::Send { .. }
@@ -127,6 +126,8 @@ fn collect_persistence_batch<S: RaftStorageBackend, T: RaftTransportBackend>(
             | Effect::LifecycleChanged { .. } => {}
         }
     }
+    debug_assert_eq!(entries.len(), total_entries);
+    debug_assert!(snapshot_effect.is_none() || hard_state.is_some());
     CollectedPersistenceBatch {
         truncate_from,
         entries,
@@ -191,6 +192,8 @@ pub(super) fn execute_persistence_batch<S: RaftStorageBackend, T: RaftTransportB
             .collect();
         driver.payloads.retain(|command_ref, _| referenced.contains(command_ref));
     }
+    debug_assert!(has_log_writes || has_state_writes);
+    debug_assert!(collected.snapshot_effect.is_none() || driver.payloads.len() <= next_replica.log.len());
     Ok(())
 }
 

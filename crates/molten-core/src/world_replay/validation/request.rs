@@ -41,5 +41,8 @@ pub fn validate_playback_plan_call(request: &PlaybackBlueprintRequest) -> Vec<Pl
         requirements.dedup();
         issues.extend(super::validate_capsule_bundle(&request.capsule, &requirements, request.bounds.max_diagnostics));
     }
-    super::bounded_sorted_issues(issues, request.bounds.max_diagnostics)
+    let sorted = super::bounded_sorted_issues(issues, request.bounds.max_diagnostics);
+    debug_assert!(sorted.len() <= request.bounds.max_diagnostics);
+    debug_assert!(!sorted.is_empty() || request.capsule.trace_ref == request.trace.trace_ref);
+    sorted
 }

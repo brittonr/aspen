@@ -49,6 +49,8 @@ pub(super) fn signer_observation<P: WorldHeadSignerAuthorityPort + ?Sized>(
             .map_err(port_error)?,
         _ => false,
     };
+    debug_assert!(!(is_current && is_revoked));
+    debug_assert!(!is_authority_admitted || (cryptographic.verified && is_current && !is_revoked));
     Ok(molten_core::world_head::TipSignerObservation {
         key_identity_ref,
         role,
@@ -91,23 +93,15 @@ pub(super) struct TransitionReceiptInput<'a> {
 pub(super) fn transition_receipt(
     input: TransitionReceiptInput<'_>,
 ) -> molten_node_host::error::Result<super::super::CanonicalTipTransitionReceipt> {
-    let TransitionReceiptInput {
-        decision,
-        plan,
-        claim,
-        authentication,
-        authority_ref,
-        issues,
-    } = input;
     // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-    let issue_codes = issues.iter().map(molten_core::world_head::TipError::code).collect::<Vec<_>>();
+    let issue_codes = input.issues.iter().map(molten_core::world_head::TipError::code).collect::<Vec<_>>();
     super::super::canonical_tip_transition_receipt(&super::super::TipTransitionReceiptInput {
-        decision,
-        plan,
-        claim_ref: &claim.claim_ref,
-        statement_ref: &authentication.statement_ref,
-        authentication_decision_ref: authentication.observation.decision_ref.as_str(),
-        authority_ref,
+        decision: input.decision,
+        plan: input.plan,
+        claim_ref: &input.claim.claim_ref,
+        statement_ref: &input.authentication.statement_ref,
+        authentication_decision_ref: input.authentication.observation.decision_ref.as_str(),
+        authority_ref: input.authority_ref,
         issue_codes: &issue_codes,
     })
 }

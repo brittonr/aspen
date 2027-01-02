@@ -44,10 +44,15 @@ pub fn validate_chaos_voucher(receipt: &ChaosConformanceReceipt, profile: &Chaos
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
+    debug_assert!(
+        !issues.is_empty() || (!receipt.mutation_authorized_by_evidence && !receipt.cleanup_authorized_by_evidence)
+    );
     issues
 }
 
 fn validate_subscriber_result(receipt: &ChaosConformanceReceipt, profile: &ChaosSpec, issues: &mut Vec<ChaosError>) {
+    let initial_len = issues.len();
     let diagnostics =
         super::super::subscriber::listener_diagnostics(&profile.subscriber, receipt.subscriber.observation.as_ref());
     let expected = if diagnostics.is_empty() {
@@ -72,4 +77,8 @@ fn validate_subscriber_result(receipt: &ChaosConformanceReceipt, profile: &Chaos
     if receipt.decision != aggregate {
         issues.push(ChaosError::SubscriberObservationMismatch("aggregate-disposition"));
     }
+    debug_assert!(issues.len() >= initial_len);
+    debug_assert!(
+        issues.len() > initial_len || (receipt.subscriber.disposition == expected && receipt.decision == aggregate)
+    );
 }

@@ -32,6 +32,8 @@ fn run_fixture(out: std::path::PathBuf) -> Outcome<()> {
         snapshot: snapshot.value.clone(),
         log_entries: Vec::new(),
     })?;
+    debug_assert!(!runtime.manifest.manifest_ref.is_empty(), "raft runtime manifest ref must be non-empty");
+    debug_assert!(!runtime.state.state_ref.is_empty(), "raft runtime state ref must be non-empty");
     super::io::write_fixture(&out, &runtime, &read.value, &snapshot.value, &recovery.value)?;
     println!(
         "raft fixture committed={} entries={} state={} out={}",
@@ -64,6 +66,8 @@ fn run_membership_preflight(out: std::path::PathBuf, peer: &str) -> Outcome<()> 
         operator_evidence_refs: vec![evidence_ref],
     };
     let receipt = molten::raft_membership_core::preflight(&request)?;
+    debug_assert!(!receipt.decision.is_empty(), "membership preflight decision must be non-empty");
+    debug_assert!(!receipt.receipt_ref.is_empty(), "membership preflight receipt ref must be non-empty");
     std::fs::write(&out, molten::codec::to_text(&receipt.value)?)?;
     println!(
         "raft membership preflight peer={} decision={} receipt={} out={}",

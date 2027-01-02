@@ -73,6 +73,8 @@ fn extension_manifest() -> crate::system_extension::AdmittedSystemExtensionManif
             admission_evidence: crate::fabric::REQUIRED_SYSTEM_EXTENSION_EVIDENCE.to_vec(),
         })
         .expect("valid tier admission");
+    debug_assert!(!registry.descriptors().is_empty());
+    debug_assert_eq!(tier.tier, crate::fabric::ExtensionTier::SystemExtension);
     crate::system_extension::admit_system_extension_manifest(
         &crate::system_extension::SystemExtensionManifestInput {
             schema: crate::system_extension::SYSTEM_EXTENSION_MANIFEST_SCHEMA.to_string(),

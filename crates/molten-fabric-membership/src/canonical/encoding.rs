@@ -60,7 +60,7 @@ pub(super) fn checks(values: &[&str]) -> preserves::IOValue {
 }
 
 pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preserves::IOValue {
-    let required_labels = requirements
+    let required_labels: Vec<_> = requirements
         .required_labels
         .iter()
         .map(|constraint| {
@@ -71,7 +71,7 @@ pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preser
             ])
         })
         .collect();
-    let preferred_labels = requirements
+    let preferred_labels: Vec<_> = requirements
         .preferred_labels
         .iter()
         .map(|preference| {
@@ -83,6 +83,8 @@ pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preser
             ])
         })
         .collect();
+    debug_assert_eq!(required_labels.len(), requirements.required_labels.len());
+    debug_assert_eq!(preferred_labels.len(), requirements.preferred_labels.len());
     molten_preserves_shell::record("fabric-role-requirements-v1", vec![
         field("extension-id", molten_preserves_shell::string(&requirements.extension_id)),
         field("service-id", molten_preserves_shell::string(&requirements.service_id)),

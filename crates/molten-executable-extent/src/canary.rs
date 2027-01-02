@@ -157,6 +157,8 @@ pub fn stage_shadow_payload<P: ShadowExtentPolicyPort>(
         receipt_digest: String::new(),
     };
     receipt.receipt_digest = compute_receipt_digest(&receipt);
+    debug_assert_eq!(receipt.receipt_digest.len(), BLAKE3_HEX_LEN);
+    debug_assert!(receipt.wx_enforced && receipt.staged_for_shadow_only);
     Ok(receipt)
 }
 
@@ -196,6 +198,8 @@ pub fn verify_shadow_stage_receipt(receipt: &ShadowStageReceipt) -> Result<(), S
             actual: receipt.receipt_digest.clone(),
         });
     }
+    debug_assert_eq!(receipt.schema, SHADOW_EXTENT_STAGE_SCHEMA_V1);
+    debug_assert_eq!(receipt.receipt_digest, expected);
     Ok(())
 }
 

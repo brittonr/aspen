@@ -29,6 +29,11 @@ pub(crate) fn validate_no_traversal_or_symlink_path(
             Err(error) => return Err(molten::failures::Failure::from(error)),
         }
     }
+    debug_assert!(!path.as_os_str().is_empty(), "validated path must be non-empty");
+    debug_assert!(
+        !path.components().any(|component| matches!(component, std::path::Component::ParentDir)),
+        "validated path must not contain parent dir traversal"
+    );
     Ok(())
 }
 
@@ -111,6 +116,7 @@ pub(crate) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::fail
     staging_name.push(name);
     staging_name.push(format!(".staging.{}", hex::encode(nonce)));
     let staging = path.with_file_name(staging_name);
+    debug_assert_ne!(staging, path, "staging file path must differ from target path");
 
     let write_result = (|| -> molten::failures::Result<()> {
         let owned_fd = rustix::fs::open(
@@ -139,6 +145,7 @@ pub(crate) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::fail
         }
         return Err(err);
     }
+    debug_assert!(path.exists(), "atomic write target must exist after rename");
     Ok(())
 }
 
@@ -181,6 +188,11 @@ pub(crate) fn list_envelope_files(
         }
         out.push(entry.path());
     }
+    debug_assert!(out.len() <= max_entries, "listed envelope files must stay within max_entries bound");
+    debug_assert!(
+        out.iter().all(|path| path.extension().and_then(std::ffi::OsStr::to_str) == Some("preserves")),
+        "all listed envelope files must have .preserves extension"
+    );
     Ok(out)
 }
 

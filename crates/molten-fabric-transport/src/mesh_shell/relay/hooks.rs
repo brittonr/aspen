@@ -180,6 +180,8 @@ impl AdmissionPolicy {
             peer_authority: authority.clone(),
         };
         let _key = admit_mesh_pool_peer(&handshake, guard.active_generation).map_err(FrameError::Pool)?;
+        debug_assert!(!guard.revoked.contains(&endpoint_id));
+        debug_assert!(authority.has_service_authority());
         Ok(authority)
     }
 

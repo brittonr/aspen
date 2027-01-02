@@ -59,6 +59,8 @@ pub(crate) fn validate_metadata_input(input: &TestMetadataInput) -> Result<()> {
     if input.variance_refs.is_empty() {
         return Err(Failure::invalid_harness("distributed metadata requires variance refs"));
     }
+    debug_assert!(!input.expected_artifact_kinds.is_empty());
+    debug_assert!(!input.receipt_refs.is_empty());
     Ok(())
 }
 
@@ -151,6 +153,8 @@ pub(crate) fn gate_diagnostics(input: &CiGateInput<'_>) -> Result<Vec<String>> {
             diagnostics.push_bounded(format!("missing-required-profile-run:{}", profile.id))?;
         }
     }
+    debug_assert!(metadata_profile_ids.len() <= input.metadata.len());
+    debug_assert!(profile_ids.len() <= input.matrix.profiles.len());
     Ok(diagnostics)
 }
 
@@ -212,6 +216,8 @@ pub(crate) fn ci_gate_value(input: &CiGateValueInput<'_>) -> Result<IoValue> {
     validate_ref(input.traceability_ref, field("distributed traceability"))?;
     validate_ref_slice("distributed metadata", input.metadata_refs)?;
     validate_strings("distributed CI gate diagnostic", input.diagnostics, MAX_DISTRIBUTED_TEXT)?;
+    debug_assert!(!input.matrix_ref.is_empty());
+    debug_assert!(!input.traceability_ref.is_empty());
     Ok(record("distributed-ci-gate-v1", vec![
         string(DISTRIBUTED_CI_GATE_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -259,6 +265,8 @@ pub(crate) fn composite_fault_case_value(case: &CompositeFaultCase) -> Result<Io
     let seed_ref = canonical_ref(&seed_value(&case.simulation.seed)?)?;
     let fault_plan_ref = canonical_ref(&fault_plan_value(&case.simulation.fault_plan)?)?;
     let command_ids = case.simulation.commands.iter().map(|command| command.operation_id.clone()).collect::<Vec<_>>();
+    debug_assert!(!topology_ref.is_empty());
+    debug_assert_eq!(command_ids.len(), case.simulation.commands.len());
     Ok(record("composite-fault-case-v1", vec![
         string(COMPOSITE_FAULT_CASE_SCHEMA),
         record("id", vec![string(&case.case_id)]),

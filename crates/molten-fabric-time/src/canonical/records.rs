@@ -43,6 +43,8 @@ pub fn value(profile: &Profile, time: &super::TimeValue) -> molten_node_host::er
     details.push(checks(&["domain-explicit", "profile-bound", "checked-range"]));
     let value = molten_preserves_shell::record("fabric-time-value-v1", details);
     let value_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!value_ref.is_empty());
+    debug_assert_eq!(time.profile_ref(), profile.profile.profile_ref);
     Ok(Value {
         time: time.clone(),
         value_ref,
@@ -71,6 +73,8 @@ pub fn duration(profile: &Profile, duration: &super::CheckedDuration) -> molten_
 // r[impl molten.fabric_time.live_sim_parity]
 pub fn port_descriptors(profile: &Profile) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
     let (determinism, replay) = replay_classes(profile.profile.kind);
+    debug_assert!(!profile.profile.profile_id.is_empty());
+    debug_assert!(!profile.profile_ref.is_empty());
     vec![
         port_descriptor(PortDescriptorInput {
             port_id: FABRIC_CLOCK_PORT_ID,
@@ -175,4 +179,82 @@ pub fn timer_event(profile_ref: &str, transition: &super::TimerTransition) -> mo
         ],
         &["generation-fenced", "duplicate-fire-checked", "resource-accounted"],
     )
+}
+
+pub(super) fn timer_action(action: super::TimerAction) -> &'static str {
+    match action {
+        super::TimerAction::NotDue => "not-due",
+        super::TimerAction::Deliver => "deliver",
+        super::TimerAction::Coalesced => "coalesced",
+        super::TimerAction::DroppedLate => "dropped-late",
+        super::TimerAction::DroppedOverload => "dropped-overload",
+        super::TimerAction::Backpressure => "backpressure",
+        super::TimerAction::RetainedOverload => "retained-overload",
+        super::TimerAction::Cancelled => "cancelled",
+        super::TimerAction::DiscardedStaleGeneration => "discarded-stale-generation",
+    }
+}
+
+pub(super) fn scheduler_action(action: super::SchedulerAction) -> &'static str {
+    match action {
+        super::SchedulerAction::Woken => "woken",
+        super::SchedulerAction::Yielded => "yielded",
+        super::SchedulerAction::Blocked => "blocked",
+        super::SchedulerAction::Completed => "completed",
+        super::SchedulerAction::Cancelled => "cancelled",
+        super::SchedulerAction::RejectedOverload => "rejected-overload",
+        super::SchedulerAction::Backpressure => "backpressure",
+        super::SchedulerAction::DiscardedStaleGeneration => "discarded-stale-generation",
+    }
+}
+
+pub(super) fn deadline_status(status: super::DeadlineStatus) -> &'static str {
+    match status {
+        super::DeadlineStatus::Pending => "pending",
+        super::DeadlineStatus::Expired => "expired",
+        super::DeadlineStatus::IndeterminateWithinUncertainty => "indeterminate-within-uncertainty",
+    }
+}
+
+pub(super) fn lease_decision(decision: super::LeaseDecisionKind) -> &'static str {
+    match decision {
+        super::LeaseDecisionKind::LocallyActive => "locally-active",
+        super::LeaseDecisionKind::LocallyExpired => "locally-expired",
+        super::LeaseDecisionKind::IndeterminateWithinUncertainty => "indeterminate-within-uncertainty",
+        super::LeaseDecisionKind::RenewalAllowed => "renewal-allowed",
+        super::LeaseDecisionKind::ExclusiveActionAllowed => "exclusive-action-allowed",
+        super::LeaseDecisionKind::DeniedWithoutFencing => "denied-without-fencing",
+        super::LeaseDecisionKind::DeniedStaleFencingToken => "denied-stale-fencing-token",
+        super::LeaseDecisionKind::DeniedExpired => "denied-expired",
+    }
+}
+
+pub(super) fn clock_anomaly(kind: super::WallClockAnomalyKind) -> &'static str {
+    match kind {
+        super::WallClockAnomalyKind::Stable => "stable",
+        super::WallClockAnomalyKind::BackwardJump => "backward-jump",
+        super::WallClockAnomalyKind::ForwardJump => "forward-jump",
+        super::WallClockAnomalyKind::ExcessiveUncertainty => "excessive-uncertainty",
+    }
+}
+
+pub(super) fn record_string_field(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<String> {
+    let field_value = named_field_value(value, label)?;
+    required_string(&field_value, label)
+}
+
+pub(super) fn record_u64_field(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> molten_node_host::error::Result<u64> {
+    let field_value = named_field_value(value, label)?;
+    field_value
+        .as_u64()
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected u64 for {label}")))?
+        .map_err(|error| {
+            molten_node_host::error::Failure::invalid_harness(format!("u64 out of range for {label}: {error}"))
+        })
 }

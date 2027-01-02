@@ -75,6 +75,8 @@ pub(super) fn acquire_lease(
         last_flush_commit: None,
         accumulated_delta: super::OverlayDelta::default(),
     });
+    debug_assert!(expires_at_tick > now_tick);
+    debug_assert!(machine.workspaces.contains_key(&workspace_id));
     Ok(super::ApplyOutcome::WorkspaceLeaseAcquired {
         workspace_id,
         fence_token,
@@ -132,6 +134,8 @@ pub(super) fn flush_overlay(
     machine.known_objects.insert(new_commit.clone());
     lease.accumulated_delta = delta;
     lease.last_flush_commit = Some(new_commit.clone());
+    debug_assert!(lease.active && now_tick < lease.expires_at_tick);
+    debug_assert_eq!(lease.fence_token, fence_token);
 
     Ok(super::ApplyOutcome::WorkspaceOverlayFlushed {
         workspace_id,
@@ -179,6 +183,8 @@ pub(super) fn release_lease(
         });
     }
     lease.active = false;
+    debug_assert!(!lease.active);
+    debug_assert_eq!(lease.fence_token, fence_token);
     Ok(super::ApplyOutcome::WorkspaceLeaseReleased {
         workspace_id,
         fence_token,

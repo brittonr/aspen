@@ -49,6 +49,7 @@ fn consume(grant_value: &PackedValue, spec: TestConsume) -> ResourceDecision {
 
 /// Whether `value` holds a string equal to `needle` anywhere in its tree.
 fn contains_string(value: &PackedValue, needle: &str) -> bool {
+    assert!(!needle.is_empty());
     let mut stack = vec![value];
     while let Some(current) = stack.pop() {
         match current {
@@ -66,5 +67,6 @@ fn contains_string(value: &PackedValue, needle: &str) -> bool {
             | PackedValue::Embedded(_) => {}
         }
     }
+    assert!(stack.is_empty());
     false
 }

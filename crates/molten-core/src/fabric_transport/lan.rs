@@ -113,6 +113,8 @@ fn validate_direct_stream_size_bounds(
     {
         return Err(DirectStreamIssue::InvalidBounds);
     }
+    debug_assert_eq!(bounds.max_connections, 1);
+    debug_assert!(bounds.max_frame_bytes > 0 && bounds.max_frame_bytes <= MAX_DIRECT_FRAME_BYTES);
     Ok(())
 }
 
@@ -171,6 +173,8 @@ pub fn validate_direct_peer(
     if observed.role != expected.remote_role {
         return Err(DirectStreamIssue::WrongRole);
     }
+    debug_assert_eq!(session_state, DirectSessionState::Established);
+    debug_assert_eq!(observed.peer_identity, expected.endpoint_id);
     Ok(())
 }
 

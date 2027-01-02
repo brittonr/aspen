@@ -10,6 +10,8 @@ pub(crate) struct VmFailureReproExportValueInput<'a> {
 
 pub(crate) fn vm_failure_repro_export_value(spec: &VmFailureReproExportValueInput<'_>) -> Result<IoValue> {
     let input = spec.input;
+    debug_assert!(!spec.bundle_ref.is_empty());
+    debug_assert!(!spec.verification_ref.is_empty());
     Ok(record("vm-failure-repro-export-v1", vec![
         string(VM_FAILURE_REPRO_EXPORT_SCHEMA),
         record("decision", vec![string(spec.decision)]),
@@ -40,6 +42,8 @@ pub(crate) fn generated_case_value(case: &GeneratedClusterCase) -> Result<IoValu
     let scheduler_ref = canonical_hash(&crate::distributed_core::scheduler_profile_value(&case.simulation.scheduler)?)?;
     let seed_ref = canonical_hash(&crate::distributed_core::seed_value(&case.simulation.seed)?)?;
     let fault_plan_ref = canonical_hash(&crate::distributed_core::fault_plan_value(&case.simulation.fault_plan)?)?;
+    debug_assert!(!topology_ref.is_empty());
+    debug_assert!(!seed_ref.is_empty());
     Ok(record("generated-distributed-case-v1", vec![
         string(GENERATED_DISTRIBUTED_CASE_SCHEMA),
         record("id", vec![string(&case.case_id)]),

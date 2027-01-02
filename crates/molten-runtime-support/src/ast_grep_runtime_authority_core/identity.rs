@@ -52,6 +52,8 @@ pub fn rule_bundle_hash(
     if !diagnostics.is_empty() {
         return Err(malformed_observation(diagnostics.join("; ")));
     }
+    debug_assert!(diagnostics.is_empty());
+    debug_assert_eq!(sources.len(), declared.len());
     let value = molten_preserves_shell::record("ast-grep-rule-bundle-v1", vec![
         molten_preserves_shell::string(&profile.id),
         molten_preserves_shell::sequence(
@@ -99,6 +101,8 @@ fn profile_metadata_lines(profile: &AuditProfile) -> Vec<String> {
         lines.push(format!("non-claim:{non_claim}"));
     }
     lines.sort();
+    debug_assert!(!lines.is_empty());
+    debug_assert!(lines.windows(2).all(|pair| pair[0] <= pair[1]));
     lines
 }
 
@@ -128,6 +132,8 @@ fn content_sources<'a>(
             return Err(malformed_observation(format!("{label} source {} was supplied twice", source.path)));
         }
     }
+    debug_assert_eq!(indexed.len(), sources.len());
+    debug_assert!(indexed.len() <= MAX_CONTENT_SOURCES);
     Ok(indexed)
 }
 

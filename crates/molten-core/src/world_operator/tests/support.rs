@@ -39,6 +39,8 @@ pub(super) fn logical_request() -> OpsWorkflowCall {
         prior = Some(operation_id);
     }
     add_standard_observations(&mut request, refs);
+    debug_assert_eq!(request.operations.len(), OpsOperationKind::all_for_tests().len());
+    debug_assert!(!request.observations.is_empty());
     request
 }
 
@@ -137,12 +139,15 @@ pub(super) fn add_observation(
     } else {
         reference(&format!("observation:{}:{subject_ref}", kind.as_str()))
     };
+    let before_len = request.observations.len();
     request.observations.push(OpsExpectedObservation {
         kind,
         observation_ref,
         subject_ref: subject_ref.to_string(),
         admitted,
     });
+    debug_assert_eq!(request.observations.len(), before_len.saturating_add(1));
+    debug_assert!(request.observations.last().is_some_and(|item| item.kind == kind && item.subject_ref == subject_ref));
 }
 
 pub(super) fn current_facts(

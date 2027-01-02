@@ -50,6 +50,8 @@ pub(super) fn encode_canonical_proof(
             reason: String::from("world mesh receipt byte limit overflow"),
         }
     })?;
+    debug_assert!(!receipt.schema.is_empty());
+    debug_assert!(max_bytes > 0);
     molten_preserves_shell::bounded_keyed_canonical_record(
         molten_preserves_shell::KeyedRecordScope {
             context: WORLD_MESH_PRESERVES_CONTEXT,

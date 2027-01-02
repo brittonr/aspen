@@ -26,12 +26,15 @@ pub(super) fn surface_inventory_value(surface: &SurfaceDefinition, metrics: &Run
             increment_count(&mut by_lint, &finding.lint, finding.count);
         }
     }
+    let critical = critical_count(&by_lint);
+    debug_assert!(!surface.name.is_empty());
+    debug_assert!(critical <= total);
     record("surface", vec![
         record("name", vec![string(surface.name)]),
         record("files", vec![sequence(surface.files.iter().map(string).collect())]),
         record("reason", vec![string(surface.reason)]),
         record("findings", vec![u64_value(total)]),
-        record("critical-findings", vec![u64_value(critical_count(&by_lint))]),
+        record("critical-findings", vec![u64_value(critical)]),
         record("by-lint", vec![sequence(metric_values(&sorted_metric_entries(
             by_lint,
             MAX_METRIC_ROWS,

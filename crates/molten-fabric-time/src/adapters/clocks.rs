@@ -44,6 +44,8 @@ impl LiveClockAdapter {
         }
         let clock = molten_node_host::host_clock::TimeSource::open_ambient();
         let monotonic_origin = clock.now_monotonic();
+        debug_assert_eq!(profile.kind, super::TimeProfileKind::Live);
+        debug_assert!(wall_uncertainty_nanos <= profile.max_uncertainty_ticks);
         Ok(Self {
             profile_ref: profile.profile_ref.clone(),
             clock,

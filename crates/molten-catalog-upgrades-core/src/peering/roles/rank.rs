@@ -78,6 +78,8 @@ pub fn preflight_peer(input: &PeerRequest) -> Result<PeerReceipt> {
         &diagnostics,
         input,
     );
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(decision == "pass" || admitted_roles.is_empty());
     Ok(PeerReceipt {
         decision: decision.to_string(),
         admitted_roles,
@@ -107,6 +109,8 @@ pub fn demote_peer(input: &PeerRequest, retained_roles: Vec<String>) -> Result<P
         &diagnostics,
         input,
     );
+    debug_assert_eq!(decision == "pass", !has_revoked_role);
+    debug_assert_eq!(diagnostics.is_empty(), !has_revoked_role);
     Ok(PeerReceipt {
         decision: decision.to_string(),
         admitted_roles: retained_roles,

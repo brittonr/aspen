@@ -117,6 +117,8 @@ fn validate_hard_state_monotonicity(
             prev.fencing_token, next.fencing_token
         )));
     }
+    debug_assert!(next.current_term >= prev.current_term);
+    debug_assert!(next.fencing_token >= prev.fencing_token);
     Ok(())
 }
 

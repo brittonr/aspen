@@ -60,6 +60,8 @@ pub fn materialize_cgroup_v2(
         }
         return Err(err);
     }
+    debug_assert!(is_valid_cgroup_leaf(leaf_name));
+    debug_assert!(write_result.is_ok());
     Ok(base_dir.join(leaf_name))
 }
 
@@ -84,6 +86,8 @@ fn cleanup_new_leaf(root: &cap_std::fs::Dir, leaf_name: &str) -> Option<String> 
     {
         notes.push(format!("remove dir {leaf_name}: {err}"));
     }
+    debug_assert!(is_valid_cgroup_leaf(leaf_name));
+    debug_assert!(notes.len() <= 3);
     if notes.is_empty() { None } else { Some(notes.join("; ")) }
 }
 
@@ -133,6 +137,8 @@ pub fn teardown_cgroup_v2(base_dir: &std::path::Path, leaf_name: &str) -> crate:
         }
     }
     drop(leaf_dir);
+    debug_assert!(is_valid_cgroup_leaf(leaf_name));
+    debug_assert!(leaf_meta.is_dir() && !leaf_meta.file_type().is_symlink());
     match root.remove_dir(leaf_name) {
         Ok(()) => Ok(true),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
@@ -174,6 +180,8 @@ pub fn validate_cgroup_v2_leaf(
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(crate::error::Failure::from(err)),
     }
+    debug_assert!(is_valid_cgroup_leaf(leaf_name));
+    debug_assert!(leaf_meta.is_dir() && !leaf_meta.file_type().is_symlink());
     Ok(base_dir.join(leaf_name))
 }
 

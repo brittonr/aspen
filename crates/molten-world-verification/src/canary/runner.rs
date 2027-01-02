@@ -136,6 +136,8 @@ impl ShadowUpgradeCoordinator {
             catalog_ref: candidate.candidate_catalog_ref.clone(),
         };
         self.receipts.push(receipt.clone());
+        debug_assert_eq!(self.active_world.generation, next_generation);
+        debug_assert!(self.rollback_snapshot.is_some());
         Ok(receipt)
     }
 
@@ -162,6 +164,8 @@ impl ShadowUpgradeCoordinator {
                 max: super::MAX_SHADOW_UPGRADE_RECEIPTS,
             });
         }
+        debug_assert_eq!(candidate.base_world_generation, self.active_world.generation);
+        debug_assert!(self.receipts.len() < super::MAX_SHADOW_UPGRADE_RECEIPTS);
         Ok(())
     }
 
@@ -223,6 +227,8 @@ impl ShadowUpgradeCoordinator {
         self.active_world = target;
         self.rollback_snapshot = None;
         self.receipts.push(receipt.clone());
+        debug_assert!(self.rollback_snapshot.is_none());
+        debug_assert_eq!(self.active_world.generation, receipt.to_generation);
         Ok(Some(receipt))
     }
 }

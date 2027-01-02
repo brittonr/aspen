@@ -52,6 +52,8 @@ impl ClusterActorHandler for AccumulatorHandler {
         };
         self.side_effects.push(command_id.to_string());
         let new_state = next.to_le_bytes().to_vec();
+        assert_eq!(new_state.len(), 8);
+        assert!(!self.side_effects.is_empty());
         Ok(ActorStepResult {
             effect_request_ref: super::digest::blake3_ref(command_id.as_bytes()),
             effect_response_ref: super::digest::blake3_ref(&new_state),

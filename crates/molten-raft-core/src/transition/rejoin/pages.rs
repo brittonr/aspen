@@ -52,5 +52,7 @@ pub(super) fn append(
     if assembled != observation.observation_ref {
         return Err(crate::denial::ReplicaError::Denied("assembled recovery observation identity mismatch"));
     }
+    debug_assert!(observation.is_complete);
+    debug_assert_eq!(assembled, observation.observation_ref);
     Ok(Progress::Complete)
 }

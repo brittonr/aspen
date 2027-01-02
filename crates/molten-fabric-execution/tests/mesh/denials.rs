@@ -6,6 +6,8 @@ pub(crate) fn run_poison_oversized_advisory_and_divergence_cases() -> super::Tes
     let (is_advisory_denied, is_over_quarantined) = verify_advisory_and_oversized(&mut harness)?;
     let (is_poison_quarantined, is_blocked_after) = verify_poison_quarantine(&mut harness, uri_poison);
     let is_div_quarantined = verify_replay_divergence_quarantine(&mut harness)?;
+    assert!(is_long_ns_denied);
+    assert!(is_div_quarantined);
 
     let _ = super::emit_receipt(&super::ReceiptSpec {
         scenario: "actor_poison_oversized_advisory_and_divergence_denials",
@@ -197,5 +199,6 @@ fn verify_replay_divergence_quarantine(harness: &mut super::ActorHarness) -> sup
             if cap.reason.kind_str() == "replay-divergence" && cap.expected_state_ref != cap.actual_state_ref
     );
     assert!(is_div_quarantined, "replay divergence must emit quarantine capsule");
+    assert!(harness.router.quarantines().contains_key(uri_div));
     Ok(is_div_quarantined)
 }

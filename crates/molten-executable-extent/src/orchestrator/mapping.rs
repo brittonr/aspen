@@ -83,6 +83,8 @@ pub(super) fn prepare(
             return Err(super::ConsumeError::Producer(crate::producer::Error::Profile));
         }
     };
+    debug_assert_eq!(members.descriptors.len(), members.remeasured.len());
+    debug_assert_eq!(members.descriptors.len(), members.payloads.len());
     Ok(PreparedFacts {
         producer: molten_core::executable_extent::ProducerBundleFacts {
             code_root: profile,
@@ -160,6 +162,8 @@ fn read_members(
         });
         payloads.push(bytes);
     }
+    debug_assert_eq!(descriptors.len(), bundle.extents.len());
+    debug_assert_eq!(remeasured.len(), payloads.len());
     Ok(MemberFacts {
         descriptors,
         remeasured,
@@ -238,6 +242,8 @@ fn map_one(
         extent.ordinal,
     );
     drop(sealed);
+    debug_assert_eq!(mapping.state(), executable_extent_core::PermissionState::ExecutableReadOnly);
+    debug_assert_eq!(mapping.content_digest().as_bytes(), &extent_identity);
     Ok(Live {
         ordinal: extent.ordinal,
         extent_identity,

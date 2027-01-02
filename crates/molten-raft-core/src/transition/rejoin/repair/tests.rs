@@ -160,6 +160,7 @@ fn confirmed_suffix_plan(extra: Option<ReplicatedEntry>) -> (MessagePlan<'static
     log.extend(extra);
     let plan = recovering_plan(log, peers);
     assert_eq!(suffix_decision(&plan), molten_core::consensus_recovery::EntryRepairDecision::KeepLocal);
+    assert_eq!(snapshot.last_included_term, RECOVERY_TERM);
     (plan, snapshot, confirmed)
 }
 

@@ -28,6 +28,8 @@ fn four_zone_admitted() -> AdmittedMembershipView {
         }),
     ];
     let view = view(&profile, &descriptors);
+    debug_assert_eq!(descriptors.len(), 4);
+    debug_assert_eq!(view.members.len(), 4);
     validate_membership_view(&profile, &view, &descriptors, NOW, &test_ref("compatibility-v1"))
         .expect("admitted membership view")
 }
@@ -58,6 +60,8 @@ fn degraded_preference_request(admitted: &AdmittedMembershipView, replicas: u32)
         class: FailureObservationClass::Unavailable,
         event_label: "unavailable-node-a",
     })];
+    debug_assert!(request.requirements.allow_degraded);
+    debug_assert_eq!(request.requirements.replica_count, replicas);
     request
 }
 

@@ -43,6 +43,8 @@ impl Binding {
             molten_preserves_shell::string(&self.resource),
             molten_preserves_shell::string(&self.effects),
         ];
+        debug_assert!(!self.actor.is_empty() && self.actor.len() <= 256);
+        debug_assert_eq!(fields.len(), 8);
         molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("spacewasm-continuation-v1", fields))
             .map_err(|error| error.to_string())
     }
@@ -93,6 +95,8 @@ impl SegmentPlan {
         if grant == 0 {
             return Err(Failure::TotalFuel);
         }
+        debug_assert!(grant > 0 && grant <= segment_ceiling);
+        debug_assert!(prior_spent.saturating_add(grant) <= total_ceiling);
         Ok(Self {
             logical_turn,
             segment_ceiling,

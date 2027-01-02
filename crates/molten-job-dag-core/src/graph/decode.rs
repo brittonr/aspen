@@ -50,6 +50,8 @@ pub fn parse_workflow_value(
             fields,
         })?;
     }
+    debug_assert_eq!(node_ids.len(), nodes.len());
+    debug_assert!(!nodes.is_empty());
     Ok(WorkflowTopology {
         job_ref: canonical_hash(value),
         version,
@@ -158,6 +160,8 @@ pub fn parse_stage_node_value(value: &PackedValue, order: &impl AmbientTokenOrde
     reject_mobile_closure_config(&config, order)?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "stage-artifact-not-closure", molten_preserves_core::view::FieldLabel("job node"))?;
+    debug_assert!(!id.is_empty());
+    debug_assert!(!kind.is_empty());
     Ok(StageNode {
         id,
         kind,
@@ -195,6 +199,8 @@ pub fn parse_stage_edge_value(value: &PackedValue) -> Result<StageEdge> {
     let materialization = record_string(&fields[5], "materialization")?;
     validate_partitioning(&partitioning)?;
     validate_materialization(&materialization)?;
+    debug_assert_eq!(from.len(), 2);
+    debug_assert_eq!(to.len(), 2);
     Ok(StageEdge {
         from_node: required_string(&from[0], "edge from node")?,
         from_port: required_string(&from[1], "edge from port")?,

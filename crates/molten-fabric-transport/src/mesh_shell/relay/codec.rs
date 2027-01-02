@@ -74,6 +74,8 @@ pub(super) fn encode_signed_hint_plaintext(
         }
     }
     enc.push_bytes(&signature.to_bytes());
+    debug_assert!(addr_count <= MAX_HINT_ADDRS);
+    debug_assert!(enc.buf.len() >= ED25519_SIG_BYTES);
     Ok(enc.buf)
 }
 
@@ -94,6 +96,8 @@ pub(super) fn decode_signed_hint_plaintext(bytes: &[u8]) -> Result<(SignedAddres
     if cursor.pos != cursor.bytes.len() {
         return Err(FrameError::Malformed("trailing-bytes"));
     }
+    debug_assert_eq!(cursor.pos, bytes.len());
+    debug_assert!(bounded_addrs.len() as u64 <= u64::from(MAX_HINT_ADDRS));
     Ok((
         SignedAddressHint {
             profile_id,
@@ -143,6 +147,8 @@ fn decode_bounded_addrs(cursor: &mut Cursor<'_>) -> Result<Vec<HintAddress>, Fra
             _ => return Err(FrameError::Malformed("addr-kind")),
         }
     }
+    debug_assert_eq!(bounded_addrs.len(), cap);
+    debug_assert!(addr_count <= MAX_HINT_ADDRS);
     Ok(bounded_addrs)
 }
 
@@ -197,6 +203,8 @@ pub(super) fn extract_admitted_hint_addrs(
     if out.is_empty() {
         return Err(FrameError::Relay(MeshRelayIssue::EmptyAddressSet));
     }
+    debug_assert!(!out.is_empty());
+    debug_assert!(out.len() <= cap);
     Ok(out)
 }
 

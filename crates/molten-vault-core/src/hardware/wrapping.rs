@@ -161,6 +161,8 @@ pub fn seal_bound_signer(
         entropy: input.entropy,
     })?;
     let key_commitment_hex = compute_signer_key_commitment_hex(input.signer_id, &input.suite, input.key_material);
+    debug_assert!(input.version >= 1);
+    debug_assert_eq!(key_commitment_hex.len(), 64);
     Ok(BoundSignerEnvelope {
         signer_id: alloc::string::String::from(input.signer_id),
         suite: input.suite,

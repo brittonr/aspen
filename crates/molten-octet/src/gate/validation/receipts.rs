@@ -103,9 +103,13 @@ pub(in super::super) fn parse_lint_attestation(value: &IoValue) -> Result<Parsed
     let metadata_fields = metadata
         .collect_simple_record("metadata", Some(3))
         .ok_or_else(|| Failure::invalid_harness("expected octet gate metadata record"))?;
+    let receipt_ref = canonical_hash(value)?;
+    let decision = record_string(&fields[1], "decision")?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!decision.is_empty());
     Ok(ParsedLintReceipt {
-        receipt_ref: canonical_hash(value)?,
-        decision: record_string(&fields[1], "decision")?,
+        receipt_ref,
+        decision,
         policy_ref: record_string(&fields[2], "policy")?,
         command_ref: record_optional_string(&fields[3], "command")?,
         status_ref: record_optional_string(&fields[4], "status")?,
@@ -274,8 +278,8 @@ pub(in super::super) fn read_required_file(
         }
     };
     push_check(checks, spec.check_name, true);
-    Some(GateFile {
-        artifact_ref: bytes_ref(&bytes),
-        text,
-    })
+    let artifact_ref = bytes_ref(&bytes);
+    debug_assert_eq!(text.len(), bytes.len());
+    debug_assert!(!artifact_ref.is_empty());
+    Some(GateFile { artifact_ref, text })
 }

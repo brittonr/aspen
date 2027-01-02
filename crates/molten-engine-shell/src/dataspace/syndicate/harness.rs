@@ -160,8 +160,11 @@ impl ReferenceHarness {
             }
             Step::Send { .. } | Step::Clock { .. } | Step::Random { .. } => usize::default(),
         };
-        u64::try_from(count)
-            .map_err(|_| molten_node_host::error::Failure::invalid_harness("syndicate fanout count overflow"))
+        let fanout = u64::try_from(count)
+            .map_err(|_| molten_node_host::error::Failure::invalid_harness("syndicate fanout count overflow"))?;
+        debug_assert_eq!(usize::try_from(fanout).ok(), Some(count));
+        debug_assert!(!matches!(step, Step::Send { .. } | Step::Clock { .. } | Step::Random { .. }) || fanout == 0);
+        Ok(fanout)
     }
 
     // r[impl molten.syndicate_dataspace.facet_cleanup]
@@ -192,6 +195,8 @@ impl ReferenceHarness {
         assertion_refs.sort();
         observer_refs.sort();
         message_refs.sort();
+        debug_assert!(self.observers.iter().all(|observer| observer.actor != actor));
+        debug_assert!(self.messages.iter().all(|message| message.from != actor && message.to != actor));
         Ok(super::super::RuntimeScopeCleanup {
             actor: actor.to_owned(),
             assertion_refs,

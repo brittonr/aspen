@@ -53,6 +53,8 @@ pub(super) fn parse_impl_block(
     }
     let close_brace =
         super::super::scanner::find_matching_delim(tokens, cursor, super::super::scanner::DelimPair::BRACES)?;
+    debug_assert!(cursor > impl_idx);
+    debug_assert!(close_brace > cursor);
     Some((last_type_ident.map_or_else(|| "Impl".to_owned(), str::to_owned), cursor, close_brace))
 }
 
@@ -93,6 +95,8 @@ pub(super) fn parse_fn_item<'a>(
         Some(ty) => format!("{ty}::{fn_name}"),
         None => fn_name.to_owned(),
     };
+    debug_assert!(close_brace > body_cursor);
+    debug_assert!(!symbol.is_empty());
     Ok(Some((
         super::ParsedFunction {
             symbol,

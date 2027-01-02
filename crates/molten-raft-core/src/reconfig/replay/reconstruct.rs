@@ -71,6 +71,8 @@ pub fn reconstruct_from_snapshot_and_suffix(
         }
     }
 
+    debug_assert!(last_index >= snapshot_boundary.last_included_index);
+    debug_assert!(active_config.config_epoch >= committed_config.config_epoch);
     Ok(ReconstructedMembership {
         committed_config,
         active_config,
@@ -133,6 +135,8 @@ fn verify_suffix_step(
             log_index: entry.log_index,
         });
     }
+    debug_assert_eq!(entry.config.config_epoch, expected_epoch);
+    debug_assert_ne!(entry.config.config_ref, active_config.config_ref);
     Ok(entry.config.clone())
 }
 

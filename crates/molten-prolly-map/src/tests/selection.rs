@@ -117,7 +117,7 @@ fn decision_record() -> molten_core::marble_store::SpikeDecision {
             value: item["value"].as_u64().expect("value"),
         })
         .collect();
-    SpikeDecision {
+    let decision = SpikeDecision {
         verdict: match document["verdict"].as_str() {
             Some("keep-current") => SpikeVerdict::KeepCurrent,
             Some("replace") => SpikeVerdict::Replace,
@@ -130,7 +130,10 @@ fn decision_record() -> molten_core::marble_store::SpikeDecision {
         },
         measurements,
         non_claims: document["non_claims"].as_array().expect("non-claims").iter().map(text).collect(),
-    }
+    };
+    assert!(!decision.measurements.is_empty());
+    assert!(!decision.non_claims.is_empty());
+    decision
 }
 
 // r[verify aspen.marble_store.boundary]

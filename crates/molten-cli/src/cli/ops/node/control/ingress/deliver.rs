@@ -22,5 +22,7 @@ pub(crate) fn deliver(input: super::super::super::command::control::IngressDeliv
         delivered.ingress_receipt_ref,
         if delivered.has_enqueued { "yes" } else { "no" }
     );
+    debug_assert!(!delivered.envelope_ref.is_empty());
+    debug_assert!(!delivered.ingress_receipt_ref.is_empty());
     Ok(())
 }

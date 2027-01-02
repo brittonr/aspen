@@ -18,10 +18,10 @@ fn translate_endpoint_locator(address: &iroh::TransportAddr) -> molten_node_host
             ));
         }
     };
-    Ok(EndpointLocator {
-        class,
-        value: address.to_string(),
-    })
+    let value = address.to_string();
+    debug_assert!(!value.is_empty());
+    debug_assert_ne!(class, EndpointLocatorClass::Custom);
+    Ok(EndpointLocator { class, value })
 }
 
 pub(in crate::cross_process::quic) fn endpoint_locators(
@@ -79,6 +79,8 @@ pub(in crate::cross_process::quic) fn endpoint_addr(
         };
         addresses.push(address);
     }
+    debug_assert_eq!(addresses.len(), plan.locators.len());
+    debug_assert!(plan.public_endpoint_identity.starts_with("iroh:"));
     Ok(iroh::EndpointAddr::from_parts(endpoint_id, addresses))
 }
 

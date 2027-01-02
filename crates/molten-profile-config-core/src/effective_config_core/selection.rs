@@ -18,6 +18,12 @@ pub(super) fn select_source<'a>(field: &str, sources: &'a [SourceInput]) -> Resu
     if selected.source_class == "cli-override" && !selected.admitted_override {
         diagnostics.push(format!("unadmitted-cli-override:{field}"));
     }
+    debug_assert!(!sources.is_empty());
+    debug_assert!(
+        sources
+            .iter()
+            .all(|source| source_precedence(&source.source_class) <= source_precedence(&selected.source_class))
+    );
     Ok((selected, diagnostics))
 }
 

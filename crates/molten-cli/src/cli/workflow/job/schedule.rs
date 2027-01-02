@@ -125,6 +125,8 @@ pub(crate) fn local(args: ScheduleLocal) -> Result<()> {
         ledger_root: args.ledger.as_deref(),
         out: &args.out,
     })?;
+    debug_assert!(!result.decision.is_empty(), "worker schedule decision must be non-empty");
+    debug_assert!(!result.receipt_ref.is_empty(), "worker schedule receipt_ref must be non-empty");
     eprintln!(
         "job worker-schedule-local {} receipt={} worker={} out={}",
         result.decision,

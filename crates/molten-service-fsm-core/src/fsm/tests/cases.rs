@@ -21,6 +21,8 @@ fn traces() -> Vec<(&'static str, State, Event)> {
     let startup_locked = state(STATE_STARTUP_LOCKED, Some(s.clone()), None);
     let lock_held = state(STATE_SERVICE_LOCK_HELD, Some(s.clone()), Some(l.clone()));
     let draining = state(STATE_DRAINING, Some(s.clone()), Some(l.clone()));
+    assert_eq!(serving.state_name, STATE_SERVING);
+    assert_eq!(draining.state_name, STATE_DRAINING);
     vec![
         ("init", state(STATE_UNINITIALIZED, None, None), event(EVENT_INIT, None, None)),
         ("startup", state(STATE_INITIALIZED, None, None), event(EVENT_STARTUP, Some(s.clone()), None)),
@@ -80,6 +82,8 @@ fn denials() -> Vec<(&'static str, State, Event)> {
     serve_bare.policy_refs.clear();
     serve_bare.resource_refs.clear();
     let other_lock_held = state(STATE_SERVICE_LOCK_HELD, Some(local_ref("other")), Some(l.clone()));
+    assert!(serve_bare.authority_refs.is_empty());
+    assert_eq!(exhausted.restart_count, 1);
     vec![
         ("heartbeat-timeout", serving.clone(), heartbeat_timeout),
         ("shutdown-missing-ref", serving.clone(), shutdown_missing),
@@ -110,6 +114,8 @@ pub(super) fn rejections() -> Vec<(&'static str, State, Event)> {
     too_many.policy_refs = vec![local_ref("p"); 129];
     let mut bad_shutdown = serve.clone();
     bad_shutdown.shutdown_ref = Some(String::new());
+    assert_eq!(too_many.policy_refs.len(), 129);
+    assert_eq!(bad_state.state_name, "bogus");
     vec![
         ("bad-state", bad_state, serve.clone()),
         ("bad-event", serving.clone(), bad_event),

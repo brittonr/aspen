@@ -165,9 +165,12 @@ impl ComputeReservationLedger {
                 reserved_cpu_cores = reserved_cpu_cores.saturating_add(1);
             }
         }
+        let reserved_memory_mib = reserved_ram_bytes.div_ceil(BYTES_PER_MIB);
+        debug_assert!(reserved_ram_bytes == 0 || reserved_memory_mib > 0);
+        debug_assert!(self.state.allocations.len() <= super::MAX_LEDGER_RESERVATIONS);
         ReservationDeductions {
             reserved_cpu_cores,
-            reserved_memory_mib: reserved_ram_bytes.div_ceil(BYTES_PER_MIB),
+            reserved_memory_mib,
         }
     }
 
@@ -196,6 +199,8 @@ impl ComputeReservationLedger {
                 self.reservations_reaped_total = self.reservations_reaped_total.saturating_add(1);
             }
         }
+        debug_assert!(self.expiry_index.values().all(|&valid_until| valid_until > now_epoch_secs));
+        debug_assert!(self.state.retired_allocations.len() <= super::MAX_LEDGER_RESERVATIONS);
         expired
     }
 

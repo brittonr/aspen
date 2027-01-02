@@ -58,6 +58,8 @@ pub fn inspect_linux_procfs_peer_provenance(
             detail: "process starttime changed during provenance inspection",
         });
     }
+    debug_assert!(pid > 0);
+    debug_assert_eq!(start_before, start_after);
 
     Ok((cgroup_class_ref, systemd_unit_ref))
 }
@@ -106,6 +108,8 @@ pub fn parse_cgroup_v2_and_unit(cgroup_text: &str) -> Result<(String, String), s
     };
 
     let systemd_unit_ref = extract_systemd_unit_from_cgroup(&cgroup_class_ref);
+    debug_assert!(!cgroup_class_ref.is_empty());
+    debug_assert!(!systemd_unit_ref.is_empty());
     Ok((cgroup_class_ref, systemd_unit_ref))
 }
 
@@ -180,5 +184,7 @@ fn verify_proc_status_uid_gid(status_text: &str, creds: super::PeerCredentials) 
             "incomplete Uid/Gid fields in /proc/{pid}/status"
         )));
     }
+    debug_assert!(has_found_uid);
+    debug_assert!(has_found_gid);
     Ok(())
 }

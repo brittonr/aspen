@@ -154,5 +154,7 @@ fn provision_and_rotate_east(
             Some(rotated_key.clone()),
         )
         .expect("rotate scope key");
+    debug_assert_ne!(old_key.key_id(), rotated_key.key_id());
+    debug_assert!(!relay_url.as_str().is_empty());
     (lookup_east, relay_url)
 }

@@ -57,6 +57,8 @@ pub(super) fn run(
     let mut output = bounded_exec::run(request).map_err(|_| Tpm2IdentityFailure::ProcessUnavailable)?;
     // Never render raw errors, stream bytes, arguments, key material or TPM locators.
     output.stderr.bytes.fill(0);
+    debug_assert!(output.stderr.bytes.iter().all(|b| *b == 0));
+    debug_assert!(output.stdout.bytes.len() <= maximum);
     match output.disposition {
         bounded_exec::Disposition::Succeeded => Ok(output.stdout.bytes),
         bounded_exec::Disposition::TimedOut | bounded_exec::Disposition::Cancelled => {

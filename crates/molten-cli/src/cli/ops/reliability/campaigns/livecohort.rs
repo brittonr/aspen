@@ -27,6 +27,8 @@ impl molten::live_reliability::campaign::ports::Remote for Ssh {
             &host.ssh
         };
         let script = action.script(config, host);
+        debug_assert!(!target.is_empty());
+        debug_assert!(!script.is_empty());
         match std::process::Command::new("ssh").args(SSH_OPTIONS).arg(target).arg("--").arg(&script).output() {
             Ok(output) => molten::live_reliability::campaign::ports::Output {
                 exit: output.status.code().unwrap_or(molten::live_reliability::campaign::faults::SSH_DISCONNECTED),
@@ -69,6 +71,8 @@ impl Client {
             })
             .collect::<molten::failures::Result<std::collections::BTreeMap<_, _>>>()?;
         let secret: [u8; 32] = super::super::read(std::path::Path::new(&config.client_key))?;
+        debug_assert_eq!(authorities.len(), config.hosts.len());
+        debug_assert!(!authorities.is_empty());
         Ok(Self {
             authorities,
             key: iroh::SecretKey::from_bytes(&secret),
@@ -144,6 +148,8 @@ impl Clock {
             evidence_mode: molten::fabric_time::TimeEvidenceMode::SelectedSemanticBoundaries,
             non_claims: molten::fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
         })?;
+        debug_assert_eq!(profile.profile.profile_id, CAMPAIGN_CLOCK_PROFILE_ID);
+        debug_assert_eq!(profile.profile.max_span_ticks, CAMPAIGN_CLOCK_MAX_TICKS);
         Ok(Self {
             clock: std::sync::Mutex::new(molten::fabric_time::LiveClockAdapter::new(&profile.profile, 0)?),
         })

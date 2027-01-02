@@ -37,6 +37,8 @@ fn validate_run_input(report: &RunReport) -> molten_node_host::error::Result<()>
             "fabric time run must preserve the complete canonical non-claim set",
         ));
     }
+    debug_assert!(report.generation > 0);
+    debug_assert!(report.evidence_refs.len() <= MAX_RUN_EVIDENCE_REFS);
     Ok(())
 }
 
@@ -81,6 +83,8 @@ pub fn run(report: RunReport) -> molten_node_host::error::Result<Run> {
         ]),
     ]);
     let report_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!report_ref.is_empty());
+    debug_assert_eq!(report.non_claims, super::super::REQUIRED_TIME_NON_CLAIMS);
     Ok(Run {
         report_ref,
         report,

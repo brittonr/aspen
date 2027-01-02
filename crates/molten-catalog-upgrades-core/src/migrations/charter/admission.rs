@@ -78,6 +78,8 @@ pub(crate) fn validate_parsed_plan<V>(plan: &UpgradePlan<V>) -> Result<()> {
     if has_kind("cutover") && !has_kind("transcript-rerun") {
         return Err(KernelError::invalid_harness("upgrade cutover requires a transcript-rerun task before cutover"));
     }
+    debug_assert!(!plan.session_id.is_empty());
+    debug_assert!(!plan.tasks.is_empty());
     Ok(())
 }
 

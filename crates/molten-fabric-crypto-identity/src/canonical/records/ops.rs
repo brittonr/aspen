@@ -32,6 +32,8 @@ pub fn profile(profile: &CryptoAdapterProfile) -> molten_node_host::error::Resul
         ]),
     ]);
     let admission_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!admission_ref.is_empty());
+    debug_assert!(issues.is_empty());
     Ok(Profile {
         profile: profile.clone(),
         admission_ref,
@@ -69,6 +71,8 @@ pub fn signature_domain(
     ]);
     let domain_ref = molten_preserves_shell::canonical_hash(&value)?;
     let bytes = molten_preserves_shell::canonical_bytes(&value)?;
+    debug_assert!(!domain_ref.is_empty());
+    debug_assert!(!bytes.is_empty());
     Ok(DomainEnvelope {
         domain: domain.clone(),
         domain_ref,
@@ -134,6 +138,8 @@ pub fn key_handle(input: KeyHandleInput<'_>) -> molten_node_host::error::Result<
         policy_ref: currentness_evidence_ref.to_string(),
     };
     plan_sign(&profile.profile, &request).map_err(|issues| validation_error("canonical key handle", &issues))?;
+    debug_assert!(!handle.secret_material_exposed);
+    debug_assert!(!handle.handle_ref.is_empty());
     Ok(KeyHandle { handle, value })
 }
 
@@ -164,6 +170,8 @@ pub fn signature_outcome(
     };
     let value = signature_value(&metadata, &signature);
     let outcome_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!outcome_ref.is_empty());
+    debug_assert!(signature_bytes <= profile.profile.max_signature_bytes);
     Ok(SignatureOutcome {
         metadata,
         signature,
@@ -189,6 +197,8 @@ pub fn verification_outcome(decision: VerificationDecision) -> molten_node_host:
         ]),
     ]);
     let outcome_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!outcome_ref.is_empty());
+    debug_assert!(!decision.profile_ref.is_empty());
     Ok(VerificationOutcome {
         decision,
         outcome_ref,

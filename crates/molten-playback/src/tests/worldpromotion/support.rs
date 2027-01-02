@@ -28,7 +28,7 @@ pub(super) fn intent(label: &str, class: RolloutIntentReleaseClass) -> RolloutEf
 
 pub(super) fn promotion_request() -> RolloutRequest {
     let policy_ref = WorldHeadPolicyRef::new(reference("promotion-policy")).expect("policy ref");
-    RolloutRequest {
+    let request = RolloutRequest {
         operation_ref: WorldPromotionOperationRef::new(reference("promotion-operation")).expect("operation ref"),
         branch_id: TipBranchId::new("release").expect("branch"),
         branch_class: TipBranchClass::Candidate,
@@ -50,7 +50,10 @@ pub(super) fn promotion_request() -> RolloutRequest {
             intent("retain", RolloutIntentReleaseClass::Retain),
         ],
         bounds: RolloutBounds::standard(),
-    }
+    };
+    assert_ne!(request.expected_head, request.candidate_head);
+    assert_eq!(request.intents.len(), 2);
+    request
 }
 
 pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: &RolloutRequest) {
@@ -96,6 +99,7 @@ pub(super) fn seed_head(storage: &molten_node_host::node_state::Scope, request: 
         })
         .expect("seed head");
     assert_eq!(outcome, molten_world_head::TipMutationOutcome::Applied);
+    assert!(plan.before.is_none());
 }
 
 pub(super) fn expected_initial_attempt(reservation: &RolloutReleaseReservation) -> WorldReleaseAttemptRef {

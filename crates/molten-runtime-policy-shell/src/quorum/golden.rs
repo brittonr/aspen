@@ -61,6 +61,7 @@ fn registry_refs(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
 }
 
 fn proposal_steps(runtime: &mut ControlRegistryRuntime, refs: &mut Vec<String>) {
+    let initial_len = refs.len();
     let set = envelope(
         runtime,
         "client:golden",
@@ -117,6 +118,8 @@ fn proposal_steps(runtime: &mut ControlRegistryRuntime, refs: &mut Vec<String>) 
         refs.push(proposal.registry_receipt.receipt_ref.clone());
         refs.extend(proposal.registry_receipt.diagnostics.iter().cloned());
     }
+    debug_assert_eq!(proposals.len(), 6);
+    debug_assert!(refs.len() > initial_len);
 }
 
 fn read_steps(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
@@ -144,6 +147,7 @@ fn read_steps(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
 }
 
 fn snapshot_steps(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
+    let initial_len = refs.len();
     let snapshot = snapshot_control_registry(&RaftSnapshotInput {
         group_ref: runtime.manifest.manifest_ref.clone(),
         term: runtime.term,
@@ -170,9 +174,12 @@ fn snapshot_steps(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
             &normalized_raft_commit_receipt_value(receipt, INITIAL_CONSENSUS_ENGINE_EPOCH).expect("normalized"),
         ));
     }
+    debug_assert!(!snapshot.snapshot_ref.is_empty());
+    debug_assert!(refs.len() > initial_len);
 }
 
 fn engine_steps(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
+    let initial_len = refs.len();
     let registry = default_consensus_engine_registry().expect("engine registry");
     refs.push(registry.registry_ref.clone());
     refs.extend(registry.entries.iter().map(|entry| entry.descriptor_ref.clone()));
@@ -194,9 +201,12 @@ fn engine_steps(runtime: &ControlRegistryRuntime, refs: &mut Vec<String>) {
         .expect("golden gate");
         refs.push(gate.receipt_ref);
     }
+    debug_assert!(!registry.registry_ref.is_empty());
+    debug_assert!(refs.len() > initial_len);
 }
 
 fn placement_steps(refs: &mut Vec<String>) {
+    let initial_len = refs.len();
     let members = vec![g_ref("member-a"), g_ref("member-b"), g_ref("member-c")];
     let placement_input = ConsensusPlacementInput {
         group_id: DEFAULT_GROUP_ID.to_string(),
@@ -236,6 +246,8 @@ fn placement_steps(refs: &mut Vec<String>) {
     })
     .expect("claim");
     refs.push(claim.receipt_ref);
+    debug_assert_eq!(refs.len(), initial_len.saturating_add(3));
+    debug_assert!(refs[initial_len..].iter().all(|item| !item.is_empty()));
 }
 
 // r[verify molten.coordination.no_std_coordination_and_registry_kernel]

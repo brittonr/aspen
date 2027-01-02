@@ -92,6 +92,8 @@ pub fn run(
         }
     }
     let fault_classes = fault_kinds.into_iter().map(|kind| kind.as_str().to_string()).collect();
+    debug_assert!(!state_refs.is_empty());
+    debug_assert!(state_refs.len() > transitions.len());
     Ok(Trace {
         transitions,
         state_refs,

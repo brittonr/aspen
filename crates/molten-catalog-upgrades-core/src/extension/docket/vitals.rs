@@ -77,6 +77,8 @@ pub fn plugin_health_receipt_value(input: &HealthReceiptInput<'_>) -> Result<Pac
     } else {
         PLUGIN_DECISION_DENY
     };
+    debug_assert!(is_healthy || !diagnostics.is_empty());
+    debug_assert_eq!(decision == PLUGIN_DECISION_PASS, is_healthy && diagnostics.is_empty());
     Ok(record("plugin-health-receipt-v1", vec![
         string(PLUGIN_HEALTH_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), decision),
@@ -120,6 +122,8 @@ pub fn parse_plugin_health_receipt(value: &PackedValue) -> Result<PluginHealthRe
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[7], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginHealthReceipt {
         receipt_ref: canonical_hash(value),
         decision,
@@ -156,6 +160,8 @@ pub fn plugin_removal_receipt_value(input: &RemovalReceiptInput<'_>) -> Result<P
         diagnostics.push_limited(diagnostic, MAX_PLUGIN_DIAGNOSTICS, "plugin removal diagnostics")?;
     }
     let [has_services, has_assertions, has_handles, has_catalog] = cleanup;
+    debug_assert!(!cleanup.contains(&false) || !diagnostics.is_empty());
+    debug_assert!(!manifest.plugin_ref.is_empty());
     Ok(record("plugin-removal-receipt-v1", vec![
         string(PLUGIN_REMOVAL_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
@@ -196,6 +202,8 @@ pub fn parse_plugin_removal_receipt(value: &PackedValue) -> Result<PluginRemoval
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[9], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginRemovalReceipt {
         receipt_ref: canonical_hash(value),
         decision,

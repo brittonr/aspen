@@ -114,6 +114,8 @@ fn validate_actormap_transaction(state: &RuntimeActormapTransactionState) -> Vec
         RuntimeActormapTransactionOutcome::Committed => validate_commit(&sets),
         RuntimeActormapTransactionOutcome::RolledBack => validate_rollback(&sets),
     });
+    debug_assert!(sets.before.len() <= state.before_object_refs.len());
+    debug_assert!(sets.after.len() <= state.after_object_refs.len());
     normalized(diagnostics)
 }
 
@@ -139,6 +141,8 @@ fn validate_commit(sets: &ObjectSets<'_>) -> Vec<String> {
     if has_set_intersection(&sets.removed, &sets.used) {
         diagnostics.push("removed-object-used-after-removal".to_string());
     }
+    debug_assert!(diagnostics.len() <= 6);
+    debug_assert!(expected_after.len() >= sets.spawned.len());
     diagnostics
 }
 

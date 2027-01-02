@@ -108,6 +108,8 @@ pub fn build_readback(input: &Input) -> Result<Readback> {
     };
     let value = value(input, decision, &diagnostics, &fields)?;
     let fingerprint_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!fingerprint_ref.is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
     Ok(Readback {
         decision: decision.to_string(),
         diagnostics,
@@ -136,6 +138,8 @@ pub fn explain(readback: &Readback) -> Result<String> {
         lines.push(format!("diagnostics={}", readback.diagnostics.join("; ")));
     }
     lines.push(EVIDENCE_ONLY_CAVEAT.to_string());
+    debug_assert!(lines.len() >= 2);
+    debug_assert!(lines.last().is_some_and(|line| line == EVIDENCE_ONLY_CAVEAT));
     Ok(lines.join("\n"))
 }
 
@@ -175,6 +179,8 @@ pub fn diff_readbacks(left: &Readback, right: &Readback) -> Result<Diff> {
     };
     let value = diff_value(left, right, decision, &diagnostics)?;
     let diff_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!diff_ref.is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
     Ok(Diff {
         decision: decision.to_string(),
         diagnostics,
@@ -214,6 +220,8 @@ pub fn evaluate_readback_authorization_use(input: ReadbackAuthorizationInput<'_>
         field_sequence("diagnostics", string_values(&diagnostics)?),
         field_sequence("caveats", string_values(&[EVIDENCE_ONLY_CAVEAT.to_string()])?),
     ]);
+    debug_assert!(!diagnostics.is_empty());
+    debug_assert!(diagnostics.iter().any(|item| item == "effective-config-readback-is-evidence-only"));
     Ok(AuthorizationUse {
         decision: DECISION_DENY.to_string(),
         diagnostics,
@@ -273,5 +281,7 @@ fn select_fields(
             traces: sources.clone(),
         });
     }
+    debug_assert_eq!(fields.len(), grouped.len());
+    debug_assert!(fields.len() <= MAX_FIELDS);
     Ok((fields, diagnostics))
 }

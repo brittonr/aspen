@@ -81,6 +81,8 @@ pub fn primitive_transition(
         Err(error) => return primitive_denial_transition(committed, request, vec![error.failure_text()]),
     };
     prepared.state.time_ticks = sample.ticks;
+    debug_assert!(prepared.state.time_ticks >= committed.state.time_ticks);
+    debug_assert!(!prepared.checks.is_empty());
     Ok(PrimitiveTransitionResult {
         kind: crate::voucher::TRANSITION_KIND_ADVANCE.to_owned(),
         decision: "pass".to_owned(),
@@ -107,6 +109,8 @@ pub fn primitive_denial_transition(
             service: &request.service,
             key: &request.key,
         })?;
+    debug_assert!(!request.service.is_empty());
+    debug_assert!(!request.key.is_empty());
     Ok(PrimitiveTransitionResult {
         kind: crate::voucher::TRANSITION_KIND_DENY_PRESERVE.to_owned(),
         decision: "deny".to_owned(),

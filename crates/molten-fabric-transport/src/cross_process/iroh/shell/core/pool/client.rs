@@ -106,6 +106,8 @@ impl MeshPoolClient {
                 "mesh pool outbound frame exceeds admitted frame bound",
             ));
         }
+        debug_assert!(payload_len > 0);
+        debug_assert!(payload_len <= self.config.max_frame_bytes);
 
         let (conn, was_reused) = self.acquire_connection(target).await?;
         match self.exchange_on_connection(&conn, payload).await {
@@ -195,28 +197,29 @@ impl MeshPoolClient {
             let mut cache = self.cache.lock().await;
             if !cache.contains_key(&target.endpoint_id) {
                 while cache.len() >= self.config.max_peers {
-                    let oldest_key =
-                        cache.iter().min_by_key(|(_, entry)| entry.last_touch_seq).map(|(peer_id, _)| *peer_id);
-                    if let Some(evict_id) = oldest_key {
-                        if let Some(evicted) = cache.remove(&evict_id) {
-                            evicted.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-capacity-evict");
-                        }
-                        self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    } else {
+                    let Some(evict_id) =
+                        cache.iter().min_by_key(|(_, entry)| entry.last_touch_seq).map(|(peer_id, _)| *peer_id)
+                    else {
                         break;
+                    };
+                    if let Some(evicted) = cache.remove(&evict_id) {
+                        evicted.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-capacity-evict");
                     }
+                    self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
             }
-            if let Some(previous) = cache.insert(target.endpoint_id, super::options::CachedPeerConnection {
+            let entry = super::options::CachedPeerConnection {
                 connection: connection.clone(),
                 streams_used: 1,
                 last_touch_seq: seq,
-            }) {
+            };
+            if let Some(previous) = cache.insert(target.endpoint_id, entry) {
                 previous.connection.close(IROH_CLOSE_CODE.into(), b"mesh-pool-replaced");
                 self.counters.evictions.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
+            debug_assert!(cache.len() <= self.config.max_peers);
         }
-
+        debug_assert_eq!(connection.remote_id(), target.endpoint_id);
         Ok((connection, false))
     }
 

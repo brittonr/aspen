@@ -137,30 +137,9 @@ pub fn run_simulation(input: &SimulationInput) -> Result<SimulationRun> {
     let seed_ref = canonical_ref(&seed_value(&input.seed)?)?;
     let scheduler_ref = canonical_ref(&scheduler_profile_value(&input.scheduler)?)?;
     let fault_plan_ref = canonical_ref(&fault_plan_value(&input.fault_plan)?)?;
-    let mut event_outcomes = Vec::with_capacity(input.commands.len());
-    let mut committed = OrderedSet::new();
-    let mut denied = OrderedSet::new();
-    let mut diagnostics = OrderedSet::new();
-
-    for (index, command) in input.commands.iter().enumerate() {
-        let tick = command_tick(index)?;
-        let evaluation = evaluate_command(command, &input.fault_plan.events, &committed)?;
-        for diagnostic in &evaluation.diagnostics {
-            diagnostics.insert(diagnostic.clone());
-        }
-        if evaluation.counts_as_commit {
-            committed.insert(command.operation_id.clone());
-        }
-        if evaluation.decision == DENY_DECISION {
-            denied.insert(command.operation_id.clone());
-        }
-        event_outcomes.push(simulation_event_outcome(tick, command, evaluation)?);
-    }
-
+    let (event_outcomes, committed_operation_ids, denied_operation_ids, diagnostics) =
+        evaluate_simulation_commands(input)?;
     let event_refs = event_outcomes.iter().map(|outcome| outcome.event_ref.clone()).collect::<Vec<_>>();
-    let committed_operation_ids = committed.into_iter().collect::<Vec<_>>();
-    let denied_operation_ids = denied.into_iter().collect::<Vec<_>>();
-    let diagnostics = diagnostics.into_iter().collect::<Vec<_>>();
     let decision = denial_decision(&denied_operation_ids);
     let final_state = final_state_value(&committed_operation_ids, &denied_operation_ids, &event_refs)?;
     let final_state_ref = canonical_ref(&final_state)?;
@@ -180,6 +159,8 @@ pub fn run_simulation(input: &SimulationInput) -> Result<SimulationRun> {
         diagnostics: &diagnostics,
     })?;
     let receipt_ref = canonical_ref(&value)?;
+    debug_assert_eq!(event_refs.len(), input.commands.len());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(SimulationRun {
         decision,
         topology_ref,
@@ -200,6 +181,37 @@ pub fn run_simulation(input: &SimulationInput) -> Result<SimulationRun> {
         receipt_ref,
         value,
     })
+}
+
+fn evaluate_simulation_commands(
+    input: &SimulationInput,
+) -> Result<(Vec<SimulationEventOutcome>, Vec<String>, Vec<String>, Vec<String>)> {
+    let mut event_outcomes = Vec::with_capacity(input.commands.len());
+    let mut committed = OrderedSet::new();
+    let mut denied = OrderedSet::new();
+    let mut diagnostics = OrderedSet::new();
+    for (index, command) in input.commands.iter().enumerate() {
+        let tick = command_tick(index)?;
+        let evaluation = evaluate_command(command, &input.fault_plan.events, &committed)?;
+        for diagnostic in &evaluation.diagnostics {
+            diagnostics.insert(diagnostic.clone());
+        }
+        if evaluation.counts_as_commit {
+            committed.insert(command.operation_id.clone());
+        }
+        if evaluation.decision == DENY_DECISION {
+            denied.insert(command.operation_id.clone());
+        }
+        event_outcomes.push(simulation_event_outcome(tick, command, evaluation)?);
+    }
+    debug_assert_eq!(event_outcomes.len(), input.commands.len());
+    debug_assert!(committed.len() <= input.commands.len());
+    Ok((
+        event_outcomes,
+        committed.into_iter().collect(),
+        denied.into_iter().collect(),
+        diagnostics.into_iter().collect(),
+    ))
 }
 
 /// A run passes only when no operation was denied.
@@ -227,6 +239,8 @@ pub(super) fn simulation_event_outcome(
         commit_ref: &command.commit_ref,
     })?;
     let event_ref = canonical_ref(&event_value)?;
+    debug_assert!(!event_ref.is_empty());
+    debug_assert!(!command.operation_id.is_empty());
     Ok(SimulationEventOutcome {
         tick,
         operation_id: command.operation_id.clone(),

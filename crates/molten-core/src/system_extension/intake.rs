@@ -162,6 +162,8 @@ pub fn admit_system_extension_manifest(
     policy_refs.dedup();
     provenance_refs.dedup();
     compatible_state_schemas.dedup();
+    debug_assert_eq!(required_bindings.len(), required_port_requirements.len());
+    debug_assert!(compatible_state_schemas.contains(&input.state_schema));
     Ok(AdmittedSystemExtensionManifest {
         extension_id: input.extension_id.clone(),
         service_id: input.service_id.clone(),

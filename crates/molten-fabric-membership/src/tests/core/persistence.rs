@@ -22,6 +22,7 @@ pub(in super::super) fn initialize_acknowledged(persistence: &mut dyn Assignment
         current = receipt.transition.next;
     }
     assert!(lifecycle.calls.is_empty(), "initialization never fabricates role-effect evidence");
+    assert_eq!(current.state, AssignmentState::Acknowledged);
     current
 }
 

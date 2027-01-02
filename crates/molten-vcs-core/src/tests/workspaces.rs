@@ -24,8 +24,12 @@ fn acquire_lease(sm: &mut crate::state_machine::RepositoryStateMachine, spec: Le
             },
         )
         .expect("acquire lease");
+    assert_eq!(acq.log_index, spec.log_index);
     match acq.outcome {
-        crate::state_machine::ApplyOutcome::WorkspaceLeaseAcquired { fence_token, .. } => fence_token,
+        crate::state_machine::ApplyOutcome::WorkspaceLeaseAcquired { fence_token, .. } => {
+            assert!(fence_token > 0);
+            fence_token
+        }
         other => panic!("unexpected outcome: {other:?}"),
     }
 }

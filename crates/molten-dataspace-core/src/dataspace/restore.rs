@@ -45,6 +45,8 @@ impl RuntimeSnapshot {
                 })?;
             }
         }
+        debug_assert!(!self.exceeds_restore_bounds());
+        debug_assert!(self.facets.len() <= MAX_FACETS);
         Ok(())
     }
 
@@ -76,6 +78,8 @@ impl RuntimeSnapshot {
             }
             cursor = parent.parent.as_ref();
         }
+        debug_assert!(!self.exceeds_restore_bounds());
+        debug_assert!(self.facets.len() <= MAX_FACETS);
         Ok(())
     }
 
@@ -87,6 +91,8 @@ impl RuntimeSnapshot {
         if facet.actor != target.actor || facet.state != RuntimeFacetState::Running {
             return Err(snapshot_error("runtime snapshot scope facet ownership/state mismatch"));
         }
+        debug_assert!(!self.exceeds_restore_bounds());
+        debug_assert!(self.facets.len() <= MAX_FACETS);
         Ok(())
     }
 }

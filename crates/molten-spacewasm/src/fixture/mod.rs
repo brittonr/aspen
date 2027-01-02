@@ -130,6 +130,8 @@ fn drive_engine(
         }
     }
     report.events = engine.cleanup();
+    debug_assert!(!report.events.is_empty());
+    debug_assert!(report.observation.is_some() || !matches!(report.outcome, Outcome::Finished));
 }
 
 /// Every context resolves live admission, and every host interaction uses Start's
@@ -172,6 +174,8 @@ pub fn run(mut request: Request<'_>) -> Result<Report, String> {
     report.host_dispatches = dispatches.get();
     report.cleanup = super::allocation::Budget::enter(0).is_ok();
     evaluate::assess(&mut report, &request.expected);
+    debug_assert_eq!(report.passed, report.blockers.is_empty());
+    debug_assert_eq!(report.name, request.name);
     Ok(report)
 }
 

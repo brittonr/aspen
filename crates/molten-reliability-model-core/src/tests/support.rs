@@ -24,6 +24,8 @@ pub(super) fn validate(
 
 pub(super) fn register() -> crate::profile::Register {
     let reference = alloc::format!("blake3:{}", "a".repeat(64));
+    assert_eq!(reference.len(), 71);
+    assert!(crate::profile::is_ref(&reference));
     crate::profile::Register {
         schema: "molten.live-register-profile.v1".into(),
         group: "g".into(),
@@ -91,6 +93,8 @@ pub(super) fn history(input: &crate::profile::Admitted) -> crate::history::Docum
         observed.completed_ns = observed.started_ns + 1;
         events.extend(crate::history::project_attempt(input, operation, &observed).expect("pair"));
     }
+    assert_eq!(events.len(), plan.operations.len() * 2);
+    assert!(!input.profile_ref().is_empty());
     let evidence = &input.profile().evidence;
     crate::history::Document {
         schema_version: 2,

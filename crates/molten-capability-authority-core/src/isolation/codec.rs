@@ -171,6 +171,8 @@ pub(super) fn parse_wire_token<'a>(
     }
     validate_canonical_ref(nonce_ref, crate::wire::FieldLabel("nonce_ref"))?;
     validate_canonical_ref(digest_blake3, crate::wire::FieldLabel("digest_blake3"))?;
+    debug_assert!(expires_at_secs > 0);
+    debug_assert!(!cluster_id.is_empty());
 
     Ok(ParsedWireToken {
         cluster_id,

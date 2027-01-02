@@ -114,6 +114,8 @@ impl<P: ExecutionOutputPublisher> ExecutionFabricPort for SimulatedAdapter<P> {
                 },
             )
         })?;
+        debug_assert_eq!(request.plan.profile.descriptor.kind, RunnerSpecKind::DeterministicSimulation);
+        debug_assert!(process.lifecycle.is_terminal());
         self.publish_and_record(request, process)
     }
 
@@ -191,6 +193,8 @@ impl<P: ExecutionOutputPublisher> SimulatedAdapter<P> {
                 },
             ));
         }
+        debug_assert!(!is_publication_failed);
+        debug_assert!(!receipt.receipt_ref.is_empty());
         Ok(receipt)
     }
 
@@ -233,6 +237,8 @@ fn validate_scripted_process(request: &Request, process: &ProcessObservation) ->
             return Err(format!("scripted {} truncation fact is inconsistent", stream.role));
         }
     }
+    debug_assert!(process.lifecycle.is_terminal());
+    debug_assert!(process.stdout.observed_bytes >= process.stdout.retained_byte_count);
     Ok(())
 }
 

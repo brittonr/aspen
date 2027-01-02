@@ -86,6 +86,8 @@ fn validate_serve_args(args: &ComputeServeArgs) -> molten::failures::Result<()> 
     if let Some(state_root) = args.state_root.as_deref() {
         let _root = molten_node_host::node_state::DirectoryRoot::open_existing(state_root)?;
     }
+    debug_assert!(args.interval_secs >= molten_node_host::compute_agent::MIN_SERVE_INTERVAL_SECS);
+    debug_assert!(args.interval_secs <= molten_node_host::compute_agent::MAX_SERVE_INTERVAL_SECS);
     Ok(())
 }
 
@@ -127,6 +129,8 @@ impl ServeRuntime {
                 publish_interval_ms: interval_ms,
                 offer_ttl_secs,
             })?;
+        debug_assert!(interval_ms > 0);
+        debug_assert!(offer_ttl_secs >= molten_node_host::compute_agent::DEFAULT_OFFER_TTL_SECS);
         Ok(Self {
             probe,
             agent,
@@ -135,6 +139,34 @@ impl ServeRuntime {
             last_agent_ms: None,
             ticks_completed: 0,
         })
+    }
+
+    fn sync_ledger_from_state_root(
+        &mut self,
+        state_root: &std::path::Path,
+        probed: &molten::compute_capacity::ProbedHostResources,
+    ) -> molten::failures::Result<()> {
+        let live_reservations = super::load_live_reservations_readonly(state_root, probed.offer.observed_at)?;
+        let live_ids: std::collections::BTreeSet<&str> = live_reservations
+            .iter()
+            .filter(|rec| rec.host_id == probed.offer.host_id)
+            .map(|rec| rec.allocation_id.as_str())
+            .collect();
+        for existing_id in self.agent.ledger().active_allocation_ids(&probed.offer.host_id) {
+            if !live_ids.contains(existing_id.as_str()) {
+                let _ = self.agent.ledger_mut().remove_reservation(&existing_id);
+            }
+        }
+        for rec in &live_reservations {
+            if rec.host_id == probed.offer.host_id {
+                let alloc = super::book::persisted_to_allocation(rec, probed);
+                self.agent.ledger_mut().record_reservation(alloc)?;
+            }
+        }
+        let _ = self.agent.ledger_mut().reap_expired(probed.offer.observed_at);
+        debug_assert!(!probed.offer.host_id.is_empty());
+        debug_assert!(live_ids.len() <= live_reservations.len());
+        Ok(())
     }
 
     fn run_tick(&mut self, args: &ComputeServeArgs) -> molten::failures::Result<ComputeServeSummary> {
@@ -156,24 +188,7 @@ impl ServeRuntime {
             molten::failures::Failure::invalid_harness("compute serve tick did not produce a probed host offer")
         })?;
         if let Some(state_root) = args.state_root.as_deref() {
-            let live_reservations = super::load_live_reservations_readonly(state_root, probed.offer.observed_at)?;
-            let live_ids: std::collections::BTreeSet<&str> = live_reservations
-                .iter()
-                .filter(|rec| rec.host_id == probed.offer.host_id)
-                .map(|rec| rec.allocation_id.as_str())
-                .collect();
-            for existing_id in self.agent.ledger().active_allocation_ids(&probed.offer.host_id) {
-                if !live_ids.contains(existing_id.as_str()) {
-                    let _ = self.agent.ledger_mut().remove_reservation(&existing_id);
-                }
-            }
-            for rec in &live_reservations {
-                if rec.host_id == probed.offer.host_id {
-                    let alloc = super::book::persisted_to_allocation(rec, &probed);
-                    self.agent.ledger_mut().record_reservation(alloc)?;
-                }
-            }
-            let _ = self.agent.ledger_mut().reap_expired(probed.offer.observed_at);
+            self.sync_ledger_from_state_root(state_root, &probed)?;
         }
 
         let deductions = self.agent.ledger().host_reservation_deductions(&probed.offer.host_id);
@@ -192,6 +207,8 @@ impl ServeRuntime {
             molten_node_host::compute_agent::host_fs::publish_compute_offer_atomic(&args.offer_path, &offer_bytes)?;
         self.ticks_completed = self.ticks_completed.saturating_add(1);
         let metrics = self.agent.metrics();
+        debug_assert!(self.ticks_completed >= 1);
+        debug_assert!(bytes_written > 0);
         Ok(ComputeServeSummary {
             schema: fleet_offer.schema,
             host_id: fleet_offer.host_id,

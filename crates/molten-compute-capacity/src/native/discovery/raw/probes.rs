@@ -26,6 +26,8 @@ pub(super) fn collect_tenstorrent_chips() -> Vec<super::TenstorrentChipSnapshot>
         });
     }
     chips.sort_by_key(|chip| chip.index);
+    debug_assert!((chips.len() as u64) <= MAX_TENSTORRENT_CHIPS);
+    debug_assert!(chips.windows(2).all(|w| w[0].index <= w[1].index));
     chips
 }
 
@@ -51,6 +53,8 @@ pub(super) fn collect_accel_devices() -> Vec<super::AccelDeviceSnapshot> {
             driver_name,
         });
     }
+    debug_assert!((devices.len() as u64) <= MAX_ACCEL_DEVICES);
+    debug_assert!(devices.iter().all(|dev| dev.name.starts_with("accel")));
     devices
 }
 
@@ -82,6 +86,8 @@ pub(super) fn collect_nvidia_gpus() -> Vec<super::NvidiaGpuSnapshot> {
             vram_total_bytes: None,
         });
     }
+    debug_assert!((gpus.len() as u64) <= MAX_NVIDIA_GPUS);
+    debug_assert!(gpus.iter().all(|gpu| gpu.index < MAX_NVIDIA_INDEX));
     gpus
 }
 
@@ -119,6 +125,8 @@ pub(super) fn collect_video_devices() -> Vec<super::VideoDeviceSnapshot> {
             name: label,
         });
     }
+    debug_assert!((devices.len() as u64) <= MAX_VIDEO_DEVICES);
+    debug_assert!(devices.iter().all(|dev| dev.device_path.starts_with("/dev/video")));
     devices
 }
 

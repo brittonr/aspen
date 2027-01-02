@@ -182,6 +182,8 @@ fn map_statement_and_policy(
             currentness_ref,
         }],
     };
+    debug_assert_eq!(policy.threshold, STANDALONE_THRESHOLD_ONE);
+    debug_assert_eq!(statement.scope, scope);
     Ok((policy, scope, statement))
 }
 

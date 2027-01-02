@@ -47,6 +47,8 @@ impl EffectResponse {
                 molten_preserves_core::build::string(detail),
             ]),
         };
+        debug_assert!(!tag.is_empty());
+        debug_assert!(payload.len() <= 2);
         molten_preserves_core::build::record(RESPONSE_RECORD_LABEL, alloc::vec![
             molten_preserves_core::build::string(super::EFFECT_RESPONSE_SCHEMA),
             molten_preserves_core::build::string(tag),
@@ -76,6 +78,8 @@ impl EffectResponse {
         }
         let tag = expect_string(&fields[1], "response.tag")?;
         let args = expect_sequence(&fields[2], "response.args")?;
+        debug_assert_eq!(schema, super::EFFECT_RESPONSE_SCHEMA);
+        debug_assert_eq!(fields.len(), 3);
         match tag {
             "kv-miss" => {
                 expect_arity(args, 0, "kv-miss")?;
@@ -155,6 +159,8 @@ pub(super) fn expect_record<'a>(
             rec.fields.len()
         )));
     }
+    debug_assert_eq!(label, expected_label);
+    debug_assert_eq!(rec.fields.len(), expected_arity);
     Ok(&rec.fields)
 }
 
@@ -234,9 +240,12 @@ pub(super) fn expect_u64(
             let signed = n.to_i128().ok_or_else(|| {
                 super::EffectCodecError::InvalidEnvelope(alloc::format!("integer overflow for {field}"))
             })?;
-            u64::try_from(signed).map_err(|_| {
+            let value = u64::try_from(signed).map_err(|_| {
                 super::EffectCodecError::InvalidEnvelope(alloc::format!("expected non-negative u64 for {field}"))
-            })
+            })?;
+            debug_assert!(signed >= 0);
+            debug_assert_eq!(i128::from(value), signed);
+            Ok(value)
         }
         PackedValue::Boolean(_)
         | PackedValue::Double(_)

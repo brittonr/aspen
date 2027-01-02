@@ -27,6 +27,8 @@ pub(super) fn make_resolver(spec: ResolverSpec<'_>) -> (EncryptedSignedHintLooku
         initial_epoch: MembershipEpoch::new(spec.epoch).expect("epoch"),
     })
     .expect("hint lookup");
+    debug_assert!(!spec.reader.is_empty());
+    debug_assert!(!spec.scope.is_empty());
     (lookup, relay_url)
 }
 
@@ -111,6 +113,8 @@ fn provisioned_east_resolver() -> (EncryptedSignedHintLookup, ScopeSecretKey) {
             Some(scope_key.clone()),
         )
         .expect("provision scope key");
+    debug_assert!(scope_key.key_id().as_str().starts_with("blake3:"));
+    debug_assert!(!scope_key.key_id().as_str().is_empty());
     (lookup, scope_key)
 }
 

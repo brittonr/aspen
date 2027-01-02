@@ -90,6 +90,8 @@ pub fn validate(input: &Input) -> Result<Validation> {
     };
     let value = value(input, decision, &diagnostics)?;
     let validation_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert!(!validation_ref.is_empty());
+    debug_assert_eq!(decision == DECISION_PASS, diagnostics.is_empty());
     Ok(Validation {
         decision: decision.to_string(),
         diagnostics,
@@ -159,6 +161,7 @@ fn validate_freshness(input: &Input) -> Vec<String> {
     if input.tier != "release" {
         return Vec::new();
     }
+    debug_assert_eq!(input.tier, "release");
     let mut diagnostics = Vec::new();
     match (
         input.freshness.expected_generated_export_ref.as_ref(),
@@ -177,6 +180,7 @@ fn validate_freshness(input: &Input) -> Vec<String> {
         (None, _) => diagnostics.push("missing-expected-generated-export-ref".to_string()),
         (_, None) => diagnostics.push("missing-actual-generated-export-ref".to_string()),
     }
+    debug_assert!(!diagnostics.is_empty() || input.freshness.actual_generated_export_ref.is_some());
     diagnostics
 }
 

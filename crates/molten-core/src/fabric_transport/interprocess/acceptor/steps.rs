@@ -106,6 +106,8 @@ pub(super) fn transition_forced_drain(
     };
     next.drain_reason = Some(reason);
     next.terminal_class = Some(terminal_class);
+    debug_assert_eq!(next.drain_reason, Some(reason));
+    debug_assert_eq!(next.terminal_class, Some(terminal_class));
     Ok(CrossProcessListenerTransition {
         next,
         action: if state.active_sessions == 0 {
@@ -134,6 +136,8 @@ pub(super) fn transition_close(
     if next.terminal_class.is_none() {
         next.terminal_class = Some(ListenerTerminalClass::Clean);
     }
+    debug_assert_eq!(next.phase, CrossProcessListenerPhase::Closing);
+    debug_assert!(next.terminal_class.is_some());
     Ok(CrossProcessListenerTransition {
         next,
         action: ListenerShellAction::CloseEndpoint,
@@ -189,6 +193,8 @@ pub(super) fn transition_replace(
     let mut next = state.clone();
     next.phase = CrossProcessListenerPhase::Replaced;
     next.terminal_class = Some(ListenerTerminalClass::Replaced);
+    debug_assert!(replacement_generation > state.identity.generation);
+    debug_assert_eq!(next.phase, CrossProcessListenerPhase::Replaced);
     Ok(CrossProcessListenerTransition {
         next,
         action: ListenerShellAction::FenceReplacement,

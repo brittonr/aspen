@@ -85,7 +85,10 @@ pub fn identify_storage_fault_receipt(receipt: &StorageFaultReceipt) -> String {
     for non_claim in &receipt.non_claims {
         text(non_claim);
     }
-    format!("blake3:{}", hasher.finalize().to_hex())
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(crate::fabric::valid_blake3_ref(&digest));
+    debug_assert_ne!(digest, receipt.schema);
+    digest
 }
 
 /// Validate a storage-fault receipt against the campaign's exact cohort.
@@ -116,6 +119,8 @@ pub fn validate_storage_fault_receipt(
     if identify_storage_fault_receipt(receipt) != receipt.receipt_ref {
         issues.push(StorageFaultReceiptIssue::IdentityMismatch);
     }
+    debug_assert!(!issues.is_empty() || receipt.schema == STORAGE_FAULT_RECEIPT_SCHEMA);
+    debug_assert!(!issues.is_empty() || receipt.non_claims.len() >= STORAGE_FAULT_NON_CLAIMS.len());
     issues
 }
 

@@ -12,6 +12,7 @@ pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, super::
     let bytes = memory
         .load(0, byte_len)
         .map_err(|_| super::super::continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
+    debug_assert_eq!(bytes.len(), byte_len);
     let memory_ref = molten_preserves_shell::content_ref_from_bytes(bytes);
     let globals = store.modules()[0]
         .globals
@@ -34,6 +35,7 @@ pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, super::
         molten_preserves_shell::string(memory_ref),
         molten_preserves_shell::sequence(globals),
     ]);
+    debug_assert_eq!(store.modules().len(), 1);
     molten_preserves_shell::canonical_hash(&value)
         .map_err(|_| super::super::continuation::Failure::Proof("terminal-state-identity".into()))
 }

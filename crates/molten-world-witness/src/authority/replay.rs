@@ -51,6 +51,8 @@ impl Guard<'_> {
                 .map_err(|_| super::denied())?;
         let observed = replay_ledger_core::ReplayLedgerPort::load(self.store, scope.slot_identity())
             .map_err(|_| super::denied())?;
+        debug_assert!(self.trust.authority_generation > 0);
+        debug_assert!(!self.claim_ref.is_empty());
         match replay_ledger_core::plan_consumption(scope, attempt, observed) {
             replay_ledger_core::ConsumptionDecision::Reserved { attempt: owner } if owner == attempt => Ok(()),
             replay_ledger_core::ConsumptionDecision::First { command } => {
@@ -87,6 +89,8 @@ impl Guard<'_> {
     ) -> molten_node_host::error::Result<()> {
         let observed = replay_ledger_core::ReplayLedgerPort::load(self.store, scope.slot_identity())
             .map_err(|_| super::denied())?;
+        debug_assert!(self.trust.authority_generation > 0);
+        debug_assert!(!self.claim_ref.is_empty());
         match replay_ledger_core::plan_consumption(scope, attempt, observed) {
             replay_ledger_core::ConsumptionDecision::Reserved { attempt: owner } if owner == attempt => Ok(()),
             replay_ledger_core::ConsumptionDecision::Reserved { .. }

@@ -44,6 +44,8 @@ impl IrohPeerMesh {
         };
         let observation = self.execute_bidi_stream(&connection, frame).await;
         let verdict = self.finish_bidi_stream(&key, stream_id, &observation).await?;
+        debug_assert!(payload_len > 0);
+        debug_assert!(payload_len <= self.config.bounds.max_frame_bytes.get());
         Ok(SendReceipt {
             stream_id,
             sequence,
@@ -97,6 +99,8 @@ impl IrohPeerMesh {
         .await;
         self.release_stream_slot(&key, MeshStreamKind::UnidirectionalHeartbeat).await?;
         send_res?;
+        debug_assert!(!self.config.io_timeout.is_zero());
+        debug_assert_eq!(key.alpn, MeshAlpn::mesh_pool_v2());
         Ok(HeartbeatReceipt {
             generation: key.generation,
             sequence,
@@ -143,6 +147,8 @@ impl IrohPeerMesh {
                 _ => FrameAckObservation::StreamReset,
             };
         }
+        debug_assert!(!frame.payload.is_empty());
+        debug_assert!(!self.config.io_timeout.is_zero());
         match read_compact_ack(&mut receive, self.config.io_timeout).await {
             Ok(ack) => FrameAckObservation::AckReceived(ack),
             Err(FrameError::Timeout(_)) => FrameAckObservation::AckTimedOut,
@@ -185,6 +191,8 @@ impl IrohPeerMesh {
             drained.close(iroh::endpoint::VarInt::from_u32(hub::POOL_CLOSE_CODE), b"drained-reaped");
         }
         guard.pool_state = next_pool;
+        debug_assert!(!guard.ack_tracker.pending.contains_key(&stream_id));
+        debug_assert_eq!(key.alpn, MeshAlpn::mesh_pool_v2());
         Ok(verdict)
     }
 

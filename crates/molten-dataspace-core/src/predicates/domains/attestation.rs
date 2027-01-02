@@ -77,8 +77,11 @@ pub(crate) fn build_receipt(input: ReceiptInput) -> RuntimePredicateReceipt {
         refs_sequence(&checks),
         refs_sequence(&input.diagnostics),
     ]);
+    let receipt_ref = canonical_hash(&value);
+    debug_assert!(!input_ref.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     RuntimePredicateReceipt {
-        receipt_ref: canonical_hash(&value),
+        receipt_ref,
         predicate: input.predicate.to_string(),
         input_ref,
         decision: input.decision,

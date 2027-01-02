@@ -83,6 +83,8 @@ pub fn parse_exchange_manifest(value: &Value) -> Result<ExchangeManifest> {
         value: value.clone(),
     };
     validate_exchange_manifest(&manifest)?;
+    debug_assert_eq!(fields.len(), 10);
+    debug_assert!(!manifest.manifest_ref.is_empty());
     Ok(manifest)
 }
 
@@ -121,6 +123,8 @@ pub fn install_exchange_manifest(
     for (role, local_state) in registries.roles.iter().zip(states) {
         endpoints.push(role_projection_value(manifest, role, local_state)?);
     }
+    debug_assert_eq!(endpoints.len(), registries.roles.len());
+    debug_assert!(!manifest.manifest_ref.is_empty());
     install_receipt(manifest, &registries, endpoints, "pass", Vec::new())
 }
 
@@ -146,6 +150,8 @@ fn validate_exchange_manifest_input(input: &ExchangeManifestInput) -> Result<()>
     crate::rules::validate_refs(&input.capability_refs, "protocol capability ref")?;
     crate::rules::validate_refs(&input.resource_refs, "protocol resource ref")?;
     parse_choreography_script(&input.global)?;
+    debug_assert!(!input.protocol_id.is_empty());
+    debug_assert!(input.payloads.len() <= MAX_PROTOCOL_ITEMS);
     Ok(())
 }
 
@@ -216,6 +222,8 @@ fn validate_steps(steps: &[crate::manifest::CommInput], manifest: &ExchangeManif
             return Err(KernelError::artifact(format!("unknown protocol payload tag {}", step.payload_tag)));
         }
     }
+    debug_assert!(steps.len() <= MAX_PROTOCOL_STEPS);
+    debug_assert!(steps.iter().all(|step| manifest.payloads.iter().any(|payload| payload.tag == step.payload_tag)));
     Ok(())
 }
 

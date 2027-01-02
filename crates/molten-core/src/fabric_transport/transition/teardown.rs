@@ -43,6 +43,8 @@ pub(super) fn half_close_stream(
     };
     let mut half_closed = event(kind, step, &session.protocol_id, EventScope::stream(handle));
     half_closed.terminal = is_terminal;
+    debug_assert_eq!(next_stream.phase, next_phase);
+    debug_assert_eq!(half_closed.terminal, is_terminal);
     applied(next, half_closed)
 }
 
@@ -67,6 +69,8 @@ pub(super) fn close_stream(
     next_stream.phase = StreamPhase::Closed;
     let mut closed = event(TransportEventKind::StreamClosed, step, &session.protocol_id, EventScope::stream(handle));
     closed.terminal = true;
+    debug_assert_eq!(next_stream.phase, StreamPhase::Closed);
+    debug_assert!(closed.terminal);
     applied(next, closed)
 }
 
@@ -143,6 +147,8 @@ pub(super) fn cancel(step: Step<'_>, target: &CancelTarget) -> Result<TransportT
         RetryDisposition::HigherLevelPolicyRequired
     };
     cancelled.terminal = true;
+    debug_assert!(cancelled.terminal);
+    debug_assert_eq!(cancelled.failure, Some(TransportFailureClass::Cancellation));
     applied(next, cancelled)
 }
 
@@ -183,5 +189,7 @@ pub(super) fn fail_session(
     failed.delivery = delivery;
     failed.retry = retry;
     failed.terminal = true;
+    debug_assert_eq!(next_session.phase, SessionPhase::Failed);
+    debug_assert!(failed.terminal);
     applied(next, failed)
 }

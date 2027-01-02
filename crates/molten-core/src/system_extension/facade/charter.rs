@@ -1,4 +1,3 @@
-use crate::accumulate::VecSink;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
@@ -136,6 +135,8 @@ pub fn admit_facade_manifest(input: &FacadeManifestInput) -> Result<AdmittedFaca
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(input.schema, FACADE_MANIFEST_SCHEMA);
+    debug_assert!(input.max_concurrency >= 1);
     Ok(AdmittedFacadeManifest {
         extension_manifest_ref: input.extension_manifest_ref.clone(),
         service_id: input.service_id.clone(),
@@ -149,29 +150,24 @@ pub fn admit_facade_manifest(input: &FacadeManifestInput) -> Result<AdmittedFaca
     })
 }
 
-fn validate_manifest_refs(input: &FacadeManifestInput, issues: &mut impl VecSink<FacadeAdmissionIssue>) {
-    for (field, value) in [
-        ("extension-manifest-ref", &input.extension_manifest_ref),
-        ("event-schema-ref", &input.event_schema_ref),
-        ("state-schema-ref", &input.state_schema_ref),
-        ("reply-schema-ref", &input.reply_schema_ref),
+fn validate_manifest_refs(input: &FacadeManifestInput, issues: &mut Vec<FacadeAdmissionIssue>) {
+    let before = issues.len();
+    for (field, value, needs_token) in [
+        ("extension-manifest-ref", &input.extension_manifest_ref, false),
+        ("event-schema-ref", &input.event_schema_ref, true),
+        ("state-schema-ref", &input.state_schema_ref, true),
+        ("reply-schema-ref", &input.reply_schema_ref, true),
     ] {
         if value.is_empty() {
-            issues.push_item(FacadeAdmissionIssue::MissingRef { field });
+            issues.push(FacadeAdmissionIssue::MissingRef { field });
         } else if !super::super::valid_ref(value) {
-            issues.push_item(FacadeAdmissionIssue::MalformedRef {
+            issues.push(FacadeAdmissionIssue::MalformedRef {
                 field,
                 value: value.clone(),
             });
         }
-    }
-    for (field, value) in [
-        ("event-schema-ref", &input.event_schema_ref),
-        ("state-schema-ref", &input.state_schema_ref),
-        ("reply-schema-ref", &input.reply_schema_ref),
-    ] {
-        if !value.is_empty() && !super::super::valid_token(value) {
-            issues.push_item(FacadeAdmissionIssue::MalformedToken {
+        if needs_token && !value.is_empty() && !super::super::valid_token(value) {
+            issues.push(FacadeAdmissionIssue::MalformedToken {
                 field,
                 value: value.clone(),
             });
@@ -179,73 +175,75 @@ fn validate_manifest_refs(input: &FacadeManifestInput, issues: &mut impl VecSink
     }
     let is_task = input.profile == FacadeProfile::Task;
     if is_task && input.completion_schema_ref.is_none() {
-        issues.push_item(FacadeAdmissionIssue::MissingTaskCompletionSchema);
+        issues.push(FacadeAdmissionIssue::MissingTaskCompletionSchema);
     }
     if !is_task && input.completion_schema_ref.is_some() {
-        issues.push_item(FacadeAdmissionIssue::UnexpectedTaskCompletionSchema);
+        issues.push(FacadeAdmissionIssue::UnexpectedTaskCompletionSchema);
     }
     if let Some(completion_schema_ref) = &input.completion_schema_ref
         && !super::super::valid_ref(completion_schema_ref)
     {
-        issues.push_item(FacadeAdmissionIssue::MalformedRef {
+        issues.push(FacadeAdmissionIssue::MalformedRef {
             field: "completion-schema-ref",
             value: completion_schema_ref.clone(),
         });
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || is_task == input.completion_schema_ref.is_some());
 }
 
-fn validate_phase_table(input: &FacadeManifestInput, issues: &mut impl VecSink<FacadeAdmissionIssue>) {
+fn validate_phase_table(input: &FacadeManifestInput, issues: &mut Vec<FacadeAdmissionIssue>) {
+    let before = issues.len();
     if input.profile != FacadeProfile::StateMachine {
         if !input.phase_table.is_empty() {
-            issues.push_item(FacadeAdmissionIssue::UnexpectedPhaseTable);
+            issues.push(FacadeAdmissionIssue::UnexpectedPhaseTable);
         }
         return;
     }
     if input.phase_table.is_empty() {
-        issues.push_item(FacadeAdmissionIssue::MissingPhaseTable);
+        issues.push(FacadeAdmissionIssue::MissingPhaseTable);
         return;
     }
     if input.phase_table.len() > MAX_FACADE_PHASES {
-        issues.push_item(FacadeAdmissionIssue::TooManyPhases {
+        issues.push(FacadeAdmissionIssue::TooManyPhases {
             actual: input.phase_table.len(),
             maximum: MAX_FACADE_PHASES,
         });
         return;
     }
-    let phases: Vec<&str> = input.phase_table.iter().map(|entry| entry.phase.as_str()).collect();
-    if super::super::duplicates(&phases)
-        && let Some(phase) = phases
-            .iter()
-            .copied()
-            .find(|phase| input.phase_table.iter().filter(|entry| entry.phase == *phase).count() > 1)
+    let mut seen_phases = alloc::collections::BTreeSet::new();
+    if let Some(phase) =
+        input.phase_table.iter().map(|entry| entry.phase.as_str()).find(|phase| !seen_phases.insert(*phase))
     {
-        issues.push_item(FacadeAdmissionIssue::DuplicatePhase {
+        issues.push(FacadeAdmissionIssue::DuplicatePhase {
             phase: phase.to_string(),
         });
     }
     for entry in &input.phase_table {
         validate_phase_entry(entry, issues);
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(input.phase_table.len() <= MAX_FACADE_PHASES);
 }
 
-fn validate_phase_entry(entry: &FacadePhaseEntry, issues: &mut impl VecSink<FacadeAdmissionIssue>) {
+fn validate_phase_entry(entry: &FacadePhaseEntry, issues: &mut Vec<FacadeAdmissionIssue>) {
+    let before = issues.len();
     if entry.phase.trim().is_empty() {
-        issues.push_item(FacadeAdmissionIssue::EmptyPhase {
+        issues.push(FacadeAdmissionIssue::EmptyPhase {
             phase: entry.phase.clone(),
         });
         return;
     }
-    if entry.legal_events.len().saturating_add(entry.postponable_events.len())
-        > super::super::MAX_SYSTEM_EXTENSION_ITEMS
-    {
-        issues.push_item(FacadeAdmissionIssue::TooManyPhases {
-            actual: entry.legal_events.len().saturating_add(entry.postponable_events.len()),
+    let total_events = entry.legal_events.len().saturating_add(entry.postponable_events.len());
+    if total_events > super::super::MAX_SYSTEM_EXTENSION_ITEMS {
+        issues.push(FacadeAdmissionIssue::TooManyPhases {
+            actual: total_events,
             maximum: super::super::MAX_SYSTEM_EXTENSION_ITEMS,
         });
     }
     for event in entry.legal_events.iter().chain(entry.postponable_events.iter()) {
         if event.trim().is_empty() {
-            issues.push_item(FacadeAdmissionIssue::UnknownPhaseEvent {
+            issues.push(FacadeAdmissionIssue::UnknownPhaseEvent {
                 phase: entry.phase.clone(),
                 event: event.clone(),
             });
@@ -254,7 +252,7 @@ fn validate_phase_entry(entry: &FacadePhaseEntry, issues: &mut impl VecSink<Faca
     let mut seen: Vec<&str> = entry.legal_events.iter().map(String::as_str).collect();
     for event in &entry.postponable_events {
         if seen.contains(&event.as_str()) {
-            issues.push_item(FacadeAdmissionIssue::DuplicatePhaseEvent {
+            issues.push(FacadeAdmissionIssue::DuplicatePhaseEvent {
                 phase: entry.phase.clone(),
                 event: event.clone(),
             });
@@ -262,39 +260,40 @@ fn validate_phase_entry(entry: &FacadePhaseEntry, issues: &mut impl VecSink<Faca
         seen.push(event.as_str());
     }
     validate_phase_limits(entry, issues);
+    debug_assert!(issues.len() >= before);
+    debug_assert_eq!(seen.len(), total_events);
 }
 
-fn validate_phase_limits(entry: &FacadePhaseEntry, issues: &mut impl VecSink<FacadeAdmissionIssue>) {
-    if !entry.postponable_events.is_empty() {
-        match entry.postponement_bound {
-            None => issues.push_item(FacadeAdmissionIssue::UnboundedPostponement {
+fn validate_phase_limits(entry: &FacadePhaseEntry, issues: &mut Vec<FacadeAdmissionIssue>) {
+    let before = issues.len();
+    match (entry.postponable_events.is_empty(), entry.postponement_bound) {
+        (false, None) | (true, Some(_)) => {
+            issues.push(FacadeAdmissionIssue::UnboundedPostponement {
                 phase: entry.phase.clone(),
-            }),
-            Some(bound) if bound > MAX_FACADE_POSTPONEMENT_BOUND => {
-                issues.push_item(FacadeAdmissionIssue::PostponementBoundTooLarge {
-                    phase: entry.phase.clone(),
-                    bound,
-                });
-            }
-            Some(_) => {}
+            });
         }
-    } else if entry.postponement_bound.is_some() {
-        issues.push_item(FacadeAdmissionIssue::UnboundedPostponement {
-            phase: entry.phase.clone(),
-        });
+        (false, Some(bound)) if bound > MAX_FACADE_POSTPONEMENT_BOUND => {
+            issues.push(FacadeAdmissionIssue::PostponementBoundTooLarge {
+                phase: entry.phase.clone(),
+                bound,
+            });
+        }
+        _ => {}
     }
     match (entry.state_timeout_ticks, entry.timeout_fencing) {
-        (Some(ticks), Some(TimeoutFencing::IncarnationAndPhase)) => {
-            if ticks > MAX_FACADE_STATE_TIMEOUT_TICKS {
-                issues.push_item(FacadeAdmissionIssue::StateTimeoutTooLarge {
-                    phase: entry.phase.clone(),
-                    ticks,
-                });
-            }
+        (Some(ticks), Some(TimeoutFencing::IncarnationAndPhase)) if ticks > MAX_FACADE_STATE_TIMEOUT_TICKS => {
+            issues.push(FacadeAdmissionIssue::StateTimeoutTooLarge {
+                phase: entry.phase.clone(),
+                ticks,
+            });
         }
-        (Some(_), None) | (None, Some(_)) => issues.push_item(FacadeAdmissionIssue::UnfencedStateTimeout {
-            phase: entry.phase.clone(),
-        }),
-        (None, None) => {}
+        (Some(_), None) | (None, Some(_)) => {
+            issues.push(FacadeAdmissionIssue::UnfencedStateTimeout {
+                phase: entry.phase.clone(),
+            });
+        }
+        _ => {}
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || entry.state_timeout_ticks.is_some() == entry.timeout_fencing.is_some());
 }

@@ -63,6 +63,8 @@ pub(super) fn setup_replica() -> ContinuityReplica {
             .admit_peer_grant(ContinuityPeerGrant::standard(node, session, NS_PERSONAL, cap, 5_000), 1)
             .expect("admit peer grant");
     }
+    assert_eq!(replica.logical_tick(), 1);
+    assert_eq!(replica.active_assertion_count(NS_PERSONAL), 0);
     replica
 }
 

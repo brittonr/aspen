@@ -71,6 +71,8 @@ pub fn validate_eventual(input: &EventualInput) -> Result<EventualReceipt> {
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = receipt_value(decision, &diagnostics, input);
     let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(EventualReceipt {
         decision: decision.to_string(),
         diagnostics,

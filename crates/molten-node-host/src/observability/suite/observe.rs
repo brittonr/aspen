@@ -34,6 +34,8 @@ fn sample_flight_recorder() -> FlightRecorder {
             EffectExportability::Exportable,
         )],
     });
+    assert_eq!(recorder.retained_turns(), 1);
+    assert_eq!(recorder.eviction_watermark().evicted_turn_count, 0);
     recorder
 }
 

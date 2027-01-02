@@ -31,6 +31,8 @@ fn check_run(label: &str, suite_value: &PackedValue) {
         }
     }
     let replay = replay_supervision_report(&run.value).expect("replay");
+    assert_eq!(replay.expected_report_ref, replay.actual_report_ref);
+    assert_eq!(replay.decision, "pass");
     let replayed = format!("{} {} {}", replay.expected_report_ref, replay.actual_report_ref, replay.decision);
     let replay_label = format!("{label}.replay");
     check(molten_preserves_core::view::FieldLabel(&replay_label), &replayed);

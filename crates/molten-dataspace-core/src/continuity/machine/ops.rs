@@ -49,6 +49,8 @@ impl ContinuityReplica {
                 ContinuityError::FederatedFault(format!("{err}")),
             ))
         })?;
+        debug_assert!(!input.namespace_id.is_empty());
+        debug_assert!(!input.peer_node.is_empty());
         Ok(filter_namespace_notifications(input.namespace_id, notifications))
     }
 
@@ -79,6 +81,8 @@ impl ContinuityReplica {
         }
         results.sort();
         results.dedup();
+        debug_assert!(results.len() <= MAX_FEDERATED_ASSERTIONS);
+        debug_assert_eq!(self.logical_tick, input.now_tick);
         Ok(results)
     }
 
@@ -126,7 +130,10 @@ impl ContinuityReplica {
             molten_preserves_core::build::sequence(fences),
             molten_preserves_core::build::sequence(revoked),
         ]);
-        molten_preserves_core::identity::ContentRef::of_value(&state_value).into_string()
+        let digest = molten_preserves_core::identity::ContentRef::of_value(&state_value).into_string();
+        debug_assert!(!digest.is_empty());
+        debug_assert!(digest.starts_with("blake3:"));
+        digest
     }
 
     pub(in crate::lineage) fn advance_tick(&mut self, now_tick: u64) -> Result<(), ContinuityError> {
@@ -255,6 +262,8 @@ impl ContinuityReplica {
                 detail: "grant expired or lacks observe/lens permission".to_string(),
             });
         }
+        debug_assert!(has_perm);
+        debug_assert!(grant.expires_tick > input.now_tick);
         Ok((namespace, grant))
     }
 }

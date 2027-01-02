@@ -90,6 +90,8 @@ fn rollup(receipts: Vec<std::path::PathBuf>, out: std::path::PathBuf) -> molten:
         });
     }
     let rollup = molten::playback::rollup_replay_receipts(&inputs)?;
+    debug_assert!(!rollup.rollup_ref.is_empty(), "replay rollup ref must be non-empty");
+    debug_assert!(!rollup.decision.is_empty(), "replay rollup decision must be non-empty");
     super::io::write_file(&out, &molten::codec::to_text(&rollup.value)?)?;
     println!(
         "deterministic replay rollup written to {} ref={} decision={} total={} pass={} deny={}",
@@ -124,6 +126,8 @@ fn index(
         });
     }
     let index = molten::playback::index_replay_evidence(&inputs)?;
+    debug_assert!(!index.index_ref.is_empty(), "replay index ref must be non-empty");
+    debug_assert!(!index.decision.is_empty(), "replay index decision must be non-empty");
     super::io::write_file(&out, &molten::codec::to_text(&index.value)?)?;
     println!(
         "deterministic replay index written to {} ref={} decision={} total={} pass={} deny={} raw_receipts={} rollups={}",
@@ -148,6 +152,8 @@ fn compare(input: CompareInput) -> molten::failures::Result<()> {
     let expected_value = super::io::read_preserves_file(&expected)?;
     let actual_value = super::io::read_preserves_file(&actual)?;
     let receipt = molten::playback::compare_replay_fixture_values(expected_value, actual_value)?;
+    debug_assert!(!receipt.receipt_ref.is_empty(), "replay compare receipt ref must be non-empty");
+    debug_assert!(!receipt.decision.is_empty(), "replay compare decision must be non-empty");
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &receipt.value)?;
     super::io::print_or_log_summary(
         is_written_to_file,

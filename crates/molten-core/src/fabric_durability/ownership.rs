@@ -101,6 +101,8 @@ pub fn decide_cas_lease(input: &CasLeaseDecisionInput) -> CasLeaseDecision {
         input.current.clone()
     };
     let decision_ref = decision_identity(input, disposition, rejection);
+    debug_assert_eq!(disposition == CasLeaseDisposition::Acquire, rejection.is_none());
+    debug_assert!(crate::fabric::valid_blake3_ref(&decision_ref));
 
     CasLeaseDecision {
         before: input.current.clone(),
@@ -165,7 +167,10 @@ fn decision_identity(
         crate::shared::Label("rejection"),
         rejection.map(CasLeaseRejection::identity).unwrap_or("none"),
     );
-    format!("blake3:{}", hasher.finalize().to_hex())
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(crate::fabric::valid_blake3_ref(&digest));
+    debug_assert_ne!(digest, input.current.owner);
+    digest
 }
 
 fn membership_identity(posture: MembershipPosture) -> &'static str {

@@ -76,7 +76,10 @@ pub(super) fn validate_profile_metadata(input: &DeploymentProfileInput<'_>) -> R
         return Err(Failure::invalid_harness("production profile identity must match profile name"));
     }
     validate_content_ref(input.profile_ref)
-        .map_err(|error| Failure::invalid_harness(format!("invalid production profile ref: {error}")))
+        .map_err(|error| Failure::invalid_harness(format!("invalid production profile ref: {error}")))?;
+    debug_assert_eq!(input.schema_id, PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA);
+    debug_assert_eq!(input.profile_identity, input.profile_name);
+    Ok(())
 }
 
 pub(super) fn validate_text_field(label: Label<'_>, value: &str) -> Result<()> {

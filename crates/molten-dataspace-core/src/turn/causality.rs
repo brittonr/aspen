@@ -194,6 +194,8 @@ impl RuntimeTurnCause {
             return Ok(base);
         }
         let index = decode_trailing_causal_index(&fields[arity..])?;
+        debug_assert!(fields.len() > arity);
+        debug_assert!(!index.is_empty());
         Ok(Self::Indexed(Box::new(IndexedTurnCause::new(base, index)?)))
     }
 }
@@ -213,21 +215,16 @@ fn base_cause_fields(cause: &RuntimeTurnCause) -> Vec<PackedValue> {
     let mut fields = vec![string(base_cause_str(cause))];
     match cause {
         RuntimeTurnCause::PriorTurn { turn_ref } => fields.push(string(turn_ref)),
-        RuntimeTurnCause::Cleanup => {}
+        RuntimeTurnCause::Cleanup | RuntimeTurnCause::Indexed(_) => {}
         RuntimeTurnCause::LinkedTaskRelease { task_ref, reason } => {
-            fields.push(string(task_ref));
-            fields.push(string(reason.as_str()));
+            fields.extend([string(task_ref), string(reason.as_str())]);
         }
         RuntimeTurnCause::PeriodicActivation { period_ticks } => fields.push(u64_value(*period_ticks)),
         RuntimeTurnCause::Delay {
             causing_turn_ref,
             amount_ticks,
-        } => {
-            fields.push(string(causing_turn_ref));
-            fields.push(u64_value(*amount_ticks));
-        }
+        } => fields.extend([string(causing_turn_ref), u64_value(*amount_ticks)]),
         RuntimeTurnCause::External { description } => fields.push(string(description)),
-        RuntimeTurnCause::Indexed(_) => {}
     }
     fields
 }

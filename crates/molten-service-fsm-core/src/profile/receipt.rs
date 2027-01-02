@@ -60,6 +60,8 @@ pub(super) fn finish_resolution(input: FinishResolutionInput<'_>) -> Result<Reso
     })?;
     let resolution_ref = canonical_hash(&resolution_value);
     let profile_metadata_refs = vec![profile_ref.to_string(), resolution_ref.clone()];
+    debug_assert!(!config_ref.is_empty());
+    debug_assert!(!resolution_ref.is_empty());
     Ok(Resolved {
         decision: decision.to_string(),
         diagnostics,
@@ -98,6 +100,8 @@ struct ResolutionValueInput<'a> {
 fn resolution_value(input: ResolutionValueInput<'_>) -> Result<PackedValue> {
     let mut caveats = input.caveats.to_vec();
     caveats.push(EVIDENCE_ONLY_CAVEAT.to_string());
+    debug_assert!(matches!(input.decision, DECISION_PASS | DECISION_DENY));
+    debug_assert!(!caveats.is_empty());
     let label = molten_preserves_core::view::FieldLabel;
     Ok(record("node-profile-config-resolution-v1", vec![
         string(PROFILE_RESOLUTION_SCHEMA),

@@ -42,6 +42,8 @@ pub fn validate_safe_stem(
             detail: "must contain only [A-Za-z0-9._-] without leading dot or path traversal",
         });
     }
+    debug_assert!(!value.is_empty());
+    debug_assert!(value.len() <= MAX_SAFE_STEM_LEN);
     Ok(())
 }
 
@@ -95,6 +97,8 @@ pub fn validate_iroh_blob_ticket(ticket: &str) -> Result<(), MantleCoordError> {
             detail: "must start with `blob` or `iroh://` followed by ticket payload",
         });
     }
+    debug_assert!(!ticket.is_empty());
+    debug_assert!(has_valid_prefix);
     Ok(())
 }
 
@@ -148,6 +152,8 @@ pub(super) fn normalize_and_validate_store_path(
             });
         }
     }
+    debug_assert!(trimmed.starts_with('/'));
+    debug_assert!(!trimmed.ends_with('/'));
     Ok(alloc::string::String::from(trimmed))
 }
 

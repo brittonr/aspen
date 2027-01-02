@@ -25,6 +25,8 @@ pub fn raft_group_manifest_value_with_profile(
 ) -> super::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_manifest_input(input)?;
     super::tuning::validate_consensus_algorithm_profile(profile)?;
+    debug_assert!(!input.group_id.is_empty());
+    debug_assert!(!profile.algorithm_profile.is_empty());
     Ok(molten_preserves_core::build::record("raft-group-manifest-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::RAFT_GROUP_MANIFEST_SCHEMA),
         molten_preserves_core::build::record("group-id", vec![molten_preserves_core::build::string(&input.group_id)]),
@@ -90,6 +92,8 @@ fn validate_manifest_input(input: &super::types::RaftGroupManifestInput) -> supe
     )?;
     super::screening::validate_refs(&input.policy_refs, "raft policy ref")?;
     super::screening::validate_refs(&input.resource_refs, "raft resource ref")?;
+    debug_assert!(!input.group_id.is_empty());
+    debug_assert!(!input.state_machine.is_empty());
     super::screening::ensure_count_at_most(
         crate::roster::screening::CountLimit {
             actual: input.members.len(),
@@ -121,6 +125,8 @@ pub fn parse_raft_group_manifest(
         "algorithm-profile-declared",
         crate::roster::screening::RegistryLabel("raft group manifest"),
     )?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(super::RAFT_GROUP_MANIFEST_FIELD_COUNT));
+    debug_assert!(!group.group_id.is_empty());
     Ok(super::types::RaftGroupManifest {
         manifest_ref: molten_preserves_core::build::canonical_hash(value),
         group_id: group.group_id,
@@ -157,6 +163,8 @@ fn parse_manifest_group(
     super::screening::validate_command_schema_list(&command_schemas)?;
     let read_mode = super::columns::record_string(&fields[5], "read-mode")?;
     super::screening::validate_read_mode(&read_mode)?;
+    debug_assert!(!group_id.is_empty());
+    debug_assert!(!read_mode.is_empty());
     Ok(super::types::RaftGroupManifestInput {
         group_id,
         members,

@@ -26,6 +26,8 @@ pub fn status(plan: &Plan, history: &[PriorOperation]) -> Status {
             under_replicated.push(deficit.content_ref.clone());
         }
     }
+    debug_assert!(under_replicated.len() <= plan.replica_deficits.len());
+    debug_assert!(verified_replicas >= plan.verified_replicas);
     Status {
         plan_ref: plan.plan_ref.clone(),
         generation: plan.generation,
@@ -98,5 +100,7 @@ fn action_progress<'a>(plan: &'a Plan, history: &[PriorOperation]) -> ActionProg
     }
     progress.active_operations.sort();
     progress.failures.sort();
+    debug_assert!(progress.active_operations.windows(2).all(|pair| pair[0] <= pair[1]));
+    debug_assert!(progress.failures.windows(2).all(|pair| pair[0] <= pair[1]));
     progress
 }

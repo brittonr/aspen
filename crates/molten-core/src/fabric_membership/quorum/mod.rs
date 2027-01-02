@@ -83,6 +83,8 @@ pub fn validate_committed_epoch_token(token: &CommittedEpochToken) -> Result<(),
             return Err(EpochAuthorityIssue::NodeActiveAndUnavailable { node_id: node.clone() });
         }
     }
+    debug_assert_eq!(active_set.len(), token.active_nodes.len());
+    debug_assert!(token.membership_epoch > 0 && token.placement_epoch > 0);
     Ok(())
 }
 
@@ -109,6 +111,8 @@ pub fn validate_committed_epoch_advance(advance: CommittedEpochAdvance<'_>) -> R
             presented: advance.next.fencing_token,
         });
     }
+    debug_assert!(advance.next.placement_epoch > advance.previous.placement_epoch);
+    debug_assert!(advance.next.fencing_token > advance.previous.fencing_token);
     Ok(())
 }
 
@@ -144,7 +148,10 @@ pub fn select_deterministic_actor_owner(
             best = Some((score, node_id.as_str()));
         }
     }
-    best.map(|(_, node_id)| node_id.to_string()).ok_or(EpochAuthorityIssue::NoHealthyTargetNode)
+    let selected = best.map(|(_, node_id)| node_id.to_string()).ok_or(EpochAuthorityIssue::NoHealthyTargetNode)?;
+    debug_assert!(!excluded.contains(selected.as_str()));
+    debug_assert!(token.active_nodes.iter().any(|node| node == &selected));
+    Ok(selected)
 }
 
 /// Verifies that an actor owner is active in the Raft-committed epoch and that the presented
@@ -173,5 +180,7 @@ pub fn verify_committed_owner_incarnation(check: OwnerIncarnationCheck<'_>) -> R
             actual_incarnation: check.presented_incarnation_id,
         });
     }
+    debug_assert_eq!(check.presented_placement_epoch, check.expected_placement_epoch);
+    debug_assert_eq!(check.presented_incarnation_id, check.expected_incarnation_id);
     Ok(())
 }

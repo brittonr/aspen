@@ -111,7 +111,10 @@ pub fn derive_semantic_subject_identity(
     for (label, value) in fields {
         write!(material, "{}:{}:{};{};", label.len(), label, value.len(), value).map_err(semantic_error)?;
     }
-    Ok(kamacite_core::compute_identity(kamacite_core::IdentityDomain::CanonicalValue, material.as_bytes()))
+    let identity = kamacite_core::compute_identity(kamacite_core::IdentityDomain::CanonicalValue, material.as_bytes());
+    debug_assert!(!material.is_empty());
+    debug_assert_eq!(identity.domain, kamacite_core::IdentityDomain::CanonicalValue);
+    Ok(identity)
 }
 
 pub fn diagnose_semantic_mismatch(

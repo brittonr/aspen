@@ -106,6 +106,8 @@ impl Matrix {
                 ),
             ));
         }
+        debug_assert!(!grant.is_revoked);
+        debug_assert!(requested_resource.starts_with(expected_prefix));
         Ok(grant)
     }
 }
@@ -132,5 +134,7 @@ pub fn validate_imports(imports: &[alloc::string::String]) -> super::Result<()> 
             ));
         }
     }
+    debug_assert!(imports.len() <= super::ALLOWED_IMPORTS.len());
+    debug_assert_eq!(crate::refs::sorted_unique(imports), imports);
     Ok(())
 }

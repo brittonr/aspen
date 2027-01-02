@@ -49,6 +49,8 @@ pub(super) fn handle_probe(transition: &mut MessagePlan<'_>, input: ProbeInput) 
         }));
     let timer_effect = support::arm_election_timer(&mut transition.next, transition.identity)?;
     transition.effects.push(timer_effect);
+    debug_assert_eq!(transition.next.role, ReplicaRole::Follower);
+    debug_assert!(transition.next.is_leader_contact_fresh);
     Ok(())
 }
 
@@ -94,5 +96,7 @@ pub(super) fn handle_acknowledgement(
         disposition: ReadDisposition::Current,
         observed_index: completed.required_index,
     });
+    debug_assert_eq!(transition.next.role, ReplicaRole::Leader);
+    debug_assert_eq!(transition.next.quorum_confirmed_term, Some(transition.next.current_term));
     Ok(())
 }

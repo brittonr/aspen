@@ -129,6 +129,8 @@ pub(super) fn run_deadline_lease_scenario(
     .map_err(|error| core_error("evaluate fixture lease", error))?;
     events.push_item(lease_event(&profile.profile_ref, &lease)?);
     counters.deadline_lease_events = checked_increment(counters.deadline_lease_events, "deadline/lease event count")?;
+    debug_assert_eq!(decision.generation, FIXTURE_GENERATION);
+    debug_assert_eq!(lease.generation, FIXTURE_GENERATION);
     Ok(())
 }
 
@@ -169,6 +171,8 @@ pub(in super::super) fn retry_events(
         action: "retry-delay",
         ticks: retry.delay.ticks,
     })?;
+    debug_assert_eq!(deadline.generation, FIXTURE_GENERATION);
+    debug_assert_eq!(delay.generation, FIXTURE_GENERATION);
     Ok([deadline, delay])
 }
 
@@ -200,7 +204,8 @@ pub(super) fn run_clock_partition_faults(
         ticks: WALL_JUMP_FAULT,
     })?);
     counters.fault_events = checked_increment(counters.fault_events, "fault event count")?;
-
+    debug_assert_eq!(anomaly.observed_unix_nanos, observed.unix_nanos);
+    debug_assert!(counters.fault_events > 0);
     run_partition_fault(profile, clock, events, counters)
 }
 
@@ -258,35 +263,7 @@ pub(super) fn run_partition_fault(
     })?);
     counters.fault_events = checked_increment(counters.fault_events, "fault event count")?;
     counters.deadline_lease_events = checked_increment(counters.deadline_lease_events, "deadline/lease event count")?;
+    debug_assert!(partition_deadline_ticks > partition_until);
+    debug_assert!(matches!(partition_decision, FaultedDeadlineDecision::PartitionIndeterminate { .. }));
     Ok(())
-}
-
-pub(super) fn profile(spec: ProfileSeedSpec<'_>) -> TimeProfileDescriptor {
-    let replay = match spec.kind {
-        TimeProfileKind::Live => SchedulerReplayPolicy::RecordedChoiceRequired,
-        TimeProfileKind::DeterministicSimulation => SchedulerReplayPolicy::Deterministic,
-    };
-    TimeProfileDescriptor {
-        schema: FABRIC_TIME_PROFILE_SCHEMA.to_string(),
-        profile_id: spec.profile_id.to_string(),
-        profile_ref: spec.profile_ref.to_string(),
-        kind: spec.kind,
-        supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
-        max_span_ticks: PROFILE_MAX_TICKS,
-        max_uncertainty_ticks: PROFILE_MAX_TICKS,
-        max_timers: PROFILE_MAX_TIMERS,
-        max_runnables: PROFILE_MAX_RUNNABLES,
-        max_entropy_request_bytes: PROFILE_MAX_ENTROPY_REQUEST,
-        max_entropy_total_bytes: PROFILE_MAX_ENTROPY_TOTAL,
-        max_scheduler_concurrency: PROFILE_MAX_CONCURRENCY,
-        max_scheduler_queue_depth: PROFILE_MAX_QUEUE,
-        fairness_bound_turns: spec.fairness_bound_turns,
-        scheduler_policy: SchedulerPolicy {
-            ordering: SchedulerOrdering::PriorityThenFifo,
-            replay,
-            overload: SchedulerOverloadPolicy::Reject,
-        },
-        evidence_mode: TimeEvidenceMode::SelectedSemanticBoundaries,
-        non_claims: REQUIRED_TIME_NON_CLAIMS.to_vec(),
-    }
 }

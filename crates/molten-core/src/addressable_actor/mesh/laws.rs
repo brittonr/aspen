@@ -38,6 +38,8 @@ pub fn validate_committed_entity_placement(
             if !crate::fabric::valid_blake3_ref(commit_receipt_ref) {
                 return Err(super::uri::EntityFabricnetIssue::MalformedCommitReceiptRef);
             }
+            debug_assert_eq!(placement.schema, super::model::ACTOR_CLUSTER_PLACEMENT_SCHEMA);
+            debug_assert!(placement.fence.is_valid());
             Ok(())
         }
     }
@@ -91,6 +93,8 @@ pub fn validate_incarnation_fence(
             actual: presented_node.to_string(),
         });
     }
+    debug_assert_eq!(presented_fence, authoritative.fence);
+    debug_assert_eq!(presented_node, authoritative.owner_node);
     Ok(())
 }
 

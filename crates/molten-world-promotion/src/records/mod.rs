@@ -20,7 +20,7 @@ const ATTEMPT_FIELD_COUNT: u64 = 8;
 
 pub fn canonical_rollout_plan(plan: &RolloutBlueprint) -> molten_node_host::error::Result<CanonicalRolloutRecord> {
     require_non_claims(&plan.non_claims)?;
-    canonical(molten_preserves_shell::record(PROMOTION_PLAN_RECORD, vec![
+    let encoded = canonical(molten_preserves_shell::record(PROMOTION_PLAN_RECORD, vec![
         molten_preserves_shell::string(WORLD_PROMOTION_PLAN_SCHEMA),
         named("plan-ref", string(plan.plan_ref.as_str())),
         named("operation-ref", string(plan.operation_ref.as_str())),
@@ -40,7 +40,10 @@ pub fn canonical_rollout_plan(plan: &RolloutBlueprint) -> molten_node_host::erro
         ),
         named("external-effects-completed", boolean(plan.external_effects_completed)),
         non_claims(),
-    ]))
+    ]))?;
+    debug_assert!(!encoded.bytes.is_empty());
+    debug_assert!(!encoded.record_ref.is_empty());
+    Ok(encoded)
 }
 
 pub fn canonical_reservation(
@@ -87,6 +90,8 @@ pub fn parse_reservation(bytes: &[u8]) -> molten_node_host::error::Result<Rollou
     if canonical.bytes != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness("world reservation bytes are not canonical"));
     }
+    debug_assert_eq!(canonical.bytes, decoded.canonical_bytes);
+    debug_assert!(!reservation.reservation_ref.as_str().is_empty());
     Ok(reservation)
 }
 
@@ -164,6 +169,8 @@ pub fn parse_attempt(bytes: &[u8]) -> molten_node_host::error::Result<RolloutAtt
     if canonical.bytes != decoded.canonical_bytes {
         return Err(molten_node_host::error::Failure::invalid_harness("world attempt bytes are not canonical"));
     }
+    debug_assert_eq!(canonical.bytes, decoded.canonical_bytes);
+    debug_assert_eq!(parsed_non_claims, rollout_non_claims());
     Ok(record)
 }
 

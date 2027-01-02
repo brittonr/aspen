@@ -44,6 +44,8 @@ pub(super) fn collect_deserializable_types(tokens: &[super::scanner::Token]) -> 
         }
         idx = idx.saturating_add(1);
     }
+    debug_assert!(idx >= tokens.len());
+    debug_assert!(types.len() <= tokens.len());
     types.into_iter().map(str::to_owned).collect()
 }
 
@@ -118,6 +120,8 @@ pub(super) fn collect_functions<'a>(
         }
         frame.idx = idx.saturating_add(1);
     }
+    debug_assert!(frames.is_empty());
+    debug_assert!(out.len() <= MAX_PARSED_FUNCTIONS);
     Ok(out)
 }
 
@@ -171,6 +175,8 @@ pub(super) fn extract_bound_identifiers(pat: &[super::scanner::Token]) -> Result
             out.push(ident);
         }
     }
+    debug_assert!(out.len() <= MAX_BOUND_IDENTIFIERS);
+    debug_assert!(out.len() <= pat.len());
     Ok(out.into_iter().map(str::to_owned).collect())
 }
 
@@ -187,6 +193,8 @@ pub(super) fn find_top_level_punct(tokens: &[super::scanner::Token], target: cha
             super::scanner::TokenKind::Punct('[') => bracket = bracket.saturating_add(1),
             super::scanner::TokenKind::Punct(']') => bracket = bracket.saturating_sub(1),
             super::scanner::TokenKind::Punct(ch) if ch == target && paren == 0 && brace == 0 && bracket == 0 => {
+                debug_assert!(idx < tokens.len());
+                debug_assert_eq!(paren.saturating_add(brace).saturating_add(bracket), 0);
                 return Some(idx);
             }
             _ => {}
@@ -236,6 +244,8 @@ pub(super) fn split_top_level(
         }
         parts.push(&tokens[start..]);
     }
+    debug_assert!(parts.len() <= MAX_TOP_LEVEL_PARTS);
+    debug_assert!(start <= tokens.len());
     Ok(parts)
 }
 

@@ -44,6 +44,8 @@ pub fn finalize_perf_voucher(
         non_claims: perf_non_claims(),
     };
     receipt.receipt_ref = identify_perf_receipt(&receipt).map_err(|issue| vec![issue])?;
+    debug_assert_eq!(receipt.results.len(), expected_results);
+    debug_assert!(receipt.receipt_ref.starts_with("blake3:"));
     Ok(receipt)
 }
 
@@ -82,6 +84,8 @@ pub fn validate_perf_voucher(receipt: &PerfReceipt, current_source_revision: &st
         Err(issue) => issues.push(issue),
         Ok(_) => {}
     }
+    debug_assert!(!has_invalid_ref || !issues.is_empty());
+    debug_assert!(receipt.schema == WORLD_BENCHMARK_RECEIPT_SCHEMA || !issues.is_empty());
     super::sorted_issues(issues)
 }
 
@@ -102,6 +106,8 @@ pub fn compare_perf_receipts(left: &PerfReceipt, right: &PerfReceipt) -> PerfCom
     if is_cohort_mismatch {
         diagnostics.push("benchmark-cohort-mismatch".to_string());
     }
+    debug_assert!(!is_cohort_mismatch || !diagnostics.is_empty());
+    debug_assert_eq!(diagnostics.is_empty(), left.class == right.class && !is_cohort_mismatch);
     PerfComparison {
         schema: WORLD_BENCHMARK_COMPARISON_SCHEMA.to_string(),
         left_receipt_ref: left.receipt_ref.clone(),

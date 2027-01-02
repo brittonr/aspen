@@ -49,6 +49,8 @@ fn base_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let index = crate::holds::reach::parse_reference_index(value).ok()?;
+    debug_assert!(!index.index_ref.is_empty());
+    debug_assert!(!index.object_ref.is_empty());
     Some(format!(
         "retention index ref={} object={} kind={} pins={} retained={} remote={} complete={}",
         index.index_ref,
@@ -104,6 +106,8 @@ fn peer_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let import = crate::peer::intake::parse_remote_gc_clearance_import(value).ok()?;
+    debug_assert!(!import.import_ref.is_empty());
+    debug_assert!(!import.request_ref.is_empty());
     Some(format!(
         "retention remote clearance import ref={} decision={} request={} response={} clearance={} peer={} remote={} diagnostics={}",
         import.import_ref,
@@ -133,6 +137,8 @@ fn live_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let clearance = crate::peer::slip::parse_remote_gc_clearance(value).ok()?;
+    debug_assert!(!clearance.clearance_ref.is_empty());
+    debug_assert!(!clearance.object_ref.is_empty());
     Some(format!(
         "retention remote clearance ref={} decision={} peer={} remote={} object={} class={} action={} current={} retained={} revoked={} diagnostics={}",
         clearance.clearance_ref,
@@ -166,6 +172,8 @@ fn gate_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let apply = crate::sweep::commit::parse_gc_apply(value).ok()?;
+    debug_assert!(!apply.apply_ref.is_empty());
+    debug_assert!(!apply.plan_ref.is_empty());
     Some(format!(
         "retention gc apply ref={} decision={} subsystem={} action={} object={} class={} plan={} recomputed={} receipt={} tombstone={} diagnostics={}",
         apply.apply_ref,
@@ -200,6 +208,8 @@ fn audit_text(value: &PackedValue) -> Option<String> {
         ));
     }
     let audit = crate::sweep::trail::parse_gc_audit(value).ok()?;
+    debug_assert!(!audit.audit_ref.is_empty());
+    debug_assert!(!audit.execution_ref.is_empty());
     Some(format!(
         "retention gc audit ref={} decision={} subsystem={} action={} object={} class={} plan={} apply={} execution={} receipt={} tombstone={} diagnostics={}",
         audit.audit_ref,

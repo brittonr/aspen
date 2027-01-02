@@ -40,6 +40,8 @@ pub fn drill_committed_listener_case(
     combined.extend_from_slice(&delivered_before_restart);
     combined.extend_from_slice(&delivered_after_restart);
     let deduplicated = crate::committed_stream::deduplicate_events(&combined).events;
+    debug_assert_eq!(delivered_after_restart.len(), published.len());
+    debug_assert_eq!(deduplicated.len(), published.len());
     Ok(CommittedSubscriberSighting {
         case_id: case.case_id.clone(),
         phase: case.phase,
@@ -102,6 +104,8 @@ fn resumed_pages(
             break;
         }
     }
+    debug_assert!(delivered.len() <= event_count);
+    debug_assert!(case.buffer_bound > 0);
     Ok(delivered)
 }
 

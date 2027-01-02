@@ -155,6 +155,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
             Ok(evidence) => evidence,
             Err(outcome) => return Ok(outcome),
         };
+        debug_assert!(!allocation.id.is_empty());
+        debug_assert_eq!(evidence.allocation_id, allocation.id);
         Ok(self.commit_activation(&transition.state, allocation, &evidence))
     }
 
@@ -223,6 +225,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                 port_error: Some(error),
             });
         }
+        debug_assert!(acknowledged.issue.is_none());
+        debug_assert!(acknowledged.state.allocations.contains_key(&allocation.id));
         ReserveOutcome::Reserved(acknowledged.state.allocations[&allocation.id].clone())
     }
 }

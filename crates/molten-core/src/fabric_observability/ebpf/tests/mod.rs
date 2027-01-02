@@ -102,6 +102,8 @@ fn fixture() -> (EbpfProfile, EbpfWindow) {
         cancelled: false,
         cross_stream_total_order_claimed: false,
     };
+    debug_assert_eq!(profile.mappings.len(), SIGNALS.len());
+    debug_assert_eq!(window.records.len(), SIGNALS.len());
     (profile, window)
 }
 

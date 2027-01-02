@@ -49,6 +49,8 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     request.authorization =
         Some(molten::live_reliability::authority::sign_request(&key, &grant, &request, nonce, fence_term)?);
     grant.verify_current(&root)?;
+    debug_assert!(request.authorization.is_some());
+    debug_assert_eq!(grant.endpoint(), request.endpoint);
     let result = molten::live_reliability::client::execute(&request);
     // Authority refresh after an uncertain effect cannot rewrite its client-visible outcome.
     super::write(&response, &result)

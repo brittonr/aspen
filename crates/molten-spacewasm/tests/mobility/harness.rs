@@ -83,6 +83,8 @@ impl EffectBackend for SharedMockBackend {
     ) -> Result<molten_spacewasm::guest_sdk::EffectResponse, String> {
         let mut guard = self.inner.lock().map_err(|_| "mock backend lock poisoned".to_string())?;
         guard.total_executed = guard.total_executed.saturating_add(1);
+        assert!(guard.total_executed > 0);
+        assert!(!request.effect_id().is_empty());
         match request {
             molten_spacewasm::guest_sdk::EffectRequest::KvRead { key } => {
                 Ok(molten_spacewasm::guest_sdk::EffectResponse::KvValue(guard.kv.get(key).cloned()))

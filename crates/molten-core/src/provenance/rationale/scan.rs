@@ -74,6 +74,7 @@ fn derive_git_lock_drift(
     explanations: &mut impl VecSink<Explanation>,
 ) -> Result<(), StepsExhausted> {
     let observations = effective_occurrences(&snapshot.observations, |row| row.manifest_dependency.as_str(), meter)?;
+    debug_assert!(observations.len() <= snapshot.observations.len());
     for (expected, expectation) in snapshot.dependencies.iter().enumerate() {
         meter.charge()?;
         // A missing observation is the validator's `MissingSourceRow`, never lock drift.
@@ -100,6 +101,7 @@ fn derive_git_lock_drift(
             push_drift(check, meter, explanations)?;
         }
     }
+    debug_assert!(meter.used <= meter.max_steps);
     Ok(())
 }
 
@@ -110,6 +112,7 @@ fn derive_registry_lock_drift(
 ) -> Result<(), StepsExhausted> {
     let observations =
         effective_occurrences(&snapshot.registry_observations, |row| row.manifest_dependency.as_str(), meter)?;
+    debug_assert!(observations.len() <= snapshot.registry_observations.len());
     for (expected, expectation) in snapshot.registry_dependencies.iter().enumerate() {
         meter.charge()?;
         let Some(&observed) = observations.get(expectation.manifest_dependency.as_str()) else {
@@ -136,6 +139,7 @@ fn derive_registry_lock_drift(
             push_drift(check, meter, explanations)?;
         }
     }
+    debug_assert!(meter.used <= meter.max_steps);
     Ok(())
 }
 
@@ -155,6 +159,8 @@ fn push_drift(
         return Ok(());
     }
     meter.charge()?;
+    debug_assert_ne!(observed, Some(expected));
+    debug_assert!(meter.used <= meter.max_steps);
     explanations.push_item(Explanation {
         rule: drift.rule,
         subject: pair.subject.to_owned(),
@@ -204,6 +210,7 @@ fn derive_archive_absence(
     explanations: &mut impl VecSink<Explanation>,
 ) -> Result<(), StepsExhausted> {
     let observations = effective_occurrences(&snapshot.archive_observations, |row| row.id.as_str(), meter)?;
+    debug_assert!(observations.len() <= snapshot.archive_observations.len());
     for (expected, receipt) in snapshot.archive_receipts.iter().enumerate() {
         meter.charge()?;
         let Some((rule, evidence)) = archive_absence_evidence(receipt, &observations, &snapshot.archive_observations)
@@ -223,5 +230,6 @@ fn derive_archive_absence(
             support: vec![expectation, evidence],
         });
     }
+    debug_assert!(meter.used <= meter.max_steps);
     Ok(())
 }

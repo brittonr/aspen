@@ -64,6 +64,8 @@ pub fn validate_symlink_safe_socket_path(socket_path: &std::path::Path) -> core:
             return Err(format!("cannot inspect unix socket path {}: {err}", socket_path.display()));
         }
     }
+    debug_assert!(parent_meta.file_type().is_dir());
+    debug_assert!(!socket_path.exists());
     Ok(())
 }
 
@@ -109,5 +111,7 @@ pub async fn send_unix_http_request(
     conn_task.abort();
     let parsed: serde_json::Value =
         serde_json::from_slice(&bytes).map_err(|err| format!("vault AF_UNIX response is not valid JSON: {err}"))?;
+    debug_assert!((100..600).contains(&status));
+    debug_assert!(!bytes.is_empty());
     Ok(crate::AuthorityClientReply { status, body: parsed })
 }

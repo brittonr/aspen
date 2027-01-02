@@ -97,6 +97,8 @@ pub(super) fn load_or_bootstrap_trust_root(
                 return Err(crate::error::Failure::invalid_harness("local personal trust root ref integrity mismatch"));
             }
             let uid = read_file_owner_uid(secrets_scope, &path)?;
+            debug_assert_eq!(stored_ref, expected_ref);
+            debug_assert!(!expected_ref.is_empty());
             Ok((secret, expected_ref, false, uid))
         }
     }
@@ -142,6 +144,8 @@ pub(super) fn load_or_init_logical_tick(ledger_scope: &crate::node_state::Scope)
             if tick == 0 {
                 return Err(crate::error::Failure::invalid_harness("local personal logical tick must be >= 1"));
             }
+            debug_assert!(tick >= 1);
+            debug_assert!(!text.trim().is_empty());
             Ok((tick, true))
         }
     }

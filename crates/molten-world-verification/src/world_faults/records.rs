@@ -42,6 +42,8 @@ pub fn canonical_fault_receipt(
     ]);
     let limit_bytes = u64::try_from(MAX_WORLD_FAULT_RECEIPT_BYTES)
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("world fault receipt byte limit overflow"))?;
+    debug_assert!(issues.is_empty());
+    debug_assert!(!receipt.schema.is_empty());
     molten_preserves_shell::bounded_keyed_canonical_record(
         molten_preserves_shell::KeyedRecordScope {
             context: WORLD_FAULT_RECEIPT_CONTEXT,

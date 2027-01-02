@@ -120,6 +120,8 @@ impl ExtensionClockContext {
                 self.max_timers
             )));
         }
+        debug_assert_eq!(request.key.service_id, self.service_id);
+        debug_assert!(active_timer_count < self.max_timers);
         super::schedule_timer(
             profile,
             molten_core::fabric_time::TimerScheduleContext {
@@ -170,6 +172,8 @@ impl ExtensionClockContext {
         let eligible_count = decision.eligible_count;
         let mut next = state.clone();
         decision.apply(&mut next);
+        debug_assert_eq!(next.choice_sequence, choice_sequence);
+        debug_assert!(eligible_count > 0);
         Ok(SchedulerSelection {
             next,
             selected,
@@ -211,6 +215,8 @@ impl ExtensionClockContext {
                 )));
             }
         }
+        debug_assert_eq!(scheduler_command_key(command).service_id, self.service_id);
+        debug_assert!(self.scheduler_profile.as_deref() == Some(profile.profile_id.as_str()));
         Ok(decision)
     }
 
@@ -240,6 +246,8 @@ impl ExtensionClockContext {
                 "system-extension concurrency limit exhausted",
             )));
         }
+        debug_assert!(decision.index < state.runnables.len());
+        debug_assert!(decision.eligible_count > 0);
         Ok(decision)
     }
 

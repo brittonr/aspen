@@ -115,6 +115,8 @@ pub fn admit_runner_request(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert_eq!(request.generation, active_generation);
+    debug_assert_eq!(request.profile_ref, profile.descriptor.profile_ref);
     Ok(AdmittedRunnerPlan {
         profile: profile.clone(),
         request: request.clone(),

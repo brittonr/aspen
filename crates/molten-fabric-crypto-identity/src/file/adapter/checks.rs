@@ -17,6 +17,8 @@ pub(super) fn decode_key_record(bytes: &[u8]) -> molten_node_host::error::Result
     let secret_bytes: [u8; ED25519_SECRET_BYTES] = bytes[KEY_SECRET_START..]
         .try_into()
         .map_err(|_| molten_node_host::error::Failure::invalid_harness("production secret key bytes are malformed"))?;
+    debug_assert!(generation > 0);
+    debug_assert_eq!(&bytes[..KEY_GENERATION_START], KEY_RECORD_SCHEMA);
     Ok(KeyRecord {
         generation,
         secret_key: iroh::SecretKey::from_bytes(&secret_bytes),
@@ -55,6 +57,8 @@ pub(super) fn decode_secret_hex(secret: &str) -> molten_node_host::error::Result
             molten_node_host::error::Failure::invalid_harness("explicit Ed25519 secret contains malformed hex")
         })?;
     }
+    debug_assert_eq!(secret.len(), EXPECTED_HEX_CHARS);
+    debug_assert_eq!(bytes.len(), ED25519_SECRET_BYTES);
     Ok(bytes)
 }
 

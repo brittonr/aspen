@@ -83,6 +83,8 @@ pub(crate) fn cleanup_refs(refs: &mut Refs) {
         ..full
     };
     push_cleanup(refs, "non-owned", &non_owned);
+    assert_eq!(cleanup.actor, "actor-1");
+    assert!(second.assertion_refs.is_empty());
 }
 
 pub(crate) fn monitor_refs(refs: &mut Refs) {
@@ -159,6 +161,8 @@ pub(crate) fn supervisor_refs(refs: &mut Refs) {
         .expect("supervisor");
         refs.push((format!("supervisor.{name}.{}", receipt.decision), receipt.receipt_ref));
     }
+    assert!(!failure.is_empty());
+    assert!(!refs.is_empty());
 }
 
 const ASSERTION_KINDS: [AssertionKind; 7] = [
@@ -198,6 +202,8 @@ pub(crate) fn assertion_refs(refs: &mut Refs) {
     })
     .expect("evaluation");
     let readiness = evaluation.readiness_assertion.expect("readiness assertion");
+    assert_eq!(evaluation.decision, "pass");
+    assert!(!readiness.value_ref().is_empty());
     refs.push(("service-demand.readiness".to_owned(), readiness.value_ref().to_owned()));
 }
 
@@ -225,5 +231,7 @@ pub(crate) fn probe_refs(refs: &mut Refs) {
         multiplier: 2.25,
         max_attempts: 5,
     };
+    assert_eq!(profile.max_attempts, 5);
+    assert!(!refs.is_empty());
     refs.push(("backoff.default".to_owned(), backoff_ref(&profile)));
 }

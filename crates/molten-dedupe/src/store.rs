@@ -1,54 +1,5 @@
 use super::*;
 
-pub(super) fn suppressed_decision_from_law(
-    db: &redb::Database,
-    operation: OperationId,
-    window: Window,
-    law: &IdempotencyDecisionLaw,
-) -> Result<Decision> {
-    let result = suppressed_decision(db, operation, window, law.kind.as_str(), law.diagnostics.clone())?;
-    if matches!(law.kind, IdempotencyDecisionKind::Retry) {
-        let retry_value = retry_receipt_value(&result.operation, &result.window, &result.receipt.diagnostics)?;
-        let retry_ref = molten_preserves_shell::canonical_hash(&retry_value)?;
-        store_raw_receipt(db, &retry_ref, &retry_value)?;
-    }
-    Ok(result)
-}
-
-pub(super) fn suppressed_decision(
-    db: &redb::Database,
-    operation: OperationId,
-    window: Window,
-    decision: &str,
-    diagnostics: Vec<String>,
-) -> Result<Decision> {
-    let receipt_value = idempotency_receipt_value(IdempotencyReceiptValueInput {
-        decision,
-        operation_ref: &operation.operation_ref,
-        scope_ref: &operation.scope_ref,
-        window_ref: &window.window_ref,
-        prior_receipt_ref: None,
-        semantic_result_ref: None,
-        side_effect: "suppress",
-        diagnostics: &diagnostics,
-        checks: &[
-            ("dedup-before-commit", "pass"),
-            ("sequence-window-bound", "pass"),
-            ("no-side-effects", "pass"),
-        ],
-    })?;
-    let receipt = parse_receipt(&receipt_value)?;
-    store_receipt(db, &receipt)?;
-    Ok(Decision {
-        operation,
-        window,
-        receipt,
-        entry: None,
-        should_commit_side_effect: false,
-        prior_semantic_result_ref: None,
-    })
-}
-
 pub(super) fn read_or_create_window(
     db: &redb::Database,
     scope: ScopeRefInput<'_>,
@@ -75,6 +26,8 @@ pub(super) fn read_or_create_window(
         windows.insert(scope.scope_name, bytes.as_slice()).map_err(store_error)?;
     }
     write_txn.commit().map_err(store_error)?;
+    debug_assert_eq!(window.next_sequence, 1);
+    debug_assert_eq!(window.lowest_retained, 1);
     Ok(window)
 }
 
@@ -119,7 +72,10 @@ pub(super) fn store_first_decision(
     if let Some(metadata) = publication_metadata {
         insert_publication_intent(&write_txn, entry, metadata)?;
     }
-    write_txn.commit().map_err(store_error)
+    write_txn.commit().map_err(store_error)?;
+    debug_assert_eq!(entry.first_receipt_ref, receipt.receipt_ref);
+    debug_assert_eq!(entry.scope_ref, window.scope_ref);
+    Ok(())
 }
 
 pub(super) fn store_receipt(db: &redb::Database, receipt: &Receipt) -> Result<()> {
@@ -142,6 +98,8 @@ pub(super) fn dedup_entry_value(input: DedupEntryValueInput<'_>) -> Result<IoVal
         require_ref(result_ref, molten_preserves_shell::FieldLabel("delivery dedup semantic result ref"))?;
     }
     require_ref(input.first_receipt_ref, molten_preserves_shell::FieldLabel("delivery dedup first receipt ref"))?;
+    debug_assert!(!input.dedup_key.is_empty());
+    debug_assert!(!input.first_receipt_ref.is_empty());
     Ok(record("dedup-entry-v1", vec![
         string(molten_preserves_shell::DELIVERY_DEDUP_ENTRY_SCHEMA),
         record("dedup-key", vec![string(input.dedup_key)]),
@@ -184,6 +142,8 @@ pub(super) fn idempotency_receipt_value(input: IdempotencyReceiptValueInput<'_>)
     }
     validate_side_effect(input.side_effect)?;
     validate_diagnostics(input.diagnostics)?;
+    debug_assert!(!input.operation_ref.is_empty());
+    debug_assert!(!input.decision.is_empty());
     Ok(record("delivery-idempotency-receipt-v1", vec![
         string(molten_preserves_shell::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),

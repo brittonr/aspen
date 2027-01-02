@@ -143,6 +143,8 @@ pub fn inspect_state_root_readonly(
         .find(|member| member.role == TopMemberRole::Voter && member.healthy)
         .map(|member| member.node_id.clone());
 
+    debug_assert!(!cluster_id.is_empty());
+    debug_assert!(healthy_voters <= total_voters);
     Ok(AspenTopSnapshot {
         cluster_id,
         raft_term: raft_term_from_vault.max(u64::from(is_quorum_healthy)),
@@ -188,9 +190,34 @@ fn inspect_vault_readonly(state_root: &std::path::Path) -> (TopVaultStatus, u64,
             reveals_total,
             denials_total,
         };
+        debug_assert!(status.present);
+        debug_assert!(reveals_total.saturating_add(denials_total) <= events.len() as u64);
         return (status, sm.last_applied_term(), sm.last_applied_index());
     }
     (TopVaultStatus::default(), 0, 0)
+}
+
+fn append_top_member_rows(out: &mut String, members: &[TopClusterMember]) {
+    for member in members {
+        match std::fmt::Write::write_fmt(
+            out,
+            format_args!(
+                "  - {:<16} role={:<8} health={:<9} match_index={:<6} rtt=",
+                member.node_id,
+                member.role.as_str(),
+                if member.healthy { "healthy" } else { "unhealthy" },
+                member.match_index,
+            ),
+        ) {
+            Ok(()) | Err(std::fmt::Error) => {}
+        }
+        match member.rtt_ms {
+            Some(ms) => match std::fmt::Write::write_fmt(out, format_args!("{ms}ms\n")) {
+                Ok(()) | Err(std::fmt::Error) => {}
+            },
+            None => out.push_str("-\n"),
+        }
+    }
 }
 
 /// Format an [`AspenTopSnapshot`] as a crisp, deterministic, bounded operator view.
@@ -216,26 +243,7 @@ pub fn render_aspen_top(snapshot: &AspenTopSnapshot) -> String {
         learners,
         witnesses,
     ));
-    for member in &snapshot.members {
-        match std::fmt::Write::write_fmt(
-            &mut out,
-            format_args!(
-                "  - {:<16} role={:<8} health={:<9} match_index={:<6} rtt=",
-                member.node_id,
-                member.role.as_str(),
-                if member.healthy { "healthy" } else { "unhealthy" },
-                member.match_index,
-            ),
-        ) {
-            Ok(()) | Err(std::fmt::Error) => {}
-        }
-        match member.rtt_ms {
-            Some(ms) => match std::fmt::Write::write_fmt(&mut out, format_args!("{ms}ms\n")) {
-                Ok(()) | Err(std::fmt::Error) => {}
-            },
-            None => out.push_str("-\n"),
-        }
-    }
+    append_top_member_rows(&mut out, &snapshot.members);
     out.push_str(&format!(
         "WORKLOADS | actors={} | schedules={} | leases={}\n",
         snapshot.active_actors, snapshot.active_schedules, snapshot.active_leases,
@@ -265,6 +273,8 @@ pub fn render_aspen_top(snapshot: &AspenTopSnapshot) -> String {
         }
         out.truncate(end);
     }
+    debug_assert!(out.len() <= MAX_TOP_RENDER_BYTES);
+    debug_assert_eq!(voters.saturating_add(learners).saturating_add(witnesses), snapshot.members.len());
     out
 }
 

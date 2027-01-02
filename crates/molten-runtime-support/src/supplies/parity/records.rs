@@ -12,7 +12,7 @@ fn sample_record() -> ResourceRecord {
     labels.insert("app".to_string(), "my-app".to_string());
     let mut annotations = std::collections::BTreeMap::new();
     annotations.insert("note".to_string(), "free text".to_string());
-    ResourceRecord {
+    let record = ResourceRecord {
         resource_type: "molten.test.service.v1".to_string(),
         resource_ref: ref_for("resource"),
         scope_ref: ref_for("scope"),
@@ -32,7 +32,10 @@ fn sample_record() -> ResourceRecord {
             evidence_refs: vec![ref_for("metadata-evidence")],
         },
         evidence_refs: vec![ref_for("evidence")],
-    }
+    };
+    debug_assert!(!record.metadata.labels.is_empty());
+    debug_assert!(!record.metadata.annotations.is_empty());
+    record
 }
 
 fn metadata_oracle(metadata: &ResourceMetadata) -> IoValue {
@@ -44,22 +47,29 @@ fn metadata_oracle(metadata: &ResourceMetadata) -> IoValue {
                 .collect(),
         )
     };
-    let owners = metadata.owner_refs.iter().map(|owner| {
-        io_record("owner-ref", vec![
-            io_string(&owner.resource_ref),
-            io_string(&owner.resource_type),
-            molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
-                owner.block_delete_on_deletion,
-            )),
-        ])
-    });
-    io_record("resource-metadata-v1", vec![
+    let owners: Vec<_> = metadata
+        .owner_refs
+        .iter()
+        .map(|owner| {
+            io_record("owner-ref", vec![
+                io_string(&owner.resource_ref),
+                io_string(&owner.resource_type),
+                molten_preserves_shell::bool_value(molten_preserves_shell::BooleanAtom::from(
+                    owner.block_delete_on_deletion,
+                )),
+            ])
+        })
+        .collect();
+    debug_assert_eq!(owners.len(), metadata.owner_refs.len());
+    let fields = vec![
         io_record("labels", vec![pairs("label", &metadata.labels)]),
         io_record("annotations", vec![pairs("annotation", &metadata.annotations)]),
-        io_record("owner-refs", vec![io_sequence(owners.collect())]),
+        io_record("owner-refs", vec![io_sequence(owners)]),
         io_record("finalizers", vec![io_strings(&metadata.finalizers)]),
         io_strings(&metadata.evidence_refs),
-    ])
+    ];
+    debug_assert_eq!(fields.len(), 5);
+    io_record("resource-metadata-v1", fields)
 }
 
 #[test]

@@ -42,6 +42,8 @@ pub(super) fn validate_resolved_context(request: &Request, resolved: &ResolvedCo
     {
         return Err("resolved stdin exceeds the admitted byte bound".to_string());
     }
+    debug_assert!(resolved.executable_path.is_absolute());
+    debug_assert!(resolved.workspace_path.is_absolute());
     Ok(())
 }
 
@@ -64,6 +66,8 @@ pub(super) fn bounded_request(
     )
     .map_err(|error| format!("execution outcome policy is invalid: {error:?}"))?;
     let input = resolved.stdin_bytes.clone().map_or(bounded_exec::Input::Null, bounded_exec::Input::Bytes);
+    debug_assert!(resolved.workspace_path.is_absolute());
+    debug_assert!(!program.as_os_str().is_empty());
     Ok(bounded_exec::RunRequest {
         command: bounded_exec::CommandSpec {
             program,
@@ -108,6 +112,10 @@ pub(super) fn process_observation(output: bounded_exec::ExecutionOutput) -> Resu
         bounded_exec::Disposition::Cancelled => ObservedDisposition::Cancelled,
         bounded_exec::Disposition::OutputLimitExceeded(_) => ObservedDisposition::OutputPolicyRejected,
     };
+    let stdout = retained_stream(STDOUT_ROLE, output.stdout)?;
+    let stderr = retained_stream(STDERR_ROLE, output.stderr)?;
+    debug_assert_eq!(stdout.role, STDOUT_ROLE);
+    debug_assert_eq!(stderr.role, STDERR_ROLE);
     Ok(ProcessObservation {
         lifecycle,
         start_observed: true,
@@ -116,8 +124,8 @@ pub(super) fn process_observation(output: bounded_exec::ExecutionOutput) -> Resu
         exit_code: output.exit_code,
         signal: output.signal,
         disposition,
-        stdout: retained_stream(STDOUT_ROLE, output.stdout)?,
-        stderr: retained_stream(STDERR_ROLE, output.stderr)?,
+        stdout,
+        stderr,
     })
 }
 

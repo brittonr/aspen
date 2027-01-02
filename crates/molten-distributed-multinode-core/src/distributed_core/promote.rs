@@ -65,6 +65,8 @@ pub(super) fn generated_case_promotion_diagnostics(input: &GeneratedCasePromotio
     if input.diagnostic_only && input.release_review_status == RELEASE_REQUIRED {
         diagnostics.push_bounded(format!("promotion-diagnostic-only-release-claim:{}", input.case_id))?;
     }
+    debug_assert!(!input.case_id.is_empty());
+    debug_assert!(!input.invariant_name.is_empty());
     Ok(diagnostics)
 }
 
@@ -75,6 +77,8 @@ pub(super) fn generated_case_promotion_value(
 ) -> Result<IoValue> {
     validate_decision(decision)?;
     validate_strings("promotion diagnostic", diagnostics, MAX_DISTRIBUTED_TEXT)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!input.case_id.is_empty());
     Ok(record("generated-case-promotion-v1", vec![
         string(GENERATED_CASE_PROMOTION_SCHEMA),
         record("decision", vec![string(decision)]),

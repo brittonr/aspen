@@ -29,6 +29,8 @@ pub(crate) fn request(args: super::command::live::RequestSend) -> molten::failur
             transport_evidence_refs: &args.transport_evidence_refs,
         },
     ))?;
+    debug_assert!(!sent.request.request_ref.is_empty(), "sent clearance request_ref must be non-empty");
+    debug_assert!(!sent.send.send_receipt_ref.is_empty(), "sent clearance send_receipt_ref must be non-empty");
     super::io::write_optional_preserves(args.request_out.as_ref(), &sent.request.value)?;
     super::io::write_optional_preserves(args.control_out.as_ref(), &sent.control_value)?;
     write_transport_receipt(args.transport_receipt_out.as_ref(), sent.send.transport_receipt_value.as_ref())?;
@@ -70,6 +72,8 @@ pub(crate) fn response(args: super::command::live::ResponseSend) -> molten::fail
             transport_evidence_refs: &args.transport_evidence_refs,
         },
     ))?;
+    debug_assert!(!sent.response.response_ref.is_empty(), "sent clearance response_ref must be non-empty");
+    debug_assert!(!sent.send.send_receipt_ref.is_empty(), "sent clearance send_receipt_ref must be non-empty");
     super::io::write_optional_preserves(args.response_out.as_ref(), &sent.response.value)?;
     super::io::write_optional_preserves(args.control_out.as_ref(), &sent.control_value)?;
     write_transport_receipt(args.transport_receipt_out.as_ref(), sent.send.transport_receipt_value.as_ref())?;

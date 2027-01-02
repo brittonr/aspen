@@ -71,6 +71,8 @@ pub(super) fn run_build(input: super::args::DevBuild) -> molten::failures::Resul
             receipt.cross_build_invoked,
         );
     }
+    debug_assert!(!encoded.is_empty());
+    debug_assert!(!receipt.cross_build_invoked);
     Ok(())
 }
 
@@ -86,10 +88,8 @@ pub(crate) fn inspect_mantle_bundle(
     let parsed: PublishedMantleBundleView = serde_json::from_str(&raw).map_err(|err| {
         molten::failures::Failure::invalid_harness(format!("invalid Mantle materialization bundle JSON: {err}"))
     })?;
-
     validate_published_bundle(&parsed)?;
     let verified_local_members = verify_colocated_members(&bundle_path, &parsed)?;
-
     let identity_material = format!(
         "{}|{}|{}|{}|{}|{}|{}|{}",
         parsed.schema,
@@ -102,7 +102,8 @@ pub(crate) fn inspect_mantle_bundle(
         parsed.final_portable.size_bytes,
     );
     let bundle_ref = super::receipts::domain_blake3_ref(PUBLISHED_MANTLE_BUNDLE_SCHEMA, identity_material.as_bytes());
-
+    debug_assert!(bundle_ref.starts_with("blake3:"));
+    debug_assert!(!parsed.wit_inputs.is_empty());
     Ok(super::receipts::DevBuildReceipt {
         schema: String::from(super::receipts::DEV_MANTLE_BUILD_RECEIPT_SCHEMA),
         bundle_schema: parsed.schema,
@@ -172,7 +173,6 @@ fn validate_published_bundle(bundle: &PublishedMantleBundleView) -> molten::fail
         ));
     }
     validate_member_object("final_portable", &bundle.final_portable)?;
-
     if bundle.wit_inputs.is_empty() || bundle.wit_inputs.len() > MAX_WIT_INPUTS {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "Mantle bundle wit_inputs must be within 1..={MAX_WIT_INPUTS}"
@@ -181,7 +181,6 @@ fn validate_published_bundle(bundle: &PublishedMantleBundleView) -> molten::fail
     for wit in &bundle.wit_inputs {
         validate_member_object("wit_input", wit)?;
     }
-
     if bundle.stage_receipts.is_empty() || bundle.stage_receipts.len() > MAX_STAGE_RECEIPTS {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "Mantle bundle stage_receipts must be within 1..={MAX_STAGE_RECEIPTS}"
@@ -200,6 +199,8 @@ fn validate_published_bundle(bundle: &PublishedMantleBundleView) -> molten::fail
             )));
         }
     }
+    debug_assert_eq!(bundle.schema, PUBLISHED_MANTLE_BUNDLE_SCHEMA);
+    debug_assert!(bundle.aot.is_none());
     Ok(())
 }
 
@@ -250,6 +251,8 @@ fn verify_colocated_members(
             }
         }
     }
+    debug_assert!(verified <= bundle.wit_inputs.len().saturating_add(1));
+    debug_assert!(parent.exists());
     Ok(verified)
 }
 
@@ -287,5 +290,7 @@ fn verify_local_file_digest(path: &std::path::Path, expected: &MantleMemberObjec
             expected.digest_blake3
         )));
     }
+    debug_assert_eq!(bytes.len() as u64, expected.size_bytes);
+    debug_assert_eq!(actual_hex, expected.digest_blake3);
     Ok(())
 }

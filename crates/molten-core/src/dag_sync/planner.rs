@@ -60,6 +60,8 @@ fn derive_plan_context<'a>(
         peers: &peer_refs,
     };
     let verified = validate_progress(request, &progress_context)?;
+    debug_assert_eq!(topological_nodes.len(), reachable.len());
+    debug_assert!(root_refs.windows(2).all(|pair| pair[0] < pair[1]));
     Ok(PlanContext {
         nodes,
         topological_nodes,
@@ -99,6 +101,8 @@ fn finish_plan(request: &GraphPullRequest, context: PlanContext<'_>) -> Result<G
         requests: &requests,
     };
     let plan_ref = identify_plan(&identity_input)?;
+    debug_assert!(missing.len() <= request.bounds.max_steps);
+    debug_assert_eq!(requests.len(), missing.len());
     Ok(GraphPullPlan {
         plan_ref,
         epoch_ref: request.epoch_ref.clone(),
@@ -151,6 +155,8 @@ pub fn admit_graph_response(
     if steps_completed > MAX_DAG_STEPS {
         return Err(GraphPullError::StepBoundExceeded);
     }
+    debug_assert!(steps_completed <= MAX_DAG_STEPS);
+    debug_assert!(verified.contains(&observation.object_ref));
     Ok(GraphPullProgress {
         epoch_ref: progress.epoch_ref.clone(),
         generation: progress.generation,

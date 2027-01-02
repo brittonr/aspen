@@ -70,6 +70,8 @@ pub fn retain_evidence_bundle_in_ledger(
         )
         .map_err(|err| super::types::EvidenceBundleError::RetentionHoldPinFailed(err.to_string()))?;
 
+    debug_assert!(hold_name.starts_with("forensic-capsule-"));
+    debug_assert!(reg.expires_at_tick >= now_tick);
     Ok(super::types::EvidenceBundleRetentionPin {
         hold_name,
         hold_ref: reg.hold_ref.into_string(),

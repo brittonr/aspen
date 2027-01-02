@@ -134,6 +134,8 @@ fn retention_evidence(input: &SecretCleanupInput) -> Result<(RetentionEvidence, 
     }
     let diagnostics =
         bounded_diagnostics(raw_diagnostics.into_iter().map(str::to_string).collect(), DIAGNOSTICS_LABEL)?;
+    debug_assert!(evidence.matching_pass_refs.len() <= evidence.actual_refs.len());
+    debug_assert!(evidence.actual_refs.len() <= input.retention_receipts.len());
     Ok((evidence, diagnostics))
 }
 
@@ -155,6 +157,8 @@ fn retention_diagnostics(input: &SecretCleanupInput) -> Result<Vec<String>> {
     } else if !has_matching_tombstone {
         diagnostics.push("secret cleanup retention tombstone mismatch".to_string());
     }
+    debug_assert!(has_matching_tombstone || !diagnostics.is_empty());
+    debug_assert!(!input.retention_receipts.is_empty() || !diagnostics.is_empty());
     bounded_diagnostics(diagnostics, DIAGNOSTICS_LABEL)
 }
 
@@ -191,6 +195,8 @@ pub fn parse_secret_cleanup_receipt(value: &PackedValue) -> Result<SecretCleanup
         read_refs(&fields[5], "retention", molten_preserves_core::view::FieldLabel("cleanup retention"))?;
     let diagnostics = read_diagnostics(&fields[6])?;
     require_checks(&fields[7], if decision == "pass" { &PASS_CHECKS } else { &DENY_CHECKS })?;
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(!decision.is_empty());
     Ok(SecretCleanupReceipt {
         receipt_ref: canonical_hash(value),
         decision,

@@ -31,6 +31,8 @@ pub(super) fn redrive(
         .entered_at_tick
         .checked_add(input.policy.dead_letter_retention_ticks)
         .ok_or(DispatchError::ArithmeticOverflow)?;
+    debug_assert!(!next.dead_letter.contains_key(item_ref));
+    debug_assert!(next.ready.contains_key(item_ref));
     Ok(AppliedStep {
         kind: DispatchTransitionKind::Redriven,
         item_ref: Some(item_ref.to_string()),
@@ -78,6 +80,8 @@ pub(super) fn cleanup_dead_letter(
     for (item_ref, _) in &removed {
         next.dead_letter.remove(item_ref);
     }
+    debug_assert!(!removed.is_empty());
+    debug_assert!(removed.iter().all(|(item_ref, _)| !next.dead_letter.contains_key(item_ref)));
     Ok(AppliedStep {
         kind: DispatchTransitionKind::DeadLetterCleaned,
         item_ref: None,

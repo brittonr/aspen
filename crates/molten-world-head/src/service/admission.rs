@@ -38,6 +38,8 @@ pub(super) fn recheck_fresh<A: WorldHeadAuthorityPort>(
         &input.plan.after.policy_ref,
         input.plan.before.as_ref().map_or(0, |state| state.generation),
     )?;
+    debug_assert_eq!(observed, input.plan.before.as_ref());
+    debug_assert_eq!(fresh_request.current.as_ref(), observed);
     Ok(super::super::TipFreshAdmission {
         authentication_passed: is_fresh_authentication_admitted,
         authority: fresh_authority,

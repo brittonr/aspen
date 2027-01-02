@@ -48,6 +48,7 @@ pub(super) fn build_initial_group_state(
                 &binding,
             )?;
             let state = molten_raft_core::admission::initial_state(cfg.node_id.clone(), membership, profile, identity)?;
+            debug_assert_eq!(state.node_id, cfg.node_id);
             Ok((state, None))
         }
         molten_raft_core::model::EngineProfile::Dynamic => {
@@ -79,6 +80,7 @@ pub(super) fn build_initial_group_state(
                 profile,
                 identity,
             )?;
+            debug_assert_eq!(state.node_id, cfg.node_id);
             Ok((state, Some(admitted)))
         }
     }
@@ -117,6 +119,8 @@ pub(super) fn derive_next_config_ref(
             preview.learners.remove(id);
         }
     }
+    debug_assert!(preview.config_epoch >= dynamic.active_config().config_epoch);
+    debug_assert!(!state.node_id.is_empty());
     identity
         .membership_config_ref(&preview)
         .map_err(|err| crate::member::NodeError::Config(format!("derive next config_ref: {err:?}")).into())
@@ -164,11 +168,15 @@ pub(super) fn validate_scoped_frame_ingress(
             });
         }
     }
+    debug_assert_eq!(frame.routing_key.profile, expected_key.profile);
+    debug_assert_eq!(frame.envelope.group_binding_ref, expected_binding);
     Ok(())
 }
 
 fn build_replica_profile(cfg: &super::types::GroupConfig) -> molten_raft_core::model::ReplicaProfile {
     let group_label = format!("{}:{}", cfg.routing_key.redb_table_namespace(), cfg.group_name);
+    debug_assert!(!group_label.is_empty());
+    debug_assert!(!cfg.node_id.is_empty());
     molten_raft_core::model::ReplicaProfile {
         profile_ref: crate::naming::labeled_ref(crate::naming::RefDomain("profile"), &group_label),
         group_binding_ref: crate::naming::labeled_ref(crate::naming::RefDomain("molten-raft-group"), &group_label),

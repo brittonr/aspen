@@ -92,6 +92,8 @@ pub fn validate_lineage_rollout_admission(
     if rollout_admission_identity(admission)? != admission.admission_ref {
         return Err(LineageGovDiagnostic::ObservationMismatch);
     }
+    debug_assert!(!admission.dispatch_authorized);
+    debug_assert_eq!(admission.authority_plan_ref, plan.plan_ref);
     Ok(())
 }
 
@@ -126,6 +128,8 @@ fn validate_rollout_facts(
     if !is_reservation_ready || !is_candidate_ready {
         return Err(LineageGovDiagnostic::PromotionReservationMissing);
     }
+    debug_assert!(!facts.dispatch_authorized);
+    debug_assert_eq!(facts.authority_plan_ref, plan.plan_ref);
     Ok(())
 }
 
@@ -148,7 +152,10 @@ fn rollout_admission_identity(admission: &LineageRolloutReservationAdmission) ->
     ] {
         hasher.update(&[u8::from(value)]);
     }
-    Ok(format!("blake3:{}", hasher.finalize().to_hex()))
+    let digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(digest.starts_with("blake3:"));
+    debug_assert_eq!(digest.len(), 71);
+    Ok(digest)
 }
 
 fn update_identity_text(hasher: &mut blake3::Hasher, value: &str) -> Result<(), LineageGovDiagnostic> {

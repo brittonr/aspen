@@ -141,6 +141,8 @@ pub fn admit_batch(
     if !super::ledger::capacity_invariant_holds(&next) {
         return Err(BatchIssue::CapacityInvariantViolated);
     }
+    debug_assert_eq!(items.len(), request.items.len());
+    debug_assert!(bytes <= request.max_bytes);
     Ok(super::BatchOutcome { next, items })
 }
 
@@ -177,6 +179,8 @@ pub fn expire_reservation(
     if !super::ledger::capacity_invariant_holds(&next) {
         return Err(ExpiryIssue::CapacityInvariantViolated);
     }
+    debug_assert_ne!(next.reservations[index].state, super::ReservationState::Committed);
+    debug_assert_eq!(next.reservations.len(), state.reservations.len());
     Ok(ExpiryTransition {
         next,
         outcome,
@@ -203,6 +207,8 @@ fn release_held_capacity(next: &mut super::ReservationState_, index: usize) -> R
     pool.allocated_bytes =
         pool.allocated_bytes.checked_sub(requirements.bytes).ok_or(ExpiryIssue::CapacityInvariantViolated)?;
     next.reservations[index].state = super::ReservationState::Released;
+    debug_assert_eq!(next.reservations[index].state, super::ReservationState::Released);
+    debug_assert!(next.pool.reserved_units <= next.pool.total_units);
     Ok(())
 }
 
@@ -221,7 +227,7 @@ pub fn reservation_status(state: &super::ReservationState_) -> ReservationStatus
         .filter(|record| record.state == super::ReservationState::Stale)
         .map(|record| record.requirements.bytes)
         .sum::<u64>();
-    ReservationStatus {
+    let status = ReservationStatus {
         available_units: state.pool.available_units(),
         reserved_units: state.pool.reserved_units,
         allocated_units: state.pool.allocated_units,
@@ -229,7 +235,10 @@ pub fn reservation_status(state: &super::ReservationState_) -> ReservationStatus
         stale_held_bytes: stale_bytes,
         shortfall_units: stale_units,
         shortfall_bytes: stale_bytes,
-    }
+    };
+    debug_assert_eq!(status.shortfall_units, status.stale_held_units);
+    debug_assert_eq!(status.shortfall_bytes, status.stale_held_bytes);
+    status
 }
 
 fn fact_is_admitted(fact: &EnforcementFact) -> bool {

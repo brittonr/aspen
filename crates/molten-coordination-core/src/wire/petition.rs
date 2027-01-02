@@ -39,6 +39,8 @@ pub fn control_request_value(
     input: &ControlRequestInput,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     crate::checks::validate_request_fields(input)?;
+    debug_assert!(!input.service.is_empty());
+    debug_assert!(!input.operation.is_empty());
     Ok(molten_preserves_core::build::record("coordination-request-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_REQUEST_SCHEMA),
         molten_preserves_core::build::record("service", vec![molten_preserves_core::build::string(&input.service)]),
@@ -93,6 +95,8 @@ pub fn parse_control_request(
         "control-plane-command",
         crate::refcheck::FieldLabel("coordination request"),
     )?;
+    debug_assert_eq!(fields.len(), 12);
+    debug_assert!(!input.service.is_empty());
     Ok(ControlRequest {
         request_ref: crate::values::canonical_hash(value),
         service: input.service,

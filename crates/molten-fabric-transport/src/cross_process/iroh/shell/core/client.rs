@@ -176,6 +176,8 @@ pub(in crate::cross_process::quic) async fn bind_client_endpoint(
         None
     };
     let bound = tokio::time::timeout(timeout, attempts).await;
+    debug_assert!(!last_failure.is_empty());
+    debug_assert!(MAX_CLIENT_ENDPOINT_BINDS > 0);
     bound.ok().flatten().ok_or_else(|| {
         molten_node_host::error::Failure::classified(
             molten_node_host::error::FailureClass::TransportFailure,
@@ -230,6 +232,8 @@ pub(in crate::cross_process::quic) fn plan_client_session(
     })
     .map_err(|issues| validation_error("cross-process client dial plan", &issues))?
     .next;
+    debug_assert!(payload_bytes > 0);
+    debug_assert!(payload_bytes <= dial_plan.resources.max_frame_bytes);
     Ok((dial_plan, session))
 }
 
@@ -261,5 +265,7 @@ pub(in crate::cross_process::quic) fn finish_client_exchange(
         },
         input.protocol.generation,
     );
+    debug_assert_eq!(evidence.role, EndpointParticipantRole::Client);
+    debug_assert!(!evidence.cleanup_evidence_ref.is_empty());
     Ok(evidence)
 }

@@ -78,6 +78,8 @@ pub fn validate_entity_profile(profile: &EntitySpec) -> Vec<EntityError> {
     if profile.non_claims != required_entity_non_claims() {
         issues.push(EntityError::MissingNonClaim);
     }
+    debug_assert!(!issues.is_empty() || profile.schema == ACTOR_PROFILE_SCHEMA);
+    debug_assert!(!issues.is_empty() || (profile.idle_after_ticks > 0 && profile.maximum_drain_items > 0));
     issues
 }
 
@@ -121,6 +123,8 @@ pub fn validate_entity_state(state: &EntityLedger) -> Vec<EntityError> {
     {
         issues.push(EntityError::StateIdentityMismatch);
     }
+    debug_assert!(!issues.is_empty() || state.schema == ACTOR_STATE_SCHEMA);
+    debug_assert!(!issues.is_empty() || state.applied_operations.len() <= MAX_ACTOR_OPERATIONS);
     issues
 }
 
@@ -154,6 +158,8 @@ pub fn validate_entity_request(request: &EntityCall) -> Vec<EntityError> {
     {
         issues.push(EntityError::MalformedReference);
     }
+    debug_assert!(!issues.is_empty() || request.schema == ACTOR_REQUEST_SCHEMA);
+    debug_assert!(!issues.is_empty() || !request.operation_id.is_empty());
     issues
 }
 

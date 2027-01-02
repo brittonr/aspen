@@ -95,12 +95,15 @@ fn divergence_labels(fields: &[PackedValue]) -> crate::failure::Result<Vec<Strin
     let handler_profile_ref = record_string(&fields[5], "handler-profile-ref")?;
     let expected_ref = record_string(&fields[6], "expected-ref")?;
     let actual_ref = record_string(&fields[7], "actual-ref")?;
-    Ok(vec![
+    let labels = vec![
         "deterministic-replay:first-divergence".to_string(),
         format!("replay-divergence:{kind}"),
         format!("replay-actor:{actor_id}"),
         format!("replay-handler-profile:{handler_profile_ref}"),
         format!("replay-expected-ref:{expected_ref}"),
         format!("replay-actual-ref:{actual_ref}"),
-    ])
+    ];
+    debug_assert_eq!(fields.len(), 9);
+    debug_assert_eq!(labels.len(), 6);
+    Ok(labels)
 }

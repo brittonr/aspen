@@ -23,6 +23,8 @@ pub fn validate_checkpoint_against_index(index: &ChainIndex, input: &ChainCheckp
     )?;
     let heads = index.heads_for_chain(&input.chain);
     if heads == [input.head_ref.clone()] {
+        debug_assert_eq!(heads.len(), 1);
+        debug_assert_eq!(heads[0], input.head_ref);
         Ok(())
     } else {
         Err(KernelError::invalid(format!(
@@ -115,6 +117,8 @@ fn validate_checkpoint_prior(index: &ChainIndex, input: &ChainCheckpointInput) -
             "prior checkpoint {prior_checkpoint_ref} already has an accepted successor"
         )));
     }
+    debug_assert_eq!(prior.chain, input.chain);
+    debug_assert!(!has_successor);
     ensure_link_descends_from(index, &input.chain, DescentPair {
         descendant_ref: &input.head_ref,
         ancestor_ref: &prior.head_ref,
@@ -140,6 +144,8 @@ fn ensure_link_descends_from(index: &ChainIndex, chain: &ChainScope, pair: Desce
     if descendant_ref == ancestor_ref {
         return Ok(());
     }
+    debug_assert_eq!(&ancestor.chain, chain);
+    debug_assert_ne!(descendant_ref, ancestor_ref);
     let mut current_ref = descendant_ref.to_owned();
     let mut seen = alloc::collections::BTreeSet::new();
     for _ in 0..=index.links_by_ref.len() {

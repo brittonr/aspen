@@ -122,7 +122,7 @@ pub fn default_fault_corpus() -> alloc::vec::Vec<FaultScenario> {
         fast_path_available: false,
         original_path_available: true,
     };
-    alloc::vec![
+    let corpus = alloc::vec![
         safe("non-conflicting-fast-commit", FaultScenarioKind::NonConflictingFastCommit, FIVE_REPLICA_COUNT),
         safe("conflict-fallback", FaultScenarioKind::ConflictFallback, FIVE_REPLICA_COUNT),
         safe("original-only", FaultScenarioKind::OriginalOnly, THREE_REPLICA_COUNT),
@@ -161,5 +161,8 @@ pub fn default_fault_corpus() -> alloc::vec::Vec<FaultScenario> {
         safe("cascading-recovery", FaultScenarioKind::CascadingRecovery, FIVE_REPLICA_COUNT),
         safe("replica-restart", FaultScenarioKind::ReplicaRestart, FIVE_REPLICA_COUNT),
         safe("duplicate-convergence", FaultScenarioKind::DuplicateConvergence, FIVE_REPLICA_COUNT),
-    ]
+    ];
+    debug_assert!(!corpus.is_empty());
+    debug_assert!(corpus.iter().all(|scenario| validate_fault_scenario(scenario).is_empty()));
+    corpus
 }

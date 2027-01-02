@@ -68,6 +68,8 @@ impl super::PlanningState<'_> {
         if selected < excess {
             return self.defer(content, unresolved.unwrap_or(Issue::InsufficientPeers));
         }
+        debug_assert_eq!(selected, excess);
+        debug_assert!(remaining_domains >= policy.minimum_fault_domains);
         Ok(())
     }
 
@@ -94,6 +96,8 @@ impl super::PlanningState<'_> {
         };
         let plan_ref =
             identify_plan(&self.input.manifest, self.input.observed_tick, &self.actions, &self.replica_deficits)?;
+        debug_assert!(self.actions.len() <= MAX_ACTIONS);
+        debug_assert!(crate::fabric::valid_blake3_ref(&plan_ref));
         Ok(Plan {
             plan_ref,
             decision,
@@ -167,8 +171,11 @@ fn build_cleanup(
         kind: ActionKind::Cleanup,
         attempt: 1,
     })?;
+    let action_id = identify_action(&operation_id, ActionKind::Cleanup)?;
+    debug_assert!(crate::fabric::valid_blake3_ref(&operation_id));
+    debug_assert!(crate::fabric::valid_blake3_ref(&action_id));
     Ok(Action {
-        action_id: identify_action(&operation_id, ActionKind::Cleanup)?,
+        action_id,
         operation_id,
         kind: ActionKind::Cleanup,
         attempt: 1,
@@ -195,8 +202,11 @@ fn build_defer(manifest: &Manifest, content: &ReplicaRule, issue: Issue) -> Resu
         kind: ActionKind::Defer,
         attempt: 1,
     })?;
+    let action_id = identify_action(&operation_id, ActionKind::Defer)?;
+    debug_assert!(crate::fabric::valid_blake3_ref(&operation_id));
+    debug_assert!(crate::fabric::valid_blake3_ref(&action_id));
     Ok(Action {
-        action_id: identify_action(&operation_id, ActionKind::Defer)?,
+        action_id,
         operation_id,
         kind: ActionKind::Defer,
         attempt: 1,
@@ -226,6 +236,8 @@ pub(super) fn denied_plan(input: &ReconcileInput, issues: Vec<Issue>) -> Result<
         .collect::<Vec<_>>();
     replica_deficits.sort();
     let plan_ref = identify_plan(&input.manifest, input.observed_tick, &actions, &replica_deficits)?;
+    debug_assert!(crate::fabric::valid_blake3_ref(&plan_ref));
+    debug_assert!(actions.is_empty());
     Ok(Plan {
         plan_ref,
         decision: Decision::Denied,

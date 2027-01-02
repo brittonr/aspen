@@ -147,5 +147,7 @@ pub(super) fn parse_audit_limit(query: Option<&str>) -> core::result::Result<u64
         }
         max_events = parsed;
     }
+    debug_assert!(max_events >= 1);
+    debug_assert!(max_events <= molten_vault_core::MAX_AUDIT_EVENTS);
     Ok(max_events)
 }

@@ -83,6 +83,8 @@ pub fn import_remote_gc_clearance_response(terms: &ImportTerms<'_>) -> crate::fa
         diagnostics: &diagnostics,
     })?;
     let import = parse_remote_gc_clearance_import(&value)?;
+    debug_assert_eq!(clearance.is_some(), is_pass);
+    debug_assert_eq!(import.request_ref, request.request_ref);
     Ok(ClearanceImport { clearance, import })
 }
 
@@ -140,6 +142,8 @@ fn remote_clearance_import_diagnostics(
     for diagnostic in &response.diagnostics {
         push_note(&mut diagnostics, diagnostic.clone(), NOTES_LABEL)?;
     }
+    debug_assert!(diagnostics.len() >= response.diagnostics.len());
+    debug_assert!(clearance.is_current || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -167,6 +171,8 @@ pub fn remote_gc_clearance_import_value(
         molten_preserves_core::view::FieldLabel("retention remote clearance import remote ref"),
     )?;
     ensure_diagnostic_count(input.diagnostics, NOTES_LABEL)?;
+    debug_assert!(!input.request_ref.is_empty());
+    debug_assert!(!input.response_ref.is_empty());
     Ok(molten_preserves_core::build::record("retention-remote-gc-clearance-import-v1", vec![
         molten_preserves_core::build::string(
             molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_IMPORT_SCHEMA,
@@ -212,6 +218,8 @@ pub fn parse_remote_gc_clearance_import(value: &PackedValue) -> crate::failure::
     let peer_ref = record_ref(&fields[5], "peer")?;
     let remote_ref = record_ref(&fields[6], "remote")?;
     let diagnostics = record_string_sequence(&fields[7], "diagnostics")?;
+    debug_assert!(!request_ref.is_empty());
+    debug_assert!(!response_ref.is_empty());
     Ok(RemoteGcClearanceImport {
         import_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

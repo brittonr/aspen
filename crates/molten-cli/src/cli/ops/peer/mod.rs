@@ -92,6 +92,8 @@ fn write_transition(peer: String, target: molten::peering::StateKind, out: FileP
         receipt.receipt_ref,
         out.display()
     );
+    debug_assert!(!receipt.receipt_ref.is_empty());
+    debug_assert!(out.exists());
     Ok(())
 }
 

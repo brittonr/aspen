@@ -10,6 +10,7 @@ pub(super) fn validate_class_observation(
     known: &alloc::collections::BTreeSet<ReplicaObjectRef>,
     issues: &mut Vec<ReplicaMeshIssue>,
 ) {
+    let before = issues.len();
     if validate_content_ref(&observation.owner_ref, crate::shared::Label("owner")).is_err() {
         issues.push(ReplicaMeshIssue::RetentionOwnerInvalid(observation.owner_ref.clone()));
     }
@@ -28,6 +29,8 @@ pub(super) fn validate_class_observation(
             issues.push(ReplicaMeshIssue::RetentionOwnerInvalid(evidence.clone()));
         }
     }
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || observation.roots.len() <= MAX_WORLD_RETENTION_ROOTS_PER_CLASS);
 }
 
 pub(super) fn validate_remote_lease(
@@ -35,6 +38,7 @@ pub(super) fn validate_remote_lease(
     known: &alloc::collections::BTreeSet<ReplicaObjectRef>,
     issues: &mut Vec<ReplicaMeshIssue>,
 ) {
+    let before = issues.len();
     let references = [
         lease.lease_ref.as_str(),
         lease.peer_ref.as_str(),
@@ -58,6 +62,8 @@ pub(super) fn validate_remote_lease(
             .filter(|root| !known.contains(*root))
             .map(|root| ReplicaMeshIssue::RetentionRootUnknown(root.as_str().to_string())),
     );
+    debug_assert!(issues.len() >= before);
+    debug_assert!(issues.len() > before || lease.generation > 0);
 }
 
 pub(super) fn binding_root(
@@ -95,6 +101,8 @@ pub(super) fn binding_edges(
         left.from.as_str().cmp(right.from.as_str()).then_with(|| left.to.as_str().cmp(right.to.as_str()))
     });
     edges.dedup();
+    debug_assert!(edges.len() <= edge_count);
+    debug_assert!(edges.len() <= MAX_WORLD_BINDING_EDGES);
     Ok(edges)
 }
 

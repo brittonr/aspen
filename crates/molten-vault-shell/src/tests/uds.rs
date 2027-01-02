@@ -18,7 +18,7 @@ fn seed_unix_test_secret(store: &crate::SecretStore) {
         max_lease_secs: 600,
         allow_offline_cache: false,
     };
-    store
+    let notification = store
         .put_or_rotate(molten_vault_core::PutSecretInput {
             id,
             envelope: env,
@@ -27,6 +27,8 @@ fn seed_unix_test_secret(store: &crate::SecretStore) {
             now_ms: 1_000,
         })
         .expect("put secret");
+    assert_eq!(notification.version, 1);
+    assert!(!notification.ciphertext_blake3.is_empty());
 }
 
 async fn assert_symlink_and_denied_uid_fail_closed(

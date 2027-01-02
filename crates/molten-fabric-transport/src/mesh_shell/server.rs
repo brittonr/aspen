@@ -19,6 +19,8 @@ pub(super) async fn serve_connection(incoming: iroh::endpoint::Incoming, ctx: in
         return;
     }
     ctx.counters.accepted_connections.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    debug_assert!(ctx.max_per_peer_inflight > 0);
+    debug_assert!(!ctx.io_timeout.is_zero());
     let peer_gate = {
         let mut gates = ctx.peer_gates.lock().await;
         std::sync::Arc::clone(
@@ -93,6 +95,8 @@ async fn handle_bidi_stream(
         let _reset = send.reset(iroh::endpoint::VarInt::from_u32(REFUSED_CODE));
         return;
     }
+    debug_assert_eq!(active_gen.get(), request.generation.get());
+    debug_assert!(!request.payload.is_empty());
     {
         let mut guard = ctx.received_requests.lock().await;
         if guard.len() < 1_024 {

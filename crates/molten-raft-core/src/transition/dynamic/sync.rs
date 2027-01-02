@@ -86,6 +86,8 @@ pub(in crate::transition) fn on_commit_advanced(transition: &mut MessagePlan<'_>
         step_down_removed_leader(transition);
     }
     sync_state_from_dynamic(&mut transition.next);
+    debug_assert!(transition.next.engine_profile.is_dynamic());
+    debug_assert!(transition.next.commit_index >= transition.next.last_applied);
 }
 
 fn step_down_removed_leader(transition: &mut MessagePlan<'_>) {
@@ -155,6 +157,8 @@ pub(in crate::transition) fn on_follower_log_merged(
     {
         cancel_stale_quorum_rounds(transition);
     }
+    debug_assert!(transition.next.engine_profile.is_dynamic());
+    debug_assert_eq!(transition.next.commit_index, commit_index);
     Ok(())
 }
 
@@ -199,5 +203,7 @@ pub(in crate::transition) fn on_snapshot_installed(
     {
         cancel_stale_quorum_rounds(transition);
     }
+    debug_assert!(transition.next.engine_profile.is_dynamic());
+    debug_assert!(transition.next.commit_index >= snapshot.last_included_index);
     Ok(())
 }

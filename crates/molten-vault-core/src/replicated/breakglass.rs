@@ -68,7 +68,6 @@ impl OfflineBreakGlassReceipt {
                 "offline break-glass receipt must set mandatory_kek_rotation_required = true",
             ));
         }
-
         let required = usize::from(policy.threshold);
         if self.custodian_shares.len() < required {
             return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
@@ -76,7 +75,6 @@ impl OfflineBreakGlassReceipt {
                 self.custodian_shares.len()
             )));
         }
-
         let mut seen_custodians = alloc::collections::BTreeSet::new();
         let mut seen_indices = alloc::collections::BTreeSet::new();
         for att in &self.custodian_shares {
@@ -112,6 +110,8 @@ impl OfflineBreakGlassReceipt {
                 )));
             }
         }
+        debug_assert_eq!(seen_custodians.len(), self.custodian_shares.len());
+        debug_assert_eq!(seen_indices.len(), self.custodian_shares.len());
         Ok(())
     }
 }
@@ -163,6 +163,8 @@ fn validate_break_glass_quorum(
             )));
         }
     }
+    debug_assert_eq!(seen_custodians.len(), custodian_shares.len());
+    debug_assert!(seen_custodians.len() >= required);
     Ok(())
 }
 
@@ -220,6 +222,8 @@ pub fn verify_and_build_break_glass_receipt(
         mandatory_kek_rotation_required: true,
     };
     receipt.validate(policy)?;
+    debug_assert!(receipt.mandatory_kek_rotation_required);
+    debug_assert_eq!(receipt.custodian_shares.len(), custodian_shares.len());
     Ok((kek, receipt))
 }
 

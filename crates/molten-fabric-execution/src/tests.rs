@@ -217,6 +217,8 @@ fn script_arguments(script: &str) -> Vec<String> {
 
 fn scripted_process(lifecycle: RunnerStageState, bytes: &[u8]) -> ProcessObservation {
     let byte_count = u64::try_from(bytes.len()).expect("fixture output byte count");
+    assert_eq!(usize::try_from(byte_count).ok(), Some(bytes.len()));
+    assert_eq!(bytes.is_empty(), byte_count == 0);
     ProcessObservation {
         lifecycle,
         start_observed: lifecycle != RunnerStageState::FailedBeforeStart,

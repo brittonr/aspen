@@ -51,6 +51,8 @@ fn drain_plan(spec: DrainPlanSpec<'_>) -> UpgradePlan {
     input.impact_refs = vec![spec.protocol_ref.to_string()];
     input.compatibility.old_refs = vec![spec.protocol_ref.to_string()];
     input.compatibility.new_refs = vec![new_protocol];
+    assert_eq!(input.affected_refs.len(), 2);
+    assert_eq!(input.tasks.len(), 1);
     pinned_plan(&input, PlanPin {
         validation_ref: spec.validation_ref,
         expected_ref: spec.plan_ref,
@@ -189,6 +191,8 @@ fn drain_without_evidence_or_protocol_binding_is_refused() {
 fn gate_receipt_value(decision: &str, final_state_refs: &[String]) -> PackedValue {
     let status = if decision == "pass" { "pass" } else { "fail" };
     let check = |name: &str, status: &str| record("check", vec![string(name), string(status)]);
+    assert!(!decision.is_empty());
+    assert_eq!(status == "pass", decision == "pass");
     record("protocol-session-gate-receipt-v1", vec![
         string(PROTOCOL_SESSION_GATE_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),

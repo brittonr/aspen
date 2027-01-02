@@ -37,6 +37,8 @@ pub(crate) fn acquire<T: crate::provider::Transport, P: crate::provider::Ports>(
     if store.save_reservation(&stage.operation_ref, &bytes).is_err() {
         return Ok(None);
     }
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(reservation.revision >= observation.snapshot.revision);
     Ok(Some(reservation))
 }
 

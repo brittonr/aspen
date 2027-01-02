@@ -46,6 +46,8 @@ pub fn remote_execution_closure_descriptor_value(input: &RemoteExecutionClosureD
         molten_preserves_core::view::FieldLabel("remote execution replay nonce ref"),
     )?;
     let evidence_refs = refs_with_required(&input.evidence_refs, &input.replay_nonce_ref)?;
+    debug_assert!(input.dependency_refs.contains(&input.root_artifact_ref));
+    debug_assert!(!evidence_refs.is_empty());
     Ok(record("remote-execution-closure-descriptor-v1", vec![
         string(REMOTE_EXECUTION_CLOSURE_DESCRIPTOR_SCHEMA),
         record("root", vec![string(&input.root_artifact_ref)]),
@@ -81,6 +83,8 @@ pub fn parse_remote_execution_closure_descriptor(value: &PackedValue) -> Result<
     )?;
     let root_artifact_ref = record_ref(&fields[1], "root")?;
     let dependency_refs = record_ref_sequence(&fields[2], "dependencies")?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(DESCRIPTOR_ARITY));
+    debug_assert!(!root_artifact_ref.is_empty());
     Ok(RemoteExecutionClosureDescriptor {
         descriptor_ref: canonical_hash(value),
         root_artifact_ref,

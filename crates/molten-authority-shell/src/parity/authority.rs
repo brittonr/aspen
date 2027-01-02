@@ -97,11 +97,14 @@ fn cleanup_cases(context_ref: &str) -> (IoValue, Vec<(&'static str, IoValue)>) {
         effective_at: 1,
     });
     let (_, other_kind) = crate::cleanup_for_revocation(&assertions, &revoke_key, 6).expect("key");
-    (revoke_context, vec![
+    let rows = vec![
         ("cleanup-pass", cleanup.value),
         ("cleanup-not-effective", early.value),
         ("cleanup-other-kind", other_kind.value),
-    ])
+    ];
+    assert!(!context_ref.is_empty());
+    assert_eq!(rows.len(), 3);
+    (revoke_context, rows)
 }
 
 fn scope_and_live_cases(context: &IoValue, subject: &str, keys: &[String]) -> Vec<(&'static str, IoValue)> {
@@ -130,7 +133,7 @@ fn scope_and_live_cases(context: &IoValue, subject: &str, keys: &[String]) -> Ve
     })
     .expect("live ref");
     let (mallory, mallory_keys) = (r("mallory"), rs(&["key-a"]));
-    vec![
+    let rows = vec![
         (
             "admission-pass",
             admission(AdmissionSpec {
@@ -153,7 +156,10 @@ fn scope_and_live_cases(context: &IoValue, subject: &str, keys: &[String]) -> Ve
         ),
         ("capability-scope-admission", scope.receipt.value),
         ("live-ref", live_ref.value),
-    ]
+    ];
+    assert!(!subject.is_empty());
+    assert_eq!(rows.len(), 4);
+    rows
 }
 
 fn cases() -> molten_node_host::error::Result<Vec<(&'static str, IoValue)>> {
@@ -188,6 +194,8 @@ fn cases() -> molten_node_host::error::Result<Vec<(&'static str, IoValue)>> {
     ];
     rows.extend(scope_and_live_cases(&context, &subject, &keys));
     rows.extend(cleanups);
+    assert!(!context_ref.is_empty());
+    assert_eq!(rows.len(), goldens::EXPECTED.len());
     Ok(rows)
 }
 

@@ -101,6 +101,8 @@ pub fn fusion_preview_workflow<V, R>(
         ]),
     ]);
     let fusion_ref = canonical_hash(&value);
+    debug_assert!(!fusion_ref.is_empty());
+    debug_assert_eq!(plan.order_ids.len(), dag.nodes.len());
     let receipt_value = analysis_receipt_value(AnalysisReceiptValueInput {
         label: "job-fusion-receipt-v1",
         schema: molten_preserves_core::schema::JOB_FUSION_RECEIPT_SCHEMA,

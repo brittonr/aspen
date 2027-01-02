@@ -33,6 +33,8 @@ pub fn two_unit_suite_value() -> Result<PackedValue> {
     let frontend_manifest = manifest_of(&evidence, "frontend", vec!["svc:backend".to_string()])?;
     let backend_demand = demand_of(&evidence, "backend", &backend_manifest)?;
     let frontend_demand = demand_of(&evidence, "frontend", &frontend_manifest)?;
+    debug_assert!(!evidence.authority_refs.is_empty());
+    debug_assert_ne!(backend_manifest, frontend_manifest);
     suite_value(&SuiteInput {
         manifests: vec![backend_manifest, frontend_manifest],
         demands: vec![backend_demand, frontend_demand],

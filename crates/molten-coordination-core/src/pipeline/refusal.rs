@@ -111,6 +111,8 @@ fn finish_denial_transition<C>(
     if record_operation {
         runtime.applied_operations.insert(request.operation_id_ref.clone(), result.clone());
     }
+    debug_assert_eq!(result.receipt.decision, "deny");
+    debug_assert!(result.token.is_none());
     Ok(result)
 }
 
@@ -175,6 +177,8 @@ pub(crate) fn replay_or_conflicting_duplicate<C>(
         extra_check: &["conflicting-duplicate-operation", "fail"],
         record_operation: false,
     };
+    debug_assert_ne!(input.request.request_ref, existing.request.request_ref);
+    debug_assert_eq!(input.request.operation_id_ref, existing.request.operation_id_ref);
     finish_denial_transition(runtime, input)
 }
 
@@ -242,6 +246,8 @@ fn duplicate_replay_result<C>(
         time_sample: None,
     };
     runtime.receipts.push(receipt);
+    debug_assert_eq!(result.request.request_ref, existing.request.request_ref);
+    debug_assert!(result.assertions.is_empty());
     Ok(result)
 }
 

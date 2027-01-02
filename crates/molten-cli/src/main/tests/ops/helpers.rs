@@ -28,35 +28,33 @@ pub(in crate::tests) struct RetentionTestObject<'a> {
 
 pub(in crate::tests) fn retention_args_for_object(input: RetentionTestObject<'_>) -> RetentionEvidenceArgs {
     let requester_ref = test_ref(&format!("retention-requester-{}", input.label));
-    let policy_refs = vec![store_admission(
-        input,
-        AdmissionKind(molten::custody::ADMISSION_KIND_POLICY),
-        &requester_ref,
-    )];
-    let authority_refs = vec![store_admission(
-        input,
-        AdmissionKind(molten::custody::ADMISSION_KIND_AUTHORITY),
-        &requester_ref,
-    )];
-    let evidence_refs = vec![store_admission(
-        input,
-        AdmissionKind(molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE),
-        &requester_ref,
-    )];
-    let reference_index_refs = vec![store_admission(
-        input,
-        AdmissionKind(molten::custody::ADMISSION_KIND_REFERENCE_INDEX),
-        &requester_ref,
-    )];
+    assert!(!requester_ref.is_empty());
+    assert!(!input.object_ref.is_empty());
     RetentionEvidenceArgs {
+        policy_refs: vec![store_admission(
+            input,
+            AdmissionKind(molten::custody::ADMISSION_KIND_POLICY),
+            &requester_ref,
+        )],
+        authority_refs: vec![store_admission(
+            input,
+            AdmissionKind(molten::custody::ADMISSION_KIND_AUTHORITY),
+            &requester_ref,
+        )],
+        evidence_refs: vec![store_admission(
+            input,
+            AdmissionKind(molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE),
+            &requester_ref,
+        )],
+        reference_index_refs: vec![store_admission(
+            input,
+            AdmissionKind(molten::custody::ADMISSION_KIND_REFERENCE_INDEX),
+            &requester_ref,
+        )],
         requester_ref: Some(requester_ref),
-        policy_refs,
-        authority_refs,
-        evidence_refs,
         retained_refs: Vec::new(),
         remote_peer_refs: Vec::new(),
         remote_refs: Vec::new(),
-        reference_index_refs,
         remote_gc_refs: Vec::new(),
         remote_clearance_refs: Vec::new(),
         is_reference_index_complete: true,
@@ -94,16 +92,15 @@ pub(in crate::tests) fn store_admission(
     kind: AdmissionKind<'_>,
     requester_ref: &str,
 ) -> String {
-    let kind = kind.0;
     molten::custody::store_evidence_admission(input.root, &molten::custody::EvidenceAdmissionInput {
-        kind,
+        kind: kind.0,
         decision: "pass",
         requester_ref,
         object_ref: input.object_ref,
         object_kind: input.object_kind,
         retention_class: input.retention_class,
         action: input.action,
-        bound_refs: &[test_ref(&format!("{kind}-{}", input.label))],
+        bound_refs: &[test_ref(&format!("{}-{}", kind.0, input.label))],
         retained_refs: &[],
         remote_refs: &[],
         is_reference_index_complete: true,
@@ -206,6 +203,7 @@ pub(in crate::tests) fn install_job_execute_authority_context(registry: &Path, j
     })
     .expect("install authority context");
     assert_eq!(installed.decision, "pass");
+    assert!(!context_ref.is_empty());
     context_ref
 }
 

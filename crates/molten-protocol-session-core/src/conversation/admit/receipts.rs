@@ -22,7 +22,9 @@ pub(crate) fn install_receipt(
     decision: &str,
     diagnostics: Vec<String>,
 ) -> Result<InstallReceipt> {
-    let endpoint_values = endpoints.iter().map(|endpoint| endpoint.value.clone()).collect();
+    let endpoint_values: Vec<Value> = endpoints.iter().map(|endpoint| endpoint.value.clone()).collect();
+    debug_assert!(matches!(decision, "pass" | "deny"));
+    debug_assert_eq!(endpoint_values.len(), endpoints.len());
     let value = record("protocol-install-receipt-v1", vec![
         string(PROTOCOL_INSTALL_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
@@ -89,9 +91,12 @@ pub fn parse_install_receipt(value: &Value) -> Result<InstallReceipt> {
         .iter()
         .map(super::parse_role_projection)
         .collect::<Result<Vec<_>>>()?;
+    let decision = record_string(&fields[1], "decision")?;
+    debug_assert_eq!(fields.len(), 12);
+    debug_assert!(!decision.is_empty());
     Ok(InstallReceipt {
         receipt_ref: canonical_hash(value),
-        decision: record_string(&fields[1], "decision")?,
+        decision,
         manifest: super::parse_exchange_manifest(&manifest_value)?,
         registries: crate::manifest::SymbolRegistries {
             roles: parse_registry(&fields[3], "role-registry")?,
@@ -122,6 +127,8 @@ pub fn dialog_state_value(input: &super::super::kinds::DialogStateInput) -> Resu
     if endpoint.role != input.role {
         return Err(KernelError::artifact("protocol session endpoint role mismatch"));
     }
+    debug_assert_eq!(endpoint.protocol_ref, input.protocol_ref);
+    debug_assert_eq!(endpoint.role, input.role);
     Ok(record("protocol-session-state-v1", vec![
         string(PROTOCOL_SESSION_STATE_SCHEMA),
         record("protocol", vec![string(&input.protocol_ref)]),
@@ -162,6 +169,8 @@ pub fn parse_dialog_state(value: &Value) -> Result<DialogState> {
     let sequence_value = record_u64(&fields[4], "sequence")?;
     let endpoint = super::parse_role_projection(&record_value(&fields[5], "endpoint")?)?;
     let local_state = super::parse_local_state(&record_value(&fields[6], "state")?)?;
+    debug_assert_eq!(fields.len(), 11);
+    debug_assert!(!session_id.is_empty());
     Ok(DialogState {
         state_ref: canonical_hash(value),
         protocol_ref,

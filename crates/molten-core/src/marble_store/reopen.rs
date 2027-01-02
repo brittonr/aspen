@@ -70,6 +70,7 @@ impl IndexRecovery {
     }
 
     fn observe_block(&mut self, object_id: u64, object: &[u8]) {
+        debug_assert_eq!(self.layout.kind_of(object_id), Some(ObjectKind::Block));
         let frame = match decode_block_frame(object, self.max_object_bytes) {
             Ok(frame) => frame,
             Err(issue) => {
@@ -91,6 +92,7 @@ impl IndexRecovery {
         } else {
             (kept_id, object_id)
         };
+        debug_assert!(lower <= higher);
         self.entries.insert(frame.digest, (lower, payload_hash));
         self.redundant.insert(higher);
     }

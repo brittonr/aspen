@@ -16,6 +16,8 @@ pub fn boundary_negative_suite_value(input: &BoundaryNegativeSuiteInput<'_>) -> 
     ] {
         require_pass_refs(label, refs, Decision(input.decision))?;
     }
+    debug_assert!(!input.suite_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.preserves_parser_refs.is_empty());
     Ok(record("prod-security-boundary-negative-suite-v1", vec![
         string(PROD_SECURITY_BOUNDARY_NEGATIVE_SUITE_SCHEMA),
         decision_field(input.decision),
@@ -53,6 +55,8 @@ pub fn incident_response_drill_value(input: &IncidentResponseDrillInput<'_>) -> 
     ] {
         require_pass_refs(label, refs, Decision(input.decision))?;
     }
+    debug_assert!(!input.scenario.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.detection_refs.is_empty());
     Ok(record("prod-security-incident-response-drill-v1", vec![
         string(PROD_SECURITY_DRILL_SCHEMA),
         decision_field(input.decision),
@@ -97,6 +101,8 @@ pub fn security_readiness_report_value(input: &SecurityReadinessReportInput<'_>)
             "security readiness with unresolved risks cannot recommend broad production",
         ));
     }
+    debug_assert!(!input.report_name.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.threat_model_refs.is_empty());
     Ok(record("prod-security-readiness-report-v1", vec![
         string(PROD_SECURITY_READINESS_REPORT_SCHEMA),
         decision_field(input.decision),
@@ -140,6 +146,8 @@ pub fn pilot_decision_value(input: &PilotDecisionInput<'_>) -> Result<IoValue> {
             "pilot decision with evidence-only caveats cannot claim broad production scope",
         ));
     }
+    debug_assert!(!input.scope.trim().is_empty());
+    debug_assert!(!is_pass(input.decision) || !input.operator_review_refs.is_empty());
     Ok(record("prod-release-pilot-decision-v1", vec![
         string(PROD_RELEASE_PILOT_DECISION_SCHEMA),
         decision_field(input.decision),

@@ -39,6 +39,7 @@ pub fn read_payload_with_root_and_chunk_store(
     chunk_store: &impl ArtifactChunkStore,
 ) -> Result<IoValue> {
     let artifact = read_artifact_with_root(root, artifact_ref)?;
+    debug_assert_eq!(artifact.artifact_ref, artifact_ref);
     match &artifact.payload {
         ArtifactPayloadRef::Inline { value_ref, .. } => {
             let db = ensure_index_tables(root)?;
@@ -54,6 +55,7 @@ pub fn read_payload_with_root_and_chunk_store(
                     "artifact payload hash mismatch: got {actual_ref}, expected {value_ref}"
                 )));
             }
+            debug_assert_eq!(&actual_ref, value_ref);
             Ok(value)
         }
         ArtifactPayloadRef::ContentRef { manifest_ref, .. } => {
@@ -142,6 +144,8 @@ pub fn set_name_pointer_with_root(
     }
     store_receipt_in_tx(&write_txn, &receipt_value)?;
     write_txn.commit().map_err(index_error)?;
+    debug_assert_eq!(parsed.artifact_ref, input.artifact_ref);
+    debug_assert_eq!(parsed.name, input.name);
     Ok(parsed)
 }
 
@@ -151,6 +155,8 @@ pub fn name_view_value(input: &ArtifactNameViewInput, previous_view_ref: Option<
     if let Some(previous_view_ref) = previous_view_ref {
         validate_ref(previous_view_ref, molten_preserves_shell::FieldLabel("artifact name view previous ref"))?;
     }
+    debug_assert!(!input.name.is_empty());
+    debug_assert!(!input.target_ref.is_empty());
     Ok(record("artifact-name-view-v1", vec![
         string(molten_preserves_shell::ARTIFACT_NAME_VIEW_SCHEMA),
         record("kind", vec![string(&input.view_kind)]),

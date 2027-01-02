@@ -125,6 +125,8 @@ pub(crate) fn direct_lan_config(spec: DirectLanSpec) -> TestResult<molten_fabric
         idle_timeout_ms: molten_fabric_transport::MeshDurationMs::new(15_000).map_err(pe)?,
         total_timeout_ms: molten_fabric_transport::MeshDurationMs::new(30_000).map_err(pe)?,
     };
+    debug_assert!(spec.max_frame_bytes > 0);
+    debug_assert!(spec.max_per_peer_ops > 0);
     Ok(molten_fabric_transport::mesh_shell::PeerHubConfig {
         bounds,
         initial_generation: molten_fabric_transport::MeshGeneration::new(spec.generation).map_err(pe)?,

@@ -47,6 +47,8 @@ pub(super) fn run_parts(variant: ReplayFixtureVariant) -> Result<ReplayRunParts>
     let effect_log_ref = canonical_hash(&effect_log)?;
     let turn_journal = turn_journal_value(&effects, &outputs, &states);
     let turn_journal_ref = canonical_hash(&turn_journal)?;
+    debug_assert!(!identity_ref.is_empty());
+    debug_assert!(!turn_journal_ref.is_empty());
     Ok(ReplayRunParts {
         identity,
         identity_ref,
@@ -140,6 +142,8 @@ fn effect_refs(choices: &RunChoices, identity_ref: &str) -> Result<EffectRefs> {
         record("input-ref", vec![string(&input_ref)]),
         record("effect-response-ref", vec![string(&effect_response_ref)]),
     ]))?;
+    debug_assert!(!scheduler_ref.is_empty());
+    debug_assert!(!policy_decision_ref.is_empty());
     Ok(EffectRefs {
         scheduler_ref,
         input_ref,

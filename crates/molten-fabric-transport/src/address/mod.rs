@@ -53,6 +53,8 @@ pub fn admit_ip_hint(address: &std::net::SocketAddr) -> Result<(), IpHintIssue> 
             return Err(IpHintIssue::LinkLocal);
         }
     }
+    debug_assert!(!address.ip().is_unspecified());
+    debug_assert!(!address.ip().is_multicast());
     Ok(())
 }
 

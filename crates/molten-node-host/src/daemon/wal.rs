@@ -54,6 +54,8 @@ pub fn verify_state_root_wal(root: &crate::node_state::DirectoryRoot) -> crate::
         None => ("", text),
     };
     let replayed_entries = complete_prefix.lines().filter(|line| !line.trim().is_empty()).count() as u64;
+    debug_assert!(!has_trailing_newline);
+    debug_assert!(!partial_tail.is_empty());
     Ok(WalRecoveryStatus::Recovered {
         replayed_entries,
         truncated_tail_bytes: partial_tail.len() as u64,

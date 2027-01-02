@@ -48,6 +48,8 @@ pub fn evaluate_integrity_plan(
         && plan.targets.iter().all(|target| observation_index.contains_key(&target.item_ref));
     let (findings, issues) = ledger.into_parts();
     let decision = grading::integrity_decision(plan, completion, &findings, &issues, is_complete);
+    debug_assert!(findings.len() <= plan.max_findings);
+    debug_assert!(!is_complete || completion.scanned_items == plan.targets.len());
     IntegrityResult {
         plan_ref: plan.plan_ref.clone(),
         decision,
@@ -110,5 +112,7 @@ pub fn validate_integrity_result(profile: &ObservationProfile, result: &Integrit
             issues.push(ObservabilityIssue::MalformedRef("integrity-finding-item-ref"));
         }
     }
+    debug_assert!(!issues.is_empty() || !result.mutation_performed);
+    debug_assert!(!issues.is_empty() || result.findings.len() <= profile.bounds.max_findings);
     issues
 }

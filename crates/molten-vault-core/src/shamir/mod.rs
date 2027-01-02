@@ -129,6 +129,8 @@ pub fn split_kek(
         })
         .collect();
 
+    debug_assert_eq!(shares.len(), n_usize);
+    debug_assert!(shares.iter().all(|s| s.threshold_k == threshold_k && s.total_n == total_n));
     Ok(shares)
 }
 
@@ -151,11 +153,9 @@ pub fn combine_kek(
         });
     };
     first.validate()?;
-
     let threshold_k = first.threshold_k;
     let total_n = first.total_n;
     let expected_commitment = first.commitment_blake3;
-
     let mut seen = [false; 256];
     for share in shares {
         share.validate()?;
@@ -177,7 +177,6 @@ pub fn combine_kek(
         }
         *idx_slot = true;
     }
-
     let k_usize = usize::from(threshold_k);
     if shares.len() < k_usize {
         return Err(ThresholdError::InsufficientShares {
@@ -185,18 +184,15 @@ pub fn combine_kek(
             provided: shares.len(),
         });
     }
-
     let quorum = shares.get(..k_usize).ok_or(ThresholdError::InsufficientShares {
         required: threshold_k,
         provided: shares.len(),
     })?;
-
     let recovered = field::interpolate_at_x(quorum, 0)?;
     let actual_commitment = compute_kek_commitment(&recovered);
     if !crate::identity::encoding::ct_eq_bytes(&actual_commitment, &expected_commitment) {
         return Err(ThresholdError::CommitmentMismatch);
     }
-
     // Also verify any extra supplied shares beyond `k` against the unique degree < k polynomial
     // defined by `quorum`, so a corrupted extra share cannot pass undetected.
     if let Some(extras) = shares.get(k_usize..) {
@@ -207,7 +203,8 @@ pub fn combine_kek(
             }
         }
     }
-
+    debug_assert_eq!(quorum.len(), k_usize);
+    debug_assert_eq!(actual_commitment, expected_commitment);
     Ok(recovered)
 }
 

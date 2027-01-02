@@ -27,6 +27,7 @@ pub fn cleanup_scheduler_generation_in_place(
             .count(),
     )
     .map_err(|_| super::SchedulerError::Overflow)?;
+    let before_seq = state.next_terminal_sequence;
     state.next_terminal_sequence.checked_add(affected).ok_or(super::SchedulerError::Overflow)?;
     for runnable in state.runnables.iter_mut().flatten() {
         if runnable.key.generation == generation && runnable.terminal_sequence.is_none() {
@@ -36,6 +37,14 @@ pub fn cleanup_scheduler_generation_in_place(
         }
     }
     reclaim_terminal_history(state);
+    debug_assert_eq!(state.next_terminal_sequence, before_seq.saturating_add(affected));
+    debug_assert!(
+        state
+            .runnables
+            .iter()
+            .flatten()
+            .all(|runnable| runnable.key.generation != generation || runnable.terminal_sequence.is_some())
+    );
     Ok(())
 }
 

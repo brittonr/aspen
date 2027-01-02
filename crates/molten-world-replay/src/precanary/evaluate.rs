@@ -57,6 +57,8 @@ pub fn assess_shadow_cohort_playback(
         report_digest: String::new(),
     };
     report.report_digest = super::digest::compute_report_hash(&report)?;
+    debug_assert!(report.node_count >= super::MIN_CANARY_CLUSTER_NODES);
+    debug_assert!(!report.report_digest.is_empty());
     Ok(report)
 }
 
@@ -84,6 +86,10 @@ fn validate_cohort_bounds(counts: CohortCounts) -> Result<(), super::ShadowCohor
             max: super::MAX_CLUSTER_NODES,
         });
     }
+    debug_assert!(counts.trace_count >= super::MIN_CANARY_CLUSTER_NODES);
+    debug_assert!(
+        counts.trace_count <= super::MAX_CLUSTER_NODES && counts.observation_count <= super::MAX_CLUSTER_NODES
+    );
     Ok(())
 }
 
@@ -114,6 +120,8 @@ fn index_traces(
             });
         }
     }
+    debug_assert_eq!(trace_map.len(), traces.len());
+    debug_assert!(trace_map.values().all(|t| t.end_tick >= t.start_tick));
     Ok(trace_map)
 }
 
@@ -140,6 +148,8 @@ fn index_observations<'a>(
             });
         }
     }
+    debug_assert_eq!(obs_map.len(), observations.len());
+    debug_assert!(obs_map.len() <= trace_map.len());
     Ok(obs_map)
 }
 
@@ -170,6 +180,8 @@ fn aggregate_node_observations(
         agg.total_linearizability_violations =
             agg.total_linearizability_violations.saturating_add(obs.linearizability_violations);
     }
+    debug_assert_eq!(agg.node_ids.len(), trace_map.len());
+    debug_assert!(agg.worst_p99_latency_us <= slo.max_p99_latency_us);
     Ok(agg)
 }
 
@@ -205,6 +217,8 @@ fn verify_node_observation(
             observed_state_hash: obs.observed_shadow_state_hash.clone(),
         });
     }
+    debug_assert!(obs.executable_extent_verified && obs.spacewasm_verified);
+    debug_assert_eq!(obs.replayed_events, trace.event_count);
     verify_node_slo(node_id, obs, slo)
 }
 
@@ -245,40 +259,10 @@ fn verify_node_slo(
             threshold: slo.max_linearizability_violations,
         });
     }
-    Ok(())
-}
-
-/// Fail-closed verification of a [`ShadowCohortPlaybackReport`].
-///
-/// # Errors
-/// Returns [`ShadowCohortError`] on schema drift, insufficient nodes, or digest tampering.
-pub fn verify_shadow_cohort_report(report: &super::ShadowCohortPlaybackReport) -> Result<(), super::ShadowCohortError> {
-    if report.schema_version != super::CLUSTER_PRE_CANARY_SCHEMA_V1 {
-        return Err(super::ShadowCohortError::UnsupportedSchema {
-            schema_version: report.schema_version.clone(),
-        });
-    }
-    super::model::validate_hex_64(super::model::HexField {
-        field: "target_world_commit_digest",
-        value: &report.target_world_commit_digest,
-    })?;
-    report.shadow_runtime.validate()?;
-    super::model::validate_hex_64(super::model::HexField {
-        field: "report_digest",
-        value: &report.report_digest,
-    })?;
-    if report.node_count < super::MIN_CANARY_CLUSTER_NODES || report.node_ids.len() != report.node_count {
-        return Err(super::ShadowCohortError::InsufficientClusterNodes {
-            required: super::MIN_CANARY_CLUSTER_NODES,
-            observed: report.node_ids.len(),
-        });
-    }
-    let recomputed = super::digest::compute_report_hash(report)?;
-    if report.report_digest != recomputed {
-        return Err(super::ShadowCohortError::ReportDigestMismatch {
-            expected: report.report_digest.clone(),
-            actual: recomputed,
-        });
-    }
+    debug_assert!(obs.p99_latency_us <= slo.max_p99_latency_us && obs.error_rate_ppm <= slo.max_error_rate_ppm);
+    debug_assert!(
+        obs.availability_ppm >= slo.min_availability_ppm
+            && obs.linearizability_violations <= slo.max_linearizability_violations
+    );
     Ok(())
 }

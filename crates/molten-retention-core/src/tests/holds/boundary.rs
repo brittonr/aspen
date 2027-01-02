@@ -22,7 +22,7 @@ fn replaced(value: &PackedValue, index: usize, field: PackedValue) -> PackedValu
 
 fn sample_receipt() -> Receipt {
     let refs = vec![token("policy")];
-    build_receipt(ReceiptBuildInput {
+    let receipt = build_receipt(ReceiptBuildInput {
         decision: "pass",
         action: ACTION_RETAIN,
         object_ref: &refs[0],
@@ -38,7 +38,10 @@ fn sample_receipt() -> Receipt {
         tombstone_ref: None,
         diagnostics: &[],
     })
-    .expect("receipt")
+    .expect("receipt");
+    debug_assert_eq!(receipt.decision, "pass");
+    debug_assert_eq!(receipt.action, ACTION_RETAIN);
+    receipt
 }
 
 #[test]

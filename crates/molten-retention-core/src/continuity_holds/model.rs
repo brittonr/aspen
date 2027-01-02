@@ -185,6 +185,8 @@ pub(super) fn validate_hold_request(
             "continuity snapshot hold TTL exceeds maximum bounded hold horizon",
         ));
     }
+    debug_assert!(request.expires_at_tick > now_tick);
+    debug_assert!(ttl <= MAX_CONTINUITY_HOLD_TTL_TICKS);
     Ok(())
 }
 

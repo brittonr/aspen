@@ -24,6 +24,8 @@ impl ExtensionContext {
                 "system extension has no admitted durable-state fabric port binding",
             ));
         }
+        debug_assert!(!bound_ports.is_empty());
+        debug_assert!(bound_ports.len() <= super::model::DURABILITY_PORT_COUNT);
         Ok(Self {
             service_id: host.service_id().to_string(),
             generation: host.generation(),
@@ -77,6 +79,8 @@ impl ExtensionContext {
                 check.operation_bytes, self.max_operation_bytes
             )));
         }
+        debug_assert_eq!(self.generation, check.generation);
+        debug_assert!(check.operation_bytes <= self.max_operation_bytes);
         Ok(())
     }
 }

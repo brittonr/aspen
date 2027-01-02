@@ -69,6 +69,8 @@ fn publish_local(input: PublishLocalInput) -> Outcome<()> {
             return Err(molten::failures::Failure::invalid_harness("remote sender introduction denied"));
         }
     };
+    debug_assert!(!published.envelope_ref.is_empty(), "published envelope_ref must be non-empty");
+    debug_assert_eq!(published.envelope_ref, envelope.envelope_ref, "published ref must match envelope ref");
     crate::app::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "remote dataspace publish receipt",
@@ -95,6 +97,8 @@ fn deliver_local(command: Command) -> Outcome<()> {
         envelope_ref: &envelope_ref,
         receiver_peer: &receiver_peer,
     })?;
+    debug_assert_eq!(delivered.envelope.envelope_ref, envelope_ref, "delivered envelope must match requested ref");
+    debug_assert!(!topic.is_empty(), "delivered topic must be non-empty");
     if let Some(out) = out {
         crate::app::shared::io::write_file(&out, &molten::codec::to_text(&delivered.envelope.value)?)?;
         println!("remote delivered envelope {} written to {}", delivered.envelope.envelope_ref, out.display());
@@ -139,6 +143,8 @@ fn write_two_peer_outputs(out: &FilePathRef, harness: &molten::meshspace::TwoPee
         &molten::codec::to_text(&harness.receipt_value)?,
     )?;
     let turn_context_ref = remote_gate_turn_context_ref(&harness.receipt_value)?;
+    debug_assert!(!turn_context_ref.is_empty(), "turn_context_ref must be non-empty");
+    debug_assert!(out.join("gate-receipt.preserves").exists(), "gate-receipt.preserves must exist");
     let summary = two_peer_summary(harness, &turn_context_ref)?;
     crate::app::shared::io::write_file(
         &out.join("turn-context-ref.preserves"),
@@ -271,6 +277,8 @@ fn remote_gate_turn_context_ref(gate_receipt: &preserves::IOValue) -> Outcome<St
         .iter()
         .next()
         .ok_or_else(|| molten::failures::Failure::invalid_harness("missing turn context ref"))?;
+    debug_assert!(gate_receipt.is_record(), "remote gate receipt must be a record");
+    debug_assert!(!sequence.is_empty(), "turn context ref sequence must be non-empty");
     first
         .as_string()
         .map(|value| value.into_owned())

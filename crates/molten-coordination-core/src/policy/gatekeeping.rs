@@ -22,14 +22,17 @@ pub fn status_fact_for(
     manifest: &crate::charter::ControlServiceManifest,
     target: ServiceKey<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
-    let ServiceKey { service, key } = target;
-    match service {
-        crate::vocab::SERVICE_LOCK => Ok(state.locks.get(key).map_or_else(
-            || molten_preserves_core::build::record("lock-free", vec![molten_preserves_core::build::string(key)]),
+    match target.service {
+        crate::vocab::SERVICE_LOCK => Ok(state.locks.get(target.key).map_or_else(
+            || {
+                molten_preserves_core::build::record("lock-free", vec![molten_preserves_core::build::string(
+                    target.key,
+                )])
+            },
             |lock| {
                 let token_ref = molten_preserves_core::build::string(&lock.token_ref);
                 molten_preserves_core::build::record("lock-held", vec![
-                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::string(target.key),
                     molten_preserves_core::build::string(&lock.owner),
                     molten_preserves_core::build::u64_value(lock.token),
                     token_ref,
@@ -38,34 +41,37 @@ pub fn status_fact_for(
             },
         )),
         crate::vocab::SERVICE_QUEUE => {
-            let depth = state.queues.get(key).map_or(Ok(0), |values| {
+            let depth = state.queues.get(target.key).map_or(Ok(0), |values| {
                 crate::mechanics::len_u64(values.len(), "coordination vector length overflow")
             })?;
             Ok(molten_preserves_core::build::record("queue-depth", vec![
-                molten_preserves_core::build::string(key),
+                molten_preserves_core::build::string(target.key),
                 molten_preserves_core::build::u64_value(depth),
             ]))
         }
         crate::vocab::SERVICE_SEMAPHORE => {
             let used = state
                 .semaphores
-                .get(key)
+                .get(target.key)
                 .map_or(Ok(0), |values| crate::mechanics::len_u64(values.len(), "coordination set length overflow"))?;
             let available = manifest.max_semaphore_holders.saturating_sub(used);
             Ok(molten_preserves_core::build::record("semaphore-available", vec![
-                molten_preserves_core::build::string(key),
+                molten_preserves_core::build::string(target.key),
                 molten_preserves_core::build::u64_value(available),
             ]))
         }
         crate::vocab::SERVICE_RATE_LIMIT => {
-            let used = state.rates.get(key).copied().unwrap_or(0);
+            let used = state.rates.get(target.key).copied().unwrap_or(0);
             Ok(molten_preserves_core::build::record("rate-limit", vec![
-                molten_preserves_core::build::string(key),
+                molten_preserves_core::build::string(target.key),
                 molten_preserves_core::build::u64_value(used),
                 molten_preserves_core::build::u64_value(manifest.max_rate_acquisitions),
             ]))
         }
-        other => membership_status_fact(state, manifest, ServiceKey { service: other, key }),
+        other => membership_status_fact(state, manifest, ServiceKey {
+            service: other,
+            key: target.key,
+        }),
     }
 }
 
@@ -74,15 +80,18 @@ fn membership_status_fact(
     manifest: &crate::charter::ControlServiceManifest,
     target: ServiceKey<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
-    let ServiceKey { service, key } = target;
-    match service {
-        crate::vocab::SERVICE_ELECTION => Ok(state.elections.get(key).map_or_else(
-            || molten_preserves_core::build::record("no-leader", vec![molten_preserves_core::build::string(key)]),
+    match target.service {
+        crate::vocab::SERVICE_ELECTION => Ok(state.elections.get(target.key).map_or_else(
+            || {
+                molten_preserves_core::build::record("no-leader", vec![molten_preserves_core::build::string(
+                    target.key,
+                )])
+            },
             |election| {
                 let token_ref = molten_preserves_core::build::string(&election.token_ref);
                 let expires = molten_preserves_core::build::u64_value(election.lease_expires_at);
                 molten_preserves_core::build::record("leader", vec![
-                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::string(target.key),
                     molten_preserves_core::build::string(&election.leader),
                     molten_preserves_core::build::u64_value(election.token),
                     token_ref,
@@ -90,10 +99,10 @@ fn membership_status_fact(
                 ])
             },
         )),
-        crate::vocab::SERVICE_BARRIER => Ok(state.barriers.get(key).map_or_else(
+        crate::vocab::SERVICE_BARRIER => Ok(state.barriers.get(target.key).map_or_else(
             || {
                 molten_preserves_core::build::record("barrier", vec![
-                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::string(target.key),
                     molten_preserves_core::build::string("waiting"),
                     molten_preserves_core::build::u64_value(manifest.barrier_parties),
                 ])
@@ -106,21 +115,21 @@ fn membership_status_fact(
                         crate::capture::BarrierReleaseState::Waiting
                     }));
                 molten_preserves_core::build::record("barrier", vec![
-                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::string(target.key),
                     status,
                     molten_preserves_core::build::u64_value(barrier.required),
                 ])
             },
         )),
-        crate::vocab::SERVICE_REGISTRY => Ok(state.registry.get(key).map_or_else(
+        crate::vocab::SERVICE_REGISTRY => Ok(state.registry.get(target.key).map_or_else(
             || {
                 molten_preserves_core::build::record("service-unregistered", vec![
-                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::string(target.key),
                 ])
             },
             |entry| {
                 molten_preserves_core::build::record("service-registered", vec![
-                    molten_preserves_core::build::string(key),
+                    molten_preserves_core::build::string(target.key),
                     molten_preserves_core::build::string(&entry.endpoint_ref),
                     molten_preserves_core::build::string(&entry.evidence_ref),
                 ])
@@ -224,6 +233,8 @@ pub(crate) fn collect_admission_diagnostics(
     if engine_gate.decision != "pass" {
         engine_gate.diagnostics.into_iter().try_for_each(|diagnostic| sink.push(diagnostic))?;
     }
+    debug_assert!(!request.service.is_empty());
+    debug_assert!(!request.operation.is_empty());
     Ok(())
 }
 

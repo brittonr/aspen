@@ -47,6 +47,8 @@ fn profile(adapter_kind: TransportAdapterKind, datagrams: bool) -> TransportProf
     if datagrams {
         capabilities.push(TransportCapability::Datagrams);
     }
+    debug_assert!(!capabilities.is_empty());
+    debug_assert_eq!(capabilities.contains(&TransportCapability::Datagrams), datagrams);
     TransportProfile {
         schema: TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: match adapter_kind {
@@ -80,6 +82,8 @@ fn descriptor(generation: u64, datagrams: bool) -> ProtocolDescriptor {
     if datagrams {
         requested_capabilities.push(TransportCapability::Datagrams);
     }
+    debug_assert!(!requested_capabilities.is_empty());
+    debug_assert_eq!(requested_capabilities.contains(&TransportCapability::Datagrams), datagrams);
     ProtocolDescriptor {
         schema: TRANSPORT_PROTOCOL_SCHEMA.to_string(),
         protocol_id: "echo-protocol".to_string(),

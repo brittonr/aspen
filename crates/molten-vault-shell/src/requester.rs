@@ -123,6 +123,8 @@ impl AuthorityHttpClient {
 
             let parsed: serde_json::Value = serde_json::from_slice(&response_bytes)
                 .map_err(|err| format!("vault HTTP response is not valid JSON: {err}"))?;
+            debug_assert!((100..600).contains(&status));
+            debug_assert!(response_bytes.len() <= max_bytes);
             Ok(AuthorityClientReply { status, body: parsed })
         })
         .await

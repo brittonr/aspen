@@ -114,6 +114,8 @@ impl SpawnedChildServer {
             }
         }
         let bytes = std::fs::read(&self.stats_file).map_err(|e| e.to_string())?;
+        debug_assert!(self.finished);
+        debug_assert!(!bytes.is_empty());
         serde_json::from_slice(&bytes).map_err(|e| e.to_string())
     }
 
@@ -198,6 +200,8 @@ pub async fn spawn_child_server(dir: &std::path::Path, cfg: ChildServerConfig) -
     if ready.pid == std::process::id() {
         return Err(fail_with_terminate(&mut child, "child server PID matched parent process PID"));
     }
+    debug_assert_ne!(ready.pid, std::process::id());
+    debug_assert!(!ready.endpoint_id.is_empty());
     Ok(SpawnedChildServer {
         child,
         ready,

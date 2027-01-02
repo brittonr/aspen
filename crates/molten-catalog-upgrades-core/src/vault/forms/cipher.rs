@@ -70,6 +70,8 @@ pub fn parse_encrypted_ref(value: &PackedValue) -> Result<EncryptedRef> {
     let evidence_refs =
         read_refs(&fields[6], "evidence", molten_preserves_core::view::FieldLabel("encrypted ref evidence"))?;
     require_checks(&fields[7], &CHECKS)?;
+    debug_assert_eq!(fields.len(), 8);
+    debug_assert!(!ciphertext_ref.is_empty());
     Ok(EncryptedRef {
         encrypted_ref: canonical_hash(value),
         ciphertext_ref,

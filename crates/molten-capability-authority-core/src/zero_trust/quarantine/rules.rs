@@ -34,6 +34,8 @@ pub(super) fn validate_policy_invariants(
             return Err(ContainmentWitnessError::ProtectedRescueInvariantViolation);
         }
     }
+    debug_assert!(request.forbids_bpf_loader_mutation);
+    debug_assert!(!request.is_override_builtin_rescue_requested);
     validate_pinned_rescue_digests(&request.pinned_rescue_digests)
 }
 
@@ -63,6 +65,8 @@ fn validate_pinned_rescue_digests(
             return Err(ContainmentWitnessError::MissingPinnedRescueEntry(required.rescue_id));
         }
     }
+    debug_assert_eq!(seen.len(), pins.len());
+    debug_assert!(seen.len() >= PROTECTED_RESCUE_ALLOWLIST.len());
     Ok(())
 }
 

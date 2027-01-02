@@ -31,24 +31,20 @@ pub(super) struct ControlSenderConfig {
 }
 
 pub(super) fn spawn_control_sender(config: ControlSenderConfig) -> tokio::task::JoinHandle<()> {
-    let ControlSenderConfig {
-        endpoint,
-        pool,
-        peer_addr,
-        mut rx,
-        isolated,
-        shutdown,
-    } = config;
     tokio::spawn(async move {
+        let mut rx = config.rx;
         while let Some(bytes) = rx.recv().await {
-            if shutdown.load(std::sync::atomic::Ordering::Acquire) {
+            if config.shutdown.load(std::sync::atomic::Ordering::Acquire) {
                 break;
             }
-            if isolated.load(std::sync::atomic::Ordering::Acquire) {
-                let _ = pool.evict_peer(&peer_addr.id).await;
+            if config.isolated.load(std::sync::atomic::Ordering::Acquire) {
+                let _ = config.pool.evict_peer(&config.peer_addr.id).await;
                 continue;
             }
-            if send_one_pooled_frame(&endpoint, &pool, &peer_addr, &bytes, super::IO_TIMEOUT).await.is_err() {
+            if send_one_pooled_frame(&config.endpoint, &config.pool, &config.peer_addr, &bytes, super::IO_TIMEOUT)
+                .await
+                .is_err()
+            {
                 // Drain stale queued control frames so recovery immediately sends the freshest Raft state.
                 while rx.try_recv().is_ok() {}
             }
@@ -67,30 +63,27 @@ pub(super) struct SnapshotSenderConfig {
 }
 
 pub(super) fn spawn_snapshot_sender(config: SnapshotSenderConfig) -> tokio::task::JoinHandle<()> {
-    let SnapshotSenderConfig {
-        endpoint,
-        pool,
-        peer_addr,
-        slot,
-        counters,
-        isolated,
-        shutdown,
-    } = config;
     tokio::spawn(async move {
-        while !shutdown.load(std::sync::atomic::Ordering::Acquire) {
-            if let Some(bytes) = slot.take() {
-                if isolated.load(std::sync::atomic::Ordering::Acquire) {
-                    let _ = pool.evict_peer(&peer_addr.id).await;
+        while !config.shutdown.load(std::sync::atomic::Ordering::Acquire) {
+            if let Some(bytes) = config.slot.take() {
+                if config.isolated.load(std::sync::atomic::Ordering::Acquire) {
+                    let _ = config.pool.evict_peer(&config.peer_addr.id).await;
                     continue;
                 }
-                if send_one_pooled_frame(&endpoint, &pool, &peer_addr, &bytes, super::SNAPSHOT_IO_TIMEOUT)
-                    .await
-                    .is_err()
+                if send_one_pooled_frame(
+                    &config.endpoint,
+                    &config.pool,
+                    &config.peer_addr,
+                    &bytes,
+                    super::SNAPSHOT_IO_TIMEOUT,
+                )
+                .await
+                .is_err()
                 {
-                    counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    config.counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
             } else {
-                slot.notify.notified().await;
+                config.slot.notify.notified().await;
             }
         }
     })
@@ -103,6 +96,8 @@ async fn send_one_pooled_frame(
     bytes: &[u8],
     timeout: std::time::Duration,
 ) -> Result<(), ()> {
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(!timeout.is_zero());
     let (conn, was_reused) = pool
         .acquire(endpoint, peer_addr, super::MESH_POOL_ALPN, super::CONNECT_TIMEOUT)
         .await
@@ -167,6 +162,8 @@ async fn serve_incoming_peer_connection(incoming: super::driver::QuicIncoming, c
         ctx.counters.frames_unauthenticated.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return;
     };
+    debug_assert!(!expected_peer_id.is_empty());
+    debug_assert!(!ctx.local_node_id.is_empty());
     let frame_ctx = InboundFrameContext {
         key: &ctx.key,
         expected_peer_id: &expected_peer_id,
@@ -214,41 +211,31 @@ async fn serve_incoming_peer_connection(incoming: super::driver::QuicIncoming, c
 }
 
 pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::JoinHandle<()> {
-    let IngressLoopConfig {
-        endpoint,
-        local_node_id,
-        key,
-        allowed_senders,
-        ingress_tx,
-        counters,
-        isolated,
-        shutdown,
-    } = config;
     tokio::spawn(async move {
         let mut conn_tasks: tokio::task::JoinSet<()> = tokio::task::JoinSet::new();
-        while let Some(incoming) = endpoint.accept().await {
+        while let Some(incoming) = config.endpoint.accept().await {
             while let Some(res) = conn_tasks.try_join_next() {
                 if let Err(err) = res
                     && !err.is_cancelled()
                 {
-                    counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    config.counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
             }
-            if shutdown.load(std::sync::atomic::Ordering::Acquire) {
+            if config.shutdown.load(std::sync::atomic::Ordering::Acquire) {
                 break;
             }
             if conn_tasks.len() >= MAX_ACTIVE_INGRESS_CONN_TASKS {
-                counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                config.counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 continue;
             }
             let ctx = PeerConnectionContext {
-                local_node_id: local_node_id.clone(),
-                key: key.clone(),
-                allowed_senders: std::sync::Arc::clone(&allowed_senders),
-                ingress_tx: ingress_tx.clone(),
-                counters: std::sync::Arc::clone(&counters),
-                isolated: std::sync::Arc::clone(&isolated),
-                shutdown: std::sync::Arc::clone(&shutdown),
+                local_node_id: config.local_node_id.clone(),
+                key: config.key.clone(),
+                allowed_senders: std::sync::Arc::clone(&config.allowed_senders),
+                ingress_tx: config.ingress_tx.clone(),
+                counters: std::sync::Arc::clone(&config.counters),
+                isolated: std::sync::Arc::clone(&config.isolated),
+                shutdown: std::sync::Arc::clone(&config.shutdown),
             };
             let _abort = conn_tasks.spawn(serve_incoming_peer_connection(incoming, ctx));
         }
@@ -257,7 +244,7 @@ pub(super) fn spawn_ingress_loop(config: IngressLoopConfig) -> tokio::task::Join
             if let Err(err) = res
                 && !err.is_cancelled()
             {
-                counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                config.counters.frames_dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
     })

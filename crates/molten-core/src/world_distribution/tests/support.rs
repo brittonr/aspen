@@ -25,6 +25,8 @@ pub(super) fn fixture_projection_input() -> ReplicaDagProjectionInput {
     let roots = logical_roots();
     let base_ref = commit_ref(BASE_BYTES);
     let child_ref = commit_ref(CHILD_BYTES);
+    debug_assert_ne!(base_ref, child_ref);
+    debug_assert!(!roots.is_empty());
     ReplicaDagProjectionInput {
         requested: child_ref.clone(),
         commits: vec![
@@ -136,10 +138,12 @@ pub(super) fn claim_request(is_authority_admitted: bool) -> ReplicaClaimAdmissio
             parents: vec![root.clone()],
         },
     ];
-    let claims = [("left-claim", left), ("right-claim", right)]
+    let claims: Vec<_> = [("left-claim", left), ("right-claim", right)]
         .into_iter()
         .map(|(label, successor)| remote_claim(label, successor, &root, &branch, &policy_ref, is_authority_admitted))
         .collect();
+    debug_assert_eq!(claims.len(), 2);
+    debug_assert_eq!(history.len(), 3);
     ReplicaClaimAdmissionRequest {
         claims,
         current: Some(current),

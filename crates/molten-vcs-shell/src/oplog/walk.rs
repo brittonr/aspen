@@ -23,6 +23,8 @@ pub(super) fn capture_dir_blobs(
         let rel = relative_unix_path(&path, root, "strip jj root prefix")?;
         out.push((rel, digest));
     }
+    debug_assert!(existing_count.saturating_add(out.len()) <= molten_vcs_core::MAX_TREE_ENTRIES);
+    debug_assert!(out.iter().all(|(rel, _)| !rel.is_empty()));
     Ok(out)
 }
 
@@ -52,6 +54,8 @@ pub(super) fn scan_working_tree(
             molten_vcs_core::TreeEntry::new(rel, digest, molten_vcs_core::FileMode::Regular, bytes.len() as u64)?;
         entries_out.push(tree_entry);
     }
+    debug_assert_eq!(entries_out.len(), registered_digests.len());
+    debug_assert!(entries_out.len() <= molten_vcs_core::MAX_TREE_ENTRIES);
     Ok((entries_out, registered_digests))
 }
 
@@ -84,6 +88,8 @@ fn collect_regular_files(
         }
         stack.extend(subdirs.drain(..).rev());
     }
+    debug_assert!(stack.is_empty());
+    debug_assert!(!depth_kind.is_empty());
     Ok(files)
 }
 
@@ -119,6 +125,8 @@ fn read_sorted_dir(
             message: err.to_string(),
         })?;
     entries.sort_by_key(std::fs::DirEntry::file_name);
+    debug_assert!(depth <= crate::store::MAX_TRAVERSAL_DEPTH);
+    debug_assert!(dir_meta.file_type().is_dir());
     Ok(entries)
 }
 

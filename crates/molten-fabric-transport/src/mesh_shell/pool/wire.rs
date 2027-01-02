@@ -68,6 +68,8 @@ pub async fn read_request(
         .await
         .map_err(|_| FrameError::Timeout("request-payload-read"))?
         .map_err(|err| FrameError::TransportIo(err.to_string()))?;
+    debug_assert_eq!(payload.len(), payload_len);
+    debug_assert!(len_u64 <= max_frame_bytes);
     Ok(DecodedRequest {
         stream_id,
         sequence,

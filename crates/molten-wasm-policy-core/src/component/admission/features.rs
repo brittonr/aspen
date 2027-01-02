@@ -31,6 +31,8 @@ pub(super) fn validate(
         .filter(|(_, admitted)| *admitted)
         .map(|(name, _)| (*name).to_string())
         .collect::<alloc::vec::Vec<_>>();
+    debug_assert!(expected.len() <= feature_posture.len());
+    debug_assert_eq!(crate::component::model::sorted_unique(&expected), expected);
     if facts.enabled_features != expected {
         alloc::vec!["component artifact feature posture differs from the admitted profile".to_string()]
     } else {

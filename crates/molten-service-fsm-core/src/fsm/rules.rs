@@ -150,6 +150,8 @@ pub(super) fn next_state(state: &State, event: &Event) -> State {
         heartbeat_count,
         restart_count,
     });
+    debug_assert!(!state_name.is_empty());
+    debug_assert!(!state_ref.is_empty());
     State {
         state_name: state_name.to_string(),
         state_ref,

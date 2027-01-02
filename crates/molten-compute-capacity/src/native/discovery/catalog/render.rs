@@ -40,6 +40,8 @@ fn project_accelerators(
 
     let extra = build_apple_and_avd_accelerators(inventory, effective_generation, accelerators.len(), &seen_device_ids);
     accelerators.extend(extra);
+    debug_assert!(accelerators.len() <= super::MAX_FLEET_ACCELERATORS);
+    debug_assert!(effective_generation > 0);
     accelerators
 }
 
@@ -96,6 +98,8 @@ fn build_apple_and_avd_accelerators(
             generation_epoch: effective_generation,
         });
     }
+    debug_assert!(existing_count.saturating_add(added.len()) <= super::MAX_FLEET_ACCELERATORS);
+    debug_assert!(effective_generation > 0);
     added
 }
 
@@ -143,6 +147,8 @@ fn project_peer_links(
             healthy: link.is_up,
         });
     }
+    debug_assert!(peer_links.len() <= super::MAX_FLEET_PEER_LINKS);
+    debug_assert!(peer_links.iter().all(|link| link.peer_host != host_id));
     peer_links
 }
 
@@ -177,6 +183,8 @@ fn project_single_view(
     if backing_pools.is_empty() {
         return None;
     }
+    debug_assert!(!id.is_empty());
+    debug_assert!(backing_pools.len() <= super::MAX_FLEET_ACCELERATORS);
     Some(super::FleetResourceViewSummary {
         id,
         granularity: String::from(granularity_wire_str(view.granularity)),
@@ -242,6 +250,8 @@ pub fn project_fleet_gres_offer(
     let free_memory_mib = base_free_memory_mib.saturating_sub(deductions.reserved_memory_mib).min(total_memory_mib);
     let free_cpu_cores = inventory.cpu.logical_cores.saturating_sub(deductions.reserved_cpu_cores);
     let free_storage_mib = inventory.free_storage_mib.min(super::MAX_FLEET_VRAM_MIB);
+    debug_assert!(free_memory_mib <= total_memory_mib);
+    debug_assert!(effective_revision >= 1);
 
     super::FleetResourceOfferV1 {
         schema: String::from(super::FLEET_COMPUTE_OFFER_V1_SCHEMA),

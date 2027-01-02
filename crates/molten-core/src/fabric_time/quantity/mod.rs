@@ -127,6 +127,8 @@ pub fn convert_time_value(
     let source_ticks = i128::from(value.ticks());
     let converted = source_ticks.checked_add(conversion.signed_delta_ticks).ok_or(TimeArithmeticError::Overflow)?;
     let ticks = u64::try_from(converted).map_err(|_| TimeArithmeticError::Underflow)?;
+    debug_assert_eq!(conversion.source_domain, value.domain());
+    debug_assert!(conversion.uncertainty_ticks <= target_profile.max_uncertainty_ticks);
     Ok(match conversion.target_domain {
         super::TimeDomain::WallClock => TimeValue::Wall(WallClockObservation {
             profile_ref: target_profile.profile_ref.clone(),

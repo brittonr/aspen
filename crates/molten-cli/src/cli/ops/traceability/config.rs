@@ -88,6 +88,8 @@ pub(super) fn run_effective_config(input: EffectiveConfigCommandInput) -> Outcom
     write_optional_text(input.summary_out.as_ref(), &molten::effective_config_core::explain(&readback)?)?;
     eprintln!("effective-config ref={} decision={}", readback.fingerprint_ref, readback.decision);
     if readback.decision == "pass" {
+        debug_assert!(!readback.fingerprint_ref.is_empty());
+        debug_assert_eq!(readback.decision, "pass");
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(
@@ -98,7 +100,8 @@ pub(super) fn run_effective_config(input: EffectiveConfigCommandInput) -> Outcom
 }
 
 fn parse_effective_config_fields(fields: Vec<String>) -> Outcome<Vec<molten::effective_config_core::SourceInput>> {
-    let mut output = Vec::with_capacity(fields.len());
+    let expected_len = fields.len();
+    let mut output = Vec::with_capacity(expected_len);
     for field in fields {
         let parts = field.split(EFFECTIVE_CONFIG_FIELD_SEPARATOR).map(str::to_string).collect::<Vec<_>>();
         if parts.len() != EFFECTIVE_CONFIG_FIELD_PARTS {
@@ -132,6 +135,8 @@ fn parse_effective_config_fields(fields: Vec<String>) -> Outcome<Vec<molten::eff
             caveats,
         });
     }
+    debug_assert_eq!(output.len(), expected_len);
+    debug_assert!(output.iter().all(|item| !item.field.is_empty()));
     Ok(output)
 }
 
@@ -171,6 +176,8 @@ pub(super) fn run_context_profile(input: ContextProfileCommandInput) -> Outcome<
     write_optional_text(input.summary_out.as_ref(), &render_context_profile_summary(&expansion))?;
     eprintln!("context-profile expansion={} decision={}", expansion.expansion_ref, expansion.decision);
     if expansion.decision == "pass" {
+        debug_assert!(!expansion.expansion_ref.is_empty());
+        debug_assert_eq!(expansion.decision, "pass");
         Ok(())
     } else {
         Err(molten::failures::Failure::invalid_harness(format!(

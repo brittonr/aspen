@@ -57,6 +57,8 @@ pub(super) fn decode(
         annotated_start: None,
     };
     let root = decoder.run()?;
+    debug_assert!(decoder.frames.is_empty());
+    debug_assert!(decoder.nodes <= limits.max_nodes);
     if decoder.cursor.is_at_end() {
         Ok(root)
     } else {
@@ -137,6 +139,8 @@ impl Decoder<'_> {
             start,
             children: 0,
         });
+        debug_assert!(self.nodes <= self.limits.max_nodes);
+        debug_assert!(!exceeds(self.frames.len(), self.limits.max_depth));
         Ok(None)
     }
 
@@ -226,6 +230,8 @@ impl Decoder<'_> {
             },
             Builder::Embedded | Builder::Annotation => return Err(Failure::MissingValue),
         }
+        debug_assert!(frame.children <= max_items);
+        debug_assert!(span.0 <= span.1);
         Ok(())
     }
 }

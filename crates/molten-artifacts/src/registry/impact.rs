@@ -21,6 +21,8 @@ pub fn affected_refs_with_root(root: &CapabilityArtifactRoot, seeds: &[String]) 
             }
         }
     }
+    debug_assert!(frontier.is_empty());
+    debug_assert!(impacted.len() >= seeds.iter().collect::<std::collections::BTreeSet<_>>().len());
     Ok(impacted.into_iter().collect())
 }
 
@@ -68,6 +70,8 @@ pub fn release_snapshot_value_input_with_root(
         stale_evidence_refs: &draft.stale_evidence_refs,
     };
     let signature_subject_ref = release_snapshot_subject_ref(&subject)?;
+    debug_assert!(!signature_subject_ref.is_empty());
+    debug_assert!(!dependency_closure_digest.is_empty());
     Ok(ReleaseSnapshotValueInput {
         namespace_scope: draft.namespace_scope.clone(),
         snapshot_id: draft.snapshot_id.clone(),

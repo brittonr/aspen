@@ -125,6 +125,8 @@ fn validate_inner<R, V: StepReceiptVerifier<R>>(trace: &Run<'_, R>, verifier: &V
             format!("proof trace final-state mismatch: got {expected_before}, expected {}", trace.final_state_ref),
         ));
     }
+    debug_assert_eq!(expected_before, trace.final_state_ref);
+    debug_assert!(trace.steps.len() <= MAX_STEPS);
     Ok(trace.steps.len())
 }
 
@@ -148,7 +150,11 @@ fn validate_step_receipt<R, V: StepReceiptVerifier<R>>(
     };
     match mismatch {
         Some(detail) => Err(StepFailure::new(index, final_state_ref, format!("proof trace step {index} {detail}"))),
-        None => Ok(()),
+        None => {
+            debug_assert_eq!(binding.transition_ref, step.transition_ref);
+            debug_assert_eq!(binding.decision, step.decision);
+            Ok(())
+        }
     }
 }
 

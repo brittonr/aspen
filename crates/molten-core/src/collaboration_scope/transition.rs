@@ -95,6 +95,8 @@ pub fn preview_mutation(
         request: request.reference.clone(),
     });
     validate_state(&next)?;
+    debug_assert!(next.operations.contains_key(&request.operation));
+    debug_assert!(next.operations.len() <= MAX_OPERATIONS);
     Ok(MutationPlan::Apply(next))
 }
 
@@ -118,6 +120,8 @@ fn validate_authority(state: &State, request: &MutationRequest, decisions: &[Aut
             return Err(Denial::Authority);
         }
     }
+    debug_assert!(decisions.iter().all(|fact| fact.is_allowed));
+    debug_assert!(decisions.iter().all(|fact| fact.subject == request.actor));
     Ok(())
 }
 
@@ -142,6 +146,8 @@ pub fn mutation_policies(state: &State, mutation: &Mutation) -> Result<Vec<crate
     add_scope_policies(&mut policies, scope);
     policies.sort();
     policies.dedup();
+    debug_assert!(!policies.is_empty());
+    debug_assert!(policies.windows(2).all(|pair| pair[0] < pair[1]));
     Ok(policies)
 }
 
@@ -201,6 +207,8 @@ fn put_member(
         return Err(Denial::Stale);
     }
     scope.members.insert(member.subject.clone(), member.clone());
+    debug_assert!(scope.members.contains_key(&member.subject));
+    debug_assert!(scope.members.len() <= MAX_MEMBERS);
     Ok(())
 }
 

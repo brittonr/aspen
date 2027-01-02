@@ -158,9 +158,12 @@ pub fn redacted_view<E: From<KernelError>>(
         is_gate_preserving: true,
         diagnostics: Vec::new(),
     })?;
+    let transform_receipt = parse_redaction_transform_receipt(&transform_value)?;
+    debug_assert!(!marker.marker_ref.is_empty());
+    debug_assert!(transform_receipt.is_gate_preserving);
     Ok(RedactedValue {
         value: marker_value,
         marker: Some(marker),
-        transform_receipt: Some(parse_redaction_transform_receipt(&transform_value)?),
+        transform_receipt: Some(transform_receipt),
     })
 }

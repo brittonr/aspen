@@ -49,6 +49,8 @@ pub(super) fn build_lease(spec: LeaseSpec<'_>) -> super::types::ActorPlacementLe
     hasher.update(&granted_tick.to_le_bytes());
     hasher.update(&expires_at_tick.to_le_bytes());
     let fence_digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(expires_at_tick >= granted_tick);
+    debug_assert!(is_valid_blake3_ref(&fence_digest));
     super::types::ActorPlacementLease {
         actor_id: actor_id.to_string(),
         owner_node: owner_node.to_string(),
@@ -119,6 +121,8 @@ pub(super) fn build_quarantine_capsule(input: QuarantineCapsuleInput<'_>) -> sup
     capsule.capsule_ref = molten_preserves_shell::canonical_hash(&canonical).unwrap_or_else(|_| {
         domain_ref("aspen.quarantine-capsule.v1", &[capsule.actor_id.as_bytes(), &capsule.failed_seq.to_le_bytes()])
     });
+    debug_assert!(is_valid_blake3_ref(&capsule.capsule_ref));
+    debug_assert!(!capsule.actor_id.is_empty());
     capsule
 }
 
@@ -176,6 +180,8 @@ pub(super) fn build_migration_receipt(input: MigrationReceiptInput<'_>) -> super
     hasher.update(&[u8::from(is_cross_isa)]);
     hash_len_prefixed(&mut hasher, input.lease.fence_digest.as_bytes());
     let receipt_digest = format!("blake3:{}", hasher.finalize().to_hex());
+    debug_assert!(is_valid_blake3_ref(&receipt_digest));
+    debug_assert!(input.new_epoch > input.previous_epoch);
 
     super::types::CrossIsaMigrationReceiptV1 {
         schema: super::types::CROSS_ISA_MIGRATION_RECEIPT_SCHEMA_V1.to_string(),

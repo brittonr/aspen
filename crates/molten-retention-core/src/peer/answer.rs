@@ -94,6 +94,8 @@ pub fn respond_to_request(
     })?;
     let clearance = parse_remote_gc_clearance(&clearance_value)?;
     let value = remote_gc_clearance_response_value(&request, &clearance, decision, &diagnostics)?;
+    debug_assert_eq!(clearance.decision, decision);
+    debug_assert!(decision == "pass" || !diagnostics.is_empty());
     parse_remote_gc_clearance_response(&value)
 }
 
@@ -108,6 +110,8 @@ pub fn remote_gc_clearance_response_value(
     validate_decision(decision)?;
     ensure_diagnostic_count(diagnostics, NOTES_LABEL)?;
     validate_remote_gc_clearance_workflow_scope(request, clearance)?;
+    debug_assert_eq!(request.object_ref, clearance.object_ref);
+    debug_assert_eq!(request.peer_ref, clearance.peer_ref);
     Ok(molten_preserves_core::build::record("retention-remote-gc-clearance-response-v1", vec![
         molten_preserves_core::build::string(
             molten_preserves_core::schema::RETENTION_REMOTE_GC_CLEARANCE_RESPONSE_SCHEMA,
@@ -167,6 +171,8 @@ pub fn parse_remote_gc_clearance_response(value: &PackedValue) -> crate::failure
         ));
     }
     validate_remote_gc_clearance_workflow_scope(&request, &clearance)?;
+    debug_assert_eq!(decision, clearance.decision);
+    debug_assert_eq!(request.object_ref, clearance.object_ref);
     Ok(RemoteGcClearanceResponse {
         response_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

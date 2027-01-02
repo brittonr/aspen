@@ -27,7 +27,10 @@ pub fn suite_ref(suite: &super::model::BenchmarkSuite) -> alloc::string::String 
             .map(|value| alloc::format!("workload-ref:{value}")),
     );
     lines.extend(suite.phases.iter().map(|phase| alloc::format!("phase:{}", phase.as_str())));
-    super::model::content_ref(lines.join("\n").as_bytes())
+    let digest = super::model::content_ref(lines.join("\n").as_bytes());
+    debug_assert!(lines.len() >= 13);
+    debug_assert!(!digest.is_empty());
+    digest
 }
 
 pub fn r#ref(profile: &super::model::Profile) -> alloc::string::String {
@@ -64,5 +67,8 @@ pub fn r#ref(profile: &super::model::Profile) -> alloc::string::String {
             .map(|profile_id| alloc::format!("optimization-profile-id:{profile_id}")),
     );
     lines.extend(profile.non_claims.iter().map(|claim| alloc::format!("non-claim:{claim}")));
-    super::model::content_ref(lines.join("\n").as_bytes())
+    let digest = super::model::content_ref(lines.join("\n").as_bytes());
+    debug_assert!(lines.len() >= 22);
+    debug_assert!(!digest.is_empty());
+    digest
 }

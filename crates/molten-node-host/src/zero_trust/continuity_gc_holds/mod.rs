@@ -135,6 +135,8 @@ impl ContinuityGcRootCoordinator {
             .register_hold(&req, now_tick)
             .map_err(|err| GcHoldError::RegistrationRejected(err.to_string()))?;
         self.sync_manifest_to_disk()?;
+        debug_assert!(!input.hold_name.is_empty());
+        debug_assert!(receipt.expires_at_tick == input.expires_at_tick);
         Ok(receipt)
     }
 
@@ -215,6 +217,8 @@ impl ContinuityGcRootCoordinator {
         drop(file);
         dir.rename(&tmp_name, dir, CONTINUITY_GC_ROOT_MANIFEST_FILENAME)
             .map_err(|err| GcHoldError::PersistenceFailed(format!("atomic rename manifest: {err}")))?;
+        debug_assert!(!bytes.is_empty());
+        debug_assert!(tmp_name.ends_with(".tmp"));
         Ok(())
     }
 }

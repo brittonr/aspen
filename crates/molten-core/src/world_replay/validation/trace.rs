@@ -27,7 +27,10 @@ pub fn validate_playback_transition_trail(
         issues.push(PlaybackIssue::StepLimitExceeded);
     }
     issues.extend(validate_steps(trace, bounds));
-    super::bounded_sorted_issues(issues, bounds.max_diagnostics)
+    let sorted = super::bounded_sorted_issues(issues, bounds.max_diagnostics);
+    debug_assert!(sorted.len() <= bounds.max_diagnostics);
+    debug_assert!(!sorted.is_empty() || !trace.steps.is_empty());
+    sorted
 }
 
 fn validate_steps(trace: &PlaybackTransitionTrail, bounds: &PlaybackBounds) -> Vec<PlaybackIssue> {
@@ -65,5 +68,9 @@ fn validate_steps(trace: &PlaybackTransitionTrail, bounds: &PlaybackBounds) -> V
         }
         expected_parent = &step.expected_successor;
     }
+    debug_assert!(
+        !issues.is_empty() || trace.steps.last().is_none_or(|last| expected_parent == &last.expected_successor)
+    );
+    debug_assert!(!issues.is_empty() || trace.steps.iter().all(|step| step.profile_ref == trace.profile.profile_ref));
     issues
 }

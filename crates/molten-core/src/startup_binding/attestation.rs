@@ -80,7 +80,10 @@ pub fn verify(
         return Err(Issue::CandidateMismatch);
     }
     validate_runtime_listing(runtime, build)?;
-    validate_paths(manifest, runtime, build)
+    validate_paths(manifest, runtime, build)?;
+    debug_assert_eq!(binding.provenance_ref, observed.build_closure_ref);
+    debug_assert_eq!(manifest.executable_ref, binding.executable_ref);
+    Ok(())
 }
 
 fn validate_identities(binding: &super::Binding, manifest: &Manifest, observed: &Observation<'_>) -> Result<(), Issue> {
@@ -125,6 +128,8 @@ fn validate_runtime_listing(runtime: &super::closure::Closure, build: &super::cl
     if !runtime.paths.iter().all(is_attested) {
         return Err(Issue::RuntimeListingMismatch);
     }
+    debug_assert_eq!(shipped.paths, attested.paths);
+    debug_assert!(runtime.paths.len() <= attested_refs.len());
     Ok(())
 }
 

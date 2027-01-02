@@ -98,6 +98,8 @@ pub(super) async fn bind_admitted_pair(spec: AdmittedPairSpec) -> (IrohPeerMesh,
             authority: make_authority("srv"),
         })
         .expect("admit server");
+    debug_assert_ne!(server.local_endpoint_id(), client.local_endpoint_id());
+    debug_assert_ne!(server.local_addr(), client.local_addr());
     (server, client)
 }
 

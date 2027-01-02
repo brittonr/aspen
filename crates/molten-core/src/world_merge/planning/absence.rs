@@ -12,6 +12,8 @@ pub(in crate::world_merge) fn reduce_absent(
     outputs: &mut Vec<super::super::JoinMergedRoot>,
     issues: &mut Vec<super::super::JoinIssue>,
 ) {
+    let initial_outputs = outputs.len();
+    let initial_issues = issues.len();
     if super::super::admission::is_runtime_sensitive(root.kind) {
         issues.push(super::super::JoinIssue::RuntimeSensitiveRoot(root.kind));
         return;
@@ -30,4 +32,12 @@ pub(in crate::world_merge) fn reduce_absent(
         Some(_) => issues.push(super::super::JoinIssue::UnsupportedAbsence(root.kind)),
         None => issues.push(super::super::JoinIssue::ModeNotDeclared(root.kind)),
     }
+    debug_assert!(!super::super::admission::is_runtime_sensitive(root.kind));
+    debug_assert_eq!(
+        outputs
+            .len()
+            .saturating_sub(initial_outputs)
+            .saturating_add(issues.len().saturating_sub(initial_issues)),
+        1
+    );
 }

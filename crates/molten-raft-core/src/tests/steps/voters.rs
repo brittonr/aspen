@@ -41,6 +41,8 @@ fn campaign(voters: StaticVoterCount, granting: &[&str]) -> (ReplicaState, Vec<R
         followers.retain(|follower: &ReplicaState| follower.node_id != vote.next.node_id);
         followers.push(vote.next);
     }
+    assert_eq!(state.node_id, NODE_A);
+    assert!(followers.len() <= granting.len());
     (state, followers)
 }
 
@@ -79,6 +81,8 @@ fn replicate(
         .next;
         updated[position] = replicated.next;
     }
+    assert_eq!(updated.len(), followers.len());
+    assert_eq!(state.node_id, leader.node_id);
     (state, updated)
 }
 

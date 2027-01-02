@@ -47,12 +47,15 @@ pub fn evaluate_verification(profile: &CryptoAdapterProfile, request: &Verificat
     if !request.cryptographic_verification_passed {
         issues.push(CryptoIdentityIssue::CryptographicVerificationFailed);
     }
+    let kind = if issues.is_empty() {
+        VerificationDecisionKind::Accept
+    } else {
+        VerificationDecisionKind::Deny
+    };
+    debug_assert_eq!(kind == VerificationDecisionKind::Accept, issues.is_empty());
+    debug_assert!(issues.is_empty() || kind == VerificationDecisionKind::Deny);
     VerificationDecision {
-        kind: if issues.is_empty() {
-            VerificationDecisionKind::Accept
-        } else {
-            VerificationDecisionKind::Deny
-        },
+        kind,
         issues,
         profile_ref: profile.profile_ref.clone(),
         purpose: request.expected_domain.purpose,
@@ -86,6 +89,8 @@ pub fn redact_adapter_status(
     if !issues.is_empty() {
         return Err(issues);
     }
+    debug_assert!(!input.private_material_present);
+    debug_assert!(input.receipt_refs.len() <= MAX_CRYPTO_COLLECTION_ITEMS);
     Ok(RedactedAdapterStatus {
         profile_ref: input.profile_ref.clone(),
         purpose: input.purpose,

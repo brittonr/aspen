@@ -45,6 +45,8 @@ pub fn remote_execution_request_value(
         ));
     }
     validate_request_binding_refs(input)?;
+    debug_assert_eq!(closure.root_artifact_ref, input.root_artifact_ref);
+    debug_assert_eq!(input.handler_profile, closure.handler_profile);
     Ok(record("remote-execution-request-v1", vec![
         string(REMOTE_EXECUTION_REQUEST_SCHEMA),
         record("execution", vec![string(&input.execution_id)]),
@@ -83,6 +85,8 @@ pub fn parse_remote_execution_request(value: &PackedValue) -> Result<RemoteExecu
     require_check(&checks, "exact-artifact-ref", molten_preserves_core::view::FieldLabel("remote execution request"))?;
     let closure_value = record_inner(&fields[3], "closure")?;
     let closure_descriptor = parse_remote_execution_closure_descriptor(&closure_value)?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(REQUEST_ARITY));
+    debug_assert!(!closure_descriptor.root_artifact_ref.is_empty());
     Ok(RemoteExecutionRequest {
         request_ref: canonical_hash(value),
         execution_id: record_string(&fields[1], "execution")?,

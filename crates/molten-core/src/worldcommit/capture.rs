@@ -91,23 +91,7 @@ pub fn plan_record(request: &RecordRequest) -> Result<RecordPlan, Vec<RecordErro
         issues.dedup();
         return Err(issues);
     }
-    let mut roots = Vec::with_capacity(request.observations.len());
-    let mut roots_to_persist = Vec::with_capacity(request.observations.len());
-    let mut revision_fences = Vec::with_capacity(request.bounds.max_revision_fences);
-    let mut fence_sources = alloc::collections::BTreeSet::new();
-    for observation in &request.observations {
-        issues.extend(validate_observation(observation));
-        roots.push(observation.root.clone());
-        if !observation.durable {
-            roots_to_persist.push(observation.root.clone());
-        }
-        if let ObservationStability::Mutable(fence) = &observation.stability {
-            if !fence_sources.insert(fence.source_id.as_str()) {
-                issues.push(RecordError::DuplicateFenceSource(fence.source_id.clone()));
-            }
-            revision_fences.push(fence.clone());
-        }
-    }
+    let (roots, mut roots_to_persist, mut revision_fences) = collect_observations(request, &mut issues);
     if revision_fences.len() > request.bounds.max_revision_fences {
         issues.push(RecordError::BoundExceeded {
             field: "revision-fences",
@@ -140,11 +124,39 @@ pub fn plan_record(request: &RecordRequest) -> Result<RecordPlan, Vec<RecordErro
     let Some(core) = normalized else {
         return Err(vec![RecordError::CompletenessMismatch]);
     };
+    debug_assert!(roots_to_persist.len() <= request.observations.len());
+    debug_assert!(revision_fences.len() <= request.bounds.max_revision_fences);
     Ok(RecordPlan {
         core,
         roots_to_persist,
         revision_fences,
     })
+}
+
+fn collect_observations(
+    request: &RecordRequest,
+    issues: &mut Vec<RecordError>,
+) -> (Vec<super::RevisionRootRef>, Vec<super::RevisionRootRef>, Vec<RevisionFence>) {
+    let mut roots = Vec::with_capacity(request.observations.len());
+    let mut roots_to_persist = Vec::with_capacity(request.observations.len());
+    let mut revision_fences = Vec::with_capacity(request.bounds.max_revision_fences);
+    let mut fence_sources = alloc::collections::BTreeSet::new();
+    for observation in &request.observations {
+        issues.extend(validate_observation(observation));
+        roots.push(observation.root.clone());
+        if !observation.durable {
+            roots_to_persist.push(observation.root.clone());
+        }
+        if let ObservationStability::Mutable(fence) = &observation.stability {
+            if !fence_sources.insert(fence.source_id.as_str()) {
+                issues.push(RecordError::DuplicateFenceSource(fence.source_id.clone()));
+            }
+            revision_fences.push(fence.clone());
+        }
+    }
+    debug_assert_eq!(roots.len(), request.observations.len());
+    debug_assert!(roots_to_persist.len() <= roots.len());
+    (roots, roots_to_persist, revision_fences)
 }
 
 // r[impl molten.world_commit.capture]
@@ -156,6 +168,7 @@ pub fn compare_revision_rechecks(plan: &RecordPlan, rechecks: &[RevisionRecheck]
         .iter()
         .map(|fence| (fence.source_id.as_str(), fence))
         .collect::<alloc::collections::BTreeMap<_, _>>();
+    let expected_count = expected.len();
     let mut actual = alloc::collections::BTreeMap::new();
     for recheck in rechecks {
         if actual.insert(recheck.source_id.as_str(), recheck).is_some() {
@@ -174,6 +187,8 @@ pub fn compare_revision_rechecks(plan: &RecordPlan, rechecks: &[RevisionRecheck]
     }
     issues.sort();
     issues.dedup();
+    debug_assert!(expected_count <= plan.revision_fences.len());
+    debug_assert!(issues.windows(2).all(|pair| pair[0] < pair[1]));
     RevisionComparison {
         current: issues.is_empty(),
         issues,
@@ -210,6 +225,8 @@ fn validate_observation(observation: &super::RootObservation) -> Vec<RecordError
             fence: fence.root_kind,
         });
     }
+    debug_assert!(!issues.is_empty() || observation.root.kind() == observation.source_kind);
+    debug_assert!(!issues.is_empty() || (observation.schema_validated && observation.inventory_complete));
     issues
 }
 
@@ -231,5 +248,9 @@ fn compare_recheck(fence: &RevisionFence, recheck: &RevisionRecheck) -> Vec<Reco
     if !recheck.inventory_complete {
         issues.push(RecordError::RecheckInventoryIncomplete(fence.source_id.clone()));
     }
+    debug_assert!(!issues.is_empty() || recheck.root_kind == fence.root_kind);
+    debug_assert!(
+        !issues.is_empty() || (recheck.current_revision == fence.observed_revision && recheck.inventory_complete)
+    );
     issues
 }

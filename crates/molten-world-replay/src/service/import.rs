@@ -52,6 +52,8 @@ fn verify_ingest_members(
         diagnostics.truncate(retained);
         diagnostics.push("diagnostic-bound-exhausted".to_string());
     }
+    debug_assert!(diagnostics.len() <= request.bounds.max_diagnostics);
+    debug_assert!(verifications.len() <= request.capsule.members.len());
     Ok(IngestReview {
         verifications,
         diagnostics,
@@ -82,6 +84,8 @@ fn inspect_verification(
     if matches!(member.protection, PlaybackMemberProtection::Ciphertext { .. }) && !verification.decryption_available {
         diagnostics.push(format!("decryption-unavailable:{}", member.object_ref));
     }
+    debug_assert!(!verification.observation_ref.is_empty());
+    debug_assert!(diagnostics.len() <= MAX_WORLD_REPLAY_DIAGNOSTICS);
     Ok(diagnostics)
 }
 
@@ -146,6 +150,8 @@ fn publish_ingest_outcome(
     );
     let (receipt, receipt_record) = canonicalize_playback_import_attestation(receipt_input)?;
     publish_exact(receipts, &receipt_record)?;
+    debug_assert_eq!(staged_refs.len(), request.capsule.members.len());
+    debug_assert_eq!(receipt.decision, PlaybackImportDecision::Available);
     Ok(PlaybackImportOutcome {
         verifications,
         staged_refs,

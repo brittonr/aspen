@@ -43,12 +43,14 @@ pub fn evaluate_gc_lifecycle(input: GcLifecycleInput<'_>) -> GcLifecycleDecision
         execution,
         audit,
     };
-    let diagnostics = flagged(&decision_checks(&steps))
+    let diagnostics: Vec<String> = flagged(&decision_checks(&steps))
         .into_iter()
         .chain(flagged(&scope_checks(&steps)))
         .chain(flagged(&link_checks(&steps)))
         .chain(audit.diagnostics.iter().cloned())
         .collect();
+    debug_assert!(diagnostics.len() >= audit.diagnostics.len());
+    debug_assert!(!plan.plan_ref.is_empty());
     lifecycle_decision(diagnostics)
 }
 
@@ -101,6 +103,8 @@ fn scope_checks(steps: &Steps<'_>) -> [(bool, &'static str); 3] {
         &steps.audit.object_kind,
         &steps.audit.retention_class,
     ];
+    debug_assert!(!steps.plan.object_ref.is_empty());
+    debug_assert!(!steps.audit.object_ref.is_empty());
     [
         (plan != apply, "retention-gc-lifecycle-plan-apply-scope-mismatch"),
         (apply != execution, "retention-gc-lifecycle-apply-execution-scope-mismatch"),
@@ -117,6 +121,8 @@ fn link_checks(steps: &Steps<'_>) -> [(bool, &'static str); 13] {
     } = steps;
     let plan_ref = Some(plan.plan_ref.as_str());
     let apply_ref = Some(apply.apply_ref.as_str());
+    debug_assert!(plan_ref.is_some());
+    debug_assert!(apply_ref.is_some());
     [
         (apply.plan_ref != plan.plan_ref, "retention-gc-lifecycle-apply-plan-mismatch"),
         (apply.recomputed_plan_ref != plan.plan_ref, "retention-gc-lifecycle-recomputed-plan-mismatch"),

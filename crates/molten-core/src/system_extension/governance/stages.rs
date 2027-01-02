@@ -225,7 +225,6 @@ pub(crate) fn validate_event_shape(
             active: state.incarnation.get(),
         });
     }
-
     let needs_next_generation =
         matches!(event.kind, super::LifecycleEventKind::BeginUpgrade | super::LifecycleEventKind::BeginRollback);
     if needs_next_generation {
@@ -242,7 +241,6 @@ pub(crate) fn validate_event_shape(
     } else if let Some(generation) = event.next_generation {
         issues.push(super::LifecycleIssue::UnexpectedNextGeneration(generation));
     }
-
     let needs_failure_class = matches!(
         event.kind,
         super::LifecycleEventKind::Failure
@@ -256,7 +254,6 @@ pub(crate) fn validate_event_shape(
         (false, Some(failure)) => issues.push(super::LifecycleIssue::UnexpectedFailureClass(failure)),
         _ => {}
     }
-
     let needs_checkpoint_ref = matches!(
         event.kind,
         super::LifecycleEventKind::CheckpointSucceeded | super::LifecycleEventKind::RecoverySucceeded
@@ -269,5 +266,7 @@ pub(crate) fn validate_event_shape(
         (false, Some(reference)) => issues.push(super::LifecycleIssue::UnexpectedCheckpointRef(reference.clone())),
         _ => {}
     }
+    debug_assert!(!needs_failure_class || event.failure_class.is_some() || !issues.is_empty());
+    debug_assert!(!needs_checkpoint_ref || event.checkpoint_ref.is_some() || !issues.is_empty());
     issues
 }

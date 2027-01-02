@@ -67,6 +67,8 @@ pub fn evaluate_build_verification_binding<V, W>(
         }
         candidate_diagnostics.extend(receipt_diagnostics);
     }
+    debug_assert!(!receipts.is_empty());
+    debug_assert!(!candidate_diagnostics.is_empty());
     unbound(candidate_diagnostics)
 }
 
@@ -92,6 +94,10 @@ fn receipt_mismatches<V, W>(
             "build verification receipt {} build record {} is not bound by provenance record {}",
             receipt.receipt_ref, receipt.build_record_ref, record.record_ref
         ));
+    }
+    debug_assert!(diagnostics.len() <= MAX_RECEIPT_DIAGNOSTICS);
+    if receipt.decision != "pass" {
+        debug_assert!(!diagnostics.is_empty());
     }
     diagnostics
 }
@@ -127,5 +133,7 @@ pub fn evaluate_advisory_boundary(input: &AdvisoryBoundaryInput<'_>) -> Result<A
     diagnostics.sort();
     diagnostics.dedup();
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_owned();
+    debug_assert_eq!(decision == "pass", diagnostics.is_empty());
+    debug_assert!(diagnostics.len() <= gates.len().saturating_add(1));
     Ok(AdvisoryBoundaryDecision { decision, diagnostics })
 }

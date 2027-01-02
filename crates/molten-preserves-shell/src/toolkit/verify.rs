@@ -47,6 +47,8 @@ pub fn parse_check_pairs(
         let status = required_string_field(&check[1], &format!("{context_name} check status"))?;
         parsed.push((name, status));
     }
+    debug_assert_eq!(parsed.len(), items.len());
+    debug_assert!(maximum.is_none_or(|max_items| u64::try_from(parsed.len()).is_ok_and(|len| len <= max_items)));
     Ok(parsed)
 }
 
@@ -128,6 +130,8 @@ pub fn parse_checks_record(value: &Value<IoValue>, maximum: u64, context: &str) 
         }
         checks.push(check);
     }
+    debug_assert_eq!(checks.len(), values.len());
+    debug_assert_eq!(seen.len(), checks.len());
     Ok(checks)
 }
 

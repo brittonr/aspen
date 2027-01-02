@@ -42,34 +42,33 @@ pub enum EvidenceIssue {
 
 impl core::fmt::Display for EvidenceIssue {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let code = match self {
-            Self::EmptyField(field) => return write!(formatter, "empty-field:{field}"),
-            Self::AccelerationArmMissing => "acceleration-arm-missing",
-            Self::AdmissionInconsistent => "admission-inconsistent",
-            Self::AdmissionLink => "admission-link",
-            Self::AggregateInconsistent => "aggregate-inconsistent",
-            Self::BaselineMissing => "baseline-missing",
-            Self::BenchmarkClaimed => "benchmark-claimed",
-            Self::CommitCountOutOfRange => "commit-count-out-of-range",
-            Self::CommitRangeInverted => "commit-range-inverted",
-            Self::DuplicateRecoveredOperation => "duplicate-recovered-operation",
-            Self::DuplicateArm => "duplicate-arm",
-            Self::EmptyTally => "empty-tally",
-            Self::EnvironmentBound => "environment-bound",
-            Self::EpochRegressed => "epoch-regressed",
-            Self::LatencyInverted => "latency-inverted",
-            Self::MarkerPrecedesRecoveredSet => "marker-precedes-recovered-set",
-            Self::NonClaimMissing => "non-claim-missing",
-            Self::RecoverySetUnbounded => "recovery-set-unbounded",
-            Self::ResourceOverEnvelope => "resource-over-envelope",
-            Self::RollbackEnables => "rollback-enables",
-            Self::ThresholdAccepted => "threshold-accepted",
-            Self::ViewNotAhead => "view-not-ahead",
-            Self::WindowInverted => "window-inverted",
-            Self::ZeroCount => "zero-count",
-            Self::ZeroEpoch => "zero-epoch",
-        };
-        formatter.write_str(code)
+        match self {
+            Self::EmptyField(field) => write!(formatter, "empty-field:{field}"),
+            Self::AccelerationArmMissing => formatter.write_str("acceleration-arm-missing"),
+            Self::AdmissionInconsistent => formatter.write_str("admission-inconsistent"),
+            Self::AdmissionLink => formatter.write_str("admission-link"),
+            Self::AggregateInconsistent => formatter.write_str("aggregate-inconsistent"),
+            Self::BaselineMissing => formatter.write_str("baseline-missing"),
+            Self::BenchmarkClaimed => formatter.write_str("benchmark-claimed"),
+            Self::CommitCountOutOfRange => formatter.write_str("commit-count-out-of-range"),
+            Self::CommitRangeInverted => formatter.write_str("commit-range-inverted"),
+            Self::DuplicateRecoveredOperation => formatter.write_str("duplicate-recovered-operation"),
+            Self::DuplicateArm => formatter.write_str("duplicate-arm"),
+            Self::EmptyTally => formatter.write_str("empty-tally"),
+            Self::EnvironmentBound => formatter.write_str("environment-bound"),
+            Self::EpochRegressed => formatter.write_str("epoch-regressed"),
+            Self::LatencyInverted => formatter.write_str("latency-inverted"),
+            Self::MarkerPrecedesRecoveredSet => formatter.write_str("marker-precedes-recovered-set"),
+            Self::NonClaimMissing => formatter.write_str("non-claim-missing"),
+            Self::RecoverySetUnbounded => formatter.write_str("recovery-set-unbounded"),
+            Self::ResourceOverEnvelope => formatter.write_str("resource-over-envelope"),
+            Self::RollbackEnables => formatter.write_str("rollback-enables"),
+            Self::ThresholdAccepted => formatter.write_str("threshold-accepted"),
+            Self::ViewNotAhead => formatter.write_str("view-not-ahead"),
+            Self::WindowInverted => formatter.write_str("window-inverted"),
+            Self::ZeroCount => formatter.write_str("zero-count"),
+            Self::ZeroEpoch => formatter.write_str("zero-epoch"),
+        }
     }
 }
 

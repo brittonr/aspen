@@ -96,6 +96,8 @@ pub fn search_args() -> Vec<PackedValue> {
     values.push(arg(molten_preserves_core::view::FieldLabel("redaction-profile-ref"), &test_ref("redaction")));
     values.push(arg(molten_preserves_core::view::FieldLabel("root"), &test_ref("root")));
     values.push(record("include-dependencies", vec![molten_preserves_core::build::false_value()]));
+    assert_eq!(refs.len(), 8);
+    assert!(values.len() >= refs.len() + 12);
     values
 }
 
@@ -110,15 +112,19 @@ fn empty_answer(routed: console::Route) -> Result<console::Answer> {
         Route::Search(input) => empty("search", crate::inventory::search_query(&input)),
         Route::ShortId(input) => crate::inventory::resolve_short_id(&input, Vec::new()).map(console::Answer::from),
         Route::Dependents(input) => {
+            assert!(!input.reference.is_empty());
             let operation = SubjectOperation::Dependents {
                 transitive: input.transitive,
             };
             empty("dependents", crate::inventory::subject_query(operation, &input.reference, &input.visibility))
         }
-        Route::Receipts(input) => empty(
-            "receipts",
-            crate::inventory::subject_query(SubjectOperation::Receipts, &input.reference, &input.visibility),
-        ),
+        Route::Receipts(input) => {
+            assert!(!input.reference.is_empty());
+            empty(
+                "receipts",
+                crate::inventory::subject_query(SubjectOperation::Receipts, &input.reference, &input.visibility),
+            )
+        }
         Route::ChunkStore(_) => Err(crate::failure::KernelError::invalid_harness(
             "catalog MCP chunk-store tool requires a chunk store root supplied by the caller",
         )),

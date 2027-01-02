@@ -92,6 +92,8 @@ where
             comparison.issues.iter().map(molten_core::world_commit::RecordError::code),
         );
     }
+    debug_assert!(preflight_issues.is_empty());
+    debug_assert!(comparison.current);
     publish_capture(input, profile_ref, plan, store)
 }
 
@@ -128,6 +130,8 @@ where
         publication: outcome,
         non_claims: super::WORLD_COMMIT_NON_CLAIMS.to_vec(),
     })?;
+    debug_assert!(outcome.is_success());
+    debug_assert!(!commit.bytes.is_empty());
     Ok(CaptureExecution {
         commit: Some(commit),
         receipt,

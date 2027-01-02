@@ -141,6 +141,8 @@ impl ProductionTrustAnchor {
             nonce_ref: input.nonce_ref,
             expires_at_secs: input.expires_at_secs,
         });
+        debug_assert!(input.expires_at_secs > 0);
+        debug_assert!(!digest_blake3.is_empty());
         Ok(codec::encode_wire_token(&codec::EncodeWireTokenInput {
             wire_prefix: PRODUCTION_TRUST_WIRE_PREFIX,
             cluster_id: &self.cluster_id,

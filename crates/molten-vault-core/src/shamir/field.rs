@@ -105,5 +105,7 @@ pub(super) fn interpolate_at_x(
         }
     }
 
+    debug_assert!(!quorum.is_empty());
+    debug_assert_eq!(basis.len(), quorum.len());
     Ok(out)
 }

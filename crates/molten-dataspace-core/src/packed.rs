@@ -64,6 +64,8 @@ fn integer_decimal(integer: &PackedInteger) -> String {
         digits.push(b'-');
     }
     digits.reverse();
+    debug_assert!(!digits.is_empty());
+    debug_assert!(digits.iter().all(|byte| byte.is_ascii_digit() || *byte == b'-'));
     String::from_utf8(digits).unwrap_or_default()
 }
 

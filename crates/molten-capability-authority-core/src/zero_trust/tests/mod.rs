@@ -206,5 +206,7 @@ pub(super) fn sample_grant_pair(
         required_token_kind: Some("authority-token".to_string()),
         caveat_context: alloc::vec!["hw-attested".to_string()],
     };
+    assert_eq!(proofset.holder_ref, req.holder_ref);
+    assert_eq!(proofset.tokens.len(), 1);
     (proofset, req)
 }

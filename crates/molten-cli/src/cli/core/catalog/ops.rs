@@ -31,6 +31,8 @@ fn list(command: Command) -> Outcome<()> {
         kind,
         visibility: catalog_visibility(hidden_refs),
     })?;
+    debug_assert!(!result.result_ref.is_empty(), "catalog list result ref must be non-empty");
+    debug_assert!(!registry.as_os_str().is_empty(), "catalog registry path must be non-empty");
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     eprintln!("catalog list items={} result={}", result.items.len(), result.result_ref);
@@ -56,6 +58,8 @@ fn view(command: Command) -> Outcome<()> {
         redacted: redaction_enabled,
         visibility: catalog_visibility(hidden_refs),
     })?;
+    debug_assert!(!result.result_ref.is_empty(), "catalog view result ref must be non-empty");
+    debug_assert!(!registry.as_os_str().is_empty(), "catalog registry path must be non-empty");
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     Ok(())
@@ -110,6 +114,8 @@ fn search(args: super::def::SearchArgs) -> Outcome<()> {
         filters,
         visibility: catalog_visibility(hidden_refs),
     })?;
+    debug_assert!(!result.result_ref.is_empty(), "catalog search result ref must be non-empty");
+    debug_assert!(!registry.as_os_str().is_empty(), "catalog registry path must be non-empty");
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     eprintln!("catalog search items={} result={}", result.items.len(), result.result_ref);
@@ -133,6 +139,8 @@ fn deps(command: Command) -> Outcome<()> {
         transitive,
         visibility: catalog_visibility(hidden_refs),
     })?;
+    debug_assert!(!result.result_ref.is_empty(), "catalog deps result ref must be non-empty");
+    debug_assert!(!registry.as_os_str().is_empty(), "catalog registry path must be non-empty");
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     Ok(())
@@ -155,6 +163,8 @@ fn dependents(command: Command) -> Outcome<()> {
         transitive,
         visibility: catalog_visibility(hidden_refs),
     })?;
+    debug_assert!(!result.result_ref.is_empty(), "catalog dependents result ref must be non-empty");
+    debug_assert!(!registry.as_os_str().is_empty(), "catalog registry path must be non-empty");
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &result.receipt_value)?;
     super::io::print_catalog_items(&result.items)?;
     Ok(())
@@ -178,6 +188,8 @@ fn short_id(command: Command) -> Outcome<()> {
             min_chars,
             visibility: catalog_visibility(hidden_refs),
         })?;
+    debug_assert!(!resolution.prefix.is_empty(), "resolved short-id prefix must be non-empty");
+    debug_assert!(!resolution.decision.is_empty(), "short-id resolution decision must be non-empty");
     crate::app::shared::io::emit_named_receipt(receipt_out.as_ref(), "catalog receipt", &resolution.receipt_value)?;
     println!("{}", molten::codec::to_text(&resolution.value)?);
     if let Some(full_ref) = resolution.full_ref.as_ref() {
@@ -221,6 +233,8 @@ fn mcp_call(command: Command) -> Outcome<()> {
     let request_value = crate::app::shared::io::read_preserves_file(&request)?;
     let call =
         molten::inventory_api::call_with_chunk_store(&registry, ledger.as_deref(), chunks.as_deref(), &request_value)?;
+    debug_assert!(!call.decision.is_empty(), "MCP call decision must be non-empty");
+    debug_assert!(!call.response_ref.is_empty(), "MCP call response ref must be non-empty");
     if let Some(path) = out.as_ref() {
         crate::app::shared::io::write_file(path, &molten::codec::to_text(&call.response_value)?)?;
     } else {

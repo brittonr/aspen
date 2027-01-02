@@ -58,6 +58,8 @@ fn transition() -> artifact_binding_core::TransitionRequest {
         contract: contract(),
         basis_snapshot: snapshot.clone(),
     };
+    debug_assert_eq!(current.key, successor.key);
+    debug_assert_eq!(current.snapshot, successor.basis_snapshot);
     artifact_binding_core::TransitionRequest {
         expected: artifact_binding_core::ExpectedBinding {
             key: key(),

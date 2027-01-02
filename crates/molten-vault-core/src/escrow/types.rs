@@ -273,6 +273,8 @@ impl RootCustodyDomainPolicy {
                 crate::identity::FieldName("secondary_approver.key_commitment_blake3"),
             )?;
         }
+        debug_assert_eq!(self.threshold_k, super::ROOT_CUSTODY_THRESHOLD_K);
+        debug_assert_eq!(seen_ids.len(), self.secondary_approvers.len());
         Ok(())
     }
 }

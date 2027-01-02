@@ -79,6 +79,8 @@ impl StartupProductionDecision {
             StartupProductionOutcome::Admitted
         };
 
+        debug_assert!(!input.observed_source_binding_ref.is_empty());
+        debug_assert!(!input.committed_policy_ref.is_empty());
         Ok(Self {
             startup_source_binding_ref: String::from(input.observed_source_binding_ref),
             committed_policy_ref: String::from(input.committed_policy_ref),

@@ -69,6 +69,8 @@ impl Listener {
         })
         .map_err(|issues| validation_error("cross-process listener cleanup completion", &issues))?
         .next;
+        debug_assert_eq!(self.state.active_sessions, 0);
+        debug_assert!(!cleanup_evidence_ref.is_empty());
         Ok(ListenerCleanup {
             listener_identity_ref: self.state.identity.listener_identity_ref.clone(),
             descriptor_ref: self.endpoint_artifact.descriptor_ref.clone(),

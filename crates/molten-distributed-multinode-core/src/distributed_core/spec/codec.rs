@@ -21,6 +21,8 @@ pub(crate) fn validate_commands(topology: &Topology, commands: &[SimulationComma
         validate_optional_ref(command.resource_ref.as_deref(), "simulation resource")?;
         validate_optional_ref(command.transport_ref.as_deref(), "simulation transport")?;
     }
+    debug_assert!(!commands.is_empty());
+    debug_assert!(commands.len() <= MAX_DISTRIBUTED_COMMANDS);
     Ok(())
 }
 

@@ -167,6 +167,8 @@ fn sample_tampered_and_ttl_receipts(
         recorded_at_unix_secs: 500,
         ttl_secs: 100,
     });
+    debug_assert_eq!(tampered.git_rev, "rev-forged");
+    debug_assert!(expired.is_ttl_expired(1200));
     alloc::vec![tampered, untrusted, old_fail, new_pass, expired]
 }
 

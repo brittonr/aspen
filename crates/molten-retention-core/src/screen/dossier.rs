@@ -75,6 +75,8 @@ pub fn destructive_evidence_diagnostics(
             push_note(&mut diagnostics, note, "retention destructive evidence diagnostics")?;
         }
     }
+    debug_assert!(diagnostics.len() <= notes.len());
+    debug_assert!(input.is_reference_index_complete || !diagnostics.is_empty());
     Ok(diagnostics)
 }
 
@@ -86,6 +88,8 @@ pub fn destructive_evidence_value(input: &DestructiveEvidence) -> crate::failure
         None => molten_preserves_core::build::record("none", Vec::new()),
     };
     let has_remote_clearance_scope = input.remote_refs.is_empty() && input.remote_peer_refs.is_empty();
+    debug_assert_eq!(has_remote_clearance_scope, input.remote_refs.is_empty() && input.remote_peer_refs.is_empty());
+    debug_assert!(u64::try_from(input.policy_refs.len()).is_ok_and(|n| n <= MAX_REFS));
     Ok(molten_preserves_core::build::record("retention-evidence-summary-v1", vec![
         tagged("requester", requester_value),
         tagged_texts("policy", &input.policy_refs),
@@ -153,6 +157,8 @@ pub fn parse_destructive_evidence(value: &PackedValue) -> crate::failure::Result
     };
     parse_checks(checks)?;
     validate_destructive_evidence(&evidence)?;
+    debug_assert!(u64::try_from(evidence.policy_refs.len()).is_ok_and(|n| n <= MAX_REFS));
+    debug_assert!(u64::try_from(evidence.authority_refs.len()).is_ok_and(|n| n <= MAX_REFS));
     Ok(evidence)
 }
 

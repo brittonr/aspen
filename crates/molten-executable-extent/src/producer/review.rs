@@ -37,6 +37,8 @@ pub(crate) fn detached(bundle: &super::model::Bundle) -> Result<(), super::Error
         },
     )
     .map_err(|_error| super::Error::DetachedReview)?;
+    debug_assert_eq!(_scope.subject.digest_hex, bundle.bundle_identity_blake3);
+    debug_assert_eq!(_scope.parents.len(), 1);
     Ok(())
 }
 

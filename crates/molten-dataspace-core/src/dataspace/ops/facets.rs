@@ -93,6 +93,8 @@ impl RuntimeState {
             parent: input.parent.map(str::to_string),
         });
         turn.actions.push(TurnAction::FacetCreate(facet));
+        debug_assert!(!input.facet_id.is_empty());
+        debug_assert!(!turn.events.is_empty());
         self.commit_turn_with_predicate_receipt(turn)
     }
 
@@ -214,6 +216,8 @@ impl RuntimeState {
             }
         }
         turn.actions.push(TurnAction::Retract(assertion.clone()));
+        debug_assert!(scope.remaining_owners.contains_key(&assertion.value));
+        debug_assert!(!turn.events.is_empty());
     }
 
     pub(crate) fn require_running_facet(&self, target: FacetTarget<'_>) -> Result<()> {

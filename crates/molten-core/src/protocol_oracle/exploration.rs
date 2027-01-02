@@ -47,7 +47,10 @@ pub fn novelty_identity(fields: &[NoveltyField], projection: &ProtocolProjection
         CanonicalValue::string(PROJECTION_SCHEMA),
         CanonicalValue::Sequence(values),
     ]);
-    domain_ref(NOVELTY_DOMAIN, &encode_canonical(&value))
+    let identity = domain_ref(NOVELTY_DOMAIN, &encode_canonical(&value));
+    debug_assert!(selected.len() <= fields.len());
+    debug_assert!(is_content_ref(&identity));
+    identity
 }
 
 /// The distinct novelty identities of a cohort, in first-seen order.

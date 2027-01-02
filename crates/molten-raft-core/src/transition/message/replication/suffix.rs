@@ -57,6 +57,8 @@ pub(super) fn merge_entries(
     let remaining_slots = state.profile.max_log_entries.saturating_sub(state.log.len());
     let appended = incoming.into_iter().skip(first_change).take(remaining_slots).collect::<Vec<_>>();
     state.log.extend(appended.iter().cloned());
+    debug_assert!(state.log.len() <= state.profile.max_log_entries);
+    debug_assert!(change_index > state.commit_index);
     Ok(MergedEntries {
         truncate_from,
         acknowledged_index: appended.last().map_or(matched_index, |entry| entry.index),

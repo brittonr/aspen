@@ -62,6 +62,8 @@ fn sample_local_peer_fixture() -> LocalPeerFixture {
         holder_unit_ref: "aspen-agent.service".to_string(),
         requested_port: "molten.fabric.control.v1".to_string(),
     };
+    assert!(!binding.capability_proof_ref.is_empty());
+    assert_eq!(obs.uid, binding.holder_uid);
     LocalPeerFixture {
         holder_ref,
         policy,

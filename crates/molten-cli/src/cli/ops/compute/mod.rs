@@ -64,6 +64,8 @@ pub fn probe_live_host_readonly(
 
 fn run_offers(args: &self::input::ComputeOffersArgs) -> molten::failures::Result<()> {
     let probed = probe_live_host_readonly(args.host_id.as_deref(), args.authority_id.as_deref())?;
+    debug_assert!(!probed.offer.host_id.is_empty());
+    debug_assert!(!probed.inventory_ref.is_empty());
     match args.format {
         self::input::ComputeOffersFormat::FleetGres => {
             let observed_at_ms = molten_node_host::compute_agent::host_fs::now_epoch_millis();
@@ -137,5 +139,7 @@ fn run_top(args: &self::input::ComputeTopArgs) -> molten::failures::Result<()> {
         };
         print!("{}", render_compute_top(&probed, store_state, &active_reservations));
     }
+    debug_assert!(!probed.offer.host_id.is_empty());
+    debug_assert!(has_store_db || active_reservations.is_empty());
     Ok(())
 }

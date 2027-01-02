@@ -139,6 +139,7 @@ fn malformed_duplicate_overlap_missing_and_tampered_nodes_fail() {
 /// recursion emits them, driven by an explicit stack of `(depth, next index)` frames.
 fn collect_permutations(items: &mut [SemanticEntry], start: usize, output: &mut Vec<Vec<SemanticEntry>>) {
     assert!(items.len() <= PROPERTY_ENTRY_COUNT);
+    debug_assert!(start <= items.len());
     let item_count = items.len();
     let mut frames = Vec::with_capacity(item_count + 1);
     frames.push((start, start));

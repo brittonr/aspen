@@ -61,6 +61,8 @@ pub fn apply_atomic_batch(
         .ok_or_else(|| vec![DurabilityIssue::CollectionLimitExceeded])?;
     ensure_quota(&next)?;
     let changed_bytes = next.durable_bytes.abs_diff(durable_bytes_before);
+    debug_assert!(ordered_entry_count <= profile.max_ordered_entries);
+    debug_assert!(operation_count > 0 && operation_count <= maximum_operations);
     Ok(DurableTransition {
         next,
         outcome: if request.durability.is_durable() {
@@ -99,6 +101,8 @@ pub fn scan_ordered(state: &DurableState, request: &OrderedScanRequest) -> Resul
         }
         entries.push((key.clone(), value.clone()));
     }
+    debug_assert!(entries.len() <= max_entries);
+    debug_assert!(continuation.is_none() || entries.len() == max_entries);
     Ok(OrderedScanPage { entries, continuation })
 }
 
@@ -128,29 +132,39 @@ fn validate_mutations(
     mutations: &[OrderedMutation],
     issues: &mut impl VecSink<DurabilityIssue>,
 ) -> u64 {
-    let mut bytes = 0u64;
-    for mutation in mutations {
-        let (key, value, value_ref, precondition) = match mutation {
-            OrderedMutation::Put {
-                key,
-                value,
-                value_ref,
-                precondition,
-            } => (key, Some(value.as_slice()), Some(value_ref.as_str()), precondition),
-            OrderedMutation::Delete { key, precondition } => (key, None, None, precondition),
-        };
-        if key.is_empty() {
-            issues.push_item(DurabilityIssue::EmptyKey);
-        }
-        bytes = bytes.saturating_add(length_u64(key.len()));
-        if let Some(value) = value {
-            validate_payload(profile, state, value, value_ref.unwrap_or_default(), issues);
-            bytes = bytes.saturating_add(length_u64(value.len()));
-        }
-        if !precondition_matches(state.ordered.get(key), precondition) {
-            issues.push_item(DurabilityIssue::PreconditionFailed);
-        }
+    mutations.iter().fold(0u64, |bytes, mutation| {
+        bytes.saturating_add(validate_one_mutation(profile, state, mutation, issues))
+    })
+}
+
+fn validate_one_mutation(
+    profile: &DurableStateProfile,
+    state: &DurableState,
+    mutation: &OrderedMutation,
+    issues: &mut impl VecSink<DurabilityIssue>,
+) -> u64 {
+    let (key, value, value_ref, precondition) = match mutation {
+        OrderedMutation::Put {
+            key,
+            value,
+            value_ref,
+            precondition,
+        } => (key, Some(value.as_slice()), Some(value_ref.as_str()), precondition),
+        OrderedMutation::Delete { key, precondition } => (key, None, None, precondition),
+    };
+    if key.is_empty() {
+        issues.push_item(DurabilityIssue::EmptyKey);
     }
+    let mut bytes = length_u64(key.len());
+    if let Some(value) = value {
+        validate_payload(profile, state, value, value_ref.unwrap_or_default(), issues);
+        bytes = bytes.saturating_add(length_u64(value.len()));
+    }
+    if !precondition_matches(state.ordered.get(key), precondition) {
+        issues.push_item(DurabilityIssue::PreconditionFailed);
+    }
+    debug_assert_eq!(value.is_some(), matches!(mutation, OrderedMutation::Put { .. }));
+    debug_assert!(bytes >= length_u64(key.len()));
     bytes
 }
 
@@ -185,6 +199,11 @@ fn apply_ordered_mutation(state: &mut DurableState, mutation: &OrderedMutation) 
             state.ordered.remove(key);
         }
     }
+    debug_assert!(matches!(mutation, OrderedMutation::Delete { .. }) || !state.ordered.is_empty());
+    debug_assert!(match mutation {
+        OrderedMutation::Put { key, .. } => state.ordered.contains_key(key),
+        OrderedMutation::Delete { key, .. } => !state.ordered.contains_key(key),
+    });
     Ok(())
 }
 

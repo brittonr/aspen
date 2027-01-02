@@ -76,6 +76,8 @@ impl super::Engine {
             phase: "cleanup",
             detail: "guest-code-stack-memory-released",
         });
+        debug_assert!(self.terminal);
+        debug_assert!(self.machine.is_none());
         super::super::continuation::Progress::Terminal(observation)
     }
 

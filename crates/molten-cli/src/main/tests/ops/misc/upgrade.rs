@@ -59,6 +59,8 @@ fn create_upgrade_plan(dir: &Path, ledger_root: &Path, store: &Path, artifacts: 
         receipt_out: Some(dir.join("upgrade-set-name-receipt.preserves")),
     })
     .expect("set initial name");
+    assert!(!plan.plan_ref.is_empty());
+    assert!(dir.join("upgrade-create-receipt.preserves").exists());
     UpgradePlanFile { plan }
 }
 

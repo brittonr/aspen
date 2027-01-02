@@ -49,6 +49,8 @@ pub fn plan_lineage_gov(
         mode,
         obligations: &obligations,
     });
+    debug_assert!(plan_ref.starts_with("blake3:"));
+    debug_assert_ne!(facts.source_branch_ref, facts.destination_branch_ref);
     LineageGovPlan {
         schema: WORLD_BRANCH_AUTHORITY_PLAN_SCHEMA,
         plan_ref,
@@ -162,6 +164,8 @@ fn denied_plan(facts: &LineageGovFacts, diagnostic: LineageGovDiagnostic) -> Lin
         mode: None,
         obligations: &obligations,
     });
+    debug_assert!(plan_ref.starts_with("blake3:"));
+    debug_assert_eq!(obligations, vec![LineageObligation::DenyActivation]);
     LineageGovPlan {
         schema: WORLD_BRANCH_AUTHORITY_PLAN_SCHEMA,
         plan_ref,

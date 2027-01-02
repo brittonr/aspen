@@ -33,6 +33,8 @@ pub fn bind_chaos_control_snapshot(
     let closure_members = u64::try_from(descriptor.payload.members.len()).map_err(|_| {
         molten_node_host::error::Failure::invalid_harness("ChaosControl snapshot closure member count overflow")
     })?;
+    debug_assert_eq!(descriptor.completeness_profile, CHAOSCONTROL_SNAPSHOT_PROFILE);
+    debug_assert_eq!(usize::try_from(closure_members).ok(), Some(descriptor.payload.members.len()));
     Ok(PerfSnapshotBinding {
         descriptor_ref,
         source_revision: CHAOSCONTROL_SNAPSHOT_REVISION.to_string(),
@@ -73,6 +75,8 @@ pub fn instrument_chaos_control_snapshot(
             "ChaosControl sharing observation is incomplete or internally inconsistent",
         ));
     }
+    debug_assert_eq!(observed_pages, page_count);
+    debug_assert_eq!(observation.physical_bytes_written, expected_physical_bytes);
     let binding = bind_chaos_control_snapshot(descriptor_ref, descriptor)?;
     let operation = super::instrument_suite_facts(PerfOperation::SnapshotShare, &super::SuiteOperationFacts {
         adapter_ref: observation.adapter_ref.clone(),

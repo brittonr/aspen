@@ -28,10 +28,13 @@ pub fn classify_rollout_commit(
         RolloutCommitObservation::Corrupt => transactional_reconciliation_core::CommitObservation::Corrupt,
         RolloutCommitObservation::Inconsistent => transactional_reconciliation_core::CommitObservation::Inconsistent,
     };
-    Ok(persistence(
+    let classified = persistence(
         plan,
         transactional_reconciliation_core::classify_commit(plan.transaction.persistence_binding, shared_observation),
-    ))
+    );
+    debug_assert!(!classified.mutation_authorized_by_evidence);
+    debug_assert!(!classified.dispatch_eligible || matches!(observation, RolloutCommitObservation::Applied));
+    Ok(classified)
 }
 
 // r[impl molten.world_promotion.reconciliation]

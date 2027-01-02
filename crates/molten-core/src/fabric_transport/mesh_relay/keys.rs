@@ -145,6 +145,8 @@ pub fn rotate_scope_key(
         provisioning_source: rotation.provisioning_source,
         authorized_recipients: rotation.next_authorized_recipients,
     });
+    debug_assert!(next.is_key_retired(&current.key_id));
+    debug_assert!(next.active_keys.contains_key(&current.scope_id));
     Ok(next)
 }
 
@@ -177,6 +179,8 @@ pub fn authorize_scope_decryption(
     if !active.authorized_recipients.contains(check.reader) {
         return Err(MeshRelayIssue::RecipientNotInScope);
     }
+    debug_assert_eq!(active.key_id, *check.key_id);
+    debug_assert!(active.authorized_recipients.contains(check.reader));
     Ok(())
 }
 

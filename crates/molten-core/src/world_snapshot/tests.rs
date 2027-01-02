@@ -45,7 +45,7 @@ fn descriptor(class: CheckpointClass) -> CheckpointDescriptor {
         CheckpointClass::Logical => LOGICAL_COMPONENTS,
         CheckpointClass::Opaque => OPAQUE_COMPONENTS,
     };
-    CheckpointDescriptor {
+    let result = CheckpointDescriptor {
         class,
         commit_ref: crate::world_commit::WorldCommitRef::new(digest('a')).expect("valid commit"),
         profile_ref: crate::world_commit::SnapshotProfileRef::new(digest('b')).expect("valid profile"),
@@ -72,7 +72,10 @@ fn descriptor(class: CheckpointClass) -> CheckpointDescriptor {
             .collect(),
         contains_live_handle: false,
         synchronization: None,
-    }
+    };
+    debug_assert_eq!(result.components.len(), required.len());
+    debug_assert!(!result.contains_live_handle);
+    result
 }
 
 // r[verify molten.world_snapshot.profiles]

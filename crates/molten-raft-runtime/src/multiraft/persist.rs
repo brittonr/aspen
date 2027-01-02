@@ -79,6 +79,8 @@ fn collect_persistence_effects(effects: &[molten_raft_core::model::ReplicaEffect
             | molten_raft_core::model::ReplicaEffect::LifecycleChanged { .. } => {}
         }
     }
+    debug_assert_eq!(entries.len(), total_entries);
+    debug_assert!(snapshot_effect.is_none() || needs_hard_state);
     CollectedEffects {
         truncate_from,
         entries,
@@ -101,6 +103,7 @@ pub(super) fn persist_step_effects(
     if !has_log_writes && !has_state_writes {
         return Ok(());
     }
+    debug_assert!(has_log_writes || has_state_writes);
 
     let mut config_entries = Vec::with_capacity(collected.entries.len());
     if let Some(dynamic) = next_state.dynamic_membership.as_ref() {
@@ -137,6 +140,7 @@ pub(super) fn persist_step_effects(
         hard_state: hard_state.as_ref(),
     };
     let _commits = ctx.store.persist_group_step(&batch)?;
+    debug_assert!(collected.snapshot_effect.is_none() || snapshot_tuple.is_some());
     if let Some(bytes) = transient_snapshot_bytes
         && collected.snapshot_effect.is_some()
     {
@@ -205,6 +209,8 @@ pub(super) fn collect_outbound_frames(
             snapshot_bytes,
         });
     }
+    debug_assert!(frames.len() <= effects.len());
+    debug_assert!(frames.iter().all(|f| f.routing_key == routing_key));
     frames
 }
 
@@ -218,6 +224,15 @@ fn build_hard_state(state: &molten_raft_core::model::ReplicaState) -> crate::sto
         }
         molten_raft_core::model::ReplicaRejoin::Voter | molten_raft_core::model::ReplicaRejoin::Recovering(_) => None,
     };
+    debug_assert!(!state.node_id.is_empty());
+    debug_assert_eq!(
+        rebuild_cause.is_some(),
+        matches!(
+            state.rejoin,
+            molten_raft_core::model::ReplicaRejoin::Rebuilding(_)
+                | molten_raft_core::model::ReplicaRejoin::VoteFenced { .. }
+        )
+    );
     crate::storage::PersistedHardState {
         current_term: state.current_term,
         voted_for: state.voted_for.clone(),

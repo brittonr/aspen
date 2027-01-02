@@ -30,7 +30,10 @@ pub(super) fn checkpoint_id(
     ]);
     let bytes = molten_preserves_shell::canonical_bytes(&projection)
         .map_err(|error| super::types::Error::invalid(error.to_string()))?;
-    Ok(molten_preserves_shell::content_ref_from_bytes(&bytes))
+    let id = molten_preserves_shell::content_ref_from_bytes(&bytes);
+    debug_assert!(!bytes.is_empty());
+    debug_assert!(id.starts_with("blake3:"));
+    Ok(id)
 }
 
 fn claim(claim: Option<&release_channel_index::model::Claim>) -> preserves::IOValue {

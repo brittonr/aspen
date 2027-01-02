@@ -32,6 +32,8 @@ pub fn plan_remote_execution_closure(input: RemoteExecutionClosurePlanInput) -> 
     let sender_extra_refs = remote_execution_sender_extra_refs(&input.sender_payload_refs, &missing_refs)?;
     let diagnostics = remote_execution_sender_extra_diagnostics(&sender_extra_refs)?;
     let selected_fetch_refs = missing_refs.clone();
+    debug_assert_eq!(already_present_refs.len().saturating_add(missing_refs.len()), descriptor.dependency_refs.len());
+    debug_assert_eq!(diagnostics.len(), sender_extra_refs.len());
     let value = remote_execution_closure_plan_value(&RemoteExecutionClosurePlanValueInput {
         root_artifact_ref: &descriptor.root_artifact_ref,
         dependency_refs: &descriptor.dependency_refs,
@@ -67,6 +69,8 @@ pub fn parse_remote_execution_closure_plan(value: &PackedValue) -> Result<Remote
         "receiver-selected-fetch-set",
         molten_preserves_core::view::FieldLabel("remote execution closure plan"),
     )?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(PLAN_ARITY));
+    debug_assert!(!checks.is_empty());
     Ok(RemoteExecutionClosurePlan {
         plan_ref: canonical_hash(value),
         root_artifact_ref: record_ref(&fields[1], "root")?,
@@ -141,6 +145,8 @@ fn remote_execution_closure_plan_value(input: &RemoteExecutionClosurePlanValueIn
     validate_refs(input.missing_refs, "remote execution closure plan missing ref")?;
     validate_refs(input.selected_fetch_refs, "remote execution closure plan selected fetch ref")?;
     validate_refs(input.sender_extra_refs, "remote execution closure plan sender extra ref")?;
+    debug_assert!(!input.root_artifact_ref.is_empty());
+    debug_assert_eq!(input.selected_fetch_refs.len(), input.missing_refs.len());
     Ok(record("remote-execution-closure-plan-v1", vec![
         string(REMOTE_EXECUTION_CLOSURE_PLAN_SCHEMA),
         record("root", vec![string(input.root_artifact_ref)]),

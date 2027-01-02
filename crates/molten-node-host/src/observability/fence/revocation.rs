@@ -86,5 +86,7 @@ pub(super) fn validate_directive(
     if !molten_core::protocol_oracle::is_content_ref(&directive.authority_signature_ref) {
         return Err(PriorityRevocationLaneError::InvalidAuthoritySignatureRef);
     }
+    debug_assert!(directive.revocation_epoch > 0);
+    debug_assert!(directive.original_lease_expires_at_tick >= directive.issued_at_tick);
     Ok(())
 }

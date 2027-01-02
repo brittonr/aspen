@@ -80,6 +80,8 @@ pub fn plugin_upgrade_receipt_value(input: &UpgradeReceiptInput<'_>) -> Result<P
     rule::diagnostics(input.diagnostics)?;
     let compatibility = Compatibility::of(&old_manifest, &new_manifest, input);
     let diagnostics = compatibility.diagnostics(input.diagnostics)?;
+    debug_assert!(!old_manifest.manifest_ref.is_empty());
+    debug_assert!(!new_manifest.manifest_ref.is_empty());
     Ok(record("plugin-upgrade-receipt-v1", vec![
         string(PLUGIN_UPGRADE_RECEIPT_SCHEMA),
         tagged_text(molten_preserves_core::view::FieldLabel("decision"), verdict_of(&diagnostics)),
@@ -115,6 +117,8 @@ pub fn parse_plugin_upgrade_receipt(value: &PackedValue) -> Result<PluginUpgrade
     let decision = pick::tagged_decision(&fields[1], "decision")?;
     let diagnostics = pick::tagged_texts(&fields[6], "diagnostics")?;
     rule::coherence(&decision, &checks, &diagnostics, context)?;
+    debug_assert!(!decision.is_empty());
+    debug_assert!(!checks.is_empty());
     Ok(PluginUpgradeReceipt {
         receipt_ref: canonical_hash(value),
         decision,

@@ -59,29 +59,18 @@ fn provider_observations_equal(
         })
 }
 
+fn reservation_key(reservation: &CapacityReservation) -> (&str, u64, bool, ResourceAmount) {
+    (
+        reservation.node_id.as_str(),
+        reservation.assignment_epoch,
+        reservation.released,
+        reservation.resources,
+    )
+}
+
 fn provider_reservations_equal(left: &[CapacityReservation], right: &[CapacityReservation]) -> bool {
-    let mut left = left
-        .iter()
-        .map(|reservation| {
-            (
-                reservation.node_id.as_str(),
-                reservation.assignment_epoch,
-                reservation.released,
-                reservation.resources,
-            )
-        })
-        .collect::<Vec<_>>();
-    let mut right = right
-        .iter()
-        .map(|reservation| {
-            (
-                reservation.node_id.as_str(),
-                reservation.assignment_epoch,
-                reservation.released,
-                reservation.resources,
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut left = left.iter().map(reservation_key).collect::<Vec<_>>();
+    let mut right = right.iter().map(reservation_key).collect::<Vec<_>>();
     left.sort_unstable();
     right.sort_unstable();
     left == right

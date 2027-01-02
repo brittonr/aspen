@@ -71,6 +71,8 @@ fn plan_placement_with(
             partial_selection: passes.partial_selection,
         }));
     };
+    debug_assert_eq!(u32::try_from(selected.len()).ok(), Some(request.requirements.replica_count));
+    debug_assert!(request.conflicting_view_refs.is_empty());
     Ok(planned_outcome(admitted, request, &selected, residual, is_degraded))
 }
 
@@ -113,6 +115,7 @@ fn search_passes(
             Err(issues) => return Err(issues),
         };
         if is_found {
+            debug_assert!(search.selected_degraded <= degraded_budget);
             return Ok(PassesOutcome {
                 selection: Some((search.selected, search.selected_degraded > 0)),
                 partial_selection,
@@ -122,6 +125,7 @@ fn search_passes(
         drop(search);
         *residual = pass_start;
     }
+    debug_assert!(max_degraded <= request.requirements.replica_count);
     Ok(PassesOutcome {
         selection: None,
         partial_selection,
@@ -135,7 +139,7 @@ fn planned_outcome(
     residual: alloc::collections::BTreeMap<String, ResourceAmount>,
     is_degraded: bool,
 ) -> PlacementOutcome {
-    let roles = selected
+    let roles: Vec<_> = selected
         .iter()
         .zip(0_u32..)
         .map(|(candidate, role_ordinal)| PlannedRole {
@@ -147,6 +151,8 @@ fn planned_outcome(
             reasons: candidate.reasons.clone(),
         })
         .collect();
+    debug_assert_eq!(roles.len(), selected.len());
+    debug_assert_eq!(u32::try_from(roles.len()).ok(), Some(request.requirements.replica_count));
     PlacementOutcome::Planned(PlacementPlan {
         schema: PLACEMENT_PLAN_SCHEMA.to_string(),
         view_id: admitted.view.view_id.clone(),

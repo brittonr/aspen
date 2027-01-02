@@ -68,6 +68,8 @@ pub fn resolve_canonical_port_binding(
         registry_ref: &registry_ref,
     });
     let binding_ref = molten_preserves_shell::canonical_hash(&binding_value)?;
+    debug_assert_eq!(descriptor.key(), binding.key);
+    debug_assert!(!binding_ref.is_empty());
     Ok(CanonicalPortBinding {
         binding,
         descriptor_ref,

@@ -34,6 +34,10 @@ impl LocalAdapterRouting for super::LocalAdapter {
             deliveries = route.matches.len(),
             "runtime adapter decision"
         );
-        Ok(route.into_deliveries())
+        let expected_deliveries = route.matches.len();
+        debug_assert!(!route.subject_ref.is_empty());
+        let deliveries = route.into_deliveries();
+        debug_assert_eq!(deliveries.len(), expected_deliveries);
+        Ok(deliveries)
     }
 }

@@ -60,6 +60,11 @@ pub(super) fn explain_unsatisfied(
             detail: "combined hard constraints are unsatisfied".to_string(),
         });
     }
+    debug_assert!(!constraints.is_empty());
+    debug_assert!(
+        !is_below_replicas
+            || constraints.iter().any(|c| c.kind == UnsatisfiedConstraintKind::InsufficientEligibleNodes)
+    );
     constraints
 }
 

@@ -48,5 +48,7 @@ fn make_signed_receipt(key: &ed25519_dalek::SigningKey, spec: SignedReceiptSpec<
         signature_hex: alloc::string::String::new(),
     };
     receipt.sign_with_key(key).expect("sign valid receipt");
+    debug_assert!(!receipt.signer_key_id.is_empty());
+    debug_assert!(!receipt.signature_hex.is_empty());
     receipt
 }

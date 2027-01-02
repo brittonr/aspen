@@ -151,6 +151,8 @@ struct RequestSpec<'a> {
 }
 
 fn request(spec: RequestSpec<'_>) -> ChangeRequest {
+    debug_assert!(!spec.scope.is_empty());
+    debug_assert!(!spec.role.is_empty());
     let present = if spec.is_complete {
         vec![test_ref("evidence")]
     } else {

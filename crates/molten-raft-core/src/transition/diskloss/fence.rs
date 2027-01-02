@@ -78,6 +78,8 @@ pub(super) fn observe_report(
     let reported = reports.entry(from).or_insert(term);
     *reported = (*reported).max(term);
     *has_peer_entries |= last_log_index != EMPTY_LAST_LOG_INDEX || snapshot.is_some();
+    debug_assert!(reports.values().all(|reported_term| *reported_term >= INITIAL_TERM));
+    debug_assert!(!expected_peers.is_empty());
     if !is_floor_complete(&transition.next) {
         return Ok(());
     }

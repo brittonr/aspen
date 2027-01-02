@@ -131,6 +131,8 @@ pub fn evaluate_ci_gate(input: &CiGateInput<'_>) -> Result<CiGate> {
         diagnostics: &diagnostics,
     })?;
     let gate_ref = canonical_ref(&value)?;
+    debug_assert_eq!(metadata_refs.len(), input.metadata.len());
+    debug_assert!(!gate_ref.is_empty());
     Ok(CiGate {
         decision,
         diagnostics,
@@ -173,6 +175,8 @@ pub fn evaluate_composite_fault_suite(cases: &[CompositeFaultCase]) -> Result<Co
     .to_string();
     let value = composite_fault_suite_value(&decision, &case_refs, &run_refs, &diagnostics)?;
     let suite_ref = canonical_ref(&value)?;
+    debug_assert_eq!(case_refs.len(), cases.len());
+    debug_assert_eq!(run_refs.len(), cases.len());
     Ok(CompositeFaultSuite {
         decision,
         diagnostics,

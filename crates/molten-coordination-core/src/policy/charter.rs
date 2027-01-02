@@ -67,6 +67,8 @@ pub fn control_service_manifest_value(
     input: &ControlServiceManifestInput,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_manifest_input(input)?;
+    debug_assert!(!input.service_id.is_empty());
+    debug_assert!(!input.services.is_empty());
     Ok(molten_preserves_core::build::record("coordination-service-manifest-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_SERVICE_MANIFEST_SCHEMA),
         molten_preserves_core::build::record("service-id", vec![molten_preserves_core::build::string(
@@ -125,6 +127,8 @@ pub fn parse_control_service_manifest(
         "control-plane-service",
         crate::refcheck::FieldLabel("coordination manifest"),
     )?;
+    debug_assert!(!input.service_id.is_empty());
+    debug_assert!(!input.services.is_empty());
     Ok(ControlServiceManifest {
         manifest_ref: crate::values::canonical_hash(value),
         service_id: input.service_id,

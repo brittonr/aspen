@@ -67,7 +67,7 @@ fn override_widening_diagnostics(input: RuntimeLimitAdmissionInput<'_>, limits: 
         return Vec::new();
     }
     let profile = input.profile;
-    [
+    let diagnostics: Vec<String> = [
         (limits.service_tick_ms, profile.service_tick_ms, "service tick override"),
         (limits.queue_depth, profile.queue_depth, "queue depth override"),
         (limits.live_send_attempts, profile.live_send_attempts, "live attempts override"),
@@ -82,5 +82,8 @@ fn override_widening_diagnostics(input: RuntimeLimitAdmissionInput<'_>, limits: 
     .into_iter()
     .filter(|(selected, profile_value, _)| selected > profile_value)
     .map(|(_, _, label)| format!("{label} widens selected profile value"))
-    .collect()
+    .collect();
+    debug_assert!(!input.allow_widening_overrides);
+    debug_assert!(diagnostics.len() <= 10);
+    diagnostics
 }

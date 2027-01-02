@@ -138,6 +138,8 @@ fn validate_capture_receipt(receipt: &CaptureReceipt) -> molten_node_host::error
             "world commit capture receipt non-claims are incomplete",
         ));
     }
+    debug_assert_eq!(is_success, has_commit);
+    debug_assert_eq!(receipt.non_claims, WORLD_COMMIT_NON_CLAIMS);
     Ok(())
 }
 

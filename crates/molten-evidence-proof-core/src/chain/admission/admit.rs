@@ -39,6 +39,8 @@ pub fn append_chain_link<S: ChainArtifactStore>(
         expected_ref: &receipt_ref,
         what: "chain append receipt",
     })?;
+    debug_assert!(!receipt_ref.is_empty());
+    debug_assert!(!link.link_ref.is_empty());
     Ok(ChainAppend {
         payload_ref: link.payload.artifact_ref.clone(),
         head_after: link.link_ref.clone(),

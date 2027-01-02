@@ -67,6 +67,8 @@ async fn verify_ack_anomaly_cases(dir: &std::path::Path) -> TestResult<()> {
     for case in anomaly_cases {
         verify_single_ack_anomaly(dir, case).await?;
     }
+    debug_assert_eq!(anomaly_cases.len(), 3);
+    debug_assert!(dir.exists());
     Ok(())
 }
 

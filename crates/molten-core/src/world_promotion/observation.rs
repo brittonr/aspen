@@ -74,7 +74,10 @@ fn validate_sighting_request(
         issues.dedup();
         return Err(issues);
     }
-    observation_ref.ok_or_else(|| vec![RolloutIssue::ObservationReferenceMissing])
+    let observation_ref = observation_ref.ok_or_else(|| vec![RolloutIssue::ObservationReferenceMissing])?;
+    debug_assert_eq!(request.attempt.reservation_ref, request.reservation.reservation_ref);
+    debug_assert_ne!(request.successor_commit, request.reservation.candidate_head);
+    Ok(observation_ref)
 }
 
 const fn reservation_can_record_sighting(state: RolloutReleaseState) -> bool {
@@ -113,6 +116,8 @@ fn build_sighting_trace(
     {
         return Err(vec![RolloutIssue::ObservationTraceInvalid]);
     }
+    debug_assert_eq!(trace.steps.len(), 1);
+    debug_assert!(trace.trace_ref.starts_with("blake3:"));
     Ok(trace)
 }
 

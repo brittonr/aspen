@@ -57,6 +57,8 @@ impl OperationalGrantHub {
         let min_epoch = initial_grant.epoch;
         let cluster_revocation_epoch = initial_grant.revocation_epoch;
         let grant_set = ActiveOperationalGrantSet::initial(initial_grant, startup_decision.clone());
+        debug_assert_eq!(grant_set.active_grant().epoch, min_epoch);
+        debug_assert_eq!(grant_set.startup_decision(), &startup_decision);
 
         Ok(Self {
             shared: std::sync::Arc::new(crate::hotreload::WatchShared {
@@ -140,6 +142,7 @@ impl OperationalGrantHub {
                 guard.cluster_revocation_epoch.max(swapped.active_grant().revocation_epoch);
             guard.grant_set = swapped.clone();
             guard.watch_version = guard.watch_version.saturating_add(1);
+            debug_assert!(guard.watch_version > 1);
             self.shared.changed.notify_all();
             swapped
         };

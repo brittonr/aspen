@@ -49,22 +49,22 @@ pub struct Observation {
 
 impl Observation {
     pub fn value(&self) -> preserves::IOValue {
-        let calls = self
-            .hostcalls
-            .iter()
-            .map(|call| {
-                molten_preserves_shell::record("hostcall", vec![
-                    molten_preserves_shell::string(&call.name),
-                    molten_preserves_shell::string(&call.request),
-                    call.response.value(),
-                    molten_preserves_shell::string(&call.authority),
-                ])
-            })
-            .collect();
         molten_preserves_shell::record("spacewasm-observation-v1", vec![
             self.terminal.value(),
             self.output.value(),
-            molten_preserves_shell::sequence(calls),
+            molten_preserves_shell::sequence(
+                self.hostcalls
+                    .iter()
+                    .map(|call| {
+                        molten_preserves_shell::record("hostcall", vec![
+                            molten_preserves_shell::string(&call.name),
+                            molten_preserves_shell::string(&call.request),
+                            call.response.value(),
+                            molten_preserves_shell::string(&call.authority),
+                        ])
+                    })
+                    .collect(),
+            ),
             molten_preserves_shell::string(&self.resource_class),
             molten_preserves_shell::string(&self.final_state),
         ])
@@ -105,6 +105,8 @@ impl Observation {
                 }
             }
         }
+        debug_assert!(!self.final_state.is_empty());
+        debug_assert!(!self.resource_class.is_empty());
         Ok(())
     }
 }

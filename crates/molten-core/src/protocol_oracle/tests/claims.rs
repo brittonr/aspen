@@ -56,6 +56,8 @@ fn liveness_is_participant_scoped_and_conditional_on_explicit_facts() {
 
 fn evidence(safety: Vec<SafetyResult>) -> ProtocolOracleEvidence {
     let profile = profile();
+    debug_assert!(is_content_ref(&profile.oracle_ref));
+    debug_assert!(!profile.non_claims.is_empty());
     ProtocolOracleEvidence {
         run: ProtocolRunIdentity {
             world_ref: content("world"),

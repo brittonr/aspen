@@ -78,6 +78,8 @@ pub(crate) fn control_transition_value(
     input: ReceiptTransitionInput<'_>,
 ) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_transition_refs(input)?;
+    debug_assert!(!input.kind.is_empty());
+    debug_assert!(!input.before_state_ref.is_empty());
     Ok(molten_preserves_core::build::record("transition", vec![
         molten_preserves_core::build::record("kind", vec![molten_preserves_core::build::string(input.kind)]),
         molten_preserves_core::build::record("before-state", vec![molten_preserves_core::build::string(
@@ -120,6 +122,8 @@ pub(crate) fn parse_control_transition(
         "transition-state-bound",
         crate::refcheck::FieldLabel("coordination transition"),
     )?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(COORDINATION_TRANSITION_FIELD_COUNT));
+    debug_assert!(!transition.kind.is_empty());
     Ok(transition)
 }
 

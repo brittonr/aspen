@@ -38,6 +38,8 @@ impl UpgradePlanRequest {
         })?;
         let root = molten::node_state::DirectoryRoot::open_existing(&source_state_root)?;
         let source_gate = molten::daemon_core::authenticated_gate_with_root(&root)?;
+        debug_assert!(!args.capability_refs.is_empty(), "admitted upgrade plan requires capability refs");
+        debug_assert!(!args.policy_refs.is_empty(), "admitted upgrade plan requires policy refs");
         Ok(Self {
             path: args.path,
             session_id: args.session_id,
@@ -75,6 +77,8 @@ pub(super) fn run_legacy_audit(source_state_root: Option<&std::path::Path>) -> O
         molten::node_state::MAX_NODE_STATE_FILE_BYTES,
     )?;
     let diag = molten::delegation::noble_admit::audit_legacy_source_gate_trust_json_only(&raw);
+    debug_assert!(!diag.is_admitted, "legacy audit must never admit an upgrade plan");
+    debug_assert_eq!(diag.byte_len, raw.len() as u64, "legacy audit byte_len must match raw bytes");
     eprintln!(
         "rewrite legacy-audit is_admitted={} is_utf8_json_object={} byte_len={} raw_bytes_blake3={}",
         diag.is_admitted,

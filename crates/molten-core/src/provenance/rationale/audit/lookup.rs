@@ -75,6 +75,10 @@ pub(super) fn resolve_field(
             });
         }
     };
+    debug_assert!(!matches!(relation, FactRelation::ArchiveExpectation | FactRelation::ArchiveObservation));
+    debug_assert!(
+        value.is_some() || matches!(relation, FactRelation::DependencyObservation | FactRelation::RegistryObservation)
+    );
     Ok(ResolvedField { key, value })
 }
 
@@ -87,36 +91,39 @@ fn resolve_archive_field(
         occurrence: target.occurrence,
     };
     let shape = ReferenceIssue::SupportShape { rule: target.rule };
-    match target.relation {
+    let resolved = match target.relation {
         FactRelation::ArchiveExpectation => {
             let row = snapshot.archive_receipts.get(target.occurrence).ok_or(missing)?;
             if target.field != ExplainedField::ArchivePath {
                 return Err(shape);
             }
-            Ok(ResolvedField {
+            ResolvedField {
                 key: &row.id,
                 value: Some(row.archive_path.as_str()),
-            })
+            }
         }
         FactRelation::ArchiveObservation => {
             let row = snapshot.archive_observations.get(target.occurrence).ok_or(missing)?;
             if target.field != ExplainedField::ArchivePresent {
                 return Err(shape);
             }
-            Ok(ResolvedField {
+            ResolvedField {
                 key: &row.id,
                 value: Some(if row.archive_present {
                     TRUE_VALUE
                 } else {
                     REPORTED_ABSENT_VALUE
                 }),
-            })
+            }
         }
         FactRelation::DependencyExpectation
         | FactRelation::DependencyObservation
         | FactRelation::RegistryExpectation
-        | FactRelation::RegistryObservation => Err(shape),
-    }
+        | FactRelation::RegistryObservation => return Err(shape),
+    };
+    debug_assert!(matches!(target.relation, FactRelation::ArchiveExpectation | FactRelation::ArchiveObservation));
+    debug_assert!(resolved.value.is_some());
+    Ok(resolved)
 }
 
 /// For observation relations, the occurrence the validator reads for `key`: the last row with that

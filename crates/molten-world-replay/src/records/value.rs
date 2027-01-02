@@ -47,6 +47,8 @@ pub fn canonical_playback_plan(
     plan: &PlaybackBlueprint,
 ) -> molten_node_host::error::Result<super::CanonicalPlaybackEntry> {
     core_issues(validate_playback_plan(plan))?;
+    debug_assert_eq!(plan.schema, WORLD_REPLAY_PLAN_SCHEMA);
+    debug_assert!(!plan.plan_ref.is_empty());
     canonical(
         CanonicalKind {
             identity_kind: "plan",
@@ -75,6 +77,8 @@ pub fn canonical_playback_divergence(
     if divergence.schema != WORLD_REPLAY_DIVERGENCE_SCHEMA || divergence.divergence_ref != identity {
         return Err(molten_node_host::error::Failure::invalid_harness("world replay divergence identity is invalid"));
     }
+    debug_assert_eq!(divergence.schema, WORLD_REPLAY_DIVERGENCE_SCHEMA);
+    debug_assert_eq!(divergence.divergence_ref, identity);
     canonical(
         CanonicalKind {
             identity_kind: "divergence",

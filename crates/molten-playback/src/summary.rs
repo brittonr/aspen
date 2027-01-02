@@ -95,6 +95,8 @@ pub fn compare_replay_summaries(
         sequence(compare_checks(decision)),
     ]);
     let receipt_ref = canonical_hash(&value)?;
+    debug_assert_eq!(decision == "pass", first_divergence_ref.is_none());
+    debug_assert!(!receipt_ref.is_empty());
     Ok(ReplayComparisonReceipt {
         value,
         receipt_ref,

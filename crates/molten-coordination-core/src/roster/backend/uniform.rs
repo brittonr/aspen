@@ -85,6 +85,8 @@ fn validate_engine_receipt_input(input: &ConsensusEngineReceiptValueInput<'_>) -
     crate::roster::screening::require_optional_ref(input.currentness_ref, "consensus engine receipt currentness ref")?;
     crate::roster::screening::require_optional_ref(input.source_receipt_ref, "consensus engine source receipt ref")?;
     crate::roster::screening::validate_refs(input.evidence_refs, "consensus engine receipt evidence ref")?;
+    debug_assert!(!input.decision.is_empty());
+    debug_assert!(!input.engine_profile.is_empty());
     crate::roster::screening::validate_diagnostic_strings(input.diagnostics, "consensus engine receipt diagnostic")
 }
 
@@ -92,6 +94,8 @@ fn consensus_engine_receipt_value(
     input: &ConsensusEngineReceiptValueInput<'_>,
 ) -> crate::roster::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_engine_receipt_input(input)?;
+    debug_assert!(!input.receipt_kind.is_empty());
+    debug_assert!(!input.group_ref.is_empty());
     Ok(molten_preserves_core::build::record("consensus-engine-receipt-v1", vec![
         molten_preserves_core::build::string(super::CONSENSUS_ENGINE_RECEIPT_SCHEMA),
         molten_preserves_core::build::record("kind", vec![molten_preserves_core::build::string(input.receipt_kind)]),
@@ -144,6 +148,8 @@ pub fn parse_consensus_engine_receipt(
     let receipt_kind = crate::roster::columns::record_string(&fields[1], "kind")?;
     let decision = crate::roster::columns::record_string(&fields[2], "decision")?;
     crate::roster::screening::validate_decision(&decision)?;
+    debug_assert_eq!(u64::try_from(fields.len()).ok(), Some(super::CONSENSUS_ENGINE_RECEIPT_FIELD_COUNT));
+    debug_assert!(!decision.is_empty());
     Ok(super::types::ConsensusEngineReceipt {
         receipt_ref: molten_preserves_core::build::canonical_hash(value),
         decision,

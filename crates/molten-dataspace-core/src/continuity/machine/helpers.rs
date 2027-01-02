@@ -64,6 +64,8 @@ impl ContinuityReplica {
                 });
             }
         }
+        debug_assert!(envelope.lease_expires_tick > now_tick);
+        debug_assert!(envelope.service_generation >= namespace.active_generation);
         Ok(())
     }
 }
@@ -101,6 +103,7 @@ pub(super) fn validate_query_pattern(
             label: pattern_label.unwrap_or("<wildcard>").to_string(),
         });
     }
+    debug_assert!(allowed_kind.is_some());
     Ok((pattern_val, parsed))
 }
 

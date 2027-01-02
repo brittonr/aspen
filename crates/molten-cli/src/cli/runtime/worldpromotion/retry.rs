@@ -31,6 +31,8 @@ pub(super) fn execute_plan(arguments: PlanArguments<'_>) -> molten::failures::Re
         is_duplicate_risk_acknowledged: arguments.is_acknowledged,
         observed_unix_seconds: super::observed_unix_seconds()?,
     })?;
+    debug_assert_eq!(plan.reservation_ref, reservation_ref, "retry plan must target requested reservation");
+    debug_assert_eq!(plan.next_attempt_ref, next_attempt_ref, "retry plan must use requested next_attempt_ref");
     println!("reservation_ref={}", plan.reservation_ref);
     println!("previous_attempt_ref={}", plan.previous_attempt_ref);
     println!("next_attempt_ref={}", plan.next_attempt_ref);
